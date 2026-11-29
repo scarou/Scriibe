@@ -61,7 +61,7 @@ In a terminal, pasting is done with Ctrl+Shift+V: Scriibe sends Ctrl+V, which do
 
 ## Manual update
 
-The built-in installer (**Settings → Update → Check for a new version → Install and restart**) downloads `scriibe-linux-x64.zip` from the latest Release, replaces the program (the old one stays alongside as `scriibe.old` until the next launch) and relaunches Scriibe; the program's folder must be yours (as `~/scriibe` is). By hand, if it fails or from an older version:
+The built-in installer (**Settings → Update → Check for a new version → Install and restart**) downloads `scriibe-linux-x64.zip` from the latest Release, replaces the program (the old one stays alongside as `scriibe.old`: it is the previous version, kept for going back; do not delete it) and relaunches Scriibe; the program's folder must be yours (as `~/scriibe` is). By hand, if it fails or from an older version:
 
 1. Quit Scriibe: icon menu → Quit (or Ctrl+C in the terminal).
 2. Download the latest `scriibe-linux-x64.zip` and run again:

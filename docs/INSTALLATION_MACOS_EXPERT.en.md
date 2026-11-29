@@ -23,7 +23,7 @@ Quicker to set up, or useful on a modest machine, but pay-as-you-go: your voice 
 
 ## Manual update
 
-The built-in installation (**Settings → Update → Check for a new version → Install and restart**) downloads the Release zip, checks the signature of the new application, replaces `Scriibe.app` (the old one stays alongside as `Scriibe.app.old` until the next launch) and reopens Scriibe. By hand, if it fails (for example `Scriibe.app` is not in a folder you can write to) or from an older version:
+The built-in installation (**Settings → Update → Check for a new version → Install and restart**) downloads the Release zip, checks the signature of the new application, replaces `Scriibe.app` (the old one stays alongside as `Scriibe.app.old`: it is the previous version, kept for going back; do not delete it) and reopens Scriibe. By hand, if it fails (for example `Scriibe.app` is not in a folder you can write to) or from an older version:
 
 1. Quit Scriibe: menu bar icon → **Quit Scriibe**.
 2. Download the zip of the latest version from `https://github.com/scarou/Scriibe/releases` (compare its number with the one in **Settings → Update**).

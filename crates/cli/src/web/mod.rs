@@ -22,6 +22,7 @@ mod user_file_io;
 
 pub(crate) use profiles_io::switch as switch_profile;
 pub use sinks::{SwitchHistory, SwitchPaster, TeeIndicator, TestSinks};
+pub use update::current_version as app_version;
 pub use update::remove_leftovers as remove_update_leftovers;
 pub use update::report as update_report;
 

@@ -29,7 +29,7 @@ Quicker to set up, or useful on a modest machine, but paid by use (a few cents p
 
 ## Manual update
 
-The built-in installer (**Settings → Update → Check for a new version → Install and restart**) downloads `scriibe-windows-x64.zip` from the latest Release (no account or token), replaces `scriibe.exe` and relaunches Scriibe; the old program stays alongside as `scriibe.exe.old` until the next launch. By hand, if it fails or from an older version:
+The built-in installer (**Settings → Update → Check for a new version → Install and restart**) downloads `scriibe-windows-x64.zip` from the latest Release (no account or token), replaces `scriibe.exe` and relaunches Scriibe; the old program stays alongside as `scriibe.exe.old`: it is the previous version, kept for going back; do not delete it. By hand, if it fails or from an older version:
 
 1. Quit Scriibe: right-click the icon near the clock → **Quit**.
 2. Download the zip of the latest version (Releases, or route B above).

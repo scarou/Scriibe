@@ -27,6 +27,7 @@ mod recorder;
 pub mod restore;
 pub mod secret_service;
 pub mod secrets;
+pub mod snapshots;
 pub mod sounds;
 pub mod storage;
 pub mod testing;

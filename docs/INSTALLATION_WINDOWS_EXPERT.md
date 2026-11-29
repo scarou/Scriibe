@@ -29,7 +29,7 @@ Plus rapides à mettre en place, ou utiles sur une machine modeste, mais payants
 
 ## Mise à jour à la main
 
-L'installation intégrée (**Réglages → Mise à jour → Chercher une nouvelle version → Installer et redémarrer**) télécharge `scriibe-windows-x64.zip` de la dernière Release (sans compte ni jeton), remplace `scriibe.exe` et relance Scriibe ; l'ancien programme reste à côté sous le nom `scriibe.exe.old` jusqu'au lancement suivant. À la main, si elle échoue ou depuis une version plus ancienne :
+L'installation intégrée (**Réglages → Mise à jour → Chercher une nouvelle version → Installer et redémarrer**) télécharge `scriibe-windows-x64.zip` de la dernière Release (sans compte ni jeton), remplace `scriibe.exe` et relance Scriibe ; l'ancien programme reste à côté sous le nom `scriibe.exe.old` : c'est la version précédente, gardée pour y revenir ; ne le supprimez pas. À la main, si elle échoue ou depuis une version plus ancienne :
 
 1. Quitter Scriibe : clic droit sur l'icône près de l'horloge → **Quitter**.
 2. Télécharger le zip de la version la plus récente (Releases, ou voie B ci-dessus).

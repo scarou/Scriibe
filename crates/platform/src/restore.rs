@@ -53,6 +53,14 @@ pub fn apply_pending(folder: &Path) -> Option<String> {
     let mark = std::fs::read_to_string(staging.join(MARK)).ok()?;
     let mut lines = mark.lines().map(str::trim);
     let copy_name = lines.next().unwrap_or_default();
+    // Restauration d'un instantané de réglages (changement de version) : fichiers de réglages seulement.
+    if lines.clone().next() == Some(crate::snapshots::RESTORE_LINE) {
+        if !copy_name.starts_with("avant-import-") || !copy_name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Some("restauration: marque invalide, ignorée".to_string());
+        }
+        return Some(crate::snapshots::apply_staged(folder, &staging, copy_name));
+    }
     let profile = lines.next().map(|l| l.strip_prefix(PROFILE_LINE).filter(|id| is_profile_id(id)));
     // Le nom du dossier de copie et l'utilisateur viennent d'un fichier : ils doivent avoir exactement la forme écrite par `stage`.
     if !copy_name.starts_with("avant-import-") || !copy_name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') || profile == Some(None)
