@@ -180,7 +180,7 @@ fn parse_sha256(hex: &str) -> Option<[u8; 32]> {
 
 /// Ce que l'on demande à une version (règles 2 et 4).
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[allow(dead_code)] // `Reinstall` et `GoBack` : boutons « Réinstaller » et « Revenir à » (tâches 4 et 10 du chantier).
+#[allow(dead_code)] // `GoBack` : bouton « Revenir à » (tâche 10 du chantier).
 pub enum Purpose {
     /// Mise à jour (vérification automatique ou bouton) : strictement plus récente.
     Update,

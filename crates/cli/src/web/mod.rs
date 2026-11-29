@@ -690,6 +690,10 @@ fn handle(ctx: &Context, mut request: Request) {
             Ok(found) => ok(request, found),
             Err(e) => fail(request, 502, &e),
         },
+        (Method::Post, "api/update/reinstall-check") => match check_reinstall(ctx) {
+            Ok(found) => ok(request, found),
+            Err(e) => fail(request, 502, &e),
+        },
         (Method::Post, "api/update/install") => {
             if input["confirmed"].as_bool() != Some(true) {
                 return fail(request, 400, "confirmation manquante");
@@ -1367,6 +1371,16 @@ fn check_update(ctx: &Context) -> Result<Value, String> {
     let latest = update::latest()?;
     let newer = latest.is_newer();
     update::set_available(newer.then(|| latest.available()));
+    Ok(found_json(ctx, latest, newer))
+}
+
+/// « Réinstaller cette version » : la Release de la version installée, lue par son étiquette ; l'installation passe par la même route.
+fn check_reinstall(ctx: &Context) -> Result<Value, String> {
+    let latest = update::installed()?;
+    Ok(found_json(ctx, latest, false))
+}
+
+fn found_json(ctx: &Context, latest: update::Latest, newer: bool) -> Value {
     let (verified, problem, signer_changed) = match &latest.verification {
         update::Verification::Verified { signer_changed, .. } => (true, None, *signer_changed),
         update::Verification::Unverifiable(why) => (false, Some(why.clone()), false),
@@ -1382,6 +1396,7 @@ fn check_update(ctx: &Context) -> Result<Value, String> {
     let found = json!({
         "ok": true,
         "up_to_date": !newer,
+        "reinstall": latest.purpose == manifest::Purpose::Reinstall,
         "installable": update::can_install() && verified && !latest.download_url.is_empty(),
         // Release sans manifeste valide : signalée, jamais installée ; format plus récent : mise à jour à la main.
         "unverifiable": problem,
@@ -1395,7 +1410,7 @@ fn check_update(ctx: &Context) -> Result<Value, String> {
         "source": format!("github.com/{}", update::REPO),
     });
     *lock(&ctx.found) = Some(latest);
-    Ok(found)
+    found
 }
 
 fn install_update(ctx: &Context) -> Result<(), String> {
