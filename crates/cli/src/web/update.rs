@@ -153,6 +153,8 @@ pub struct Latest {
     pub release_url: String,
     /// Ce que dit le manifeste signé : seule une version vérifiée s'installe.
     pub verification: Verification,
+    /// Ce que l'on demande à cette version : mise à jour (par défaut) ou réinstallation de la version installée.
+    pub purpose: Purpose,
     manifest_url: String,
     signature_url: String,
 }
@@ -210,8 +212,20 @@ fn describe(error: &ureq::Error) -> String {
 
 /// Lit la Release publiée (`parse_release` en tire ce qui sert). Aucune identification : la Release est publique.
 fn fetch_release() -> Result<Value, String> {
+    fetch_release_at("latest", "aucune version n'est publiée sur GitHub pour l'instant")
+}
+
+/// Lit la Release d'une version par son étiquette (« réinstaller cette version »), jamais `/latest`.
+fn fetch_release_tag(version: &str) -> Result<Value, String> {
+    fetch_release_at(
+        &format!("tags/v{version}"),
+        &format!("la Release de la version {version} n'est pas publiée sur GitHub : rien à réinstaller"),
+    )
+}
+
+fn fetch_release_at(path: &str, missing: &str) -> Result<Value, String> {
     let result = agent()
-        .get(&format!("https://api.github.com/repos/{REPO}/releases/latest"))
+        .get(&format!("https://api.github.com/repos/{REPO}/releases/{path}"))
         .set("Accept", "application/vnd.github+json")
         .set("X-GitHub-Api-Version", "2022-11-28")
         .set("User-Agent", "scriibe")
@@ -219,7 +233,7 @@ fn fetch_release() -> Result<Value, String> {
         .call();
     match result {
         Ok(response) => serde_json::from_reader(response.into_reader()).map_err(|e| format!("réponse de GitHub illisible ({e})")),
-        Err(ureq::Error::Status(404, _)) => Err("aucune version n'est publiée sur GitHub pour l'instant".into()),
+        Err(ureq::Error::Status(404, _)) => Err(missing.into()),
         Err(ureq::Error::Status(403 | 429, _)) => Err("GitHub limite les demandes pour le moment : réessaie dans une heure".into()),
         Err(e) => Err(format!("GitHub injoignable ({})", describe(&e))),
     }
@@ -251,6 +265,7 @@ fn parse_release_for(release: &Value, platform: Platform) -> Result<Latest, Stri
         download_url,
         release_url: release["html_url"].as_str().unwrap_or("").to_string(),
         verification: Verification::Unverifiable(ManifestError::Missing.to_string()),
+        purpose: Purpose::Update,
         manifest_url: url_of(manifest::MANIFEST_ASSET),
         signature_url: url_of(manifest::SIGNATURE_ASSET),
     })
@@ -306,8 +321,18 @@ fn check_release(
 
 /// Cherche la dernière version publiée et vérifie son manifeste (seuls le manifeste et sa signature sont téléchargés, 64 Ko au plus).
 pub fn latest() -> Result<Latest, String> {
-    let release = fetch_release()?;
+    load(&fetch_release()?, Purpose::Update)
+}
+
+/// La Release de la version installée, lue par son étiquette et vérifiée par son manifeste (« Réinstaller cette version »).
+pub fn installed() -> Result<Latest, String> {
+    load(&fetch_release_tag(current_version())?, Purpose::Reinstall)
+}
+
+fn load(release: &Value, purpose: Purpose) -> Result<Latest, String> {
+    let release = release.clone();
     let mut latest = parse_release(&release)?;
+    latest.purpose = purpose;
     let fetch = |url: &str, max: usize| (!url.is_empty()).then(|| download(url, 0, max as u64, &|_, _| {}).ok()).flatten();
     let manifest_bytes = fetch(&latest.manifest_url, manifest::MAX_MANIFEST);
     let signature = fetch(&latest.signature_url, manifest::MAX_SIGNATURE);
@@ -613,12 +638,13 @@ impl Updater {
         if !can_install() {
             return Err("la mise à jour intégrée ne marche que sous Windows, sur Mac et sous Linux".into());
         }
+        let purpose = latest.purpose;
         let (file, signer_changed) = match &latest.verification {
             Verification::Verified { file, signer_changed } => (file.clone(), *signer_changed),
             Verification::Unverifiable(why) => return Err(format!("version publiée, pas encore vérifiable ({why}) : rien n'est installé")),
             Verification::Manual => return Err("cette version se met à jour à la main".into()),
         };
-        manifest::check_version(Purpose::Update, &latest.version, current_version()).map_err(|e| e.to_string())?;
+        manifest::check_version(purpose, &latest.version, current_version()).map_err(|e| e.to_string())?;
         if latest.download_url.is_empty() {
             return Err(if cfg!(windows) {
                 format!("cette version ne contient pas de fichier pour Windows ({ASSET})")
@@ -637,7 +663,8 @@ impl Updater {
             *state = Some(State::Running { done: 0, total: latest.size });
         }
         log.write(&format!(
-            "mise à jour: version {} ({}, {} Mo) depuis GitHub {REPO} vers {} — demandée et confirmée dans l'interface",
+            "{}: version {} ({}, {} Mo) depuis GitHub {REPO} vers {} — demandée et confirmée dans l'interface",
+            if purpose == Purpose::Reinstall { "réinstallation" } else { "mise à jour" },
             latest.version,
             latest.title,
             latest.size / 1_048_576,
@@ -978,6 +1005,26 @@ mod tests {
         let mut absent = parse_release_for(&without_zip, Platform::Windows).unwrap();
         verify_release(&mut absent, Some((&data("good.json"), &data("good.json.a.sig"))), &without_zip, Platform::Windows, &[KEY_A], None);
         assert!(unverifiable(&absent));
+    }
+
+    #[test]
+    fn a_reinstall_is_refused_without_a_valid_manifest_or_for_another_version_before_any_download() {
+        let updater = Arc::new(Updater::default());
+        let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        // Release de la version installée sans manifeste : refusée, rien n'est téléchargé.
+        let release = release_9("v9.0.0");
+        let mut missing = parse_release_for(&release, Platform::this()).unwrap();
+        missing.purpose = Purpose::Reinstall;
+        verify_release(&mut missing, None, &release, Platform::this(), &[KEY_A], Some(SIGNER));
+        assert!(updater.start(missing, log.clone(), || {}).unwrap_err().contains("pas encore vérifiable"));
+        // Manifeste valide, mais d'une autre version que celle qui tourne : refusé (seule la version installée se réinstalle).
+        let mut other = checked("good.json", "v9.0.0", Platform::this(), Some(SIGNER));
+        other.purpose = Purpose::Reinstall;
+        assert!(updater.start(other, log, || {}).unwrap_err().contains("n'est pas la version installée"));
+        assert_eq!(updater.state(), State::Idle);
+        // La même version passe la règle 2 ; une version plus récente ne passe pas.
+        assert_eq!(manifest::check_version(Purpose::Reinstall, current_version(), current_version()), Ok(()));
+        assert!(manifest::check_version(Purpose::Reinstall, "9.0.0", current_version()).is_err());
     }
 
     #[test]

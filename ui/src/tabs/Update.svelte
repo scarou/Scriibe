@@ -34,6 +34,8 @@
     /** Manifeste d'un format plus récent : cette version se met à jour à la main. */
     manual: boolean;
     release_url: string;
+    /** Réponse de « Réinstaller » (et non de la recherche d'une nouvelle version). */
+    reinstall?: boolean;
     /** Mac : la nouvelle version est signée par un autre certificat (macOS redemandera les autorisations). */
     signer_changed: boolean;
   }
@@ -52,17 +54,32 @@
     searching = false;
   }
 
-  async function install() {
+  /** « Réinstaller cette version » : la Release de la version installée, vérifiée par son manifeste ; refusée s'il manque. */
+  async function reinstall() {
+    if (!u) return;
+    searching = true;
+    const r = await api<Found>('update/reinstall-check', {});
+    searching = false;
+    if (!r.ok) return void (await notice(r.error ?? ''));
+    if (r.manual) return void (await notice(t('Cette version se met à jour à la main : télécharge-la depuis sa page sur GitHub.') + '\n' + r.release_url));
+    if (r.unverifiable || !r.installable) {
+      return void (await notice(t('Version publiée, pas encore vérifiable : Scriibe ne l’installe pas. Réessaie plus tard.') + (r.unverifiable ? '\n' + r.unverifiable : '')));
+    }
+    found = r;
+    await install(t('Réinstaller la version {version} ({size})', { version: r.version, size: mo(r.size) }), t('Réinstaller et redémarrer'));
+  }
+
+  async function install(question?: string, confirm?: string) {
     if (!found) return;
     if (!(await confirmBox(
         [
-          t('Installer la version {version} ({size})', { version: found.version, size: mo(found.size) }),
+          question ?? t('Installer la version {version} ({size})', { version: found.version, size: mo(found.size) }),
           t('depuis {source} ?', { source: found.source }),
           '',
           ...(found.signer_changed ? [t('Attention : cette version est signée par un autre certificat que la tienne. macOS te redemandera les autorisations (Microphone, Surveillance de l’entrée…) au redémarrage.'), ''] : []),
           t('Scriibe va redémarrer.'),
         ].join('\n'),
-        { confirm: t('Installer et redémarrer') },
+        { confirm: confirm ?? t('Installer et redémarrer') },
       ))) return;
     const out = await api('update/install', { confirmed: true });
     if (!out.ok) await notice(out.error);
@@ -86,6 +103,7 @@
 
     <div class="row">
       <button onclick={check} disabled={searching}>{t('Chercher une nouvelle version')}</button>
+      {#if u.installs}<button onclick={reinstall} disabled={searching} title={t('Remet la même version, par exemple si un fichier est abîmé. Tes réglages et ton historique ne changent pas.')}>{t('Réinstaller la version {version}', { version: u.current })}</button>{/if}
     </div>
     {#if searching}<span class="muted">{t('Recherche…')}</span>{/if}
     {#if found}
@@ -109,7 +127,7 @@
           <div class="warn">{t('Version publiée, pas encore vérifiable : Scriibe ne l’installe pas. Réessaie plus tard.')}</div>
           <div class="muted">{found.unverifiable}</div>
         {:else if found.installable}
-          <div class="row"><button class="primary" onclick={install}>{t('Installer et redémarrer')}</button></div>
+          <div class="row"><button class="primary" onclick={() => install()}>{t('Installer et redémarrer')}</button></div>
         {:else if u.installs}
           <div class="warn">{t('Une version plus récente existe, mais elle ne contient pas encore de fichier pour ce système : réessaie plus tard.')}</div>
         {:else}

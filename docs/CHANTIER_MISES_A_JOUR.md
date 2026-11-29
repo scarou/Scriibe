@@ -76,8 +76,12 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 4
 
-- Fait :
+- Fait : « Réinstaller cette version ». `update::installed()` lit la Release de la version installée par son étiquette (`GET /releases/tags/v<version>`, jamais `/latest`) et la vérifie par son manifeste, comme une mise à jour ; `Latest` porte un `purpose` (`Update` par défaut, `Reinstall`), et `Updater::start` applique la règle de version de ce but (`check_version(Reinstall)` : la même version, sinon refus avant tout téléchargement). Route `POST api/update/reinstall-check` (même forme de réponse que `api/update/check`, plus `reinstall: true`), l'installation passe par `api/update/install`. Page : bouton « Réinstaller la version 0.x » toujours visible quand l'installation est possible (même sans version plus récente) ; confirmation, puis remplacement habituel ; Release sans manifeste valide, format plus récent ou fichier absent : message de refus, rien n'est téléchargé. Journal : « réinstallation: version … ». Écarts du § 6 : `docs/MISE_A_JOUR.md` (Linux installe) et `ui/src/lib/api.ts` (`update: {version, title, date}`). Test ajouté : `a_reinstall_is_refused_without_a_valid_manifest_or_for_another_version_before_any_download` ; 5 chaînes ajoutées à `en.ts`. Tests verts : cargo test --workspace, clippy, fmt, vitest 204, svelte-check.
 - Pièges :
+  - La lecture par étiquette ne trouve que les Releases **publiées** : un brouillon (non encore signé) donne 404, message « rien à réinstaller ». Voulu.
+  - `install(question?, confirm?)` côté page : un `onclick={install}` nu lui passerait l'événement ; garder `onclick={() => install()}`.
+  - Pas de test réseau de `installed()` (comme `latest()`) : la lecture par étiquette est couverte seulement par l'essai réel du lot 1 (tâche 9, dépôt d'essai).
+  - Le troisième écart du § 6 (identité du signataire) est couvert par la tâche 2 ; le quatrième (casse du dossier des moteurs Linux) est volontairement laissé.
 - Relais :
 
 ## Tâche 5
