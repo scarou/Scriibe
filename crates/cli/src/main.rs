@@ -36,6 +36,8 @@ Usage : scriibe [commande]\n\n\
   messages-mise-au-propre <dictees.json> [dictionnaire.json]
                              banc : écrit sur la sortie les messages exacts (mode Simple, cran Léger) envoyés au modèle pour chaque dictée (liste de textes)\n\
   verifier-mise-a-jour       la dernière version publiée et la vérification de son manifeste signé (rien n'est installé)\n\
+  veiller-mise-a-jour [--attendre <pid>]
+                             (interne) surveille la version qui vient d'être installée et rétablit l'ancienne si elle ne démarre pas\n\
   cle deepgram|openrouter|github
                              enregistre une clé d'API (lue sur l'entrée standard, jamais affichée ensuite)\n\
   desinstaller [--liste] [--garder-les-modeles]
@@ -62,6 +64,7 @@ fn main() -> ExitCode {
         Some("messages-mise-au-propre") => commands::cleanup_messages(&args[1..]),
         Some("controler-mot-a-mot") => commands::word_guard_batch(&args[1..]),
         Some("verifier-mise-a-jour") => web::update_report().map(|text| println!("{text}")),
+        Some(commands::WATCH) => commands::watch_update(&args[1..]),
         Some("cle") => commands::key(args.get(1).map(String::as_str)),
         Some("aide" | "--aide" | "-h" | "--help" | "help") => {
             print!("{HELP}");

@@ -160,7 +160,10 @@ fn spawn_update_checker(ctx: &Arc<Context>) {
                 last = Some(Instant::now());
                 match update::latest() {
                     Ok(latest) => {
-                        let found = latest.is_newer().then(|| latest.available());
+                        // Une version déjà refusée (elle n'a pas démarré) n'est plus proposée d'elle-même, ni une plus ancienne ; seule une
+                        // version plus récente l'est. « Chercher » à la main la montre toujours : « réessayer ».
+                        let skipped = scriibe_platform::pending_update::auto_check_skips(ctx.app.config.folder(), &latest.version);
+                        let found = (latest.is_newer() && !skipped).then(|| latest.available());
                         if let Some(v) = &found {
                             ctx.app.log.write(&format!("mise à jour: nouvelle version disponible ({})", v.version));
                         }
@@ -577,7 +580,7 @@ fn handle(ctx: &Context, mut request: Request) {
                     ctx.app.log.write("restauration: sauvegarde préparée, relance de Scriibe");
                     std::thread::spawn(move || {
                         std::thread::sleep(Duration::from_millis(800));
-                        restart(&app);
+                        restart(&app, update::Relaunch::Plain);
                     });
                 }
                 Err(e) => fail(request, 409, &e),
@@ -690,6 +693,10 @@ fn handle(ctx: &Context, mut request: Request) {
         (Method::Post, "api/update/check") => match check_update(ctx) {
             Ok(found) => ok(request, found),
             Err(e) => fail(request, 502, &e),
+        },
+        (Method::Post, "api/update/notice-seen") => match scriibe_platform::pending_update::dismiss_notice(ctx.app.config.folder()) {
+            Ok(()) => ok(request, json!({"ok": true})),
+            Err(e) => fail(request, 500, &e.to_string()),
         },
         (Method::Post, "api/update/reinstall-check") => match check_reinstall(ctx) {
             Ok(found) => ok(request, found),
@@ -1340,6 +1347,20 @@ fn downloads_state(ctx: &Context) -> Value {
     json!({"items": items, "chosen": chosen})
 }
 
+/// Le message d'une mise à jour qui n'a pas abouti (retour automatique, retour impossible, mise à jour interrompue) : un code, que la page
+/// écrit dans sa langue, et les deux versions.
+fn update_notice(ctx: &Context) -> Value {
+    use scriibe_platform::pending_update::{notice, Reason};
+    let Some(n) = notice(ctx.app.config.folder(), update::current_version()) else { return Value::Null };
+    let kind = match n.reason {
+        Reason::Returned => "returned",
+        Reason::AlreadyReturned => "already-returned",
+        Reason::ReturnFailed => "return-failed",
+        Reason::Interrupted | Reason::Other => "interrupted",
+    };
+    json!({"kind": kind, "from": n.from, "to": n.to})
+}
+
 fn update_state(ctx: &Context) -> Value {
     let state = match ctx.updater.state() {
         update::State::Idle => json!({"state": "idle"}),
@@ -1355,6 +1376,7 @@ fn update_state(ctx: &Context) -> Value {
         "commit": update::current_commit().map(|s| s[..s.len().min(7)].to_string()),
         "repo": update::REPO,
         "progress": state,
+        "notice": update_notice(ctx),
     })
 }
 
@@ -1397,6 +1419,8 @@ fn found_json(ctx: &Context, latest: update::Latest, newer: bool) -> Value {
     let found = json!({
         "ok": true,
         "up_to_date": !newer,
+        // Cette version (ou une plus récente) a été refusée au démarrage : la page propose de la « réessayer ».
+        "refused": newer && scriibe_platform::pending_update::auto_check_skips(ctx.app.config.folder(), &latest.version),
         "reinstall": latest.purpose == manifest::Purpose::Reinstall,
         "installable": update::can_install() && verified && !latest.download_url.is_empty(),
         // Release sans manifeste valide : signalée, jamais installée ; format plus récent : mise à jour à la main.
@@ -1417,7 +1441,7 @@ fn found_json(ctx: &Context, latest: update::Latest, newer: bool) -> Value {
 fn install_update(ctx: &Context) -> Result<(), String> {
     let latest = lock(&ctx.found).clone().ok_or("cherche d'abord la dernière version")?;
     let app = ctx.app.clone();
-    ctx.updater.start(latest, ctx.app.log.clone() as Arc<dyn Log>, move || restart(&app))
+    ctx.updater.start(latest, ctx.app.log.clone() as Arc<dyn Log>, move |relaunch| restart(&app, relaunch))
 }
 
 /// Arrête les moteurs, relance le programme (la fenêtre se rouvre) puis s'arrête.
@@ -1427,9 +1451,33 @@ fn autostart_view() -> Value {
     json!({"ok": true, "supported": s.supported, "reason": s.reason, "enabled": s.enabled, "disabledBySystem": s.disabled_by_system})
 }
 
-fn restart(app: &App) {
+fn restart(app: &App, relaunch: update::Relaunch) {
     app.whisper.stop();
     app.llama.stop();
+    // Mise à jour : l'ancienne version, lancée depuis son fichier mis de côté, lance la nouvelle et la surveille ; elle la remplace par
+    // l'ancienne si elle ne démarre pas (docs/CADRAGE_MISES_A_JOUR.md § 3). Elle attend d'abord la fin de ce processus. Mac : le veilleur
+    // n'est pas lancé depuis le Terminal, et c'est lui qui rouvre l'application par `open`.
+    if let update::Relaunch::Watched { watcher } = &relaunch {
+        let mut command = std::process::Command::new(watcher);
+        command
+            .args([crate::commands::WATCH, "--attendre", &std::process::id().to_string()])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // Pas de fenêtre de console pour le veilleur.
+            command.creation_flags(0x0800_0000);
+        }
+        match command.spawn() {
+            Ok(_) => {
+                app.log.write("mise à jour: veilleur lancé, il surveille la nouvelle version");
+                std::process::exit(0);
+            }
+            Err(e) => app.log.write(&format!("mise à jour: veilleur impossible ({e}) : relance directe, sans surveillance")),
+        }
+    }
     // Mac : l'application se rouvre par `open`, comme un double-clic, pour que macOS lui rattache ses autorisations (micro, touche) ; un
     // programme lancé par un autre n'en a aucune. L'aide attend la fin de ce processus : `open` réactiverait sinon l'ancienne instance.
     if let Some(bundle) = update::app_bundle().filter(|_| cfg!(target_os = "macos")) {
