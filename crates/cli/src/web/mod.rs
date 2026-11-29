@@ -1396,6 +1396,7 @@ fn update_state(ctx: &Context) -> Value {
         "progress": state,
         "notice": update_notice(ctx),
         // La version gardée de côté, si on peut y revenir (bouton « Revenir à la version précédente »).
+        "program": update::program_path().ok().map(|p| p.display().to_string()),
         "previous": if update::can_install() { update::previous_version(ctx.app.config.folder()).map(|p| p.version) } else { None },
     })
 }
