@@ -17,7 +17,7 @@ use std::time::Duration;
 pub const REPO: &str = "scarou/Scriibe";
 /// Dépôt d'essai du mécanisme de mise à jour (fonctionnalité `depot-essai`, jamais dans une version publiée).
 #[cfg(feature = "depot-essai")]
-pub const REPO: &str = "scarou/scriibe-depot-essai";
+pub const REPO: &str = "scarou/scriibe-essai";
 /// Le fichier de la Release qui contient `scriibe.exe`.
 const ASSET: &str = "scriibe-windows-x64.zip";
 const PROGRAM: &str = "scriibe.exe";
@@ -315,6 +315,28 @@ pub fn latest() -> Result<Latest, String> {
     let installed = installed_signer();
     verify_release(&mut latest, signed, &release, Platform::this(), &manifest::trusted_keys(), installed.as_deref());
     Ok(latest)
+}
+
+/// `scriibe verifier-mise-a-jour` : la dernière Release du dépôt et ce que dit son manifeste, sans rien télécharger d'autre ni installer
+/// (essais du mécanisme, tâches 3 et 9 du chantier).
+pub fn report() -> Result<String, String> {
+    let latest = latest()?;
+    let verdict = match &latest.verification {
+        Verification::Verified { file, signer_changed } => format!(
+            "vérifiée : {} ({} octets){}",
+            file.name,
+            file.size,
+            if *signer_changed { ", certificat Mac différent de la version installée" } else { "" }
+        ),
+        Verification::Unverifiable(why) => format!("pas vérifiable : {why}"),
+        Verification::Manual => "format plus récent : mise à jour à la main".into(),
+    };
+    let newer = if latest.is_newer() { "plus récente" } else { "pas plus récente" };
+    Ok(format!(
+        "Dépôt : {REPO}\nVersion installée : {}\nDernière Release : {} ({newer})\nManifeste : {verdict}",
+        current_version(),
+        latest.version
+    ))
 }
 
 /// L'empreinte du certificat de l'exigence de signature (`certificate leaf = H"…"`), dans la sortie de `codesign -d -r-`.

@@ -1,31 +1,34 @@
 name: Release Windows
 
-# Quand une Release est publiée (par tools/publier_macos.sh, qui y met le zip du Mac), ce travail compile scriibe.exe et l'ajoute à la
-# même Release sous le nom scriibe-windows-x64.zip : c'est le fichier que l'onglet « Mise à jour » de Scriibe sous Windows télécharge.
-# Lancement à la main possible (Actions → Release Windows → Run workflow) pour une Release déjà publiée, avec son étiquette (v0.1.0).
+# Quand l'étiquette d'une version est poussée (par tools/publier_macos.sh, qui a d'abord créé la Release en brouillon avec le zip du Mac),
+# ce travail compile scriibe.exe, l'ajoute au brouillon sous le nom scriibe-windows-x64.zip et produit une attestation de provenance
+# (vérifiée par tools/signer_manifeste.sh avant de signer le manifeste). Lancement à la main possible (Actions → Release Windows → Run
+# workflow) avec l'étiquette (v0.14.0). Sur le dépôt d'essai, compilé avec la fonctionnalité depot-essai (docs/CADRAGE_MISES_A_JOUR.md § 0).
 on:
-  release:
-    types: [published]
+  push:
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Étiquette de la Release (par exemple v0.1.0)"
+        description: "Étiquette de la version (par exemple v0.14.0)"
         required: true
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   windows-zip:
     name: scriibe-windows-x64.zip
     runs-on: windows-latest
     env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: ${{ inputs.tag || github.ref_name }}
       - name: Le numéro de la Release est celui du programme
         shell: bash
         run: |
@@ -48,14 +51,23 @@ jobs:
       - name: Rust stable
         run: rustup update stable && rustup default stable
       - name: Compilation
-        run: cargo build --release -p scriibe-cli
+        shell: bash
+        run: |
+          if [ "$GITHUB_REPOSITORY" = "scarou/Scriibe" ]; then cargo build --release -p scriibe-cli; else cargo build --release -p scriibe-cli --features depot-essai; fi
       - name: Pas de clé ni de dépôt d'essai dans l'exécutable
+        if: github.repository == 'scarou/Scriibe'
         shell: bash
         run: tools/verifier_sans_essai.sh target/release/scriibe.exe
-      - name: Zip et envoi dans la Release
+      - name: Zip
         shell: bash
         run: |
           mkdir out
           cp target/release/scriibe.exe out/
           (cd out && 7z a -tzip ../scriibe-windows-x64.zip scriibe.exe)
-          gh release upload "$TAG" scriibe-windows-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+      - name: Attestation de provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: scriibe-windows-x64.zip
+      - name: Envoi dans le brouillon
+        shell: bash
+        run: gh release upload "$TAG" scriibe-windows-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
