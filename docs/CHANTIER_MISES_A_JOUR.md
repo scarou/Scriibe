@@ -123,7 +123,18 @@ Clés publiques aussi dans le même dossier (`*.pub`).
   - Pas de coupure de courant testée « pour de vrai » : le cas « coupure entre les deux renommages de l'échange » est couvert par `reconcile_at_launch` (l'ancienne remise à la main et relancée abandonne la mise à jour sans refuser la version).
   - Sous Linux/Mac le veilleur tourne depuis le `.old` : il ne déclenche aucun échange, il ne fait que des renommages.
   - `docs/YOUTUBE.md` et `tools/__pycache__/` restent non suivis (non commités).
-- Relais :
+- Relais (session C, fin de la tâche 7, contexte à 27 %) :
+  - **Fait** : tâche 7 complète, commit `c6d985d` (code, tests, ARCHITECTURE § 9, cette note). Rien poussé. `docs/YOUTUBE.md` et `tools/__pycache__/` non suivis, à ne pas commiter.
+  - **En cours** : rien.
+  - **Prochain pas** : tâche 8 du découpage (Sonnet · Moyen) : 1) bouton « Revenir à la version précédente » (onglet Mise à jour, `ui/src/tabs/Update.svelte`) et sous-commande `scriibe revenir` ; 2) `find_binary` lit `engines/actuels.json` avant l'ordre actuel, test avec un faux fichier ; 3) réparation à la main (« fichier absent, `.old` présent ») dans l'aide et `docs/MISE_A_JOUR.md`, par système, et ce qu'est `Scriibe.app.old` ; 4) version cassée volontaire sous `depot-essai`, avec la manière de la produire dans la note § Tâche 8.
+  - **Pièges utiles à la tâche 8** :
+    - « Revenir » réutilise l'automate et non un second mécanisme : l'état est `pending_update::begin` (phase `attente`, `program` = fichier à lancer, `previous` = `.old`, `snapshot`/`schema_change`) ; le veilleur est `Watcher::watch` lancé par `web/mod.rs::restart` depuis `Relaunch::Watched { watcher }`. Pour revenir, il faut inverser les rôles : la version qui tourne devient la « nouvelle » mise de côté, `.old` redevient le programme. Le plus simple est un veilleur qui part d'un état `attente` dont `from` = version qui tourne, `to` = version précédente (lue dans `version-precedente.json`) ; vérifier que `give_back` n'est pas appelé à tort (il remet `.old`, donc c'est l'échange lui-même qu'il faut faire, pas le retour).
+    - `version-precedente.json` donne `version`, `sha256`, `path` : contrôler la somme avant de lancer le `.old` ; refuser s'il est absent.
+    - `pending_update::refuse(data, version)` existe pour noter la version qu'on quitte (pas encore appelé).
+    - Le message « déjà retirée une fois » de la page dit d'utiliser « Revenir à la version précédente » : le bouton doit exister, textes FR/EN dans `en.ts` (la chaîne anglaise 'Go back to the previous version' est déjà citée par le message).
+    - Le veilleur ne tourne que depuis le `.old` et ne fait aucun échange ; `scriibe revenir` lancé depuis le `.old` ne doit pas se déclencher.
+    - Mac : `scriibe revenir` ne se lance pas depuis le Terminal (autorisations) : l'aide le dit, la relance passe par `open`.
+    - Tests : `FakeWorld` + `Machine` de `crates/platform/src/watcher/tests.rs` se réutilisent ; clippy croisé Windows impossible ici (`ring`).
 
 ## Tâche 8
 
