@@ -20,6 +20,8 @@
     /** Une mise à jour qui n'a pas abouti (retour automatique, retour impossible, interrompue), tant qu'elle n'est pas lue. */
     /** La version gardée de côté par la dernière mise à jour, si on peut y revenir ; sinon rien. */
     previous: string | null;
+    /** Le chemin réel du programme, pour la commande « revenir » tapée dans un terminal. */
+    program: string | null;
     notice: { kind: 'returned' | 'already-returned' | 'return-failed' | 'interrupted'; from: string; to: string } | null;
   }
   interface Found {
@@ -224,7 +226,8 @@
     {/if}
     {#if u.installs}
       <h3>{t('Revenir en arrière, ou réparer à la main')}</h3>
-      <p>{t('Après une mise à jour, l’ancienne version est gardée à côté de la nouvelle. « Revenir à la version précédente » la remet en place. Si Scriibe ne démarre plus du tout, ferme-le puis tape « scriibe revenir » dans un terminal (aucune connexion n’est nécessaire).')}{u.mac ? t(' Sur Mac, taper cette commande depuis le Terminal est sans danger : Scriibe se rouvre par « open », comme un double-clic, pour que macOS lui garde ses autorisations.') : ''}</p>
+      <p>{t('Après une mise à jour, l’ancienne version est gardée à côté de la nouvelle. « Revenir à la version précédente » la remet en place. Si Scriibe ne démarre plus du tout, ferme-le puis tape la commande ci-dessous dans un terminal (aucune connexion n’est nécessaire ; « scriibe » seul n’est pas dans le PATH, il faut le chemin complet).')}{u.mac ? t(' Sur Mac, taper cette commande depuis le Terminal est sans danger : Scriibe se rouvre par « open », comme un double-clic, pour que macOS lui garde ses autorisations.') : ''}</p>
+      <pre>{u.mac && u.program ? u.program.replace(/\.app\/.*$/, '.app/Contents/MacOS/Scriibe') : (u.program ?? 'scriibe')} revenir</pre>
       <p>{t('Si le programme a disparu (coupure de courant pendant une mise à jour) mais que l’ancien est encore là :')}</p>
       {#if u.mac}
         <p>{t('dans le dossier Applications, renomme Scriibe.app.old en Scriibe.app (enlève « .old »), puis ouvre Scriibe. Scriibe.app.old est l’ancienne application, gardée telle quelle : son nom finit par .old, donc macOS ne la prend pas pour une application et n’en fait pas une seconde Scriibe. Ne la lance pas et ne la supprime pas.')}</p>
