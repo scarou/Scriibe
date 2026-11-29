@@ -2,6 +2,16 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## 0.14.0 — 2026-11-29 · Mises à jour signées, réinstaller, revenir en arrière (lot 1)
+
+- **Ce que tu vois** : l'onglet « Mise à jour » vérifie chaque version par une signature avant de l'installer ; il propose « Réinstaller la version … » (même sans nouvelle version), « Revenir à la version précédente (x.y.z) » et, si une version ne démarre pas, la remet seul et l'explique par un message (« J'ai lu »). Une Release sans manifeste signé, ou d'un format plus récent, n'est plus installée par la fenêtre : elle indique la mise à jour à la main. L'Aide dit, par système, comment revenir, la commande `scriibe revenir` et la réparation à la main (fichier `.old`).
+- **Sécurité** : chaque Release porte `scriibe-manifest.json` et sa signature (clé minisign courante ou de secours) ; taille et SHA-256 de chaque fichier contrôlés avant décompression ; Mac : empreinte du certificat contrôlée ; zips Windows et Linux attestés par GitHub (provenance). Publication : brouillon, workflows, signature par l'auteur, publication (`docs/CLOTURE.md`).
+- **Réglages gardés** : un instantané des réglages est pris avant chaque mise à jour (5 gardés) ; les champs inconnus des six fichiers de données (réglages, profils, dictionnaire, historique, totaux, états de la fenêtre) sont conservés à l'écriture, donc un retour à une version plus ancienne ne les perd pas ; la version précédente est gardée (`.old`).
+- **Veilleur** : la nouvelle version a 90 s pour démarrer ; sinon l'ancienne est remise en place (un seul retour automatique par version).
+- **Essais réels** (Mac, Windows, Linux, dépôt d'essai) : mise à jour, réinstallation, retour manuel, version cassée rétablie, champs inconnus gardés. Corrigés à cette occasion : relance Mac après « Réinstaller » (`open -n`), relance Linux depuis `scriibe.reinstall`.
+- **Attention** : les installations 0.13 et antérieures installent cette version sans la vérifier (elles ne connaissent pas encore le manifeste) ; la vérification commence avec 0.14.0 installée.
+- **Documentation** : `docs/CADRAGE_MISES_A_JOUR.md`, `docs/MISE_A_JOUR.md`, `docs/ARCHITECTURE.md` §§ 7 à 9, note de chantier `docs/CHANTIER_MISES_A_JOUR.md`.
+
 ## Non publié — 2026-11-25 · Analyse des écarts de mise au propre
 
 - **Analyse** : 22 % des dictées Simple de l'auteur (192 sur 867) ont un écart réel avec la dictée (remplacements de mots courts, suppressions de mots de liaison, ajouts) ; chiffres et familles dans `docs/DIVERGENCES_MISE_AU_PROPRE.md`. Suite : banc comparatif des modèles locaux pour un réglage qui corrige le genre et le nombre sans trahir les mots dictés, puis contrôle mot à mot.
