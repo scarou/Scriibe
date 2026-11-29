@@ -286,11 +286,13 @@ pub struct MainSetup {
     pub overlay: Arc<OverlayModel>,
     pub config: Arc<FileConfig>,
     pub tray: crate::mac_tray::Shell,
+    /// Appelé une fois la fenêtre et l'icône installées (le dernier jalon de « démarrée » pour le veilleur de mise à jour).
+    pub started: Box<dyn FnOnce() + Send>,
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub fn run_main(setup: MainSetup) -> Result<(), String> {
-    let MainSetup { url, show_window, log, overlay, config, tray } = setup;
+    let MainSetup { url, show_window, log, overlay, config, tray, started } = setup;
     #[cfg(target_os = "macos")]
     let reopen_url = url.clone();
     // Wayland : fenêtres par XWayland, pour que la pastille puisse se placer et rester devant. GTK lit la variable à son ouverture ;
@@ -332,6 +334,7 @@ pub fn run_main(setup: MainSetup) -> Result<(), String> {
             }
             start_overlay(url.clone(), overlay, config, log.clone());
             log.write("fenêtre: Tauri prête, icône installée");
+            started();
             Ok(())
         })
         .build(tauri::generate_context!())

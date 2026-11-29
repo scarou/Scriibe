@@ -19,6 +19,9 @@ use std::time::{Duration, Instant};
 /// (étape 4b), puis réglages. Rien n'a lu le dossier avant (décision 6 de `docs/CADRAGE_PROFILS.md`).
 fn setup_locked() -> Result<(Arc<scriibe_platform::storage::FileConfig>, Arc<FileLog>), String> {
     let config = app::open_config();
+    // Une mise à jour restée en attente (coupure pendant l'échange, veilleur disparu) est traitée avant tout : R11.
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let pending_notes = scriibe_platform::pending_update::reconcile_at_launch(config.folder(), crate::web::app_version(), now).messages;
     // L'instantané des réglages de la version qu'on remplace existe-t-il ? Sinon on le prend ici, avant toute écriture (restauration,
     // migration) : docs/CADRAGE_MISES_A_JOUR.md § 2.2 (c), R9.
     let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
@@ -35,7 +38,7 @@ fn setup_locked() -> Result<(Arc<scriibe_platform::storage::FileConfig>, Arc<Fil
     app::migrate_engine_options(&config);
     let log = Arc::new(FileLog::new(config.folder(), true));
     // Le journal les recopie aussi à l'écran (`echo`).
-    for message in snapshot_notes.iter().chain(&restored).chain(&migration.messages) {
+    for message in pending_notes.iter().chain(&snapshot_notes).chain(&restored).chain(&migration.messages) {
         log.write(message);
     }
     Ok((config, log))
@@ -122,7 +125,37 @@ fn single_instance(folder: &std::path::Path) -> Option<InstanceLock> {
     None
 }
 
+/// La sous-commande interne du veilleur de mise à jour (lancée depuis l'ancienne version mise de côté).
+pub const WATCH: &str = "veiller-mise-a-jour";
+
+/// `scriibe veiller-mise-a-jour [--attendre <pid>]` : voir `scriibe_platform::watcher`. Sortie 0 si la nouvelle version a démarré ou si
+/// l'ancienne est rétablie, 1 si le retour a échoué.
+pub fn watch_update(args: &[String]) -> Result<(), String> {
+    use scriibe_platform::watcher::{system::SystemPorts, Outcome, Timings, Watcher};
+    let parent = args.iter().position(|a| a == "--attendre").and_then(|i| args.get(i + 1)).and_then(|p| p.parse::<u32>().ok());
+    let data = scriibe_platform::storage::data_folder();
+    let ports = SystemPorts { data: data.clone(), log: Box::new(FileLog::new(&data, true)) };
+    let clock = scriibe_engines::runtime::SystemClock::default();
+    match (Watcher { clock: &clock, ports: &ports, timings: Timings::system() }).watch(parent) {
+        Outcome::Failed(message) => Err(message),
+        Outcome::Nothing | Outcome::Started | Outcome::Returned | Outcome::NotReturned => Ok(()),
+    }
+}
+
+/// « Démarrée » pour le veilleur : serveur, réglages, fenêtre, icône et crochet clavier sont prêts (R10). Avant le chargement des modèles.
+fn announce_started(folder: &std::path::Path, log: &Arc<dyn Log>) {
+    if scriibe_platform::pending_update::mark_started(folder, crate::web::app_version()) {
+        log.write("mise à jour: cette version a démarré (serveur, réglages, fenêtre, icône, crochet clavier)");
+    }
+}
+
 pub fn run() -> Result<(), String> {
+    // Premier signe de vie pour le veilleur : le PID, dès l'entrée dans `main` (R10). Avant tout le reste.
+    let _ = scriibe_platform::pending_update::mark_alive(
+        &scriibe_platform::storage::data_folder(),
+        crate::web::app_version(),
+        std::process::id(),
+    );
     // Démarrage discret (entrée de lancement à l'ouverture de session) : sous Windows, pas de console noire (la fermer tuerait Scriibe).
     if std::env::args().any(|a| a == "--sans-navigateur") {
         scriibe_platform::autostart::detach_console();
@@ -259,6 +292,10 @@ pub fn run() -> Result<(), String> {
             log: app.log.clone() as Arc<dyn Log>,
             overlay: overlay.clone(),
             config: app.config.clone(),
+            started: {
+                let (folder, log) = (app.config.folder().to_path_buf(), app.log.clone() as Arc<dyn Log>);
+                Box::new(move || announce_started(&folder, &log))
+            },
             tray: crate::mac_tray::Shell {
                 state: tray_state,
                 source: menu_source,
@@ -304,6 +341,10 @@ pub fn run() -> Result<(), String> {
             eprintln!("Prêt : maintiens Ctrl droit, parle, relâche. Pas d'icône sur ce système pour l'instant : l'interface s'ouvre dans le navigateur (adresse ci-dessus).");
         }
 
+        // Windows : le serveur, les réglages, l'icône, le crochet et la fenêtre sont en place (la fenêtre s'ouvre à la première demande si
+        // le démarrage est discret) ; Linux sans icône : l'interface est dans le navigateur.
+        #[cfg(any(windows, not(any(target_os = "macos", target_os = "linux"))))]
+        announce_started(app.config.folder(), &(app.log.clone() as Arc<dyn Log>));
         #[cfg(windows)]
         {
             host.run();

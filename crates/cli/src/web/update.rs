@@ -6,7 +6,8 @@
 //! taille et SHA-256 vérifiées avant toute décompression ; sur Mac, aussi le certificat qui signe `Scriibe.app` (R25).
 
 use super::manifest::{self, AppFile, ManifestError, Purpose};
-use scriibe_engines::runtime::Log;
+use scriibe_engines::runtime::{Log, SystemClock};
+use scriibe_platform::watcher;
 use serde_json::Value;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -155,6 +156,8 @@ pub struct Latest {
     pub verification: Verification,
     /// Ce que l'on demande à cette version : mise à jour (par défaut) ou réinstallation de la version installée.
     pub purpose: Purpose,
+    /// Le schéma des réglages que cette version écrit (manifeste) ; `None` tant que le manifeste n'est pas vérifié.
+    pub settings_schema: Option<u64>,
     manifest_url: String,
     signature_url: String,
 }
@@ -266,6 +269,7 @@ fn parse_release_for(release: &Value, platform: Platform) -> Result<Latest, Stri
         release_url: release["html_url"].as_str().unwrap_or("").to_string(),
         verification: Verification::Unverifiable(ManifestError::Missing.to_string()),
         purpose: Purpose::Update,
+        settings_schema: None,
         manifest_url: url_of(manifest::MANIFEST_ASSET),
         signature_url: url_of(manifest::SIGNATURE_ASSET),
     })
@@ -282,9 +286,10 @@ fn verify_release(
     installed_signer: Option<&str>,
 ) {
     latest.verification = match check_release(latest, signed, release, platform, keys, installed_signer) {
-        Ok((file, signer_changed, url)) => {
+        Ok((file, signer_changed, url, schema)) => {
             latest.size = file.size;
             latest.download_url = url;
+            latest.settings_schema = Some(schema);
             Verification::Verified { file, signer_changed }
         }
         Err(ManifestError::NewerFormat(_)) => Verification::Manual,
@@ -299,7 +304,7 @@ fn check_release(
     platform: Platform,
     keys: &[&str],
     installed_signer: Option<&str>,
-) -> Result<(AppFile, bool, String), ManifestError> {
+) -> Result<(AppFile, bool, String, u64), ManifestError> {
     let (bytes, signature) = signed.ok_or(ManifestError::Missing)?;
     let found = manifest::verify(bytes, signature, keys)?;
     // Règle 2 : la version vient du manifeste ; l'étiquette de GitHub n'est qu'un contrôle en plus.
@@ -316,7 +321,7 @@ fn check_release(
     } else {
         false
     };
-    Ok((file, signer_changed, url.to_string()))
+    Ok((file, signer_changed, url.to_string(), found.settings_schema))
 }
 
 /// Cherche la dernière version publiée et vérifie son manifeste (seuls le manifeste et sa signature sont téléchargés, 64 Ko au plus).
@@ -498,13 +503,20 @@ fn clear_aside(old: &Path) -> Result<(), String> {
     })
 }
 
+/// Un renommage de l'échange, réessayé sous Windows (R13) : un antivirus peut tenir ouvert le fichier qu'on vient d'écrire. Délai croissant,
+/// quelques secondes en tout ; ailleurs, un seul essai.
+fn rename_retried(from: &Path, to: &Path) -> std::io::Result<()> {
+    let attempts = if cfg!(windows) { 8 } else { 1 };
+    watcher::rename_retry(&SystemClock::default(), attempts, Duration::from_millis(250), || std::fs::rename(from, to), |_, _| {})
+}
+
 /// Remplace le programme : Windows interdit d'écraser un exécutable en cours, mais permet de le renommer. L'ancien devient
 /// `scriibe.exe.old` (gardé : la version précédente) ; si quelque chose échoue, l'ancien est remis en place.
 fn replace_program(current: &Path, program: &[u8], keep_previous: bool) -> Result<(), String> {
     let (fresh, old) = (sibling(current, ".new"), sibling(current, aside_suffix(keep_previous)));
     let folder = current.parent().map(|p| p.display().to_string()).unwrap_or_default();
     std::fs::File::create(&fresh)
-        .and_then(|mut f| f.write_all(program).and_then(|()| f.flush()))
+        .and_then(|mut f| f.write_all(program).and_then(|()| f.flush()).and_then(|()| f.sync_all()))
         .map_err(|e| format!("écriture impossible dans {folder} ({e}) : place Scriibe dans un dossier où tu peux écrire"))?;
     // Linux : le programme écrit doit pouvoir s'exécuter.
     #[cfg(unix)]
@@ -516,15 +528,17 @@ fn replace_program(current: &Path, program: &[u8], keep_previous: bool) -> Resul
         let _ = std::fs::remove_file(&fresh);
         return Err(e);
     }
-    if let Err(e) = std::fs::rename(current, &old) {
+    if let Err(e) = rename_retried(current, &old) {
         let _ = std::fs::remove_file(&fresh);
         return Err(format!("l'ancienne version ne peut pas être renommée ({e})"));
     }
-    if let Err(e) = std::fs::rename(&fresh, current) {
-        let _ = std::fs::rename(&old, current);
+    if let Err(e) = rename_retried(&fresh, current) {
+        let _ = rename_retried(&old, current);
         let _ = std::fs::remove_file(&fresh);
         return Err(format!("la nouvelle version ne peut pas être mise en place ({e}) ; l'ancienne est remise"));
     }
+    // Sans `fsync` du dossier, une coupure de courant peut perdre les renommages (R11).
+    watcher::fsync_parent(current);
     Ok(())
 }
 
@@ -578,13 +592,14 @@ fn unpack_app(zip_bytes: &[u8], stage: &Path) -> Result<PathBuf, String> {
 fn swap_bundle(bundle: &Path, fresh: &Path, keep_previous: bool) -> Result<(), String> {
     let old = sibling(bundle, aside_suffix(keep_previous));
     clear_aside(&old)?;
-    if let Err(e) = std::fs::rename(bundle, &old) {
+    if let Err(e) = rename_retried(bundle, &old) {
         return Err(format!("l'ancienne version ne peut pas être renommée ({e})"));
     }
-    if let Err(e) = std::fs::rename(fresh, bundle) {
-        let _ = std::fs::rename(&old, bundle);
+    if let Err(e) = rename_retried(fresh, bundle) {
+        let _ = rename_retried(&old, bundle);
         return Err(format!("la nouvelle version ne peut pas être mise en place ({e}) ; l'ancienne est remise"));
     }
+    watcher::fsync_parent(bundle);
     Ok(())
 }
 
@@ -616,7 +631,8 @@ fn install_app(
 pub fn remove_leftovers() {
     let Ok(current) = std::env::current_exe() else { return };
     let program = bundle_of(&current).unwrap_or(current);
-    let leftovers: Vec<PathBuf> = [".reinstall", ".new"].iter().map(|s| sibling(&program, s)).filter(|p| p.exists()).collect();
+    let leftovers: Vec<PathBuf> =
+        [".reinstall", ".new", watcher::RETURN_SUFFIX].iter().map(|s| sibling(&program, s)).filter(|p| p.exists()).collect();
     if leftovers.is_empty() {
         return;
     }
@@ -637,18 +653,41 @@ struct Swap<'a> {
     data: &'a Path,
     to: &'a str,
     purpose: Purpose,
+    /// Le schéma des réglages de la nouvelle version n'est pas celui de l'ancienne : le veilleur restaure l'instantané s'il doit revenir.
+    schema_change: bool,
+}
+
+/// Comment le programme se relance après l'échange.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Relaunch {
+    /// Réinstallation (même version, même schéma) : la nouvelle est lancée directement.
+    Plain,
+    /// Mise à jour : l'ancienne version, lancée depuis son fichier mis de côté, surveille la nouvelle (`scriibe veiller-mise-a-jour`).
+    Watched { watcher: PathBuf },
 }
 
 /// Le nom de l'instantané et la marque de version : pris par l'ancienne version, juste avant l'échange (R9). Un échec arrête la mise à jour :
 /// sans instantané, un retour en arrière pourrait laisser des réglages que la version d'avant ne lit pas.
-fn take_snapshot(swap: &Swap) -> Result<(), String> {
+fn take_snapshot(swap: &Swap) -> Result<Option<String>, String> {
     use scriibe_platform::snapshots::{self, Mark};
     let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
     let taken = snapshots::take(swap.data, current_version(), swap.to, &stamp)?;
-    let mark = Mark { version: current_version().into(), to: Some(swap.to.into()), snapshot: taken.map(|s| s.name) };
+    let name = taken.map(|s| s.name);
+    let mark = Mark { version: current_version().into(), to: Some(swap.to.into()), snapshot: name.clone() };
     // Sans la marque, la nouvelle version contrôlera elle-même l'instantané au lancement.
     let _ = snapshots::write_mark(swap.data, &mark);
-    Ok(())
+    Ok(name)
+}
+
+/// `mise-a-jour.json` (phase « attente ») : où sont les deux programmes, pour que le veilleur puisse constater, arrêter et remettre en place.
+fn begin_watch(swap: &Swap, programme: &Path, previous: &Path, snapshot: Option<String>) {
+    use scriibe_platform::pending_update::{self, Places};
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let places = Places { program: programme.display().to_string(), previous: previous.display().to_string() };
+    if let Err(e) = pending_update::begin(swap.data, current_version(), swap.to, places, swap.schema_change, snapshot, now) {
+        // Sans cet état le veilleur n'a rien à surveiller : la nouvelle version démarre comme avant, sans filet.
+        eprintln!("{} non écrit ({e}) : la nouvelle version ne sera pas surveillée", pending_update::FILE);
+    }
 }
 
 /// `version-precedente.json` (R21) : la version qui vient d'être mise de côté, sa somme SHA-256 et la date, pour proposer « Revenir à … »
@@ -680,31 +719,31 @@ fn install_checked(
     signer_changed: bool,
     log: &Arc<dyn Log>,
     swap: &Swap,
-) -> Result<(), String> {
+) -> Result<Relaunch, String> {
     manifest::check_file(zip, file).map_err(|e| e.to_string())?;
     // Une réinstallation (même version) ne change rien aux données et ne touche pas à la version précédente.
     let keep_previous = swap.purpose != Purpose::Reinstall;
-    if keep_previous {
-        take_snapshot(swap)?;
-    }
+    let snapshot = if keep_previous { take_snapshot(swap)? } else { None };
     if platform != Platform::Mac {
         extract_program_for(zip, platform).and_then(|program| replace_program(current, &program, keep_previous))?;
-        if keep_previous {
-            record_previous(swap.data, &sibling(current, ".old"));
+        if !keep_previous {
+            return Ok(Relaunch::Plain);
         }
-        return Ok(());
+        let previous = sibling(current, ".old");
+        record_previous(swap.data, &previous);
+        begin_watch(swap, current, &previous, snapshot);
+        return Ok(Relaunch::Watched { watcher: previous });
     }
     let expected = file.signer.clone().unwrap_or_default();
     if signer_changed {
         log.write("mise à jour: certificat de signature différent de la version installée (annoncé et confirmé)");
     }
     install_app(current, zip, keep_previous, &|fresh, installed| check_mac_signer(fresh, installed, &expected, signer_changed))?;
-    if keep_previous {
-        if let Some(bundle) = bundle_of(current) {
-            record_previous(swap.data, &sibling(&bundle, ".old").join(MAC_PROGRAM));
-        }
-    }
-    Ok(())
+    let Some(bundle) = bundle_of(current).filter(|_| keep_previous) else { return Ok(Relaunch::Plain) };
+    let previous = sibling(&bundle, ".old");
+    record_previous(swap.data, &previous.join(MAC_PROGRAM));
+    begin_watch(swap, &bundle, &previous, snapshot);
+    Ok(Relaunch::Watched { watcher: previous.join(MAC_PROGRAM) })
 }
 
 #[derive(Default)]
@@ -723,7 +762,12 @@ impl Updater {
 
     /// Télécharge, vérifie (taille et SHA-256 du manifeste avant toute décompression), installe, puis appelle `restart` (qui relance le
     /// programme). Le journal reçoit la version, la taille et la source.
-    pub fn start(self: &Arc<Self>, latest: Latest, log: Arc<dyn Log>, restart: impl FnOnce() + Send + 'static) -> Result<(), String> {
+    pub fn start(
+        self: &Arc<Self>,
+        latest: Latest,
+        log: Arc<dyn Log>,
+        restart: impl FnOnce(Relaunch) + Send + 'static,
+    ) -> Result<(), String> {
         if !can_install() {
             return Err("la mise à jour intégrée ne marche que sous Windows, sur Mac et sous Linux".into());
         }
@@ -762,16 +806,18 @@ impl Updater {
         let me = Arc::clone(self);
         std::thread::spawn(move || {
             let data = scriibe_platform::storage::data_folder();
-            let swap = Swap { data: &data, to: &latest.version, purpose };
+            // Le schéma est comparé à celui que cette version écrit ; un manifeste sans numéro de schéma est traité comme « a changé ».
+            let schema_change = latest.settings_schema.is_none_or(|schema| schema != scriibe_core::settings::SETTINGS_SCHEMA);
+            let swap = Swap { data: &data, to: &latest.version, purpose, schema_change };
             let outcome = download(&latest.download_url, file.size, file.size, &|done, total| me.set(State::Running { done, total }))
                 .and_then(|zip| install_checked(&current, &zip, &file, Platform::this(), signer_changed, &log, &swap));
             match outcome {
-                Ok(()) => {
+                Ok(relaunch) => {
                     log.write("mise à jour: installée, redémarrage");
                     me.set(State::Installed);
                     // De quoi laisser la page lire « installée » avant que le programme s'arrête.
                     std::thread::sleep(Duration::from_millis(1500));
-                    restart();
+                    restart(relaunch);
                 }
                 Err(e) => {
                     log.write(&format!("mise à jour: échec ({e})"));
@@ -1107,11 +1153,11 @@ mod tests {
         let mut missing = parse_release_for(&release, Platform::this()).unwrap();
         missing.purpose = Purpose::Reinstall;
         verify_release(&mut missing, None, &release, Platform::this(), &[KEY_A], Some(SIGNER));
-        assert!(updater.start(missing, log.clone(), || {}).unwrap_err().contains("pas encore vérifiable"));
+        assert!(updater.start(missing, log.clone(), |_| {}).unwrap_err().contains("pas encore vérifiable"));
         // Manifeste valide, mais d'une autre version que celle qui tourne : refusé (seule la version installée se réinstalle).
         let mut other = checked("good.json", "v9.0.0", Platform::this(), Some(SIGNER));
         other.purpose = Purpose::Reinstall;
-        assert!(updater.start(other, log, || {}).unwrap_err().contains("n'est pas la version installée"));
+        assert!(updater.start(other, log, |_| {}).unwrap_err().contains("n'est pas la version installée"));
         assert_eq!(updater.state(), State::Idle);
         // La même version passe la règle 2 ; une version plus récente ne passe pas.
         assert_eq!(manifest::check_version(Purpose::Reinstall, current_version(), current_version()), Ok(()));
@@ -1124,12 +1170,12 @@ mod tests {
         let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
         let mut latest = checked("good.json", "v9.0.0", Platform::this(), Some(SIGNER));
         latest.verification = Verification::Unverifiable("absent".into());
-        assert!(updater.start(latest.clone(), log.clone(), || {}).unwrap_err().contains("pas encore vérifiable"));
+        assert!(updater.start(latest.clone(), log.clone(), |_| {}).unwrap_err().contains("pas encore vérifiable"));
         latest.verification = Verification::Manual;
-        assert!(updater.start(latest, log.clone(), || {}).unwrap_err().contains("à la main"));
+        assert!(updater.start(latest, log.clone(), |_| {}).unwrap_err().contains("à la main"));
         let mut old = checked("old.json", "v0.0.1", Platform::Windows, None);
         old.version = "0.0.1".into();
-        let error = updater.start(old, log, || {}).unwrap_err();
+        let error = updater.start(old, log, |_| {}).unwrap_err();
         assert!(error.contains("pas plus récente"), "{error}");
         assert_eq!(updater.state(), State::Idle);
     }
@@ -1145,7 +1191,7 @@ mod tests {
         let current = dir.join("scriibe.exe");
         std::fs::write(&current, fake_program(1)).unwrap();
         let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
-        let swap = Swap { data: &dir.join("donnees"), to: "9.0.0", purpose: Purpose::Update };
+        let swap = Swap { data: &dir.join("donnees"), to: "9.0.0", purpose: Purpose::Update, schema_change: false };
         let zip = zip_with(&[("scriibe.exe", fake_program(2))]);
         let file = app_file_for(&zip);
         let mut altered = zip.clone();
@@ -1173,8 +1219,18 @@ mod tests {
         let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
         let zip = zip_with(&[("scriibe.exe", fake_program(2))]);
         let file = app_file_for(&zip);
-        let swap = Swap { data: &data, to: "9.0.0", purpose: Purpose::Update };
-        install_checked(&current, &zip, &file, Platform::Windows, false, &log, &swap).unwrap();
+        let swap = Swap { data: &data, to: "9.0.0", purpose: Purpose::Update, schema_change: true };
+        let relaunch = install_checked(&current, &zip, &file, Platform::Windows, false, &log, &swap).unwrap();
+        // Le veilleur : l'ancienne version, depuis son fichier mis de côté ; `mise-a-jour.json` dit où sont les deux programmes.
+        assert_eq!(relaunch, Relaunch::Watched { watcher: dir.join("scriibe.exe.old") });
+        let waiting = scriibe_platform::pending_update::read(&data).unwrap();
+        assert_eq!(waiting.phase, scriibe_platform::pending_update::Phase::Attente);
+        assert_eq!((waiting.from.as_str(), waiting.to.as_str(), waiting.pid), (current_version(), "9.0.0", None));
+        assert_eq!(
+            (waiting.program.as_str(), waiting.previous.as_str()),
+            (current.to_str().unwrap(), dir.join("scriibe.exe.old").to_str().unwrap())
+        );
+        assert!(waiting.schema_change && waiting.snapshot.is_some(), "le veilleur peut restaurer l'instantané");
         // Instantané pris, marque notée, ancienne version gardée et décrite.
         let snapshots = scriibe_platform::snapshots::list(&data);
         assert_eq!(snapshots.len(), 1);
@@ -1190,8 +1246,9 @@ mod tests {
         assert_eq!(previous["sha256"].as_str().unwrap().len(), 64);
         // Réinstallation : pas d'instantané, `.old` et `version-precedente.json` inchangés, la copie provisoire part au lancement suivant.
         let again = zip_with(&[("scriibe.exe", fake_program(3))]);
-        let reinstall = Swap { data: &data, to: "9.0.0", purpose: Purpose::Reinstall };
-        install_checked(&current, &again, &app_file_for(&again), Platform::Windows, false, &log, &reinstall).unwrap();
+        let reinstall = Swap { data: &data, to: "9.0.0", purpose: Purpose::Reinstall, schema_change: false };
+        let relaunch = install_checked(&current, &again, &app_file_for(&again), Platform::Windows, false, &log, &reinstall).unwrap();
+        assert_eq!(relaunch, Relaunch::Plain, "une réinstallation n'a pas de veilleur");
         assert_eq!(scriibe_platform::snapshots::list(&data).len(), 1);
         assert_eq!(std::fs::read(&current).unwrap(), fake_program(3));
         assert_eq!(std::fs::read(dir.join("scriibe.exe.old")).unwrap(), fake_program(1), "la version précédente n'est pas écrasée");

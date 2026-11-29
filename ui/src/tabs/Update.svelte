@@ -17,6 +17,8 @@
     commit: string | null;
     repo: string;
     progress: { state: 'idle' | 'running' | 'installed' | 'failed'; done?: number; total?: number; error?: string };
+    /** Une mise à jour qui n'a pas abouti (retour automatique, retour impossible, interrompue), tant qu'elle n'est pas lue. */
+    notice: { kind: 'returned' | 'already-returned' | 'return-failed' | 'interrupted'; from: string; to: string } | null;
   }
   interface Found {
     ok: boolean;
@@ -38,6 +40,8 @@
     reinstall?: boolean;
     /** Mac : la nouvelle version est signée par un autre certificat (macOS redemandera les autorisations). */
     signer_changed: boolean;
+    /** Cette version n'a pas démarré chez toi : Scriibe ne la propose plus d'elle-même, « réessayer » à la main. */
+    refused?: boolean;
   }
 
   let u = $state<UpdateState | null>(null);
@@ -67,6 +71,11 @@
     }
     found = r;
     await install(t('Réinstaller la version {version} ({size})', { version: r.version, size: mo(r.size) }), t('Réinstaller et redémarrer'));
+  }
+
+  async function noticeSeen() {
+    await api('update/notice-seen', {});
+    await load();
   }
 
   async function install(question?: string, confirm?: string) {
@@ -101,6 +110,20 @@
       {t('Version installée : {version}', { version: u.current })}{u.installs ? '' : t(' — sur ce système, Scriibe signale une nouvelle version mais ne l’installe pas encore')}
     </div>
 
+    {#if u.notice}
+      <div class="warn">
+        {#if u.notice.kind === 'returned'}
+          {t('La version {to} n’a pas démarré chez toi : Scriibe est revenu à la version {from}. Elle ne sera plus proposée toute seule ; tu pourras la réessayer à la main.', { to: u.notice.to, from: u.notice.from })}
+        {:else if u.notice.kind === 'already-returned'}
+          {t('La version {to} n’a de nouveau pas démarré. Pour revenir à la version {from}, utilise « Revenir à la version précédente ».', { to: u.notice.to, from: u.notice.from })}
+        {:else if u.notice.kind === 'return-failed'}
+          {t('Le retour à la version {from} n’a pas pu se faire. Le détail est dans le Journal.', { from: u.notice.from })}
+        {:else}
+          {t('La mise à jour vers la version {to} a été interrompue : la version {from} continue. Tu peux la relancer.', { to: u.notice.to, from: u.notice.from })}
+        {/if}
+        <button onclick={noticeSeen}>{t('J’ai lu')}</button>
+      </div>
+    {/if}
     <div class="row">
       <button onclick={check} disabled={searching}>{t('Chercher une nouvelle version')}</button>
       {#if u.installs}<button onclick={reinstall} disabled={searching} title={t('Remet la même version, par exemple si un fichier est abîmé. Tes réglages et ton historique ne changent pas.')}>{t('Réinstaller la version {version}', { version: u.current })}</button>{/if}
@@ -127,7 +150,8 @@
           <div class="warn">{t('Version publiée, pas encore vérifiable : Scriibe ne l’installe pas. Réessaie plus tard.')}</div>
           <div class="muted">{found.unverifiable}</div>
         {:else if found.installable}
-          <div class="row"><button class="primary" onclick={() => install()}>{t('Installer et redémarrer')}</button></div>
+          {#if found.refused}<div class="warn">{t('Cette version n’a pas démarré chez toi la dernière fois. Tu peux la réessayer.')}</div>{/if}
+          <div class="row"><button class="primary" onclick={() => install()}>{found.refused ? t('Réessayer et redémarrer') : t('Installer et redémarrer')}</button></div>
         {:else if u.installs}
           <div class="warn">{t('Une version plus récente existe, mais elle ne contient pas encore de fichier pour ce système : réessaie plus tard.')}</div>
         {:else}

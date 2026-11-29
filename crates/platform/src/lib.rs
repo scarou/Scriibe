@@ -20,6 +20,7 @@ pub mod migration;
 pub mod motion;
 pub mod open;
 pub mod paste;
+pub mod pending_update;
 pub mod preserve;
 pub mod profiles;
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
@@ -35,6 +36,7 @@ pub mod tray_menu;
 pub mod ui_state;
 pub mod uninstall;
 mod unsupported;
+pub mod watcher;
 
 #[cfg(target_os = "linux")]
 pub mod linux;
