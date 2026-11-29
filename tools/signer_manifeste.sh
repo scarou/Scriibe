@@ -65,6 +65,17 @@ signer="$(codesign -d -r- "$tmp/mac/Scriibe.app" 2>&1 | sed -n 's/.*certificate 
 [ "$(plutil -extract CFBundleShortVersionString raw "$tmp/mac/Scriibe.app/Contents/Info.plist")" = "$version" ] \
   || { echo "Scriibe.app ne porte pas la version $version."; exit 1; }
 
+# Une version publiée de scarou/Scriibe ne contient ni la clé ni le dépôt d'essai : chaque exécutable des trois zips est contrôlé ici, quel que
+# soit le workflow qui l'a compilé (relecture du lot 1, I3).
+if [ "$depot" = "scarou/Scriibe" ]; then
+  mkdir "$tmp/win" "$tmp/lin" && unzip -q "$tmp/$win" -d "$tmp/win" && unzip -q "$tmp/$lin" -d "$tmp/lin"
+  for exe in "$tmp/win/scriibe.exe" "$tmp/lin/scriibe" "$tmp/mac/Scriibe.app/Contents/MacOS/Scriibe"; do
+    [ -f "$exe" ] || { echo "Exécutable introuvable dans un zip : ${exe#"$tmp"/}."; exit 1; }
+    tools/verifier_sans_essai.sh "$exe" >/dev/null || { echo "${exe#"$tmp"/} contient la clé ou le dépôt d'essai : refusé."; exit 1; }
+  done
+  echo "Aucune clé ni dépôt d'essai dans les trois exécutables."
+fi
+
 # 5. Workflows changés depuis la dernière version signée de ce dépôt.
 dernier="$(awk -F'\t' -v d="$depot" '$1==d {c=$3} END {print c}' "$journal")"
 if [ -z "$dernier" ]; then

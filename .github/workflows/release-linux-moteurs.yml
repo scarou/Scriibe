@@ -1,0 +1,99 @@
+name: Release Linux moteurs
+
+# Moteurs Linux (whisper-server, llama-server), compilés à chaque étiquette de version et ajoutés au brouillon de la Release, avec leur attestation
+# de provenance. **Fichier à part de release-linux.yml** : l'attestation du zip de Scriibe porte l'identité de ce fichier-là (épinglée par
+# tools/signer_manifeste.sh) ; un moteur compromis (code cloné de whisper.cpp, llama.cpp non épinglé) ne peut donc pas faire attester un faux
+# zip de Scriibe (relecture du lot 1, I2). Lancement à la main possible avec l'étiquette ; sans étiquette, essai à blanc.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Étiquette de la Release (par exemple v0.14.0) ; vide : essai à blanc, on compile sans rien envoyer"
+        required: false
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  # whisper.cpp ne publie pas de whisper-server pour Linux : compilé ici, en un seul fichier (bibliothèques liées, sans OpenMP), avec AVX2 / FMA
+  # comme plancher (tout PC depuis 2015 environ). Scriibe le télécharge depuis la Release (onglet Installation, carte « whisper-server (Linux) »).
+  whisper-linux:
+    name: whisper-server-linux-x64.zip
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      WHISPER_TAG: v1.9.5
+    steps:
+      - name: Paquets
+        run: sudo apt-get update && sudo apt-get install -y cmake zip
+      - name: Sources de whisper.cpp
+        run: git clone --depth 1 --branch "$WHISPER_TAG" https://github.com/ggml-org/whisper.cpp whisper.cpp
+      - name: Compilation
+        working-directory: whisper.cpp
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+            -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_AVX512=OFF -DWHISPER_BUILD_TESTS=OFF
+          cmake --build build -j"$(nproc)" --config Release --target whisper-server
+      - name: Le programme démarre et ne dépend que de bibliothèques courantes
+        run: |
+          ldd whisper.cpp/build/bin/whisper-server
+          whisper.cpp/build/bin/whisper-server --help | head -5
+      - name: Zip
+        run: |
+          mkdir out
+          cp whisper.cpp/build/bin/whisper-server out/
+          chmod +x out/whisper-server
+          (cd out && zip ../whisper-server-linux-x64.zip whisper-server)
+      - name: Attestation de provenance
+        if: env.TAG != ''
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: whisper-server-linux-x64.zip
+      - name: Envoi dans le brouillon
+        if: env.TAG != ''
+        run: gh release upload "$TAG" whisper-server-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+
+  # llama.cpp publie un llama-server pour Linux, mais en .tar.gz ; Scriibe ne lit que des zip : on le remballe à plat (le programme et ses
+  # bibliothèques .so côte à côte, liens copiés en vrais fichiers).
+  llama-linux:
+    name: llama-server-linux-x64.zip
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Paquets
+        run: sudo apt-get update && sudo apt-get install -y zip
+      - name: Dernière version de llama.cpp pour Linux (processeur)
+        run: |
+          # La liste peut commencer par une version sans fichier (ex. « v0.9.0 » le 04/11/2026) : on prend la plus récente qui a le fichier.
+          line=$(gh api "repos/ggml-org/llama.cpp/releases?per_page=30" --jq '.[] | .tag_name as $t | .assets[] | select(.name | test("^llama-b[0-9]+-bin-ubuntu-x64\\.tar\\.gz$")) | "\($t) \(.name)"' | head -1)
+          test -n "$line" || { echo "::error::aucun llama-bNNNN-bin-ubuntu-x64.tar.gz dans les 30 dernières versions de llama.cpp"; exit 1; }
+          tag=${line% *}; name=${line#* }
+          echo "Version : $tag, fichier : $name"
+          gh release download --repo ggml-org/llama.cpp "$tag" --pattern "$name" --dir dl
+          mkdir src && tar -xzf "dl/$name" -C src
+      - name: Remballage à plat
+        run: |
+          mkdir out
+          server=$(find src -type f -name llama-server | head -1)
+          test -n "$server" || { echo "::error::llama-server absent de l'archive"; exit 1; }
+          cp "$server" out/
+          find src \( -type f -o -type l \) \( -name '*.so' -o -name '*.so.*' \) -exec cp -L {} out/ \;
+          chmod +x out/*
+          ls -l out
+          (cd out && LD_LIBRARY_PATH=. ./llama-server --version 2>&1 | head -3)
+          (cd out && zip ../llama-server-linux-x64.zip *)
+      - name: Attestation de provenance
+        if: env.TAG != ''
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: llama-server-linux-x64.zip
+      - name: Envoi dans le brouillon
+        if: env.TAG != ''
+        run: gh release upload "$TAG" llama-server-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"

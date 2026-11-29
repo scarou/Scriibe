@@ -226,6 +226,13 @@ impl Watcher<'_> {
         let Some(mut pending) = self.ports.pending() else { return Outcome::Nothing };
         let (program, previous) = (PathBuf::from(&pending.program), PathBuf::from(&pending.previous));
         let (from, to) = (pending.from.clone(), pending.to.clone());
+        // La nouvelle version a pu écrire « démarrée » entre la dernière lecture de la boucle et ici (échéance des 90 s) : on ne retire pas
+        // une version qui vient de démarrer (relecture du lot 1, M1).
+        match pending.phase {
+            Phase::Attente => {}
+            Phase::Demarree => return self.started(&to),
+            _ => return Outcome::Nothing,
+        }
         self.ports.log(&format!("veilleur: la version {to} n'a pas démarré ({reason})"));
 
         if pending.refusees.iter().any(|v| v == &to) {

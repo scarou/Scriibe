@@ -56,9 +56,9 @@ jobs:
           SCRIIBE_CASSEE: ${{ vars.SCRIIBE_CASSEE }}
         shell: bash
         run: |
-          if [ "$GITHUB_REPOSITORY" = "scarou/Scriibe" ]; then cargo build --release -p scriibe-cli; else cargo build --release -p scriibe-cli --features depot-essai; fi
+          if [ "$GITHUB_REPOSITORY" = "scarou/scriibe-essai" ]; then cargo build --release -p scriibe-cli --features depot-essai; else cargo build --release -p scriibe-cli; fi
       - name: Pas de clé ni de dépôt d'essai dans l'exécutable
-        if: github.repository == 'scarou/Scriibe'
+        if: github.repository != 'scarou/scriibe-essai'
         shell: bash
         run: tools/verifier_sans_essai.sh target/release/scriibe.exe
       - name: Zip

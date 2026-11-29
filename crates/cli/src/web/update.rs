@@ -271,7 +271,8 @@ fn parse_release_for(release: &Value, platform: Platform) -> Result<Latest, Stri
         date,
         size,
         download_url,
-        release_url: release["html_url"].as_str().unwrap_or("").to_string(),
+        // Venu du JSON de GitHub, non signé : seul un lien github.com est repris (la page en fait un lien, relecture du lot 1, M7).
+        release_url: release["html_url"].as_str().filter(|u| u.starts_with("https://github.com/")).unwrap_or("").to_string(),
         verification: Verification::Unverifiable(ManifestError::Missing.to_string()),
         purpose: Purpose::Update,
         settings_schema: None,
@@ -438,7 +439,8 @@ fn download(url: &str, expected: u64, max: u64, progress: &dyn Fn(u64, u64)) -> 
     };
     let total = response.header("Content-Length").and_then(|v| v.parse().ok()).unwrap_or(expected);
     let mut reader = response.into_reader();
-    let mut data = Vec::with_capacity(total as usize);
+    // Le plafond avant tout : un `Content-Length` énorme ne doit pas faire avorter le processus (relecture du lot 1, M2).
+    let mut data = Vec::with_capacity(if max > 0 { total.min(max) } else { total.min(1 << 30) } as usize);
     let mut buffer = vec![0u8; 256 * 1024];
     loop {
         let n = reader.read(&mut buffer).map_err(|e| format!("connexion interrompue après {} Mo ({e})", data.len() / 1_048_576))?;
@@ -1050,6 +1052,17 @@ mod tests {
         assert_eq!(at("/home/moi/scriibe/scriibe.reinstall (deleted)"), PathBuf::from("/home/moi/scriibe/scriibe"));
         assert_eq!(at("/home/moi/scriibe/scriibe"), PathBuf::from("/home/moi/scriibe/scriibe"));
         assert_eq!(at("C:\\scriibe\\scriibe.exe"), PathBuf::from("C:\\scriibe\\scriibe.exe"));
+    }
+
+    #[test]
+    fn only_a_github_link_is_kept_as_the_release_page() {
+        // Relecture du lot 1, M7 : le JSON de GitHub n'est pas signé, la page en fait un lien.
+        let of = |url: &str| {
+            parse_release_for(&json!({"tag_name": "v9.0.0", "html_url": url, "assets": []}), Platform::Linux).unwrap().release_url
+        };
+        assert_eq!(of("https://github.com/scarou/Scriibe/releases/tag/v9.0.0"), "https://github.com/scarou/Scriibe/releases/tag/v9.0.0");
+        assert_eq!(of("javascript:alert(1)"), "");
+        assert_eq!(of("https://autre.example/releases"), "");
     }
 
     #[test]
