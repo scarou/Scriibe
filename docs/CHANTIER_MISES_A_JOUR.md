@@ -4,7 +4,7 @@ Note de la tâche (règle « Relais » du `CLAUDE.md`). Découpage : `~/Library/
 
 ## Tâche 0
 
-- Fait :
+- Fait : CLAUDE.md pointe sur le découpage, note créée (`4144f49`) ; ligne en attente de `docs/CLOTURE.md` commitée à part (`92ee423`). Ligne remplie après coup par l'orchestrateur (29/11).
 - Pièges :
 - Relais :
 
@@ -214,3 +214,30 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 - Fait :
 - Pièges :
 - Relais :
+
+## Orchestration
+
+Essai du 29/11/2026 : une session Opus · Élevé (« Orch · tâches 4 à 8 ») lance les sessions B et C sur Sonnet, vérifie chaque tâche en lecture seule (commit et fichiers, tests du code touché relancés, note, critère du tableau) et enchaîne. Session A vérifiée avant le lancement : commits `4144f49` à `24c06f9`, 959 tests Rust, 204 Vitest, svelte-check sans erreur.
+
+| Tâche | Session | Modèle · effort | Vérification | Retours envoyés | Contexte en fin de tâche |
+|---|---|---|---|---|---|
+| 4 | B | Sonnet · Moyen | juste du premier coup (`ac87162` ; cli 166, Vitest 204) | — | 14 % |
+| 5 | B | Sonnet · Élevé | juste du premier coup (`866c893` ; platform + core 593) | — | 23 % |
+| 6 | B | Sonnet · Élevé | juste du premier coup (`d7557da` ; platform + cli 424) | — | 29 % |
+| 7 | C | Sonnet · Élevé | juste du premier coup (`c6d985d` ; platform + cli 445 ; les 9 cas du § 3 (Tests) couverts) | relais demandé : 27 % ≥ 25 %, la session allait attendre « tâche 8 » sans l'appliquer (`16373ac`) | 27 % |
+| 8 | C2 (relais de C) | Sonnet · Moyen | juste après retours : 1ʳᵉ vérification, Aide non touchée et commande `scriibe revenir` sans chemin réel ; 2ᵉ, contenu juste mais `docs/YOUTUBE.md` commité → échec, arrêt, l'auteur fait retirer le fichier (`55454b1`, `df88c4d`, `96f2ee0`) | 2 : Aide FR/EN et commande réelle par système ; commit refait sans `docs/YOUTUBE.md` | 19 % |
+
+Fin : `cargo test --workspace` 1003 passés ; Vitest 204 ; rien poussé ; `docs/YOUTUBE.md` et `tools/__pycache__/` non suivis.
+
+**Bilan**
+- Tâches justes sans retour : 4 / 5 (4 à 7) ; la tâche 8 l'est après 2 retours.
+- Interventions de l'auteur : 3 (archiver B, archiver C, retirer `docs/YOUTUBE.md` du commit), plus une question de suivi. Aucune autorisation demandée par une session.
+- Sessions : B (4 à 6), C (7), C2 (8, relais). Orchestrateur : 15 % de contexte après la tâche 7, aucun relais.
+
+**À changer à la consigne**
+1. Relais : l'orchestrateur lit le taux de la session avant d'envoyer « tâche N+1 » ; à 25 % ou plus, il demande le relais au lieu d'envoyer la tâche. La session C ne l'a pas fait d'elle-même.
+2. Fichiers jamais commités : les mettre dans `.git/info/exclude` (local, hors dépôt) au lieu de compter sur chaque session ; à défaut, imposer `git add <chemins>` dans chaque consigne.
+3. Journal : le tenir hors de la note tant qu'une session code dans le même dossier (il partirait dans ses commits) ; le reporter à la fin, comme ici.
+4. « Dans l'aide » : écrire « onglet Aide (`Help.svelte` et `HelpEn.svelte`) » ; « l'aide » a été lu comme l'onglet Mise à jour.
+5. Archivage : autoriser l'orchestrateur à archiver une session vérifiée sans demander (réversible) ; deux interventions sur trois en viennent.
+6. Étape 0 : « § Tâches 0 à 3 remplies » aurait arrêté l'essai pour une ligne vide (tâche 0, commits présents) ; dire « commits et critères présents ».
