@@ -24,8 +24,36 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 2
 
-- Fait :
+- Fait : manifeste signé de l'application (`crates/cli/src/web/manifest.rs`, branché dans `update.rs`), page Mise à jour (Release non vérifiable, mise à jour à la main, certificat Mac changé), contrôle `tools/verifier_sans_essai.sh` (CI, workflows de Release, `publier_macos.sh`). 959 tests verts, dont 20 nouveaux.
+
+**Format 1, tel que codé.** Fichiers de la Release : `scriibe-manifest.json` (64 Ko au plus) et `scriibe-manifest.json.sig` (signature minisign, 4 Ko au plus, prehashed : celle que `minisign -S` fait par défaut).
+
+```json
+{
+  "format": 1,
+  "product": "scriibe",
+  "version": "0.14.0",
+  "date": "2026-12-01",
+  "settingsSchema": 3,
+  "uiStateVersion": 1,
+  "app": {
+    "windows-x64": {"name": "scriibe-windows-x64.zip", "size": 18343080, "sha256": "<64 hex>"},
+    "macos-arm64": {"name": "Scriibe-0.14.0-macos.zip", "size": 21359614, "sha256": "<64 hex>", "signer": "<empreinte du certificat>"},
+    "linux-x64":   {"name": "scriibe-linux-x64.zip", "size": 19000000, "sha256": "<64 hex>"}
+  }
+}
+```
+
+- Obligatoires : `format` (entier ≥ 1), `product` = `scriibe`, `version` (x.y.z sans « v », égale à l'étiquette), `settingsSchema`, `uiStateVersion` (entiers). `date` facultative.
+- `app.<système>` : `name` (sans `/` ni `\`, nom exact du fichier de la Release), `size` (> 0), `sha256` (64 hex). Mac : `signer` obligatoire, l'empreinte `certificate leaf = H"…"` de `codesign -d -r- Scriibe.app` (aujourd'hui `6b1bdc4fd16781f1a157c9283da99b954851b087`, certificat « Scribe Dev »). Une entrée illisible est ignorée (système « sans fichier »).
+- Évolution : champs, systèmes, variantes, `engines` inconnus ignorés ; `format` > 1 → « cette version se met à jour à la main » (lien vers la page de la Release).
+- Ordre des contrôles : taille du manifeste → signature (clé courante ou secours ; + clé d'essai avec `depot-essai`) → `product` → `format` → champs → version = étiquette → fichier du système présent dans la Release → règle de version (`Purpose` : mise à jour strictement plus récente ; `Reinstall` et `GoBack` prêts pour les tâches 4 et 10) → téléchargement plafonné à `size` → taille et SHA-256 → décompression → Mac : certificat du fichier = `signer`, puis `codesign --verify -R=<exigence de la version installée>` sauf si la page a prévenu du changement.
+- Dépôt d'essai, compilé avec `--features depot-essai` : `scarou/scriibe-depot-essai` (à créer à la tâche 3, nom fixé dans `update.rs`).
+
 - Pièges :
+  - Les manifestes de test (`crates/cli/src/web/testdata/`) sont signés par trois clés propres aux tests (A, B acceptées ; C inconnue), clés privées jetées : pour en ajouter un, regénérer des clés et resigner tout le dossier.
+  - Clippy Windows (`x86_64-pc-windows-gnu`) impossible sur le Mac (pas de mingw) : la CI Windows le fera.
+  - `minisign-verify` 0.3.0 ajouté (crates.io, sans dépendance) ; `sha2` 0.10 déjà dans `Cargo.lock`.
 - Relais :
 
 ## Tâche 3

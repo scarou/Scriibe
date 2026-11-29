@@ -49,6 +49,9 @@ jobs:
         run: rustup update stable && rustup default stable
       - name: Compilation
         run: cargo build --release -p scriibe-cli
+      - name: Pas de clé ni de dépôt d'essai dans l'exécutable
+        shell: bash
+        run: tools/verifier_sans_essai.sh target/release/scriibe.exe
       - name: Zip et envoi dans la Release
         shell: bash
         run: |

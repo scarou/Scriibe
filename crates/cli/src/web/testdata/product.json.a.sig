@@ -1,0 +1,4 @@
+untrusted comment: signature from minisign secret key
+RUQZZdFBgJCZtcMrPgjld+R4fW6EV5As9gCWNt60vqF6cViS4iMB/z9ETv6uLKljzRU+wsyq5pecoq0ofkCmfCjrkZVMZt5/cgw=
+trusted comment: essai
+bcrYsLovyTWsJvtQCV5mXq7twsMid1C2t21/0R9/Pup/w8mLs7vQNG01vVliUf9xd/BsmENeVffaYXQ3vjOmCg==

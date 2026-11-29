@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "product": "scriibe",
+  "version": "9.0.0",
+  "date": "2026-12-01",
+  "settingsSchema": 3,
+  "uiStateVersion": 1,
+  "app": {
+    "linux-x64": {
+      "name": "scriibe-linux-x64.zip",
+      "size": 17,
+      "sha256": "2236724330d4bd19f839c6f7609a96c70c0b8e5f2a6582056ee46a9310f27a12"
+    }
+  }
+}

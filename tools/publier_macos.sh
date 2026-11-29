@@ -13,6 +13,7 @@ git fetch -q origin main
 if [ "$(stat -f %m target/release/scriibe)" -lt "$(git log -1 --format=%ct)" ]; then
   echo "Le programme compilé est plus ancien que le dernier commit : relance cargo build --release."; exit 1
 fi
+tools/verifier_sans_essai.sh target/release/scriibe
 cargo_version="$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')"
 [ "$cargo_version" = "$version" ] || { echo "La version de Cargo.toml ($cargo_version) n'est pas $version : change-la, recompile, commite et pousse d'abord (sinon Scriibe se croirait en retard sur sa propre version)."; exit 1; }
 tag="v$version"
