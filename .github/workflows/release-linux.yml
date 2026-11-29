@@ -54,6 +54,9 @@ jobs:
       - name: Rust stable
         run: rustup update stable && rustup default stable
       - name: Compilation
+        env:
+          # Dépôt d'essai seulement (variable du dépôt, absente de scarou/Scriibe) : version cassée volontaire, docs/CHANTIER_MISES_A_JOUR.md § Tâche 9.
+          SCRIIBE_CASSEE: ${{ vars.SCRIIBE_CASSEE }}
         run: |
           if [ "$GITHUB_REPOSITORY" = "scarou/Scriibe" ]; then cargo build --release -p scriibe-cli; else cargo build --release -p scriibe-cli --features depot-essai; fi
       - name: Pas de clé ni de dépôt d'essai dans l'exécutable
