@@ -110,5 +110,19 @@ Le cœur Rust doit les passer **à l'identique** (399 cas dans 17 fichiers : 376
 | Tâches de fond du chef d'orchestre | trait `Executor` (fils en réel, exécution immédiate ou manuelle dans les tests) | 2026-10-25 |
 | Cadre de l'interface web | Svelte 5 + Vite + TypeScript (`ui/`), servie par le serveur local de `crates/cli` et affichée dans une fenêtre Tauri 2 | 2026-10-27 |
 | Retrouver un serveur resté d'une session précédente | `sysinfo` (lignes de commande des processus), à la place de `pkill`, qui n'existe pas sous Windows | 2026-10-25 |
+| Mises à jour vérifiées | manifeste signé Ed25519 (minisign) dans chaque Release, vérifié par `minisign-verify` avant toute installation ; deux clés publiques compilées (courante, secours) ; règles dans la section 7 | 2026-11-29 |
 
 À trancher : la gestion de Wayland ; la langue de l'interface au-delà du français.
+
+## 7. Clés de signature des mises à jour
+
+Les clés publiques acceptées sont compilées dans `crates/cli/src/web/manifest.rs` (`KEY_CURRENT`, `KEY_BACKUP` ; `KEY_TEST` seulement avec la fonctionnalité `depot-essai`). Aucune clé n'est acceptée à l'exécution. Clés privées : la courante sur le Mac de l'auteur (mot de passe), la secours rangée ailleurs, séparément ; jamais dans le dépôt, iCloud, `~/Documents` ni un secret GitHub.
+
+**Ajouter ou remplacer une clé** (rotation planifiée, ou clé perdue ou volée) :
+
+1. Créer la nouvelle paire avec `minisign -G` sur le Mac de l'auteur (mot de passe), ranger la clé privée comme celle qu'elle remplace.
+2. Ajouter sa clé publique à `manifest.rs` (le test `the_published_program_trusts_only_the_two_real_keys` et `tools/verifier_sans_essai.sh` suivent) dans une version **signée par une clé que les installations actuelles acceptent** : c'est elle qui apporte la nouvelle clé aux Scriibe installés.
+3. Retirer l'ancienne clé dans cette même version si elle est perdue ou volée (publiée au plus vite, signée par l'autre clé), ou dans une version suivante si la rotation est planifiée.
+4. Ne jamais garder plus de deux clés de production acceptées à la fois ; noter le changement (identifiant de clé, date) dans `CHANGELOG.md`.
+
+Perte des deux clés : plus aucune mise à jour intégrée ; il faut une installation à la main d'une version qui porte de nouvelles clés.

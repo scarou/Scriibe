@@ -1,12 +1,13 @@
 name: Release Linux
 
-# Quand une Release est publiée (par tools/publier_macos.sh, qui y met le zip du Mac), ce travail compile l'exécutable `scriibe` (Linux x86-64, X11)
-# et l'ajoute à la même Release sous le nom scriibe-linux-x64.zip. Compilé sur Ubuntu 22.04 (glibc 2.35) pour tourner aussi sur les
-# distributions plus anciennes que la plus récente. Lancement à la main possible (Actions → Release Linux → Run workflow) pour une Release
-# déjà publiée, avec son étiquette (v0.2.2) ; sans étiquette, c'est un essai à blanc (compilation sans envoi).
+# Quand l'étiquette d'une version est poussée (par tools/publier_macos.sh, qui a d'abord créé la Release en brouillon avec le zip du Mac), ce
+# travail compile l'exécutable `scriibe` (Linux x86-64, X11), l'ajoute au brouillon sous le nom scriibe-linux-x64.zip et produit une
+# attestation de provenance (vérifiée par tools/signer_manifeste.sh). Sur le dépôt d'essai, compilé avec la fonctionnalité depot-essai. Compilé sur Ubuntu 22.04 (glibc 2.35) pour tourner aussi sur les
+# distributions plus anciennes que la plus récente. Lancement à la main possible (Actions → Release Linux → Run workflow) avec l'étiquette
+# (v0.14.0) ; sans étiquette, c'est un essai à blanc (compilation sans envoi).
 on:
-  release:
-    types: [published]
+  push:
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -15,18 +16,20 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   linux-zip:
     name: scriibe-linux-x64.zip
     runs-on: ubuntu-22.04
     env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
       - name: Le numéro de la Release est celui du programme
         if: env.TAG != ''
         shell: bash
@@ -51,16 +54,25 @@ jobs:
       - name: Rust stable
         run: rustup update stable && rustup default stable
       - name: Compilation
-        run: cargo build --release -p scriibe-cli
+        run: |
+          if [ "$GITHUB_REPOSITORY" = "scarou/Scriibe" ]; then cargo build --release -p scriibe-cli; else cargo build --release -p scriibe-cli --features depot-essai; fi
       - name: Pas de clé ni de dépôt d'essai dans l'exécutable
+        if: github.repository == 'scarou/Scriibe'
         run: tools/verifier_sans_essai.sh target/release/scriibe
-      - name: Zip et envoi dans la Release
+      - name: Zip
         run: |
           mkdir out
           cp target/release/scriibe out/
           chmod +x out/scriibe
           (cd out && zip ../scriibe-linux-x64.zip scriibe)
-          [ -z "$TAG" ] || gh release upload "$TAG" scriibe-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+      - name: Attestation de provenance
+        if: env.TAG != ''
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: scriibe-linux-x64.zip
+      - name: Envoi dans le brouillon
+        if: env.TAG != ''
+        run: gh release upload "$TAG" scriibe-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
 
   # whisper.cpp ne publie pas de whisper-server pour Linux : compilé ici, en un seul fichier (bibliothèques liées, sans OpenMP), avec AVX2 / FMA
   # comme plancher (tout PC depuis 2015 environ). Scriibe le télécharge depuis la Release (onglet Installation, carte « whisper-server (Linux) »).
@@ -68,7 +80,7 @@ jobs:
     name: whisper-server-linux-x64.zip
     runs-on: ubuntu-22.04
     env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
       WHISPER_TAG: v1.9.5
     steps:
@@ -86,13 +98,20 @@ jobs:
         run: |
           ldd whisper.cpp/build/bin/whisper-server
           whisper.cpp/build/bin/whisper-server --help | head -5
-      - name: Zip et envoi dans la Release
+      - name: Zip
         run: |
           mkdir out
           cp whisper.cpp/build/bin/whisper-server out/
           chmod +x out/whisper-server
           (cd out && zip ../whisper-server-linux-x64.zip whisper-server)
-          [ -z "$TAG" ] || gh release upload "$TAG" whisper-server-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+      - name: Attestation de provenance
+        if: env.TAG != ''
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: whisper-server-linux-x64.zip
+      - name: Envoi dans le brouillon
+        if: env.TAG != ''
+        run: gh release upload "$TAG" whisper-server-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
 
   # llama.cpp publie un llama-server pour Linux, mais en .tar.gz ; Scriibe ne lit que des zip : on le remballe à plat (le programme et ses
   # bibliothèques .so côte à côte, liens copiés en vrais fichiers).
@@ -100,7 +119,7 @@ jobs:
     name: llama-server-linux-x64.zip
     runs-on: ubuntu-22.04
     env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Paquets
@@ -125,4 +144,11 @@ jobs:
           ls -l out
           (cd out && LD_LIBRARY_PATH=. ./llama-server --version 2>&1 | head -3)
           (cd out && zip ../llama-server-linux-x64.zip *)
-          [ -z "$TAG" ] || gh release upload "$TAG" llama-server-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+      - name: Attestation de provenance
+        if: env.TAG != ''
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: llama-server-linux-x64.zip
+      - name: Envoi dans le brouillon
+        if: env.TAG != ''
+        run: gh release upload "$TAG" llama-server-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"

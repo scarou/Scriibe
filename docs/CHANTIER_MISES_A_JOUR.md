@@ -48,7 +48,7 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 - `app.<système>` : `name` (sans `/` ni `\`, nom exact du fichier de la Release), `size` (> 0), `sha256` (64 hex). Mac : `signer` obligatoire, l'empreinte `certificate leaf = H"…"` de `codesign -d -r- Scriibe.app` (aujourd'hui `6b1bdc4fd16781f1a157c9283da99b954851b087`, certificat « Scribe Dev »). Une entrée illisible est ignorée (système « sans fichier »).
 - Évolution : champs, systèmes, variantes, `engines` inconnus ignorés ; `format` > 1 → « cette version se met à jour à la main » (lien vers la page de la Release).
 - Ordre des contrôles : taille du manifeste → signature (clé courante ou secours ; + clé d'essai avec `depot-essai`) → `product` → `format` → champs → version = étiquette → fichier du système présent dans la Release → règle de version (`Purpose` : mise à jour strictement plus récente ; `Reinstall` et `GoBack` prêts pour les tâches 4 et 10) → téléchargement plafonné à `size` → taille et SHA-256 → décompression → Mac : certificat du fichier = `signer`, puis `codesign --verify -R=<exigence de la version installée>` sauf si la page a prévenu du changement.
-- Dépôt d'essai, compilé avec `--features depot-essai` : `scarou/scriibe-depot-essai` (à créer à la tâche 3, nom fixé dans `update.rs`).
+- Dépôt d'essai, compilé avec `--features depot-essai` : `scarou/scriibe-essai` (à créer à la tâche 3, nom fixé dans `update.rs`).
 
 - Pièges :
   - Les manifestes de test (`crates/cli/src/web/testdata/`) sont signés par trois clés propres aux tests (A, B acceptées ; C inconnue), clés privées jetées : pour en ajouter un, regénérer des clés et resigner tout le dossier.
