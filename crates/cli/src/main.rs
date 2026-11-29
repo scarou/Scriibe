@@ -5,6 +5,7 @@
 //! - `micro [secondes]` : enregistre le micro et dit si le niveau convient ;
 //! - `essai [fichier.wav] [--traduire]` : transcrit un fichier (ou la dernière prise du micro) avec la vraie chaîne, sans toucher au clavier ;
 //! - `cle deepgram|openrouter|github` : enregistre une clé d'API dans le Gestionnaire d'identifiants (lue sur l'entrée standard) ;
+//! - `revenir` : remet la version précédente gardée par la dernière mise à jour ;
 //! - `lancer` : la dictée, touche maintenue (Ctrl droit sous Windows), icône dans la zone de notification et page d'essais dans le
 //!   navigateur (téléchargements, micro, phrases du banc, rapport) ; c'est ce que fait un double-clic.
 // L'état de la page (`status_view`) est un seul `json!` très long : il dépasse la limite par défaut de la macro.
@@ -36,6 +37,7 @@ Usage : scriibe [commande]\n\n\
   messages-mise-au-propre <dictees.json> [dictionnaire.json]
                              banc : écrit sur la sortie les messages exacts (mode Simple, cran Léger) envoyés au modèle pour chaque dictée (liste de textes)\n\
   verifier-mise-a-jour       la dernière version publiée et la vérification de son manifeste signé (rien n'est installé)\n\
+  revenir                    remet la version précédente (gardée par la dernière mise à jour), sans réseau ; Scriibe doit être fermée. Sur Mac, la relance se fait par `open`\n\
   veiller-mise-a-jour [--attendre <pid>]
                              (interne) surveille la version qui vient d'être installée et rétablit l'ancienne si elle ne démarre pas\n\
   cle deepgram|openrouter|github
@@ -64,6 +66,7 @@ fn main() -> ExitCode {
         Some("messages-mise-au-propre") => commands::cleanup_messages(&args[1..]),
         Some("controler-mot-a-mot") => commands::word_guard_batch(&args[1..]),
         Some("verifier-mise-a-jour") => web::update_report().map(|text| println!("{text}")),
+        Some("revenir") => commands::revert(),
         Some(commands::WATCH) => commands::watch_update(&args[1..]),
         Some("cle") => commands::key(args.get(1).map(String::as_str)),
         Some("aide" | "--aide" | "-h" | "--help" | "help") => {

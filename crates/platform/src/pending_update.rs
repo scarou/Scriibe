@@ -246,7 +246,21 @@ pub fn dismiss_notice(data: &Path) -> std::io::Result<()> {
 /// Une version refusée à la main (aucune version ne la propose plus d'elle-même) : utilisée par « revenir » (tâche 8) pour noter la version
 /// qu'on quitte.
 pub fn refuse(data: &Path, version: &str) -> std::io::Result<()> {
-    let Some(mut pending) = read(data) else { return Ok(()) };
+    let mut pending = read(data).unwrap_or_else(|| Pending {
+        phase: Phase::Abandonnee,
+        from: String::new(),
+        to: version.into(),
+        pid: None,
+        date: 0,
+        program: String::new(),
+        previous: String::new(),
+        schema_change: false,
+        snapshot: None,
+        refusees: Vec::new(),
+        message: None,
+        reason: None,
+        message_seen: true,
+    });
     if !pending.refusees.iter().any(|v| v == version) {
         pending.refusees.push(version.into());
         write(data, &pending)?;

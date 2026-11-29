@@ -125,6 +125,29 @@ fn single_instance(folder: &std::path::Path) -> Option<InstanceLock> {
     None
 }
 
+/// `scriibe revenir` : remet la version précédente (gardée par la dernière mise à jour) à la place de celle-ci, sans réseau ni interface, puis
+/// la relance. Marche même si la version actuelle ne démarre pas. Scriibe doit être fermée.
+pub fn revert() -> Result<(), String> {
+    let folder = scriibe_platform::storage::data_folder();
+    let lock =
+        match instance::acquire(&folder) {
+            Instance::First(lock) => lock,
+            Instance::Running => return Err(
+                "Scriibe tourne : ferme-la (icône de la zone de notification ou de la barre des menus), puis relance « scriibe revenir »."
+                    .into(),
+            ),
+        };
+    let log = FileLog::new(&folder, true);
+    let relaunch = crate::web::revert_previous(&folder, &log)?;
+    drop(lock);
+    println!("La version précédente est remise en place.");
+    if let crate::web::Relaunch::Revert { launch } = relaunch {
+        crate::web::launch_reverted(&launch, std::process::id())
+            .map_err(|e| format!("relance impossible ({e}) : ouvre Scriibe à la main"))?;
+    }
+    Ok(())
+}
+
 /// La sous-commande interne du veilleur de mise à jour (lancée depuis l'ancienne version mise de côté).
 pub const WATCH: &str = "veiller-mise-a-jour";
 
@@ -149,6 +172,27 @@ fn announce_started(folder: &std::path::Path, log: &Arc<dyn Log>) {
     }
 }
 
+/// Version cassée volontaire, pour l'essai du veilleur (tâche 9) : **seulement** compilée avec la fonctionnalité `depot-essai` (jamais dans une
+/// version publiée). Le mode se choisit **à la compilation** par `SCRIIBE_CASSEE` : `plante` (le programme s'arrête tout de suite, après avoir
+/// écrit son PID) ou `bloque` (il reste en vie sans jamais dire « démarrée » : le veilleur l'arrête par son PID au bout de 90 s). Sans la
+/// variable, rien ne change.
+#[cfg(feature = "depot-essai")]
+fn broken_on_purpose() {
+    match option_env!("SCRIIBE_CASSEE") {
+        Some("plante") => {
+            eprintln!("Version cassée volontaire (essai) : arrêt immédiat.");
+            std::process::exit(3);
+        }
+        Some("bloque") => {
+            eprintln!("Version cassée volontaire (essai) : reste en vie sans démarrer.");
+            loop {
+                std::thread::sleep(Duration::from_secs(3600));
+            }
+        }
+        _ => {}
+    }
+}
+
 pub fn run() -> Result<(), String> {
     // Premier signe de vie pour le veilleur : le PID, dès l'entrée dans `main` (R10). Avant tout le reste.
     let _ = scriibe_platform::pending_update::mark_alive(
@@ -156,6 +200,8 @@ pub fn run() -> Result<(), String> {
         crate::web::app_version(),
         std::process::id(),
     );
+    #[cfg(feature = "depot-essai")]
+    broken_on_purpose();
     // Démarrage discret (entrée de lancement à l'ouverture de session) : sous Windows, pas de console noire (la fermer tuerait Scriibe).
     if std::env::args().any(|a| a == "--sans-navigateur") {
         scriibe_platform::autostart::detach_console();

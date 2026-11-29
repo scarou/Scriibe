@@ -18,6 +18,8 @@
     repo: string;
     progress: { state: 'idle' | 'running' | 'installed' | 'failed'; done?: number; total?: number; error?: string };
     /** Une mise à jour qui n'a pas abouti (retour automatique, retour impossible, interrompue), tant qu'elle n'est pas lue. */
+    /** La version gardée de côté par la dernière mise à jour, si on peut y revenir ; sinon rien. */
+    previous: string | null;
     notice: { kind: 'returned' | 'already-returned' | 'return-failed' | 'interrupted'; from: string; to: string } | null;
   }
   interface Found {
@@ -78,6 +80,22 @@
     await load();
   }
 
+  /** « Revenir à la version précédente » : remet la version gardée de côté, sans réseau, puis redémarre. */
+  async function revert() {
+    if (!u?.previous) return;
+    if (!(await confirmBox(
+        [
+          t('Revenir à la version {version} ?', { version: u.previous }),
+          t('Scriibe remet la version précédente, gardée par la dernière mise à jour, et redémarre. Rien n’est téléchargé. Si les réglages ont changé de format, ceux d’avant la mise à jour sont rétablis. Cette version ne sera plus proposée toute seule.'),
+        ].join('\n'),
+        { confirm: t('Revenir et redémarrer') },
+      ))) return;
+    const out = await api('update/revert', { confirmed: true });
+    if (!out.ok) await notice(out.error);
+    else await notice(t('✔ Retour fait. Scriibe redémarre : une nouvelle fenêtre s’ouvre dans quelques secondes (celle-ci peut être fermée).'));
+    await load();
+  }
+
   async function install(question?: string, confirm?: string) {
     if (!found) return;
     if (!(await confirmBox(
@@ -127,6 +145,7 @@
     <div class="row">
       <button onclick={check} disabled={searching}>{t('Chercher une nouvelle version')}</button>
       {#if u.installs}<button onclick={reinstall} disabled={searching} title={t('Remet la même version, par exemple si un fichier est abîmé. Tes réglages et ton historique ne changent pas.')}>{t('Réinstaller la version {version}', { version: u.current })}</button>{/if}
+      {#if u.installs && u.previous}<button onclick={revert} disabled={searching} title={t('Remet la version gardée par la dernière mise à jour, sans rien télécharger.')}>{t('Revenir à la version précédente ({version})', { version: u.previous })}</button>{/if}
     </div>
     {#if searching}<span class="muted">{t('Recherche…')}</span>{/if}
     {#if found}
@@ -202,6 +221,18 @@
       {/if}
     {:else}
       <p>{t('Sur ce système, Scriibe prévient mais n’installe pas encore à ta place : cherche la dernière version sur https://github.com/scarou/Scriibe/releases.')}</p>
+    {/if}
+    {#if u.installs}
+      <h3>{t('Revenir en arrière, ou réparer à la main')}</h3>
+      <p>{t('Après une mise à jour, l’ancienne version est gardée à côté de la nouvelle. « Revenir à la version précédente » la remet en place. Si Scriibe ne démarre plus du tout, ferme-le puis tape « scriibe revenir » dans un terminal (aucune connexion n’est nécessaire).')}{u.mac ? t(' Sur Mac, taper cette commande depuis le Terminal est sans danger : Scriibe se rouvre par « open », comme un double-clic, pour que macOS lui garde ses autorisations.') : ''}</p>
+      <p>{t('Si le programme a disparu (coupure de courant pendant une mise à jour) mais que l’ancien est encore là :')}</p>
+      {#if u.mac}
+        <p>{t('dans le dossier Applications, renomme Scriibe.app.old en Scriibe.app (enlève « .old »), puis ouvre Scriibe. Scriibe.app.old est l’ancienne application, gardée telle quelle : son nom finit par .old, donc macOS ne la prend pas pour une application et n’en fait pas une seconde Scriibe. Ne la lance pas et ne la supprime pas.')}</p>
+      {:else if u.windows}
+        <p>{t('dans le dossier de Scriibe, renomme scriibe.exe.old en scriibe.exe, puis lance-le.')}</p>
+      {:else}
+        <p>{t('dans le dossier de Scriibe, renomme scriibe.old en scriibe (mv scriibe.old scriibe), vérifie qu’il est exécutable (chmod +x scriibe), puis lance-le.')}</p>
+      {/if}
     {/if}
     <p class="muted">{t('Si la recherche échoue, le message dit pourquoi (pas de connexion, GitHub qui limite les demandes…). Le Journal note les vérifications qui échouent ou qui trouvent une version.')}</p>
   </Card>

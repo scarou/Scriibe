@@ -100,6 +100,10 @@ pub fn should_release(idle_seconds: f64, limit_minutes: i64, busy: bool) -> bool
 pub fn binary_candidates() -> Vec<PathBuf> {
     let mut list: Vec<PathBuf> =
         ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].iter().map(|d| Path::new(d).join(binary_name())).collect();
+    // Le moteur rangé par version que désigne `engines/actuels.json` passe avant tout le reste (R1).
+    if let Some(managed) = crate::fs::managed_candidate_on_disk("whisper", binary_name()) {
+        list.insert(0, managed);
+    }
     // À côté de l'appli, et dans le dossier des moteurs de l'appli (Windows : %LOCALAPPDATA%\Scriibe\engines).
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
