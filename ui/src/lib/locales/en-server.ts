@@ -3,6 +3,20 @@
  * Même forme que `en.ts`, mais la page ne les écrit pas elle-même : pas de contrôle d'orphelins (`i18n.test.ts` vérifie les `{valeurs}`).
  */
 export const enServer: Record<string, string> = {
+  'cette version n\'a pas de manifeste signé': 'this version has no signed manifest',
+  'manifeste trop gros': 'manifest too big',
+  'la signature du manifeste n\'est pas celle de l\'auteur': 'the manifest signature is not the author’s',
+  'manifeste illisible ({why})': 'unreadable manifest ({why})',
+  'ce manifeste n\'est pas celui de Scriibe': 'this manifest is not Scriibe’s',
+  'le manifeste annonce la version {manifest}, la Release est {tag}': 'the manifest announces version {manifest}, the Release is {tag}',
+  'pas de fichier pour ce système ({system}) dans le manifeste': 'no file for this system ({system}) in the manifest',
+  'taille du fichier différente du manifeste ({got} octets au lieu de {expected})': 'file size differs from the manifest ({got} bytes instead of {expected})',
+  'empreinte SHA-256 du fichier différente du manifeste': 'SHA-256 fingerprint of the file differs from the manifest',
+  'version publiée, pas encore vérifiable ({why}) : rien n\'est installé': 'version published, not verifiable yet ({why}): nothing is installed',
+  'cette version se met à jour à la main': 'this version must be updated by hand',
+  'la nouvelle version n\'est pas signée par le certificat annoncé dans son manifeste': 'the new version is not signed by the certificate announced in its manifest',
+  'la nouvelle version n\'est pas signée comme la version installée : macOS lui retirerait ses autorisations': 'the new version is not signed like the installed one: macOS would remove its permissions',
+  'fichier plus gros qu\'annoncé : téléchargement arrêté': 'file bigger than announced: download stopped',
   'Scriibe est lancée depuis un dossier de développement (target/ ou dépôt git) : rien n\'est ajouté au démarrage': 'Scriibe is running from a development folder (target/ or git repository): nothing is added to startup',
   'Scriibe est lancée depuis une image disque, un volume externe ou un emplacement temporaire : copie-la dans le dossier Applications, puis relance-la': 'Scriibe is running from a disk image, an external volume or a temporary location: copy it to the Applications folder, then relaunch it',
   'La variable SCRIIBE_DATA est définie (essais) : elle déplace les données mais pas les moteurs ni les clés, la désinstallation est désactivée.': 'The SCRIIBE_DATA variable is set (trials): it moves the data but not the engines or keys, so uninstalling is disabled.',

@@ -7,6 +7,11 @@ license.workspace = true
 authors.workspace = true
 rust-version.workspace = true
 
+[features]
+# Essais réels du mécanisme de mise à jour : dépôt d'essai et clé publique d'essai en plus. Jamais dans une version publiée
+# (`tools/verifier_sans_essai.sh` le contrôle sur l'exécutable).
+depot-essai = []
+
 [[bin]]
 name = "scriibe"
 path = "src/main.rs"
@@ -23,6 +28,9 @@ tiny_http = "0.12"
 ureq = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 rust-embed = "8"
+# Manifeste signé des mises à jour (Ed25519 au format minisign, bibliothèque pure Rust) et empreinte SHA-256 des fichiers téléchargés.
+minisign-verify = "0.3"
+sha2 = "0.10"
 
 # La fenêtre (WebView2 sous Windows, WKWebView sous macOS, WebKitGTK sous Linux) ; sous macOS et Linux aussi l'icône de la barre des menus (`tray-icon`) et la pastille
 # transparente (`macos-private-api`, réglé aussi dans tauri.conf.json). Une seule section : `tauri-build` exige que les fonctions de la

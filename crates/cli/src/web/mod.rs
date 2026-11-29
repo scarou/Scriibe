@@ -12,6 +12,7 @@ pub(crate) mod downloads;
 mod export;
 mod hub;
 mod import;
+pub(crate) mod manifest;
 mod profiles_io;
 mod sinks;
 mod trial;
@@ -1365,10 +1366,27 @@ fn check_update(ctx: &Context) -> Result<Value, String> {
     let latest = update::latest()?;
     let newer = latest.is_newer();
     update::set_available(newer.then(|| latest.available()));
+    let (verified, problem, signer_changed) = match &latest.verification {
+        update::Verification::Verified { signer_changed, .. } => (true, None, *signer_changed),
+        update::Verification::Unverifiable(why) => (false, Some(why.clone()), false),
+        update::Verification::Manual => (false, None, false),
+    };
+    if newer && !verified {
+        ctx.app.log.write(&format!(
+            "mise à jour: version {} pas installable ({})",
+            latest.version,
+            problem.as_deref().unwrap_or("mise à jour à la main")
+        ));
+    }
     let found = json!({
         "ok": true,
         "up_to_date": !newer,
-        "installable": update::can_install() && !latest.download_url.is_empty(),
+        "installable": update::can_install() && verified && !latest.download_url.is_empty(),
+        // Release sans manifeste valide : signalée, jamais installée ; format plus récent : mise à jour à la main.
+        "unverifiable": problem,
+        "manual": matches!(latest.verification, update::Verification::Manual),
+        "release_url": latest.release_url,
+        "signer_changed": signer_changed,
         "version": latest.version,
         "title": latest.title,
         "date": latest.date,

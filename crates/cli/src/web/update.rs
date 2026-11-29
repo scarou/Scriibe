@@ -2,8 +2,10 @@
 //! est celle du programme (`CARGO_PKG_VERSION`), comparée au numéro de l'étiquette de la Release (`v0.2.0`). Sous Windows, le zip
 //! `scriibe-windows-x64.zip` de la Release remplace `scriibe.exe` ; sur Mac, `Scriibe-x.y.z-macos.zip` remplace `Scriibe.app` (S15) ;
 //! sous Linux, `scriibe-linux-x64.zip` remplace le programme `scriibe` (S15). Comme pour les téléchargements, rien ne part sans que la personne ait vu la version, la taille et la
-//! source, puis confirmé.
+//! source, puis confirmé. Depuis 0.14.0, rien n'est installé sans le manifeste signé de la Release (`manifest.rs`) : signature, version,
+//! taille et SHA-256 vérifiées avant toute décompression ; sur Mac, aussi le certificat qui signe `Scriibe.app` (R25).
 
+use super::manifest::{self, AppFile, ManifestError, Purpose};
 use scriibe_engines::runtime::Log;
 use serde_json::Value;
 use std::io::{Read, Write};
@@ -11,7 +13,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
+#[cfg(not(feature = "depot-essai"))]
 pub const REPO: &str = "scarou/Scriibe";
+/// Dépôt d'essai du mécanisme de mise à jour (fonctionnalité `depot-essai`, jamais dans une version publiée).
+#[cfg(feature = "depot-essai")]
+pub const REPO: &str = "scarou/scriibe-depot-essai";
 /// Le fichier de la Release qui contient `scriibe.exe`.
 const ASSET: &str = "scriibe-windows-x64.zip";
 const PROGRAM: &str = "scriibe.exe";
@@ -47,6 +53,15 @@ impl Platform {
             Platform::Windows => asset == ASSET,
             Platform::Mac => asset.starts_with("Scriibe-") && asset.ends_with("-macos.zip"),
             Platform::Linux => asset == LINUX_ASSET,
+        }
+    }
+
+    /// Le nom du système dans le manifeste.
+    fn key(self) -> &'static str {
+        match self {
+            Platform::Windows => "windows-x64",
+            Platform::Mac => "macos-arm64",
+            Platform::Linux => "linux-x64",
         }
     }
 
@@ -92,7 +107,7 @@ pub fn current_commit() -> Option<&'static str> {
 }
 
 /// « v0.2.0 » ou « 0.2.0 » en trois nombres ; `None` pour tout autre format.
-fn parse_version(text: &str) -> Option<(u64, u64, u64)> {
+pub(crate) fn parse_version(text: &str) -> Option<(u64, u64, u64)> {
     let mut parts = text.trim().trim_start_matches('v').split('.').map(|p| p.parse::<u64>().ok());
     let version = (parts.next()??, parts.next()??, parts.next()??);
     parts.next().is_none().then_some(version)
@@ -134,6 +149,24 @@ pub struct Latest {
     pub size: u64,
     /// Adresse du zip de ce système (vide : la Release n'en contient pas).
     pub download_url: String,
+    /// La page de la Release (pour une mise à jour à la main).
+    pub release_url: String,
+    /// Ce que dit le manifeste signé : seule une version vérifiée s'installe.
+    pub verification: Verification,
+    manifest_url: String,
+    signature_url: String,
+}
+
+/// Le résultat de la vérification du manifeste d'une Release.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Verification {
+    /// Manifeste valide pour ce système : le fichier à télécharger. `signer_changed` (Mac) : le certificat qui signe la nouvelle version
+    /// n'est pas celui de la version installée ; macOS redemandera les autorisations, la page prévient avant d'installer.
+    Verified { file: AppFile, signer_changed: bool },
+    /// Signalée, jamais installée (« version publiée, pas encore vérifiable »).
+    Unverifiable(String),
+    /// Manifeste d'un format plus récent : cette version se met à jour à la main (page de la Release).
+    Manual,
 }
 
 impl Latest {
@@ -206,16 +239,126 @@ fn parse_release_for(release: &Value, platform: Platform) -> Result<Latest, Stri
     let asset = release["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str().is_some_and(|n| platform.owns(n)));
     let size = asset.and_then(|a| a["size"].as_u64()).unwrap_or(0);
     let download_url = asset.and_then(|a| a["browser_download_url"].as_str()).unwrap_or("").to_string();
-    Ok(Latest { version, title, date, size, download_url })
+    let url_of = |name: &str| {
+        let asset = release["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str() == Some(name));
+        asset.and_then(|a| a["browser_download_url"].as_str()).unwrap_or("").to_string()
+    };
+    Ok(Latest {
+        version,
+        title,
+        date,
+        size,
+        download_url,
+        release_url: release["html_url"].as_str().unwrap_or("").to_string(),
+        verification: Verification::Unverifiable(ManifestError::Missing.to_string()),
+        manifest_url: url_of(manifest::MANIFEST_ASSET),
+        signature_url: url_of(manifest::SIGNATURE_ASSET),
+    })
 }
 
-/// Cherche la dernière version publiée (aucun téléchargement).
+/// Vérifie le manifeste de la Release (`None` : absent) et, s'il est valide, prend dans la Release le fichier qu'il annonce pour ce
+/// système. `installed_signer` : l'empreinte du certificat de la version installée (Mac). Ne touche pas au réseau.
+fn verify_release(
+    latest: &mut Latest,
+    signed: Option<(&[u8], &[u8])>,
+    release: &Value,
+    platform: Platform,
+    keys: &[&str],
+    installed_signer: Option<&str>,
+) {
+    latest.verification = match check_release(latest, signed, release, platform, keys, installed_signer) {
+        Ok((file, signer_changed, url)) => {
+            latest.size = file.size;
+            latest.download_url = url;
+            Verification::Verified { file, signer_changed }
+        }
+        Err(ManifestError::NewerFormat(_)) => Verification::Manual,
+        Err(e) => Verification::Unverifiable(e.to_string()),
+    };
+}
+
+fn check_release(
+    latest: &Latest,
+    signed: Option<(&[u8], &[u8])>,
+    release: &Value,
+    platform: Platform,
+    keys: &[&str],
+    installed_signer: Option<&str>,
+) -> Result<(AppFile, bool, String), ManifestError> {
+    let (bytes, signature) = signed.ok_or(ManifestError::Missing)?;
+    let found = manifest::verify(bytes, signature, keys)?;
+    // Règle 2 : la version vient du manifeste ; l'étiquette de GitHub n'est qu'un contrôle en plus.
+    if found.version != latest.version {
+        return Err(ManifestError::Tag { manifest: found.version, tag: latest.version.clone() });
+    }
+    let file = found.file_for(platform.key()).ok_or_else(|| ManifestError::NoFileForSystem(platform.key().into()))?.clone();
+    let asset = release["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str() == Some(file.name.as_str()));
+    let url = asset.and_then(|a| a["browser_download_url"].as_str()).filter(|u| !u.is_empty());
+    let url = url.ok_or_else(|| ManifestError::Unreadable(format!("le fichier {} annoncé n'est pas dans la Release", file.name)))?;
+    let signer_changed = if platform == Platform::Mac {
+        let expected = file.signer.as_deref().ok_or_else(|| ManifestError::Unreadable("empreinte du certificat Mac absente".into()))?;
+        installed_signer != Some(expected)
+    } else {
+        false
+    };
+    Ok((file, signer_changed, url.to_string()))
+}
+
+/// Cherche la dernière version publiée et vérifie son manifeste (seuls le manifeste et sa signature sont téléchargés, 64 Ko au plus).
 pub fn latest() -> Result<Latest, String> {
-    parse_release(&fetch_release()?)
+    let release = fetch_release()?;
+    let mut latest = parse_release(&release)?;
+    let fetch = |url: &str, max: usize| (!url.is_empty()).then(|| download(url, 0, max as u64, &|_, _| {}).ok()).flatten();
+    let manifest_bytes = fetch(&latest.manifest_url, manifest::MAX_MANIFEST);
+    let signature = fetch(&latest.signature_url, manifest::MAX_SIGNATURE);
+    let signed = manifest_bytes.as_deref().zip(signature.as_deref());
+    let installed = installed_signer();
+    verify_release(&mut latest, signed, &release, Platform::this(), &manifest::trusted_keys(), installed.as_deref());
+    Ok(latest)
+}
+
+/// L'empreinte du certificat de l'exigence de signature (`certificate leaf = H"…"`), dans la sortie de `codesign -d -r-`.
+fn leaf_of(requirement: &str) -> Option<String> {
+    let start = requirement.find("certificate leaf = H\"")? + "certificate leaf = H\"".len();
+    let hash = &requirement[start..];
+    let hash = &hash[..hash.find('"')?];
+    (hash.len() >= 40 && hash.chars().all(|c| c.is_ascii_hexdigit())).then(|| hash.to_ascii_lowercase())
+}
+
+/// L'exigence de signature d'une application (`designated => …`), lue par `codesign -d -r-`.
+fn designated_requirement(app: &Path) -> Option<String> {
+    let output = std::process::Command::new("/usr/bin/codesign").args(["-d", "-r-"]).arg(app).output().ok()?;
+    let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    text.lines().find_map(|l| l.trim().strip_prefix("designated => ").map(String::from))
+}
+
+/// Mac : l'empreinte du certificat qui signe la `Scriibe.app` en cours (`None` ailleurs, hors d'une application ou signée ad hoc).
+fn installed_signer() -> Option<String> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    designated_requirement(&app_bundle()?).as_deref().and_then(leaf_of)
+}
+
+/// R25 : la nouvelle `Scriibe.app` doit être signée par le certificat annoncé dans le manifeste ; si la page n'a pas prévenu d'un
+/// changement de certificat, elle doit aussi satisfaire l'exigence de signature de la version installée (`codesign -R`), sans quoi
+/// macOS lui retirerait les autorisations.
+fn check_mac_signer(fresh: &Path, installed: &Path, expected: &str, signer_changed: bool) -> Result<(), String> {
+    let fresh_leaf = designated_requirement(fresh).as_deref().and_then(leaf_of);
+    if fresh_leaf.as_deref() != Some(expected) {
+        return Err("la nouvelle version n'est pas signée par le certificat annoncé dans son manifeste".into());
+    }
+    if signer_changed {
+        return Ok(());
+    }
+    let requirement = designated_requirement(installed).ok_or("exigence de signature de la version installée illisible")?;
+    run_tool_args("/usr/bin/codesign", &["--verify".as_ref(), format!("-R={requirement}").as_ref(), fresh.as_os_str()])
+        .map_err(|_| "la nouvelle version n'est pas signée comme la version installée : macOS lui retirerait ses autorisations".to_string())
 }
 
 /// Télécharge le zip : GitHub renvoie vers un stockage signé (https seulement).
-fn download(url: &str, expected: u64, progress: &dyn Fn(u64, u64)) -> Result<Vec<u8>, String> {
+/// `max` (0 : sans limite) : au-delà, le téléchargement s'arrête et échoue (le manifeste, ou un fichier plus gros que le manifeste annonce).
+fn download(url: &str, expected: u64, max: u64, progress: &dyn Fn(u64, u64)) -> Result<Vec<u8>, String> {
     let mut address = url.to_string();
     let mut hops = 0;
     let response = loop {
@@ -246,6 +389,9 @@ fn download(url: &str, expected: u64, progress: &dyn Fn(u64, u64)) -> Result<Vec
             break;
         }
         data.extend_from_slice(&buffer[..n]);
+        if max > 0 && data.len() as u64 > max {
+            return Err("fichier plus gros qu'annoncé : téléchargement arrêté".into());
+        }
         progress(data.len() as u64, total);
     }
     if total > 0 && (data.len() as u64) < total {
@@ -255,10 +401,6 @@ fn download(url: &str, expected: u64, progress: &dyn Fn(u64, u64)) -> Result<Vec
 }
 
 /// Le programme contenu dans le zip de la Release.
-fn extract_program(zip_bytes: &[u8]) -> Result<Vec<u8>, String> {
-    extract_program_for(zip_bytes, Platform::this())
-}
-
 fn extract_program_for(zip_bytes: &[u8], platform: Platform) -> Result<Vec<u8>, String> {
     let (program_name, magic) = platform.program();
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes)).map_err(|e| format!("zip illisible ({e})"))?;
@@ -327,6 +469,10 @@ fn bundle_of(exe: &Path) -> Option<PathBuf> {
 
 /// Lance un outil du système et renvoie sa sortie d'erreur s'il échoue.
 fn run_tool(program: &str, args: &[&Path]) -> Result<(), String> {
+    run_tool_args(program, &args.iter().map(|a| a.as_os_str()).collect::<Vec<_>>())
+}
+
+fn run_tool_args(program: &str, args: &[&std::ffi::OsStr]) -> Result<(), String> {
     let output = std::process::Command::new(program).args(args).output().map_err(|e| format!("{program} introuvable ({e})"))?;
     if output.status.success() {
         return Ok(());
@@ -369,15 +515,19 @@ fn swap_bundle(bundle: &Path, fresh: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Installe la Release sur Mac : décompressée à côté de `Scriibe.app` (même disque, donc un simple renommage), vérifiée, puis échangée.
-fn install_app(exe: &Path, zip_bytes: &[u8]) -> Result<(), String> {
+/// Installe la Release sur Mac : décompressée à côté de `Scriibe.app` (même disque, donc un simple renommage), vérifiée (dont
+/// `check_signer(nouvelle, installée)`, R25), puis échangée.
+fn install_app(exe: &Path, zip_bytes: &[u8], check_signer: &dyn Fn(&Path, &Path) -> Result<(), String>) -> Result<(), String> {
     let bundle = bundle_of(exe).ok_or("Scriibe ne tourne pas depuis Scriibe.app : rien à remplacer")?;
     let folder = bundle.parent().ok_or("emplacement de Scriibe.app inconnu")?;
     let stage = folder.join(".Scriibe-mise-a-jour");
     let _ = std::fs::remove_dir_all(&stage);
     std::fs::create_dir(&stage)
         .map_err(|e| format!("écriture impossible dans {} ({e}) : place Scriibe.app dans le dossier Applications", folder.display()))?;
-    let outcome = unpack_app(zip_bytes, &stage).and_then(|fresh| swap_bundle(&bundle, &fresh));
+    let outcome = unpack_app(zip_bytes, &stage).and_then(|fresh| {
+        check_signer(&fresh, &bundle)?;
+        swap_bundle(&bundle, &fresh)
+    });
     let _ = std::fs::remove_dir_all(&stage);
     outcome
 }
@@ -401,6 +551,26 @@ pub fn remove_leftovers() {
     });
 }
 
+/// Contrôle le fichier téléchargé contre le manifeste (taille, SHA-256), **puis seulement** le décompresse et l'installe.
+fn install_checked(
+    current: &Path,
+    zip: &[u8],
+    file: &AppFile,
+    platform: Platform,
+    signer_changed: bool,
+    log: &Arc<dyn Log>,
+) -> Result<(), String> {
+    manifest::check_file(zip, file).map_err(|e| e.to_string())?;
+    if platform != Platform::Mac {
+        return extract_program_for(zip, platform).and_then(|program| replace_program(current, &program));
+    }
+    let expected = file.signer.clone().unwrap_or_default();
+    if signer_changed {
+        log.write("mise à jour: certificat de signature différent de la version installée (annoncé et confirmé)");
+    }
+    install_app(current, zip, &|fresh, installed| check_mac_signer(fresh, installed, &expected, signer_changed))
+}
+
 #[derive(Default)]
 pub struct Updater {
     state: Mutex<Option<State>>,
@@ -415,11 +585,18 @@ impl Updater {
         *lock(&self.state) = Some(state);
     }
 
-    /// Télécharge, installe, puis appelle `restart` (qui relance le programme). Le journal reçoit le commit, la taille et la source.
+    /// Télécharge, vérifie (taille et SHA-256 du manifeste avant toute décompression), installe, puis appelle `restart` (qui relance le
+    /// programme). Le journal reçoit la version, la taille et la source.
     pub fn start(self: &Arc<Self>, latest: Latest, log: Arc<dyn Log>, restart: impl FnOnce() + Send + 'static) -> Result<(), String> {
         if !can_install() {
             return Err("la mise à jour intégrée ne marche que sous Windows, sur Mac et sous Linux".into());
         }
+        let (file, signer_changed) = match &latest.verification {
+            Verification::Verified { file, signer_changed } => (file.clone(), *signer_changed),
+            Verification::Unverifiable(why) => return Err(format!("version publiée, pas encore vérifiable ({why}) : rien n'est installé")),
+            Verification::Manual => return Err("cette version se met à jour à la main".into()),
+        };
+        manifest::check_version(Purpose::Update, &latest.version, current_version()).map_err(|e| e.to_string())?;
         if latest.download_url.is_empty() {
             return Err(if cfg!(windows) {
                 format!("cette version ne contient pas de fichier pour Windows ({ASSET})")
@@ -446,14 +623,8 @@ impl Updater {
         ));
         let me = Arc::clone(self);
         std::thread::spawn(move || {
-            let outcome =
-                download(&latest.download_url, latest.size, &|done, total| me.set(State::Running { done, total })).and_then(|zip| {
-                    if cfg!(any(windows, target_os = "linux")) {
-                        extract_program(&zip).and_then(|program| replace_program(&current, &program))
-                    } else {
-                        install_app(&current, &zip)
-                    }
-                });
+            let outcome = download(&latest.download_url, file.size, file.size, &|done, total| me.set(State::Running { done, total }))
+                .and_then(|zip| install_checked(&current, &zip, &file, Platform::this(), signer_changed, &log));
             match outcome {
                 Ok(()) => {
                     log.write("mise à jour: installée, redémarrage");
@@ -690,7 +861,7 @@ mod tests {
         let installed = dir.join("Applications");
         let current = fake_app(&installed, "ancienne");
         let zip = signed_zip(&dir.join("release"), "nouvelle", true);
-        install_app(&current.join(MAC_PROGRAM), &zip).unwrap();
+        install_app(&current.join(MAC_PROGRAM), &zip, &|_, _| Ok(())).unwrap();
         assert_eq!(std::fs::read_to_string(current.join("Contents/Resources/marque")).unwrap(), "nouvelle");
         assert_eq!(std::fs::read_to_string(installed.join("Scriibe.app.old").join(MAC_PROGRAM)).unwrap(), "ancienne");
         assert!(!installed.join(".Scriibe-mise-a-jour").exists(), "le dossier de travail est supprimé");
@@ -705,17 +876,157 @@ mod tests {
         let installed = dir.join("Applications");
         let current = fake_app(&installed, "ancienne");
         let unsigned = signed_zip(&dir.join("sans-signature"), "nouvelle", false);
-        let error = install_app(&current.join(MAC_PROGRAM), &unsigned).unwrap_err();
+        let error = install_app(&current.join(MAC_PROGRAM), &unsigned, &|_, _| Ok(())).unwrap_err();
         assert!(error.contains("signature"), "{error}");
-        assert!(install_app(&current.join(MAC_PROGRAM), b"pas un zip").is_err());
+        assert!(install_app(&current.join(MAC_PROGRAM), b"pas un zip", &|_, _| Ok(())).is_err());
         assert_eq!(std::fs::read_to_string(current.join(MAC_PROGRAM)).unwrap(), "ancienne");
         assert!(!installed.join("Scriibe.app.old").exists() && !installed.join(".Scriibe-mise-a-jour").exists());
-        assert!(install_app(&dir.join("target/release/scriibe"), &unsigned).unwrap_err().contains("Scriibe.app"));
+        assert!(install_app(&dir.join("target/release/scriibe"), &unsigned, &|_, _| Ok(())).unwrap_err().contains("Scriibe.app"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    // --- Manifeste signé (docs/CADRAGE_MISES_A_JOUR.md § 0, Tests) : clé d'essai A des tests de `manifest.rs`.
+    const KEY_A: &str = "RWQZZdFBgJCZtXeJ7zCC3EMuBAmiQyDMaMxvNH7aWpGa6eknwaOzwgqQ";
+    const SIGNER: &str = "6b1bdc4fd16781f1a157c9283da99b954851b087";
+
+    fn data(name: &str) -> Vec<u8> {
+        std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/web/testdata").join(name)).unwrap()
+    }
+
+    fn release_9(tag: &str) -> Value {
+        json!({"tag_name": tag, "html_url": "https://github.com/x/releases/tag/v9.0.0", "assets": [
+            {"name": ASSET, "size": 17, "browser_download_url": "https://x/w.zip"},
+            {"name": "Scriibe-9.0.0-macos.zip", "size": 17, "browser_download_url": "https://x/m.zip"},
+            {"name": manifest::MANIFEST_ASSET, "size": 1, "browser_download_url": "https://x/m.json"},
+            {"name": manifest::SIGNATURE_ASSET, "size": 1, "browser_download_url": "https://x/m.sig"}]})
+    }
+
+    fn checked(json_file: &str, tag: &str, platform: Platform, installed: Option<&str>) -> Latest {
+        let release = release_9(tag);
+        let mut latest = parse_release_for(&release, platform).unwrap();
+        assert_eq!((latest.manifest_url.as_str(), latest.signature_url.as_str()), ("https://x/m.json", "https://x/m.sig"));
+        let (bytes, sig) = (data(json_file), data(&format!("{json_file}.a.sig")));
+        verify_release(&mut latest, Some((&bytes, &sig)), &release, platform, &[KEY_A], installed);
+        latest
+    }
+
+    #[test]
+    fn a_release_with_a_valid_manifest_is_installable_with_the_file_it_announces() {
+        let latest = checked("good.json", "v9.0.0", Platform::Windows, None);
+        let Verification::Verified { file, signer_changed } = &latest.verification else { panic!("{:?}", latest.verification) };
+        assert_eq!((file.name.as_str(), file.size, *signer_changed), (ASSET, 17, false));
+        assert_eq!((latest.size, latest.download_url.as_str()), (17, "https://x/w.zip"));
+        // Mac : même certificat que la version installée, ou un autre (la page prévient), ou une installation sans certificat.
+        let same = checked("good.json", "v9.0.0", Platform::Mac, Some(SIGNER));
+        assert!(matches!(same.verification, Verification::Verified { signer_changed: false, .. }));
+        let other = checked("good.json", "v9.0.0", Platform::Mac, Some("0000000000000000000000000000000000000000"));
+        assert!(matches!(other.verification, Verification::Verified { signer_changed: true, .. }));
+        assert!(matches!(
+            checked("good.json", "v9.0.0", Platform::Mac, None).verification,
+            Verification::Verified { signer_changed: true, .. }
+        ));
+    }
+
+    #[test]
+    fn a_release_from_the_future_stays_installable() {
+        assert!(
+            matches!(checked("future.json", "v9.0.0", Platform::Linux, None).verification, Verification::Unverifiable(_)),
+            "pas de zip Linux dans cette Release"
+        );
+        assert!(matches!(checked("future.json", "v9.0.0", Platform::Windows, None).verification, Verification::Verified { .. }));
+        assert_eq!(checked("format2.json", "v9.0.0", Platform::Windows, None).verification, Verification::Manual);
+    }
+
+    #[test]
+    fn a_release_without_a_valid_manifest_is_reported_but_never_installable() {
+        let release = release_9("v9.0.0");
+        let mut missing = parse_release_for(&release, Platform::Windows).unwrap();
+        verify_release(&mut missing, None, &release, Platform::Windows, &[KEY_A], None);
+        assert_eq!(missing.verification, Verification::Unverifiable(ManifestError::Missing.to_string()));
+        let unverifiable = |l: &Latest| matches!(l.verification, Verification::Unverifiable(_));
+        assert!(unverifiable(&checked("good.json", "v9.0.1", Platform::Windows, None)), "étiquette différente du manifeste");
+        assert!(unverifiable(&checked("linux-only.json", "v9.0.0", Platform::Windows, None)), "mauvais système");
+        assert!(unverifiable(&checked("product.json", "v9.0.0", Platform::Windows, None)));
+        let mut foreign = parse_release_for(&release, Platform::Windows).unwrap();
+        verify_release(&mut foreign, Some((&data("good.json"), &data("good.json.c.sig"))), &release, Platform::Windows, &[KEY_A], None);
+        assert!(unverifiable(&foreign), "clé inconnue");
+        // Le fichier annoncé doit être dans la Release.
+        let without_zip =
+            json!({"tag_name": "v9.0.0", "assets": [{"name": "autre.zip", "size": 17, "browser_download_url": "https://x/a.zip"}]});
+        let mut absent = parse_release_for(&without_zip, Platform::Windows).unwrap();
+        verify_release(&mut absent, Some((&data("good.json"), &data("good.json.a.sig"))), &without_zip, Platform::Windows, &[KEY_A], None);
+        assert!(unverifiable(&absent));
+    }
+
+    #[test]
+    fn an_unverified_or_older_release_is_refused_before_any_download() {
+        let updater = Arc::new(Updater::default());
+        let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        let mut latest = checked("good.json", "v9.0.0", Platform::this(), Some(SIGNER));
+        latest.verification = Verification::Unverifiable("absent".into());
+        assert!(updater.start(latest.clone(), log.clone(), || {}).unwrap_err().contains("pas encore vérifiable"));
+        latest.verification = Verification::Manual;
+        assert!(updater.start(latest, log.clone(), || {}).unwrap_err().contains("à la main"));
+        let mut old = checked("old.json", "v0.0.1", Platform::Windows, None);
+        old.version = "0.0.1".into();
+        let error = updater.start(old, log, || {}).unwrap_err();
+        assert!(error.contains("pas plus récente"), "{error}");
+        assert_eq!(updater.state(), State::Idle);
+    }
+
+    fn app_file_for(bytes: &[u8]) -> AppFile {
+        use sha2::Digest;
+        AppFile { name: ASSET.into(), size: bytes.len() as u64, sha256: sha2::Sha256::digest(bytes).into(), signer: None }
+    }
+
+    #[test]
+    fn the_size_and_sum_are_checked_before_the_zip_is_opened() {
+        let dir = temp("manifeste-somme");
+        let current = dir.join("scriibe.exe");
+        std::fs::write(&current, fake_program(1)).unwrap();
+        let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        let zip = zip_with(&[("scriibe.exe", fake_program(2))]);
+        let file = app_file_for(&zip);
+        let mut altered = zip.clone();
+        let last = altered.len() - 1;
+        altered[last] ^= 1;
+        let error = install_checked(&current, &altered, &file, Platform::Windows, false, &log).unwrap_err();
+        assert!(error.contains("SHA-256"), "{error}");
+        let error = install_checked(&current, &zip[..zip.len() - 1], &file, Platform::Windows, false, &log).unwrap_err();
+        assert!(error.contains("taille"), "{error}");
+        assert_eq!(std::fs::read(&current).unwrap(), fake_program(1), "rien n'est remplacé");
+        assert!(!dir.join("scriibe.exe.new").exists() && !dir.join("scriibe.exe.old").exists(), "rien n'est décompressé ni écrit");
+        install_checked(&current, &zip, &file, Platform::Windows, false, &log).unwrap();
+        assert_eq!(std::fs::read(&current).unwrap(), fake_program(2));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_certificate_is_read_from_the_signing_requirement() {
+        let req = r#"identifier "fr.scriibe.app" and certificate leaf = H"6B1BDC4FD16781F1A157C9283DA99B954851B087""#;
+        assert_eq!(leaf_of(req).as_deref(), Some(SIGNER));
+        assert_eq!(leaf_of(r#"cdhash H"0123""#), None, "signature ad hoc : pas de certificat");
+        assert_eq!(leaf_of(r#"certificate leaf = H"pas-une-empreinte""#), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_app_not_signed_by_the_announced_certificate_is_refused_and_the_app_stays() {
+        let dir = temp("app-certificat");
+        let installed = dir.join("Applications");
+        let current = fake_app(&installed, "ancienne");
+        // Signée ad hoc : pas le certificat annoncé par le manifeste.
+        let zip = signed_zip(&dir.join("release"), "nouvelle", true);
+        let check = |fresh: &Path, old: &Path| check_mac_signer(fresh, old, SIGNER, false);
+        let error = install_app(&current.join(MAC_PROGRAM), &zip, &check).unwrap_err();
+        assert!(error.contains("certificat"), "{error}");
+        assert_eq!(std::fs::read_to_string(current.join(MAC_PROGRAM)).unwrap(), "ancienne");
+        assert!(!installed.join("Scriibe.app.old").exists() && !installed.join(".Scriibe-mise-a-jour").exists());
         let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_download_refuses_an_address_that_is_not_https() {
-        assert!(download("http://exemple.org/scriibe.zip", 0, &|_, _| {}).unwrap_err().contains("non sécurisée"));
+        assert!(download("http://exemple.org/scriibe.zip", 0, 0, &|_, _| {}).unwrap_err().contains("non sécurisée"));
     }
 }

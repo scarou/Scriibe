@@ -29,6 +29,13 @@
     date: string;
     size: number;
     source: string;
+    /** Release sans manifeste signé valide : signalée, jamais installée (la raison, venue du serveur). */
+    unverifiable: string | null;
+    /** Manifeste d'un format plus récent : cette version se met à jour à la main. */
+    manual: boolean;
+    release_url: string;
+    /** Mac : la nouvelle version est signée par un autre certificat (macOS redemandera les autorisations). */
+    signer_changed: boolean;
   }
 
   let u = $state<UpdateState | null>(null);
@@ -48,7 +55,13 @@
   async function install() {
     if (!found) return;
     if (!(await confirmBox(
-        [t('Installer la version {version} ({size})', { version: found.version, size: mo(found.size) }), t('depuis {source} ?', { source: found.source }), '', t('Scriibe va redémarrer.')].join('\n'),
+        [
+          t('Installer la version {version} ({size})', { version: found.version, size: mo(found.size) }),
+          t('depuis {source} ?', { source: found.source }),
+          '',
+          ...(found.signer_changed ? [t('Attention : cette version est signée par un autre certificat que la tienne. macOS te redemandera les autorisations (Microphone, Surveillance de l’entrée…) au redémarrage.'), ''] : []),
+          t('Scriibe va redémarrer.'),
+        ].join('\n'),
         { confirm: t('Installer et redémarrer') },
       ))) return;
     const out = await api('update/install', { confirmed: true });
@@ -90,6 +103,11 @@
         </div>
         {#if found.up_to_date}
           <div class="ok">{t('✔ Tu as déjà cette version.')}</div>
+        {:else if found.manual}
+          <div class="warn">{t('Cette version se met à jour à la main : télécharge-la depuis sa page sur GitHub.')} <a href={found.release_url} target="_blank" rel="noreferrer">{found.release_url}</a></div>
+        {:else if found.unverifiable && u.installs}
+          <div class="warn">{t('Version publiée, pas encore vérifiable : Scriibe ne l’installe pas. Réessaie plus tard.')}</div>
+          <div class="muted">{found.unverifiable}</div>
         {:else if found.installable}
           <div class="row"><button class="primary" onclick={install}>{t('Installer et redémarrer')}</button></div>
         {:else if u.installs}
@@ -122,6 +140,7 @@
       <li><b>{t('Version installée')}</b> — {t('c’est le numéro de la version que tu utilises (par exemple 0.1.0). Il sert à la comparer avec la dernière version publiée.')}</li>
       <li><b>{t('Chercher une nouvelle version')}</b> — {t('Scriibe pose une seule question à GitHub, le site où il est publié : « quelle est la dernière version ? ». Rien de personnel ne part : ni tes dictées, ni tes textes, ni tes réglages.')}</li>
       <li><b>{t('Alerte automatique')}</b> — {t('la case est décochée au départ : Scriibe ne cherche alors que lorsque tu cliques. Cochée, il cherche tout seul au démarrage puis toutes les 6 heures. Quand une version plus récente existe, le bouton « Nouvelle version disponible » apparaît dans la barre latérale, et une ligne en haut du menu de l’icône.')}</li>
+      <li><b>{t('Vérification')}</b> — {t('chaque version est signée par l’auteur. Avant d’installer, Scriibe vérifie cette signature, puis la taille et l’empreinte du fichier téléchargé : un fichier modifié en route, ou publié par quelqu’un d’autre, est refusé.')}</li>
       <li><b>{t('Tes données')}</b> — {t('l’historique, le dictionnaire, les modes et les réglages sont rangés à part, dans le dossier de données : une mise à jour n’y touche pas.')}</li>
     </ul>
     <h3>{t('Mettre à jour, pas à pas')}</h3>

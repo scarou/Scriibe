@@ -106,6 +106,9 @@ jobs:
           key: windows-release-${{ hashFiles('**/Cargo.lock') }}
       - name: Compilation
         run: cargo build --release -p scriibe-cli
+      - name: Pas de clé ni de dépôt d'essai dans l'exécutable
+        shell: bash
+        run: tools/verifier_sans_essai.sh target/release/scriibe.exe
       - uses: actions/upload-artifact@v4
         with:
           name: scriibe-windows-x64
