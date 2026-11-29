@@ -99,8 +99,16 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 6
 
-- Fait :
+- Fait : instantané des réglages et version précédente gardée. `crates/platform/src/snapshots.rs` : `take` (copie `settings.json`, `ui-state.json` et chaque `profile.json` dans `sauvegardes-versions/<de>-vers-<à>-<AAAAMMJJ-HHMMSS>/`, avec `instantane.json` ; dossier visible seulement complet ; jamais historique, totaux, dictionnaire, `bancs/`, `utilisateurs-supprimes/`), `prune` (5 plus récents + le plus récent de chaque version d'origine), `check_at_launch` (contrôle de l'instantané annoncé, sinon pris sur place), `stage_restore` + `apply_staged` (restauration par `.restauration/` : `restore::apply_pending` reconnaît la 2ᵉ ligne `instantane`, copie l'état courant dans `avant-import-<date>/`, ne remplace que les fichiers de l'instantané et seulement pour les utilisateurs encore présents). Marque `derniere-version.json` (`derniereVersion`, `vers`, `instantane`) dans le dossier de données.
+  Branchements : `Updater::start` → `install_checked` prend l'instantané **avant** l'échange (échec = mise à jour arrêtée) puis écrit la marque ; `commands.rs::setup_locked` appelle `check_at_launch` **avant** `restore::apply_pending` et `migration::run`. Une réinstallation (`Purpose::Reinstall`) ne prend rien et met l'ancienne copie de côté sous `.reinstall` (supprimée au lancement suivant) pour ne pas écraser la vraie version précédente.
+  `.old` gardé : `remove_leftovers` ne le supprime plus (seulement `.reinstall` et `.new`) ; à l'échange, l'ancien `.old` est supprimé **d'abord** (`clear_aside`) avec un message clair s'il est verrouillé, rien n'est remplacé. `version-precedente.json` (dossier de données : `version`, `sha256` du programme mis de côté, `date`, `path`) écrit après l'échange (Mac : somme de `Scriibe.app.old/Contents/MacOS/Scriibe`). Guides d'installation (FR/EN) et `ESSAI_WINDOWS.md` corrigés (« gardé », plus « supprimé au lancement »).
+  Tests : `crates/platform/tests/snapshots.rs` (5 : fichiers copiés seulement, rotation, restauration exacte sans toucher historique/dictionnaire/utilisateur créé après, instantané contrôlé avant la migration, instantané annoncé non repris et rien pour une réinstallation) ; `update.rs` (2 : échange avec instantané + `.old` + `version-precedente.json` puis réinstallation sans effet ; `.old` verrouillé refusé, Unix). cargo test --workspace : 975 passés, clippy et fmt propres, vitest 204.
 - Pièges :
+  - Les versions ≤ 0.13 n'écrivent pas la marque : au premier lancement de 0.14.0, l'instantané est pris par 0.14.0 elle-même, nommé `inconnue-vers-0.14.0-…` (avant toute écriture, mais après le lancement de l'ancienne ; c'est le mieux possible).
+  - La restauration d'un instantané n'a pas encore de bouton ni de route : `snapshots::stage_restore` est prêt pour les tâches 8 et 11. Le veilleur (tâche 7) devra l'appeler si le schéma a changé.
+  - Réessais des renommages Windows (R13 point 1) laissés à la tâche 7 (veilleur) comme prévu ; ici seulement le `.old` supprimé d'abord.
+  - Sous Linux, le programme qui tourne après l'échange s'appelle `scriibe.old` : `clear_aside` au prochain échange le supprime alors que la nouvelle version tourne sous le nom d'origine, donc sans conflit ; mais **si** le veilleur tourne depuis `.old` (tâche 7), il ne doit pas déclencher d'échange.
+  - Un instantané manquant dans le nom de la marque (écrite avant l'échange sans instantané faute de fichiers) est repris à l'identique par la nouvelle version, qui n'a alors rien à copier non plus.
 - Relais :
 
 ## Tâche 7

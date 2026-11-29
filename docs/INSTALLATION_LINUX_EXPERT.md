@@ -61,7 +61,7 @@ Dans un terminal, le collage se fait par Ctrl+Maj+V : Scriibe envoie Ctrl+V, qui
 
 ## Mise à jour à la main
 
-L'installation intégrée (**Réglages → Mise à jour → Chercher une nouvelle version → Installer et redémarrer**) télécharge `scriibe-linux-x64.zip` de la dernière Release, remplace le programme (l'ancien reste à côté sous le nom `scriibe.old` jusqu'au lancement suivant) et relance Scriibe ; le dossier du programme doit être à vous (c'est le cas de `~/scriibe`). À la main, si elle échoue ou depuis une version plus ancienne :
+L'installation intégrée (**Réglages → Mise à jour → Chercher une nouvelle version → Installer et redémarrer**) télécharge `scriibe-linux-x64.zip` de la dernière Release, remplace le programme (l'ancien reste à côté sous le nom `scriibe.old` : c'est la version précédente, gardée pour y revenir ; ne le supprimez pas) et relance Scriibe ; le dossier du programme doit être à vous (c'est le cas de `~/scriibe`). À la main, si elle échoue ou depuis une version plus ancienne :
 
 1. Quitter Scriibe : menu de l'icône → Quitter (ou Ctrl+C dans le terminal).
 2. Télécharger le dernier `scriibe-linux-x64.zip` et refaire :

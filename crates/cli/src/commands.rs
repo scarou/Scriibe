@@ -19,6 +19,10 @@ use std::time::{Duration, Instant};
 /// (étape 4b), puis réglages. Rien n'a lu le dossier avant (décision 6 de `docs/CADRAGE_PROFILS.md`).
 fn setup_locked() -> Result<(Arc<scriibe_platform::storage::FileConfig>, Arc<FileLog>), String> {
     let config = app::open_config();
+    // L'instantané des réglages de la version qu'on remplace existe-t-il ? Sinon on le prend ici, avant toute écriture (restauration,
+    // migration) : docs/CADRAGE_MISES_A_JOUR.md § 2.2 (c), R9.
+    let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
+    let snapshot_notes = scriibe_platform::snapshots::check_at_launch(config.folder(), crate::web::app_version(), &stamp);
     // Une sauvegarde à restaurer (préparée avant la relance) est appliquée avant toute lecture du dossier.
     let restored = scriibe_platform::restore::apply_pending(config.folder());
     let migration = scriibe_platform::migration::run(config.folder());
@@ -31,7 +35,7 @@ fn setup_locked() -> Result<(Arc<scriibe_platform::storage::FileConfig>, Arc<Fil
     app::migrate_engine_options(&config);
     let log = Arc::new(FileLog::new(config.folder(), true));
     // Le journal les recopie aussi à l'écran (`echo`).
-    for message in restored.iter().chain(&migration.messages) {
+    for message in snapshot_notes.iter().chain(&restored).chain(&migration.messages) {
         log.write(message);
     }
     Ok((config, log))

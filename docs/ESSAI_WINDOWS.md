@@ -10,7 +10,7 @@ Une fenêtre noire (journal) s'ouvre, une icône ronde apparaît près de l'horl
 
 ## 0 bis. Mettre à jour sans télécharger de zip
 
-L'onglet **« Mise à jour »** de la fenêtre (depuis S14 : aucun jeton, les Releases sont publiques). **« Chercher une nouvelle version »** affiche la dernière version publiée (numéro et titre), sa date, la taille du zip Windows et la source ; **« Installer et redémarrer »** demande confirmation, télécharge `scriibe-windows-x64.zip` de la dernière Release, remplace `scriibe.exe` (l'ancien reste un moment sous le nom `scriibe.exe.old`, supprimé au lancement suivant) et relance Scriibe : la fenêtre se rouvre. Le dossier de `scriibe.exe` doit être un dossier où l'on peut écrire (pas `Program Files`).
+L'onglet **« Mise à jour »** de la fenêtre (depuis S14 : aucun jeton, les Releases sont publiques). **« Chercher une nouvelle version »** affiche la dernière version publiée (numéro et titre), sa date, la taille du zip Windows et la source ; **« Installer et redémarrer »** demande confirmation, télécharge `scriibe-windows-x64.zip` de la dernière Release, remplace `scriibe.exe` (l'ancien reste sous le nom `scriibe.exe.old` : c'est la version précédente, gardée pour y revenir) et relance Scriibe : la fenêtre se rouvre. Le dossier de `scriibe.exe` doit être un dossier où l'on peut écrire (pas `Program Files`).
 
 ## 1. Les onglets
 

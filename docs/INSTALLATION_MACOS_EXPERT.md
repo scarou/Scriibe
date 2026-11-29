@@ -23,7 +23,7 @@ Plus rapides à mettre en place, ou utiles sur une machine modeste, mais payants
 
 ## Mise à jour à la main
 
-L'installation intégrée (**Réglages → Mise à jour → Chercher une nouvelle version → Installer et redémarrer**) télécharge le zip de la Release, vérifie la signature de la nouvelle application, remplace `Scriibe.app` (l'ancienne reste à côté sous le nom `Scriibe.app.old` jusqu'au lancement suivant) et rouvre Scriibe. À la main, si elle échoue (par exemple `Scriibe.app` n'est pas dans un dossier où vous pouvez écrire) ou depuis une version plus ancienne :
+L'installation intégrée (**Réglages → Mise à jour → Chercher une nouvelle version → Installer et redémarrer**) télécharge le zip de la Release, vérifie la signature de la nouvelle application, remplace `Scriibe.app` (l'ancienne reste à côté sous le nom `Scriibe.app.old` : c'est la version précédente, gardée pour y revenir ; ne la supprimez pas) et rouvre Scriibe. À la main, si elle échoue (par exemple `Scriibe.app` n'est pas dans un dossier où vous pouvez écrire) ou depuis une version plus ancienne :
 
 1. Quitter Scriibe : icône de la barre des menus → **Quitter Scriibe**.
 2. Télécharger le zip de la version la plus récente sur `https://github.com/scarou/Scriibe/releases` (comparer son numéro à celui de **Réglages → Mise à jour**).

@@ -475,10 +475,33 @@ fn sibling(path: &Path, suffix: &str) -> PathBuf {
     path.with_file_name(format!("{name}{suffix}"))
 }
 
+/// Où va l'ancienne version : `.old` (gardée : c'est la version précédente, pour y revenir) ; pour une réinstallation, `.reinstall`
+/// (la même version : supprimée au lancement suivant, sans toucher à la vraie version précédente).
+fn aside_suffix(keep_previous: bool) -> &'static str {
+    if keep_previous {
+        ".old"
+    } else {
+        ".reinstall"
+    }
+}
+
+/// Supprime d'abord, explicitement, l'ancienne copie laissée par la mise à jour d'avant (R13) : verrouillée (veilleur pas fini, analyse
+/// de l'antivirus), la mise à jour s'arrête avec un message clair et rien n'est remplacé.
+fn clear_aside(old: &Path) -> Result<(), String> {
+    let Ok(meta) = std::fs::symlink_metadata(old) else { return Ok(()) };
+    let removed = if meta.is_dir() { std::fs::remove_dir_all(old) } else { std::fs::remove_file(old) };
+    removed.map_err(|e| {
+        format!(
+            "l'ancienne version laissée par la mise à jour précédente ({}) ne peut pas être supprimée ({e}) : elle est peut-être encore utilisée ou analysée ; réessaie dans une minute",
+            old.display()
+        )
+    })
+}
+
 /// Remplace le programme : Windows interdit d'écraser un exécutable en cours, mais permet de le renommer. L'ancien devient
-/// `scriibe.exe.old` (supprimé au prochain lancement) ; si quelque chose échoue, l'ancien est remis en place.
-fn replace_program(current: &Path, program: &[u8]) -> Result<(), String> {
-    let (fresh, old) = (sibling(current, ".new"), sibling(current, ".old"));
+/// `scriibe.exe.old` (gardé : la version précédente) ; si quelque chose échoue, l'ancien est remis en place.
+fn replace_program(current: &Path, program: &[u8], keep_previous: bool) -> Result<(), String> {
+    let (fresh, old) = (sibling(current, ".new"), sibling(current, aside_suffix(keep_previous)));
     let folder = current.parent().map(|p| p.display().to_string()).unwrap_or_default();
     std::fs::File::create(&fresh)
         .and_then(|mut f| f.write_all(program).and_then(|()| f.flush()))
@@ -489,7 +512,10 @@ fn replace_program(current: &Path, program: &[u8]) -> Result<(), String> {
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&fresh, std::fs::Permissions::from_mode(0o755));
     }
-    let _ = std::fs::remove_file(&old);
+    if let Err(e) = clear_aside(&old) {
+        let _ = std::fs::remove_file(&fresh);
+        return Err(e);
+    }
     if let Err(e) = std::fs::rename(current, &old) {
         let _ = std::fs::remove_file(&fresh);
         return Err(format!("l'ancienne version ne peut pas être renommée ({e})"));
@@ -547,11 +573,11 @@ fn unpack_app(zip_bytes: &[u8], stage: &Path) -> Result<PathBuf, String> {
     Ok(app)
 }
 
-/// Met `fresh` à la place de `bundle` : l'ancienne application devient `Scriibe.app.old` (supprimée au prochain lancement) et, si
-/// quelque chose échoue, elle est remise en place. macOS laisse renommer une application qui tourne.
-fn swap_bundle(bundle: &Path, fresh: &Path) -> Result<(), String> {
-    let old = sibling(bundle, ".old");
-    let _ = std::fs::remove_dir_all(&old);
+/// Met `fresh` à la place de `bundle` : l'ancienne application devient `Scriibe.app.old` (gardée : la version précédente ; ne pas la
+/// supprimer) et, si quelque chose échoue, elle est remise en place. macOS laisse renommer une application qui tourne.
+fn swap_bundle(bundle: &Path, fresh: &Path, keep_previous: bool) -> Result<(), String> {
+    let old = sibling(bundle, aside_suffix(keep_previous));
+    clear_aside(&old)?;
     if let Err(e) = std::fs::rename(bundle, &old) {
         return Err(format!("l'ancienne version ne peut pas être renommée ({e})"));
     }
@@ -564,7 +590,12 @@ fn swap_bundle(bundle: &Path, fresh: &Path) -> Result<(), String> {
 
 /// Installe la Release sur Mac : décompressée à côté de `Scriibe.app` (même disque, donc un simple renommage), vérifiée (dont
 /// `check_signer(nouvelle, installée)`, R25), puis échangée.
-fn install_app(exe: &Path, zip_bytes: &[u8], check_signer: &dyn Fn(&Path, &Path) -> Result<(), String>) -> Result<(), String> {
+fn install_app(
+    exe: &Path,
+    zip_bytes: &[u8],
+    keep_previous: bool,
+    check_signer: &dyn Fn(&Path, &Path) -> Result<(), String>,
+) -> Result<(), String> {
     let bundle = bundle_of(exe).ok_or("Scriibe ne tourne pas depuis Scriibe.app : rien à remplacer")?;
     let folder = bundle.parent().ok_or("emplacement de Scriibe.app inconnu")?;
     let stage = folder.join(".Scriibe-mise-a-jour");
@@ -573,30 +604,72 @@ fn install_app(exe: &Path, zip_bytes: &[u8], check_signer: &dyn Fn(&Path, &Path)
         .map_err(|e| format!("écriture impossible dans {} ({e}) : place Scriibe.app dans le dossier Applications", folder.display()))?;
     let outcome = unpack_app(zip_bytes, &stage).and_then(|fresh| {
         check_signer(&fresh, &bundle)?;
-        swap_bundle(&bundle, &fresh)
+        swap_bundle(&bundle, &fresh, keep_previous)
     });
     let _ = std::fs::remove_dir_all(&stage);
     outcome
 }
 
-/// Au lancement : supprime l'ancienne version laissée par une mise à jour. Elle tourne encore quelques secondes (le temps qu'elle
-/// s'arrête), donc on réessaie un peu, sans rien bloquer.
+/// Au lancement : supprime ce qu'une mise à jour a laissé de provisoire (copie d'une réinstallation, fichier à moitié écrit). L'ancienne
+/// version (`.old`) **reste** : c'est la version précédente, où l'on peut revenir (`version-precedente.json`). Les anciens programmes
+/// tournent encore quelques secondes (le temps qu'ils s'arrêtent), donc on réessaie un peu, sans rien bloquer.
 pub fn remove_leftovers() {
     let Ok(current) = std::env::current_exe() else { return };
-    // Sur Mac, c'est l'ancienne application entière (`Scriibe.app.old`) ; ailleurs, l'ancien programme (`scriibe.exe.old`).
-    let old = sibling(&bundle_of(&current).unwrap_or(current), ".old");
-    if !old.exists() {
+    let program = bundle_of(&current).unwrap_or(current);
+    let leftovers: Vec<PathBuf> = [".reinstall", ".new"].iter().map(|s| sibling(&program, s)).filter(|p| p.exists()).collect();
+    if leftovers.is_empty() {
         return;
     }
     let _ = std::thread::Builder::new().name("scriibe-nettoyage".into()).spawn(move || {
-        for _ in 0..15 {
-            if std::fs::remove_file(&old).is_ok() || std::fs::remove_dir_all(&old).is_ok() || !old.exists() {
-                return;
+        for path in leftovers {
+            for _ in 0..15 {
+                if std::fs::remove_file(&path).is_ok() || std::fs::remove_dir_all(&path).is_ok() || !path.exists() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_secs(2));
             }
-            std::thread::sleep(Duration::from_secs(2));
         }
     });
 }
+
+/// Ce qu'une installation a besoin de savoir de la mise à jour : où sont les données, quelle version arrive, et pour quoi faire.
+struct Swap<'a> {
+    data: &'a Path,
+    to: &'a str,
+    purpose: Purpose,
+}
+
+/// Le nom de l'instantané et la marque de version : pris par l'ancienne version, juste avant l'échange (R9). Un échec arrête la mise à jour :
+/// sans instantané, un retour en arrière pourrait laisser des réglages que la version d'avant ne lit pas.
+fn take_snapshot(swap: &Swap) -> Result<(), String> {
+    use scriibe_platform::snapshots::{self, Mark};
+    let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
+    let taken = snapshots::take(swap.data, current_version(), swap.to, &stamp)?;
+    let mark = Mark { version: current_version().into(), to: Some(swap.to.into()), snapshot: taken.map(|s| s.name) };
+    // Sans la marque, la nouvelle version contrôlera elle-même l'instantané au lancement.
+    let _ = snapshots::write_mark(swap.data, &mark);
+    Ok(())
+}
+
+/// `version-precedente.json` (R21) : la version qui vient d'être mise de côté, sa somme SHA-256 et la date, pour proposer « Revenir à … »
+/// sans exécuter le programme de côté. Écrit dans le dossier de données (le dossier des applications reste propre).
+fn record_previous(data: &Path, previous: &Path) {
+    use sha2::{Digest, Sha256};
+    let Ok(bytes) = std::fs::read(previous) else { return };
+    let sum: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    let text = serde_json::to_string_pretty(&serde_json::json!({
+        "version": current_version(),
+        "sha256": sum,
+        "date": chrono::Utc::now().format("%Y-%m-%d").to_string(),
+        "path": previous.display().to_string(),
+    }));
+    if let Ok(text) = text {
+        let _ = std::fs::create_dir_all(data);
+        let _ = std::fs::write(data.join(PREVIOUS_VERSION_FILE), text);
+    }
+}
+
+pub const PREVIOUS_VERSION_FILE: &str = "version-precedente.json";
 
 /// Contrôle le fichier téléchargé contre le manifeste (taille, SHA-256), **puis seulement** le décompresse et l'installe.
 fn install_checked(
@@ -606,16 +679,32 @@ fn install_checked(
     platform: Platform,
     signer_changed: bool,
     log: &Arc<dyn Log>,
+    swap: &Swap,
 ) -> Result<(), String> {
     manifest::check_file(zip, file).map_err(|e| e.to_string())?;
+    // Une réinstallation (même version) ne change rien aux données et ne touche pas à la version précédente.
+    let keep_previous = swap.purpose != Purpose::Reinstall;
+    if keep_previous {
+        take_snapshot(swap)?;
+    }
     if platform != Platform::Mac {
-        return extract_program_for(zip, platform).and_then(|program| replace_program(current, &program));
+        extract_program_for(zip, platform).and_then(|program| replace_program(current, &program, keep_previous))?;
+        if keep_previous {
+            record_previous(swap.data, &sibling(current, ".old"));
+        }
+        return Ok(());
     }
     let expected = file.signer.clone().unwrap_or_default();
     if signer_changed {
         log.write("mise à jour: certificat de signature différent de la version installée (annoncé et confirmé)");
     }
-    install_app(current, zip, &|fresh, installed| check_mac_signer(fresh, installed, &expected, signer_changed))
+    install_app(current, zip, keep_previous, &|fresh, installed| check_mac_signer(fresh, installed, &expected, signer_changed))?;
+    if keep_previous {
+        if let Some(bundle) = bundle_of(current) {
+            record_previous(swap.data, &sibling(&bundle, ".old").join(MAC_PROGRAM));
+        }
+    }
+    Ok(())
 }
 
 #[derive(Default)]
@@ -672,8 +761,10 @@ impl Updater {
         ));
         let me = Arc::clone(self);
         std::thread::spawn(move || {
+            let data = scriibe_platform::storage::data_folder();
+            let swap = Swap { data: &data, to: &latest.version, purpose };
             let outcome = download(&latest.download_url, file.size, file.size, &|done, total| me.set(State::Running { done, total }))
-                .and_then(|zip| install_checked(&current, &zip, &file, Platform::this(), signer_changed, &log));
+                .and_then(|zip| install_checked(&current, &zip, &file, Platform::this(), signer_changed, &log, &swap));
             match outcome {
                 Ok(()) => {
                     log.write("mise à jour: installée, redémarrage");
@@ -819,12 +910,12 @@ mod tests {
         let dir = temp("remplace");
         let current = dir.join("scriibe.exe");
         std::fs::write(&current, fake_program(1)).unwrap();
-        replace_program(&current, &fake_program(2)).unwrap();
+        replace_program(&current, &fake_program(2), true).unwrap();
         assert_eq!(std::fs::read(&current).unwrap(), fake_program(2));
         assert_eq!(std::fs::read(dir.join("scriibe.exe.old")).unwrap(), fake_program(1));
         assert!(!dir.join("scriibe.exe.new").exists());
         // Une deuxième mise à jour remplace l'ancienne copie sans erreur.
-        replace_program(&current, &fake_program(3)).unwrap();
+        replace_program(&current, &fake_program(3), true).unwrap();
         assert_eq!(std::fs::read(dir.join("scriibe.exe.old")).unwrap(), fake_program(2));
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -833,7 +924,7 @@ mod tests {
     fn a_failed_replacement_leaves_the_current_program_untouched() {
         let dir = temp("echec");
         let current = dir.join("introuvable").join("scriibe.exe");
-        assert!(replace_program(&current, &fake_program(2)).unwrap_err().contains("écriture impossible"));
+        assert!(replace_program(&current, &fake_program(2), true).unwrap_err().contains("écriture impossible"));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -862,13 +953,13 @@ mod tests {
         let dir = temp("app-remplace");
         let (current, fresh_dir) = (fake_app(&dir, "ancienne"), dir.join("pret"));
         let fresh = fake_app(&fresh_dir, "nouvelle");
-        swap_bundle(&current, &fresh).unwrap();
+        swap_bundle(&current, &fresh, true).unwrap();
         assert_eq!(std::fs::read_to_string(current.join(MAC_PROGRAM)).unwrap(), "nouvelle");
         assert_eq!(std::fs::read_to_string(dir.join("Scriibe.app.old").join(MAC_PROGRAM)).unwrap(), "ancienne");
         assert!(!fresh.exists());
         // Une deuxième mise à jour remplace l'ancienne copie sans erreur.
         let again = fake_app(&dir.join("encore"), "troisieme");
-        swap_bundle(&current, &again).unwrap();
+        swap_bundle(&current, &again, true).unwrap();
         assert_eq!(std::fs::read_to_string(dir.join("Scriibe.app.old").join(MAC_PROGRAM)).unwrap(), "nouvelle");
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -877,7 +968,7 @@ mod tests {
     fn a_failed_swap_puts_the_old_app_back() {
         let dir = temp("app-echec");
         let current = fake_app(&dir, "ancienne");
-        let error = swap_bundle(&current, &dir.join("absente")).unwrap_err();
+        let error = swap_bundle(&current, &dir.join("absente"), true).unwrap_err();
         assert!(error.contains("l'ancienne est remise"), "{error}");
         assert_eq!(std::fs::read_to_string(current.join(MAC_PROGRAM)).unwrap(), "ancienne");
         let _ = std::fs::remove_dir_all(dir);
@@ -910,7 +1001,7 @@ mod tests {
         let installed = dir.join("Applications");
         let current = fake_app(&installed, "ancienne");
         let zip = signed_zip(&dir.join("release"), "nouvelle", true);
-        install_app(&current.join(MAC_PROGRAM), &zip, &|_, _| Ok(())).unwrap();
+        install_app(&current.join(MAC_PROGRAM), &zip, true, &|_, _| Ok(())).unwrap();
         assert_eq!(std::fs::read_to_string(current.join("Contents/Resources/marque")).unwrap(), "nouvelle");
         assert_eq!(std::fs::read_to_string(installed.join("Scriibe.app.old").join(MAC_PROGRAM)).unwrap(), "ancienne");
         assert!(!installed.join(".Scriibe-mise-a-jour").exists(), "le dossier de travail est supprimé");
@@ -925,12 +1016,12 @@ mod tests {
         let installed = dir.join("Applications");
         let current = fake_app(&installed, "ancienne");
         let unsigned = signed_zip(&dir.join("sans-signature"), "nouvelle", false);
-        let error = install_app(&current.join(MAC_PROGRAM), &unsigned, &|_, _| Ok(())).unwrap_err();
+        let error = install_app(&current.join(MAC_PROGRAM), &unsigned, true, &|_, _| Ok(())).unwrap_err();
         assert!(error.contains("signature"), "{error}");
-        assert!(install_app(&current.join(MAC_PROGRAM), b"pas un zip", &|_, _| Ok(())).is_err());
+        assert!(install_app(&current.join(MAC_PROGRAM), b"pas un zip", true, &|_, _| Ok(())).is_err());
         assert_eq!(std::fs::read_to_string(current.join(MAC_PROGRAM)).unwrap(), "ancienne");
         assert!(!installed.join("Scriibe.app.old").exists() && !installed.join(".Scriibe-mise-a-jour").exists());
-        assert!(install_app(&dir.join("target/release/scriibe"), &unsigned, &|_, _| Ok(())).unwrap_err().contains("Scriibe.app"));
+        assert!(install_app(&dir.join("target/release/scriibe"), &unsigned, true, &|_, _| Ok(())).unwrap_err().contains("Scriibe.app"));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1054,19 +1145,76 @@ mod tests {
         let current = dir.join("scriibe.exe");
         std::fs::write(&current, fake_program(1)).unwrap();
         let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        let swap = Swap { data: &dir.join("donnees"), to: "9.0.0", purpose: Purpose::Update };
         let zip = zip_with(&[("scriibe.exe", fake_program(2))]);
         let file = app_file_for(&zip);
         let mut altered = zip.clone();
         let last = altered.len() - 1;
         altered[last] ^= 1;
-        let error = install_checked(&current, &altered, &file, Platform::Windows, false, &log).unwrap_err();
+        let error = install_checked(&current, &altered, &file, Platform::Windows, false, &log, &swap).unwrap_err();
         assert!(error.contains("SHA-256"), "{error}");
-        let error = install_checked(&current, &zip[..zip.len() - 1], &file, Platform::Windows, false, &log).unwrap_err();
+        let error = install_checked(&current, &zip[..zip.len() - 1], &file, Platform::Windows, false, &log, &swap).unwrap_err();
         assert!(error.contains("taille"), "{error}");
         assert_eq!(std::fs::read(&current).unwrap(), fake_program(1), "rien n'est remplacé");
         assert!(!dir.join("scriibe.exe.new").exists() && !dir.join("scriibe.exe.old").exists(), "rien n'est décompressé ni écrit");
-        install_checked(&current, &zip, &file, Platform::Windows, false, &log).unwrap();
+        install_checked(&current, &zip, &file, Platform::Windows, false, &log, &swap).unwrap();
         assert_eq!(std::fs::read(&current).unwrap(), fake_program(2));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_update_takes_the_snapshot_first_keeps_the_old_version_and_a_reinstall_does_neither() {
+        let dir = temp("instantane-echange");
+        let data = dir.join("donnees");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("settings.json"), r#"{"schemaVersion": 2}"#).unwrap();
+        let current = dir.join("scriibe.exe");
+        std::fs::write(&current, fake_program(1)).unwrap();
+        let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        let zip = zip_with(&[("scriibe.exe", fake_program(2))]);
+        let file = app_file_for(&zip);
+        let swap = Swap { data: &data, to: "9.0.0", purpose: Purpose::Update };
+        install_checked(&current, &zip, &file, Platform::Windows, false, &log, &swap).unwrap();
+        // Instantané pris, marque notée, ancienne version gardée et décrite.
+        let snapshots = scriibe_platform::snapshots::list(&data);
+        assert_eq!(snapshots.len(), 1);
+        assert_eq!((snapshots[0].from.as_str(), snapshots[0].to.as_str()), (current_version(), "9.0.0"));
+        let mark = scriibe_platform::snapshots::read_mark(&data).unwrap();
+        assert_eq!(
+            (mark.version.as_str(), mark.to.as_deref(), mark.snapshot.as_deref()),
+            (current_version(), Some("9.0.0"), Some(snapshots[0].name.as_str()))
+        );
+        assert_eq!(std::fs::read(dir.join("scriibe.exe.old")).unwrap(), fake_program(1));
+        let previous: Value = serde_json::from_str(&std::fs::read_to_string(data.join(PREVIOUS_VERSION_FILE)).unwrap()).unwrap();
+        assert_eq!(previous["version"], current_version());
+        assert_eq!(previous["sha256"].as_str().unwrap().len(), 64);
+        // Réinstallation : pas d'instantané, `.old` et `version-precedente.json` inchangés, la copie provisoire part au lancement suivant.
+        let again = zip_with(&[("scriibe.exe", fake_program(3))]);
+        let reinstall = Swap { data: &data, to: "9.0.0", purpose: Purpose::Reinstall };
+        install_checked(&current, &again, &app_file_for(&again), Platform::Windows, false, &log, &reinstall).unwrap();
+        assert_eq!(scriibe_platform::snapshots::list(&data).len(), 1);
+        assert_eq!(std::fs::read(&current).unwrap(), fake_program(3));
+        assert_eq!(std::fs::read(dir.join("scriibe.exe.old")).unwrap(), fake_program(1), "la version précédente n'est pas écrasée");
+        assert_eq!(std::fs::read(dir.join("scriibe.exe.reinstall")).unwrap(), fake_program(2));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn an_old_copy_that_cannot_be_removed_stops_the_update_with_a_clear_message() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp("old-verrouille");
+        let current = dir.join("scriibe.exe");
+        std::fs::write(&current, fake_program(1)).unwrap();
+        let locked = dir.join("scriibe.exe.old");
+        std::fs::create_dir_all(&locked).unwrap();
+        std::fs::write(locked.join("dedans"), "x").unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o500)).unwrap();
+        let error = replace_program(&current, &fake_program(2), true).unwrap_err();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(error.contains("ne peut pas être supprimée") && error.contains("réessaie"), "{error}");
+        assert_eq!(std::fs::read(&current).unwrap(), fake_program(1), "rien n'est remplacé");
+        assert!(!dir.join("scriibe.exe.new").exists());
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1087,7 +1235,7 @@ mod tests {
         // Signée ad hoc : pas le certificat annoncé par le manifeste.
         let zip = signed_zip(&dir.join("release"), "nouvelle", true);
         let check = |fresh: &Path, old: &Path| check_mac_signer(fresh, old, SIGNER, false);
-        let error = install_app(&current.join(MAC_PROGRAM), &zip, &check).unwrap_err();
+        let error = install_app(&current.join(MAC_PROGRAM), &zip, true, &check).unwrap_err();
         assert!(error.contains("certificat"), "{error}");
         assert_eq!(std::fs::read_to_string(current.join(MAC_PROGRAM)).unwrap(), "ancienne");
         assert!(!installed.join("Scriibe.app.old").exists() && !installed.join(".Scriibe-mise-a-jour").exists());
