@@ -86,8 +86,15 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 5
 
-- Fait :
+- Fait : préservation de l'inconnu dans les six fichiers. Module `crates/platform/src/preserve.rs` (`overlay_object`, `overlay_list`) ; branché dans `FileConfig::save_settings` (`settings.json` et `profile.json`), `save_dictionary`, `FileHistory::persist` (`history.json`, `history-totals.json`, qui gardent le JSON brut de chaque entrée en mémoire) et `UiStateStore::patch`. Règles : (1) clés inconnues gardées ; (2) une clé connue dont la valeur écrite égale ce que la lecture en a tiré (= ce que la page a reçu) garde la valeur du disque, même illisible ; (3) une clé connue changée est réécrite ; une clé connue retirée par la lecture typée disparaît ; (4) listes (`customModes`, `trialCandidates`, `customCommands`, `webSearches`, `snippets`, `voiceApps`, mots et corrections du dictionnaire, entrées d'historique et de totaux) : éléments illisibles gardés (en fin de liste si la liste change), champs inconnus d'un élément gardés (reconnu par `id`, `heard`, `day`) ; (5) `ui-state.json` : seules les entrées que le patch change sont touchées (clés inconnues, valeurs hors limites, cartes illisibles restent). Dépendance `serde` ajoutée à `crates/platform`. `docs/ARCHITECTURE.md` § 8 : règle de conception et règle « ne jamais réécrire ces fichiers depuis la seule valeur typée ».
+- **Choix (R22) : le serveur compare, la page n'envoie pas de clés modifiées.** Raison : la page renvoie l'objet complet et plusieurs routes appellent `save_settings` ; comparer à `view()` (la valeur servie) couvre tous les appelants sans toucher à l'interface. Cas limite assumé : choisir à la main la valeur par défaut affichée à la place d'une valeur illisible ne se voit pas, la valeur du disque reste (écrit dans `preserve.rs`).
+- Tests : 3 unitaires (`preserve.rs`) et `crates/platform/tests/preserve_unknown.rs` (un test par fichier : settings, profile + settings avec utilisateur, ui-state, history + totals, dictionary ; plus « valeur changée bien réécrite » et « mode personnalisé illisible gardé »). Au total cargo test --workspace : 968 passés, clippy et fmt propres.
 - Pièges :
+  - `from_json` du dictionnaire rejetait **tous** les mots si un seul n'était pas du texte : lecture mot par mot désormais (`crates/core/src/dictionary.rs`).
+  - Les identifiants d'historique, de modes et de candidats doivent être des UUID (relus en majuscules) : une entrée sans UUID reçoit un nouvel identifiant à chaque relecture, donc ne garde pas ses champs inconnus tant qu'elle n'a pas été écrite une fois.
+  - `serde_json::Map` est trié : si le disque garde des clés, `settings.json` s'écrit par ordre alphabétique ; sinon il garde l'ordre des champs, comme avant (un test l'exige).
+  - Avec un utilisateur, les clés de l'utilisateur encore dans `settings.json` (d'avant le rangement) en sont retirées à l'écriture, comme avant.
+  - Non couverts : `restore`/import de sauvegarde et `profiles.rs` (création, copie, import) écrivent encore depuis des valeurs typées ; une restauration qui remplace l'historique en mémoire laisse les éléments illisibles de l'ancien fichier dans le nouveau jusqu'au prochain rechargement.
 - Relais :
 
 ## Tâche 6

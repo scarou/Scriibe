@@ -3569,6 +3569,7 @@ dependencies = [
  "scriibe-core",
  "scriibe-engines",
  "security-framework",
+ "serde",
  "serde_json",
  "sysinfo",
  "tokio",

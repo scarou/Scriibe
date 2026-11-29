@@ -138,6 +138,41 @@ impl UiStateStore {
         Disk::State(state)
     }
 
+    /// Le fichier à écrire : celui du disque (version courante), où seules les entrées que ce changement a modifiées sont remplacées ou
+    /// retirées. Une clé inconnue (d'une version plus récente) ou une valeur illisible que personne n'a changée reste (R8).
+    fn file_with(&self, before: &Map<String, Value>, after: &Map<String, Value>) -> Map<String, Value> {
+        let mut file = match std::fs::read_to_string(&self.path).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+            Some(Value::Object(file)) if file.get("version").and_then(Value::as_u64) == Some(VERSION) => file,
+            _ => Map::new(),
+        };
+        file.insert("version".into(), json!(VERSION));
+        for key in ["benchCompare", "dictionaryHeight", "uiLanguage"] {
+            if before.get(key) != after.get(key) {
+                match after.get(key) {
+                    Some(value) => file.insert(key.into(), value.clone()),
+                    None => file.remove(key),
+                };
+            }
+        }
+        let folds = |state: &Map<String, Value>| state.get("folds").and_then(Value::as_object).cloned().unwrap_or_default();
+        let (old, new) = (folds(before), folds(after));
+        if old != new {
+            let mut kept = file.get("folds").and_then(Value::as_object).cloned().unwrap_or_default();
+            kept.retain(|id, _| !old.contains_key(id) || new.contains_key(id));
+            for (id, value) in &new {
+                if old.get(id) != Some(value) {
+                    kept.insert(id.clone(), value.clone());
+                }
+            }
+            if kept.is_empty() {
+                file.remove("folds");
+            } else {
+                file.insert("folds".into(), Value::Object(kept));
+            }
+        }
+        file
+    }
+
     /// L'état gardé, avec les seules entrées connues et valides (objet vide si rien n'est gardé).
     pub fn read(&self) -> Value {
         let _guard = self.lock.lock().unwrap_or_else(|p| p.into_inner());
@@ -163,9 +198,7 @@ impl UiStateStore {
             return Ok(Value::Object(state));
         }
         // Pendant une désinstallation `write_atomic` ne fait rien et réussit : la page garde de toute façon ses états en mémoire.
-        let mut file = Map::new();
-        file.insert("version".into(), json!(VERSION));
-        file.extend(state.clone());
+        let file = self.file_with(&before, &state);
         let text = serde_json::to_string_pretty(&Value::Object(file)).map_err(|e| e.to_string())?;
         write_atomic(&self.path, &text).map_err(|e| format!("états de la fenêtre non enregistrés : {e}"))?;
         Ok(Value::Object(state))
