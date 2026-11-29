@@ -664,6 +664,9 @@ pub enum Relaunch {
     Plain,
     /// Mise à jour : l'ancienne version, lancée depuis son fichier mis de côté, surveille la nouvelle (`scriibe veiller-mise-a-jour`).
     Watched { watcher: PathBuf },
+    /// Retour à la version précédente (« Revenir ») : l'ancienne version est remise en place ; c'est elle qu'il faut lancer. Le programme
+    /// qui tourne a été renommé (`.retour`) : on ne le relance pas.
+    Revert { launch: PathBuf },
 }
 
 /// Le nom de l'instantané et la marque de version : pris par l'ancienne version, juste avant l'échange (R9). Un échec arrête la mise à jour :
@@ -692,10 +695,14 @@ fn begin_watch(swap: &Swap, programme: &Path, previous: &Path, snapshot: Option<
 
 /// `version-precedente.json` (R21) : la version qui vient d'être mise de côté, sa somme SHA-256 et la date, pour proposer « Revenir à … »
 /// sans exécuter le programme de côté. Écrit dans le dossier de données (le dossier des applications reste propre).
-fn record_previous(data: &Path, previous: &Path) {
+fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn record_previous(data: &Path, previous: &Path) {
     let Ok(bytes) = std::fs::read(previous) else { return };
-    let sum: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    let sum = sha256_hex(&bytes);
     let text = serde_json::to_string_pretty(&serde_json::json!({
         "version": current_version(),
         "sha256": sum,
@@ -709,6 +716,113 @@ fn record_previous(data: &Path, previous: &Path) {
 }
 
 pub const PREVIOUS_VERSION_FILE: &str = "version-precedente.json";
+
+/// La version gardée de côté, telle que `version-precedente.json` la décrit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Previous {
+    pub version: String,
+    sha256: String,
+    path: PathBuf,
+}
+
+fn read_previous(data: &Path) -> Option<Previous> {
+    let value: Value = serde_json::from_str(&std::fs::read_to_string(data.join(PREVIOUS_VERSION_FILE)).ok()?).ok()?;
+    Some(Previous {
+        version: value["version"].as_str()?.to_string(),
+        sha256: value["sha256"].as_str()?.to_string(),
+        path: PathBuf::from(value["path"].as_str()?),
+    })
+}
+
+/// Où est le programme (Windows, Linux) ou `Scriibe.app` (Mac) qui tourne, et à quoi reviendrait « Revenir ». `None` : lancée depuis la version
+/// mise de côté (veilleur), hors de `Scriibe.app` (`cargo run`) ou programme inconnu.
+fn revert_target() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    if cfg!(target_os = "macos") {
+        return bundle_of(&exe);
+    }
+    (original_program(exe.clone()) == exe).then_some(exe)
+}
+
+/// La version précédente qu'on peut remettre : `version-precedente.json` la décrit et son fichier est là, à la place voulue.
+pub fn previous_version(data: &Path) -> Option<Previous> {
+    previous_at(data, &revert_target()?)
+}
+
+fn previous_at(data: &Path, target: &Path) -> Option<Previous> {
+    let info = read_previous(data)?;
+    let aside = sibling(target, ".old");
+    let program = if is_bundle(target) { aside.join(MAC_PROGRAM) } else { aside };
+    (info.path == program && program.is_file()).then_some(info)
+}
+
+fn is_bundle(target: &Path) -> bool {
+    target.extension().is_some_and(|e| e == "app")
+}
+
+/// « Revenir à la version précédente » : remet la version gardée (`.old`) à la place de celle qui tourne, qui est mise de côté (`.retour`,
+/// supprimée au lancement suivant). Contrôle d'abord la somme du fichier gardé. Restaure l'instantané des réglages **seulement si** le schéma
+/// avait changé à cette mise à jour (même règle que le veilleur), note la version quittée comme refusée (elle ne sera plus proposée toute
+/// seule) et oublie `version-precedente.json`. Rend ce qu'il faut lancer ; l'appelant arrête alors ce programme.
+pub fn revert(data: &Path, log: &dyn Log) -> Result<Relaunch, String> {
+    let target = revert_target()
+        .ok_or("Scriibe ne tourne pas depuis son emplacement d'installation (ou depuis la version mise de côté) : rien à remettre")?;
+    revert_at(data, &target, current_version(), log)
+}
+
+fn revert_at(data: &Path, target: &Path, running: &str, log: &dyn Log) -> Result<Relaunch, String> {
+    let info = previous_at(data, target)
+        .ok_or("aucune version précédente n'est gardée : réinstalle-la à la main (guide d'installation, « réparer à la main »)")?;
+    let previous = sibling(target, ".old");
+    let program = if is_bundle(target) { previous.join(MAC_PROGRAM) } else { previous.clone() };
+    let bytes = std::fs::read(&program).map_err(|e| format!("la version précédente ({}) ne se lit pas ({e})", program.display()))?;
+    if sha256_hex(&bytes) != info.sha256 {
+        return Err(format!(
+            "la version précédente ({}) n'est plus celle qui a été mise de côté (somme différente) : elle n'est pas remise. Réinstalle-la à la main",
+            program.display()
+        ));
+    }
+    drop(bytes);
+    log.write(&format!("retour: de la version {running} à la version {} demandé et confirmé", info.version));
+    let aside = sibling(target, watcher::RETURN_SUFFIX);
+    clear_aside(&aside)?;
+    if let Err(e) = rename_retried(target, &aside) {
+        return Err(format!("la version {running} ne peut pas être mise de côté ({e}) : rien n'a changé"));
+    }
+    if let Err(e) = rename_retried(&previous, target) {
+        let _ = rename_retried(&aside, target);
+        return Err(format!("la version {} ne peut pas être remise en place ({e}) : la version {running} reste installée", info.version));
+    }
+    watcher::fsync_parent(target);
+    // Les réglages : si le schéma a changé à cette mise à jour, l'ancienne version ne lirait pas ce que la nouvelle a écrit.
+    if let Some(waiting) = scriibe_platform::pending_update::read(data).filter(|p| p.to == running && p.schema_change) {
+        if let Some(snapshot) = waiting.snapshot {
+            let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
+            match scriibe_platform::snapshots::stage_restore(data, &snapshot, &stamp) {
+                Ok(()) => log.write(&format!("retour: restauration des réglages programmée ({snapshot})")),
+                Err(e) => {
+                    log.write(&format!("retour: restauration des réglages impossible ({e}) ; l'ancienne version les lira en lecture seule"))
+                }
+            }
+        }
+    }
+    if let Err(e) = scriibe_platform::pending_update::refuse(data, running) {
+        log.write(&format!("retour: version {running} non notée comme refusée ({e})"));
+    }
+    let _ = std::fs::remove_file(data.join(PREVIOUS_VERSION_FILE));
+    log.write(&format!("retour: la version {} est remise en place, la version {running} est mise de côté", info.version));
+    Ok(Relaunch::Revert { launch: target.to_path_buf() })
+}
+
+/// Lance la version remise en place. Mac : par `open`, comme un double-clic (macOS lui rattache ses autorisations), une fois `wait_pid` fini
+/// (`open` réactiverait sinon l'instance qui s'en va) ; ailleurs, le programme lui-même.
+pub fn launch_reverted(launch: &Path, wait_pid: u32) -> std::io::Result<()> {
+    if is_bundle(launch) {
+        let script = r#"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open "$2""#;
+        return std::process::Command::new("/bin/sh").args(["-c", script, "sh", &wait_pid.to_string()]).arg(launch).spawn().map(|_| ());
+    }
+    std::process::Command::new(launch).arg(crate::commands::RESTARTED).spawn().map(|_| ())
+}
 
 /// Contrôle le fichier téléchargé contre le manifeste (taille, SHA-256), **puis seulement** le décompresse et l'installe.
 fn install_checked(
@@ -1253,6 +1367,80 @@ mod tests {
         assert_eq!(std::fs::read(&current).unwrap(), fake_program(3));
         assert_eq!(std::fs::read(dir.join("scriibe.exe.old")).unwrap(), fake_program(1), "la version précédente n'est pas écrasée");
         assert_eq!(std::fs::read(dir.join("scriibe.exe.reinstall")).unwrap(), fake_program(2));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Une mise à jour 1 → 9.0.0 faite pour de vrai (fichiers), de quoi essayer le retour.
+    fn updated(name: &str, schema_change: bool) -> (PathBuf, PathBuf, Vec<u8>) {
+        let dir = temp(name);
+        let data = dir.join("donnees");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("settings.json"), r#"{"schemaVersion": 2}"#).unwrap();
+        let current = dir.join("scriibe.exe");
+        std::fs::write(&current, fake_program(1)).unwrap();
+        let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        let zip = zip_with(&[("scriibe.exe", fake_program(2))]);
+        let swap = Swap { data: &data, to: "9.0.0", purpose: Purpose::Update, schema_change };
+        install_checked(&current, &zip, &app_file_for(&zip), Platform::Windows, false, &log, &swap).unwrap();
+        (dir, current, fake_program(1))
+    }
+
+    #[test]
+    fn reverting_puts_the_kept_version_back_sets_the_running_one_aside_and_refuses_it() {
+        let (dir, current, old) = updated("retour-manuel", false);
+        let data = dir.join("donnees");
+        assert_eq!(previous_at(&data, &current).map(|p| p.version), Some(current_version().to_string()));
+        let relaunch = revert_at(&data, &current, "9.0.0", &scriibe_engines::runtime::NoLog).unwrap();
+        assert_eq!(relaunch, Relaunch::Revert { launch: current.clone() });
+        assert_eq!(std::fs::read(&current).unwrap(), old, "l'ancienne version est à la place du programme");
+        assert_eq!(std::fs::read(dir.join("scriibe.exe.retour")).unwrap(), fake_program(2), "celle qui tournait est mise de côté");
+        assert!(!dir.join("scriibe.exe.old").exists() && !data.join(PREVIOUS_VERSION_FILE).exists());
+        assert!(scriibe_platform::pending_update::auto_check_skips(&data, "9.0.0"), "la version quittée n'est plus proposée toute seule");
+        assert!(!data.join(".restauration").exists(), "schéma inchangé : les réglages ne sont pas restaurés");
+        assert!(previous_at(&data, &current).is_none(), "plus rien à remettre");
+        assert!(revert_at(&data, &current, "9.0.0", &scriibe_engines::runtime::NoLog).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn reverting_restores_the_snapshot_only_when_the_schema_changed() {
+        let (dir, current, _) = updated("retour-schema", true);
+        let data = dir.join("donnees");
+        revert_at(&data, &current, "9.0.0", &scriibe_engines::runtime::NoLog).unwrap();
+        assert!(data.join(".restauration").join("ok").exists(), "l'instantané est programmé pour le prochain lancement");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_altered_kept_version_is_not_put_back() {
+        let (dir, current, _) = updated("retour-somme", false);
+        let data = dir.join("donnees");
+        std::fs::write(dir.join("scriibe.exe.old"), b"autre chose").unwrap();
+        let error = revert_at(&data, &current, "9.0.0", &scriibe_engines::runtime::NoLog).unwrap_err();
+        assert!(error.contains("somme"), "{error}");
+        assert_eq!(std::fs::read(&current).unwrap(), fake_program(2), "rien n'a bougé");
+        assert!(!dir.join("scriibe.exe.retour").exists());
+        // Sans version gardée : refusé aussi.
+        std::fs::remove_file(dir.join("scriibe.exe.old")).unwrap();
+        assert!(revert_at(&data, &current, "9.0.0", &scriibe_engines::runtime::NoLog).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_mac_layout_swaps_whole_applications() {
+        let dir = temp("retour-mac");
+        let data = dir.join("donnees");
+        std::fs::create_dir_all(&data).unwrap();
+        let (bundle, old) = (dir.join("Scriibe.app"), dir.join("Scriibe.app.old"));
+        for (app, v) in [(&bundle, 2u8), (&old, 1)] {
+            std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+            std::fs::write(app.join(MAC_PROGRAM), fake_program(v)).unwrap();
+        }
+        record_previous(&data, &old.join(MAC_PROGRAM));
+        revert_at(&data, &bundle, "9.0.0", &scriibe_engines::runtime::NoLog).unwrap();
+        assert_eq!(std::fs::read(bundle.join(MAC_PROGRAM)).unwrap(), fake_program(1));
+        assert_eq!(std::fs::read(dir.join("Scriibe.app.retour").join(MAC_PROGRAM)).unwrap(), fake_program(2));
+        assert!(!old.exists());
         let _ = std::fs::remove_dir_all(dir);
     }
 

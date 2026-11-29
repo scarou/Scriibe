@@ -25,6 +25,7 @@ pub use sinks::{SwitchHistory, SwitchPaster, TeeIndicator, TestSinks};
 pub use update::current_version as app_version;
 pub use update::remove_leftovers as remove_update_leftovers;
 pub use update::report as update_report;
+pub use update::{launch_reverted, revert as revert_previous, Relaunch};
 
 /// Les identifiants des éléments de la page Installation (l'assistant vérifie que ce qu'il demande existe).
 #[cfg(test)]
@@ -711,6 +712,23 @@ fn handle(ctx: &Context, mut request: Request) {
                 Err(e) => fail(request, 409, &e),
             }
         }
+        (Method::Post, "api/update/revert") => {
+            if input["confirmed"].as_bool() != Some(true) {
+                return fail(request, 400, "confirmation manquante");
+            }
+            match update::revert(ctx.app.config.folder(), ctx.app.log.as_ref()) {
+                Ok(relaunch) => {
+                    ok(request, json!({"ok": true}));
+                    let app = ctx.app.clone();
+                    // De quoi laisser la page lire la réponse avant que le programme s'arrête.
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(1500));
+                        restart(&app, relaunch);
+                    });
+                }
+                Err(e) => fail(request, 409, &e),
+            }
+        }
         (Method::Post, "api/quit") => {
             ok(request, json!({"ok": true}));
             ctx.app.whisper.stop();
@@ -1377,6 +1395,8 @@ fn update_state(ctx: &Context) -> Value {
         "repo": update::REPO,
         "progress": state,
         "notice": update_notice(ctx),
+        // La version gardée de côté, si on peut y revenir (bouton « Revenir à la version précédente »).
+        "previous": if update::can_install() { update::previous_version(ctx.app.config.folder()).map(|p| p.version) } else { None },
     })
 }
 
@@ -1457,6 +1477,13 @@ fn restart(app: &App, relaunch: update::Relaunch) {
     // Mise à jour : l'ancienne version, lancée depuis son fichier mis de côté, lance la nouvelle et la surveille ; elle la remplace par
     // l'ancienne si elle ne démarre pas (docs/CADRAGE_MISES_A_JOUR.md § 3). Elle attend d'abord la fin de ce processus. Mac : le veilleur
     // n'est pas lancé depuis le Terminal, et c'est lui qui rouvre l'application par `open`.
+    if let update::Relaunch::Revert { launch } = &relaunch {
+        match update::launch_reverted(launch, std::process::id()) {
+            Ok(()) => app.log.write("retour: version précédente relancée"),
+            Err(e) => app.log.write(&format!("retour: relance impossible ({e}) : ouvre Scriibe à la main")),
+        }
+        std::process::exit(0);
+    }
     if let update::Relaunch::Watched { watcher } = &relaunch {
         let mut command = std::process::Command::new(watcher);
         command

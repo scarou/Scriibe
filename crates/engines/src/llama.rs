@@ -163,6 +163,10 @@ fn binary_name() -> &'static str {
 pub fn binary_candidates() -> Vec<PathBuf> {
     let mut list: Vec<PathBuf> =
         ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].iter().map(|d| Path::new(d).join(binary_name())).collect();
+    // Le moteur rangé par version que désigne `engines/actuels.json` passe avant tout le reste (R1).
+    if let Some(managed) = crate::fs::managed_candidate_on_disk("llama", binary_name()) {
+        list.insert(0, managed);
+    }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             list.push(dir.join(binary_name()));
