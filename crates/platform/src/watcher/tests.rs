@@ -407,3 +407,18 @@ fn nothing_to_watch_without_a_waiting_update() {
     assert_eq!(m.watch(timings(), None), Outcome::Nothing);
     assert!(m.inner.lock().unwrap().launches.is_empty());
 }
+
+#[test]
+fn a_version_that_wrote_started_just_before_the_deadline_is_not_given_back() {
+    // Relecture du lot 1, M1 : `give_back` relit l'état et ne retire pas une version devenue « démarrée » entre-temps.
+    let m = Machine::new(Script::default());
+    m.with(|i| {
+        let p = i.pending.as_mut().unwrap();
+        p.pid = Some(NEW_PID);
+        p.phase = Phase::Demarree;
+    });
+    let watcher = Watcher { clock: &*m.world, ports: &m, timings: timings() };
+    assert_eq!(watcher.give_back("elle n'a pas démarré à temps"), Outcome::Started);
+    assert!(m.inner.lock().unwrap().kills.is_empty(), "rien n'est arrêté");
+    assert!(m.inner.lock().unwrap().renames.is_empty(), "rien n'est renommé");
+}

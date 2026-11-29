@@ -194,14 +194,6 @@ fn broken_on_purpose() {
 }
 
 pub fn run() -> Result<(), String> {
-    // Premier signe de vie pour le veilleur : le PID, dès l'entrée dans `main` (R10). Avant tout le reste.
-    let _ = scriibe_platform::pending_update::mark_alive(
-        &scriibe_platform::storage::data_folder(),
-        crate::web::app_version(),
-        std::process::id(),
-    );
-    #[cfg(feature = "depot-essai")]
-    broken_on_purpose();
     // Démarrage discret (entrée de lancement à l'ouverture de session) : sous Windows, pas de console noire (la fermer tuerait Scriibe).
     if std::env::args().any(|a| a == "--sans-navigateur") {
         scriibe_platform::autostart::detach_console();
@@ -211,6 +203,12 @@ pub fn run() -> Result<(), String> {
     let folder = scriibe_platform::storage::data_folder();
     std::fs::create_dir_all(&folder).map_err(|e| format!("impossible de créer {} ({e})", folder.display()))?;
     let Some(instance_lock) = single_instance(&folder) else { return Ok(()) };
+    // Premier signe de vie pour le veilleur : le PID, dès que le verrou est pris (R10). Pas avant : un second lancement de la même version
+    // (double-clic pendant le démarrage) écrirait son PID puis s'arrêterait sur le verrou, et le veilleur retirerait une version saine
+    // (relecture du lot 1, I1).
+    let _ = scriibe_platform::pending_update::mark_alive(&folder, crate::web::app_version(), std::process::id());
+    #[cfg(feature = "depot-essai")]
+    broken_on_purpose();
     let (config, log) = setup_locked()?;
     // Scriibe déplacée : l'entrée de démarrage, si elle existe, est réécrite pour viser le nouvel emplacement.
     if scriibe_platform::autostart::refresh() {
