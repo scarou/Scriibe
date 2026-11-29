@@ -58,8 +58,20 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 3
 
-- Fait :
+- Fait : chaîne de publication signée. `tools/publier_macos.sh` (brouillon + zip Mac + empreinte gardée dans `Scriibe-signature/zips-mac/`, puis étiquette poussée), `release-windows.yml` et `release-linux.yml` (sur l'étiquette ou à la main ; dépôt dans le brouillon ; attestation `actions/attest-build-provenance@v2` pour chaque zip, moteurs Linux compris ; `--features depot-essai` hors de `scarou/Scriibe`), `tools/signer_manifeste.sh` (contrôles, manifeste, signature, dépôt, publication proposée), sous-commande `scriibe verifier-mise-a-jour`. Règles : « toute livraison porte un nouveau numéro » (`docs/CLOTURE.md`), ajout de clé (`docs/ARCHITECTURE.md` § 7).
+- **Dépôt d'essai** : <https://github.com/scarou/scriibe-essai> (public ; remote git `essai` sur le Mac ; workflow `ci.yml` désactivé là-bas). Essai du 29/11/2026, version 0.13.90 (commit 271abf4, branche locale `essai-chaine` qui ne change que le numéro) : brouillon construit, trois zips, attestations vérifiées (bon workflow accepté, mauvais refusé), manifeste signé par la clé d'essai et publié ; `scriibe verifier-mise-a-jour` compilé avec `depot-essai` → « vérifiée », « plus récente » depuis 0.13.1 ; deuxième signature de 0.13.90 → refusée (journal). Le binaire normal lit `scarou/Scriibe` et dit « pas de manifeste signé » pour 0.13.1, comme prévu.
+- **Lancer une publication d'essai** (Mac) :
+  1. `git switch -c <branche>` depuis le commit voulu ; numéro neuf dans `Cargo.toml` (jamais un numéro de `scarou/Scriibe`) ; commit ; `git push essai HEAD:refs/heads/main` (sans `-f` si possible ; sinon nouvelle branche du dépôt d'essai).
+  2. `cd ui && npm run build`, puis `cargo build --release -p scriibe-cli --features depot-essai` (après le commit, sinon `touch target/release/scriibe`).
+  3. `SCRIIBE_DEPOT=scarou/scriibe-essai tools/publier_macos.sh x.y.z` (« oui »).
+  4. Attendre les workflows : `gh run list --repo scarou/scriibe-essai --branch vx.y.z`.
+  5. `SCRIIBE_DEPOT=scarou/scriibe-essai tools/signer_manifeste.sh x.y.z` (clé d'essai, sans mot de passe ; trois « oui »).
+  6. `git tag -d vx.y.z` ici (l'étiquette ne doit jamais partir vers `origin`), `git switch main`.
 - Pièges :
+  - Une étiquette locale existe pour chaque vraie version (`v0.13.1`…) : `publier_macos.sh` la refuse, d'où un numéro d'essai à part.
+  - La Release en brouillon s'affiche « untagged-… » jusqu'à la poussée de l'étiquette ; `gh release view/upload/download` la trouvent quand même par l'étiquette.
+  - `gh run watch` peut rendre la main avant la fin d'un long travail (Windows ≈ 20 min sans cache) : vérifier `gh run view … --json status`.
+  - `target/release/scriibe` est resté compilé avec `depot-essai` : `publier_macos.sh` le refuse pour `scarou/Scriibe` (recompiler sans la fonctionnalité).
 - Relais :
 
 ## Tâche 4
