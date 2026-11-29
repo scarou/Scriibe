@@ -376,7 +376,7 @@ pub mod system {
             // Mac : `open`, comme un double-clic (les autorisations vont à l'application, jamais à un programme lancé par un autre).
             let mut command = if program.extension().is_some_and(|e| e == "app") {
                 let mut c = Command::new("/usr/bin/open");
-                c.arg(program);
+                c.arg("-n").arg(program);
                 c
             } else {
                 let mut c = Command::new(program);

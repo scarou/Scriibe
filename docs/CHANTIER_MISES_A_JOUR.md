@@ -151,8 +151,30 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 9
 
-- Fait :
+- Fait : essai réel du lot 1 sur le dépôt d'essai `scarou/scriibe-essai`, le 29/11/2026, sur Mac, PC Windows et PC Linux (copies d'essai isolées par `SCRIIBE_DATA`, installation de l'auteur intacte). Versions d'essai : 0.13.91 (départ) et 0.13.92 (mise à jour) ; 0.13.95 (avec les deux corrections ci-dessous) ; 0.13.96 (cassée, mode `plante`). Branche `essai-maj-lot1` (envoyée aux PC par `git bundle` + `scp`, `pilote` n'a pas de commande bundle ; supprimée des PC à la fin).
+
+| Essai | Mac | Windows | Linux |
+|---|---|---|---|
+| Mise à jour (manifeste vérifié, instantané pris, veilleur « démarrée ») | oui | oui (par la fenêtre) | oui (par la fenêtre) |
+| « Réinstaller cette version » (version précédente gardée) | oui, 4 réinstallations sur 4 relancées avec la correction | oui (par la fenêtre) | oui, bonne relance avec la correction |
+| Retour manuel (bouton ou API) | oui | oui (par la fenêtre) | oui |
+| Version cassée rétablie par le veilleur | oui | oui + message vu et « J'ai lu » effacé (à l'œil) | oui |
+| Champ inconnu gardé après retour | oui | oui | oui |
+| `scriibe revenir` (version cassée « abandonnée ») | oui | non essayé | non essayé |
+
+  Mac et Linux : pilotés par l'API locale de l'appli (`api/update/*`, jeton de `instance.url`), même code que le bouton ; Windows : fenêtre pour les trois premiers essais, API ensuite. Aucun essai de coupure de courant.
+- **Corrections faites** (commit sur `main`, 1003 tests verts, clippy aussi avec `depot-essai`) :
+  1. **Mac, relance après « Réinstaller » défaillante** (3 échecs sur 4) : le script de relance (`update::MAC_RELAUNCH`) et le veilleur appellent `open -n` et attendent 0,5 s ; sans `-n`, `open` réactive parfois l'instance qui vient de s'éteindre. Reproduit seulement dans la vraie chaîne (le même script lancé depuis un shell réussit 5 fois sur 5).
+  2. **Linux, relance après « Réinstaller »** : le programme en cours suit le renommage de son fichier (`scriibe.reinstall`) ; `original_program` retire aussi `.reinstall` (sinon la relance repartait de l'ancienne copie, le bouton « Revenir » disparaissait et le fichier était supprimé en marche). Test ajouté.
+  3. **Workflows de Release** : la compilation lit la variable de dépôt `SCRIIBE_CASSEE` (absente de `scarou/Scriibe`) pour produire la version cassée de Windows et Linux ; le Mac se compile à la main avec `SCRIIBE_CASSEE=plante`.
+- **Produire une version cassée pour un essai** : `gh variable set SCRIIBE_CASSEE --body plante --repo scarou/scriibe-essai` **après** la fin des étapes « Compilation » de la version normale précédente, nouveau numéro, `SCRIIBE_CASSEE=plante cargo build --release -p scriibe-cli --features depot-essai`, `publier_macos.sh`, attendre la CI, **supprimer la variable**, signer.
 - Pièges :
+  - **Remise en état** : une copie d'essai qui s'est mise à jour réécrit le raccourci du menu (Linux `fr.scriibe.Scriibe.desktop`) et le démarrage à l'ouverture de session (Mac `~/Library/LaunchAgents/fr.scriibe.app.plist`) vers elle-même : `SCRIIBE_DATA` ne protège pas cela. Constaté après suppression de la copie ; remis à la main (`Exec="/home/scarou/scriibe/scriibe" lancer`, `~/Applications/Scriibe.app`). À vérifier à chaque essai, avant de supprimer (`docs/CLOTURE.md`). Windows : aucune entrée de démarrage trouvée.
+  - `signer_manifeste.sh` exige que le Mac soit sur le commit de l'étiquette (`git switch --detach <commit>`), puis rendre la main ; la dernière Release **publiée** devient « Latest » : remettre la bonne avec `gh release edit vX --latest` avant un essai de mise à jour.
+  - Une version est notée refusée dès un retour (même manuel) et reste refusée d'une mise à jour à l'autre : un second essai de la même version cassée donne `abandonnee` (« pas de second retour automatique ») ; pour rejouer, retirer la version de `refusees` dans `mise-a-jour.json` de la copie d'essai.
+  - Le veilleur est le code de la version qu'on quitte : la correction `open -n` du veilleur n'agit qu'à partir d'une version qui la contient (0.14.0 → 0.14.x), pas pour une mise à jour depuis 0.13.
+  - La première tentative cassée sur Mac (veilleur sans `-n`) a donné « aucun signe de vie » (relance de `open` perdue) puis un retour correct au bout de 300 s ; avec `-n` le retour est immédiat.
+  - Ta Scriibe réelle du Mac ne tournait plus à la fin de l'essai (fermée sans trace dans son journal, cause inconnue).
 - Relais :
 
 ## Tâche 10

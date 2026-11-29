@@ -1509,7 +1509,7 @@ fn restart(app: &App, relaunch: update::Relaunch) {
     // Mac : l'application se rouvre par `open`, comme un double-clic, pour que macOS lui rattache ses autorisations (micro, touche) ; un
     // programme lancé par un autre n'en a aucune. L'aide attend la fin de ce processus : `open` réactiverait sinon l'ancienne instance.
     if let Some(bundle) = update::app_bundle().filter(|_| cfg!(target_os = "macos")) {
-        let script = r#"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open "$2""#;
+        let script = update::MAC_RELAUNCH;
         let pid = std::process::id().to_string();
         match std::process::Command::new("/bin/sh").args(["-c", script, "sh", &pid]).arg(&bundle).spawn() {
             Ok(_) => app.log.write("mise à jour: nouvelle version lancée"),
