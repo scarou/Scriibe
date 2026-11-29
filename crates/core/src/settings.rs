@@ -233,7 +233,7 @@ impl TrialCandidate {
         Self { id: modes::new_id(), engine, model: model.into() }
     }
 
-    fn from_value(v: &Value) -> Option<Self> {
+    pub fn from_value(v: &Value) -> Option<Self> {
         let o = v.as_object()?;
         Some(Self {
             id: modes::parse_id(o.get("id")).unwrap_or_else(modes::new_id),

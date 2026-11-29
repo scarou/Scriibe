@@ -23,7 +23,12 @@ impl UserDictionary {
     pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
         let value: serde_json::Value = serde_json::from_str(json)?;
         let o = value.as_object().ok_or_else(|| serde::de::Error::custom("le dictionnaire n'est pas un objet JSON"))?;
-        let words = o.get("words").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+        // Un mot qui n'est pas du texte est écarté seul : les autres sont gardés (le fichier, lui, le garde à l'écriture).
+        let words = o
+            .get("words")
+            .and_then(serde_json::Value::as_array)
+            .map(|a| a.iter().filter_map(|w| w.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
         let corrections = o
             .get("corrections")
             .and_then(serde_json::Value::as_array)

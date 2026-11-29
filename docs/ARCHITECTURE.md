@@ -126,3 +126,9 @@ Les clés publiques acceptées sont compilées dans `crates/cli/src/web/manifest
 4. Ne jamais garder plus de deux clés de production acceptées à la fois ; noter le changement (identifiant de clé, date) dans `CHANGELOG.md`.
 
 Perte des deux clés : plus aucune mise à jour intégrée ; il faut une installation à la main d'une version qui porte de nouvelles clés.
+
+## 8. Données relues par une version plus ancienne
+
+Règle de conception (docs/CADRAGE_MISES_A_JOUR.md § 2.2) : **ajouter une clé ne change jamais le sens d'une clé existante et ne change pas `schemaVersion`** ; changer le propriétaire d'une clé (`COMPUTER_KEYS` ↔ `USER_KEYS`) oblige à monter `schemaVersion` ; on ne monte `schemaVersion` que pour un changement de structure qu'une version plus ancienne lirait de travers.
+
+Les six fichiers de données (`settings.json`, `profile.json`, `ui-state.json`, `history.json`, `history-totals.json`, `dictionary.json`) sont écrits **à partir du JSON du disque** (`crates/platform/src/preserve.rs`), jamais de leurs seules valeurs typées : clés inconnues, valeurs illisibles non changées, éléments de liste illisibles et champs inconnus d'un élément (modes, entrées d'historique, corrections) survivent à une réécriture par une version plus ancienne. Est « changé » ce qui diffère de ce que la page a reçu (la valeur typée relue du disque). Conséquence pour tout nouveau champ : le lire et l'écrire par le chemin existant suffit ; ne jamais réécrire un de ces fichiers par `serde_json::to_string(&valeur_typée)` directement.

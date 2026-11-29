@@ -2,14 +2,15 @@
 //! formats que Scribe (`settings.json`, `dictionary.json`, `history.json`, `history-totals.json`, `scribe.log` → `scriibe.log`).
 
 use crate::migration;
+use crate::preserve::{overlay_list, overlay_object, ListSpec};
 use crate::profiles::{self, ProfileError, ProfileInfo};
 use chrono::{DateTime, Local, Utc};
 use scriibe_core::dictionary::UserDictionary;
-use scriibe_core::history::{lossy_list, Calendar, DayTotal, Dictation, Store};
+use scriibe_core::history::{Calendar, DayTotal, Dictation, Store};
 use scriibe_core::settings::Hotkey;
 use scriibe_core::settings::{owner_of, AppSettings, CleanupEngine, Owner, TranscriptionEngine, SETTINGS_SCHEMA};
 use scriibe_engines::runtime::Log;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::SystemTime;
@@ -85,6 +86,50 @@ pub(crate) fn write_atomic(path: &Path, content: &str) -> std::io::Result<()> {
         let _ = std::fs::remove_file(&temp);
     }
     result
+}
+
+fn to_value<T: serde::Serialize>(value: &T) -> Value {
+    serde_json::to_value(value).unwrap_or(Value::Null)
+}
+
+fn as_object(value: &Value) -> Map<String, Value> {
+    value.as_object().cloned().unwrap_or_default()
+}
+
+/// Un élément lu comme le lit la version qui tourne, resérialisé (`None` : illisible).
+fn read_serde<T: serde::de::DeserializeOwned + serde::Serialize>(value: &Value) -> Option<Value> {
+    serde_json::from_value::<T>(value.clone()).ok().map(|v| to_value(&v))
+}
+
+/// Les listes de réglages dont on garde les éléments illisibles. Les modes et les candidats d'essai ont un `id` : leurs champs inconnus
+/// sont gardés aussi.
+fn settings_list(key: &str) -> Option<ListSpec> {
+    use scriibe_core::{
+        commands::CustomCommand, modes::CustomMode, settings::TrialCandidate, snippet::Snippet, voice_app::VoiceApp, web_search::WebSearch,
+    };
+    let spec = |read: crate::preserve::Reader, ident| Some(ListSpec { read, ident });
+    match key {
+        "customModes" => spec(|v| CustomMode::from_value(v).map(|m| to_value(&m)), Some("id")),
+        "trialCandidates" => spec(|v| TrialCandidate::from_value(v).map(|c| to_value(&c)), Some("id")),
+        "customCommands" => spec(read_serde::<CustomCommand>, None),
+        "webSearches" => spec(read_serde::<WebSearch>, None),
+        "snippets" => spec(read_serde::<Snippet>, None),
+        "voiceApps" => spec(read_serde::<VoiceApp>, None),
+        _ => None,
+    }
+}
+
+fn dictionary_list(key: &str) -> Option<ListSpec> {
+    let word: crate::preserve::Reader = |v| v.is_string().then(|| v.clone());
+    let correction: crate::preserve::Reader = |v| {
+        let (heard, written) = (v.get("heard")?.as_str()?, v.get("written")?.as_str()?);
+        Some(serde_json::json!({"heard": heard, "written": written}))
+    };
+    match key {
+        "words" => Some(ListSpec { read: word, ident: None }),
+        "corrections" => Some(ListSpec { read: correction, ident: Some("heard") }),
+        _ => None,
+    }
 }
 
 /// Pourquoi Scriibe refuse un fichier.
@@ -524,29 +569,35 @@ impl FileConfig {
         // Les interrupteurs de commandes qui n'existent plus (commande de la personne supprimée) ne sont pas écrits.
         let pruned = scriibe_core::commands::known_disabled(settings);
         let settings = &AppSettings { disabled_commands: pruned, ..settings.clone() };
-        let (_, problems) = self.view();
+        let (served, problems, computer_raw, user_raw) = self.view_with_raw();
         if let Some(problem) = problems.first() {
             return Err(problem.refuse_write());
         }
+        // On repart de ce qui est sur le disque : les clés inconnues, les valeurs illisibles que la personne n'a pas changées et les
+        // éléments de liste illisibles restent (docs/CADRAGE_MISES_A_JOUR.md § 2.2 (b)). `served` est ce que la page a reçu.
         let Some(profile_folder) = self.profile_folder() else {
-            let json = serde_json::to_string_pretty(settings).map_err(std::io::Error::other)?;
+            let (raw, read, new) = (as_object(&computer_raw), as_object(&to_value(&served)), as_object(&to_value(settings)));
+            let merged = overlay_object(&raw, &read, &new, &settings_list);
+            // Rien du disque à garder : le fichier garde l'ordre des champs des réglages, comme avant.
+            let json = if merged == new { serde_json::to_string_pretty(settings) } else { serde_json::to_string_pretty(&merged) };
+            let json = json.map_err(std::io::Error::other)?;
             write_atomic(&self.settings_path(), &json)?;
             self.settings.forget();
             return Ok(());
         };
         let (mut computer, user) = settings.split();
+        let (computer_read, user_read) = served.split();
         // L'utilisateur actif est celui dont le dossier est suivi : une copie des réglages lue avant un changement d'utilisateur ne peut
         // pas remettre l'ancien dans `settings.json` (le changement passe par `switch_to_profile`, pas par une sauvegarde).
         if let Some(id) = self.active_profile_id() {
             computer.insert("activeProfile".into(), Value::String(id));
         }
-        // `profile.json` garde ce qui n'est pas un réglage (le nom affiché, étape 4b) : seules les clés de l'utilisateur sont remplacées.
-        let (current, _) = self.profile.read_state(read_profile_object, || Value::Object(Default::default()));
-        let mut profile: serde_json::Map<String, Value> = current
-            .as_object()
-            .map(|o| o.iter().filter(|(k, _)| owner_of(k) != Some(Owner::User)).map(|(k, v)| (k.clone(), v.clone())).collect())
-            .unwrap_or_default();
-        profile.extend(user);
+        // `profile.json` garde ce qui n'est pas un réglage (le nom affiché, étape 4b) et, comme `settings.json`, ce qu'on ne comprend pas.
+        let mut computer = overlay_object(&as_object(&computer_raw), &computer_read, &computer, &settings_list);
+        // Les réglages de l'utilisateur vivent dans `profile.json` : ceux qui traînent encore dans `settings.json` (avant le rangement par
+        // utilisateur) n'y sont plus écrits.
+        computer.retain(|key, _| owner_of(key) != Some(Owner::User));
+        let profile = overlay_object(&as_object(&user_raw.unwrap_or_default()), &user_read, &user, &settings_list);
         let computer = serde_json::to_string_pretty(&computer).map_err(std::io::Error::other)?;
         let user = serde_json::to_string_pretty(&profile).map_err(std::io::Error::other)?;
         write_atomic(&self.settings_path(), &computer)?;
@@ -564,6 +615,12 @@ impl FileConfig {
 
     /// La vue unique des réglages et les fichiers refusés (dans l'ordre : `settings.json`, puis `profile.json`).
     fn view(&self) -> (AppSettings, Vec<ConfigProblem>) {
+        let (settings, problems, _, _) = self.view_with_raw();
+        (settings, problems)
+    }
+
+    /// `view`, plus le JSON brut de `settings.json` et, avec un utilisateur, de `profile.json` (ce que l'écriture doit préserver).
+    fn view_with_raw(&self) -> (AppSettings, Vec<ConfigProblem>, Value, Option<Value>) {
         let in_a_profile = self.profile_folder().is_some();
         let (computer, computer_problem) = self.settings.read_state(read_settings_object, || {
             serde_json::to_value(first_run_settings()).unwrap_or_else(|_| Value::Object(Default::default()))
@@ -578,7 +635,7 @@ impl FileConfig {
         if !settings.hotkey.is_available() {
             settings.hotkey = Hotkey::system_default();
         }
-        (settings, problems)
+        (settings, problems, computer, user)
     }
 
     pub fn dictionary(&self) -> UserDictionary {
@@ -594,8 +651,18 @@ impl FileConfig {
         if let Some(problem) = self.dictionary_state().1 {
             return Err(problem.refuse_write());
         }
-        let json = serde_json::to_string_pretty(dictionary).map_err(std::io::Error::other)?;
-        write_atomic(&self.dictionary.path(), &json)?;
+        let path = self.dictionary.path();
+        let raw = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
+        let json = match raw.as_ref().and_then(Value::as_object) {
+            // Mots et corrections illisibles gardés, champs inconnus gardés (de la clé, d'une correction).
+            Some(raw) => {
+                let read = as_object(&to_value(&self.dictionary_state().0));
+                serde_json::to_string_pretty(&overlay_object(raw, &read, &as_object(&to_value(dictionary)), &dictionary_list))
+            }
+            None => serde_json::to_string_pretty(dictionary),
+        }
+        .map_err(std::io::Error::other)?;
+        write_atomic(&path, &json)?;
         self.dictionary.forget();
         Ok(())
     }
@@ -633,6 +700,10 @@ pub trait HistorySink: Send + Sync {
 struct HistoryState {
     folder: PathBuf,
     store: Store,
+    /// Le JSON brut de ce que les deux fichiers contiennent (lu au chargement, puis ce qui a été écrit) : chaque entrée garde ses champs
+    /// inconnus, et une entrée illisible reste dans le fichier (R8).
+    raw_history: Vec<Value>,
+    raw_archive: Vec<Value>,
 }
 
 /// Historique dans `history.json` et `history-totals.json`. Le dossier peut changer (`switch`) : c'est celui de l'utilisateur actif.
@@ -642,7 +713,7 @@ pub struct FileHistory {
 }
 
 /// Lit l'historique d'un dossier. Un fichier qui existe mais ne se lit pas est mis de côté (`.bak`) avant que l'historique vide ne l'écrase.
-fn load_store(folder: &Path) -> Store {
+fn load_store(folder: &Path) -> (Store, Vec<Value>, Vec<Value>) {
     let read = |name: &str| {
         let path = folder.join(name);
         match std::fs::read_to_string(&path) {
@@ -656,20 +727,28 @@ fn load_store(folder: &Path) -> Store {
             }
         }
     };
-    let history = read("history.json")
-        .and_then(|t| lossy_list(&t, Dictation::from_value).map_err(|_| set_aside(&folder.join("history.json"))).ok())
-        .unwrap_or_default();
-    let archive = read("history-totals.json")
-        .and_then(|t| lossy_list(&t, DayTotal::from_value).map_err(|_| set_aside(&folder.join("history-totals.json"))).ok())
-        .unwrap_or_default();
-    Store { history, archive, ..Store::default() }
+    let items = |name: &str| -> Vec<Value> {
+        read(name)
+            .and_then(|t| match serde_json::from_str::<Value>(&t) {
+                Ok(Value::Array(items)) => Some(items),
+                _ => {
+                    set_aside(&folder.join(name));
+                    None
+                }
+            })
+            .unwrap_or_default()
+    };
+    let (raw_history, raw_archive) = (items("history.json"), items("history-totals.json"));
+    let history = raw_history.iter().filter_map(Dictation::from_value).collect();
+    let archive = raw_archive.iter().filter_map(DayTotal::from_value).collect();
+    (Store { history, archive, ..Store::default() }, raw_history, raw_archive)
 }
 
 impl FileHistory {
     /// `settings` : les réglages courants (« garder le texte », durée de conservation).
     pub fn open(folder: PathBuf, settings: impl Fn() -> AppSettings + Send + Sync + 'static) -> Self {
-        let store = load_store(&folder);
-        Self { state: Mutex::new(HistoryState { folder, store }), settings: Box::new(settings) }
+        let (store, raw_history, raw_archive) = load_store(&folder);
+        Self { state: Mutex::new(HistoryState { folder, store, raw_history, raw_archive }), settings: Box::new(settings) }
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HistoryState> {
@@ -693,8 +772,8 @@ impl FileHistory {
         if state.folder == folder {
             return;
         }
-        let store = load_store(&folder);
-        *state = HistoryState { folder, store };
+        let (store, raw_history, raw_archive) = load_store(&folder);
+        *state = HistoryState { folder, store, raw_history, raw_archive };
     }
 
     pub fn dictation_count(&self) -> usize {
@@ -713,16 +792,19 @@ impl FileHistory {
         let (calendar, now) = (Calendar::new(Local), Utc::now());
         state.store.apply_retention_if_due(&calendar, now);
         let result = f(&mut state.store, &calendar, now);
-        Self::persist(&state);
+        Self::persist(&mut state);
         result
     }
 
-    fn persist(state: &HistoryState) {
-        for (name, json) in [
-            ("history.json", serde_json::to_string_pretty(&state.store.history)),
-            ("history-totals.json", serde_json::to_string_pretty(&state.store.archive)),
-        ] {
-            if let Ok(json) = json {
+    fn persist(state: &mut HistoryState) {
+        let history: Vec<Value> = state.store.history.iter().map(to_value).collect();
+        let archive: Vec<Value> = state.store.archive.iter().map(to_value).collect();
+        let dictation = ListSpec { read: |v| Dictation::from_value(v).map(|d| to_value(&d)), ident: Some("id") };
+        let total = ListSpec { read: |v| DayTotal::from_value(v).map(|d| to_value(&d)), ident: Some("day") };
+        state.raw_history = overlay_list(&state.raw_history, dictation, &history);
+        state.raw_archive = overlay_list(&state.raw_archive, total, &archive);
+        for (name, items) in [("history.json", &state.raw_history), ("history-totals.json", &state.raw_archive)] {
+            if let Ok(json) = serde_json::to_string_pretty(items) {
                 let _ = write_atomic(&state.folder.join(name), &json);
             }
         }
