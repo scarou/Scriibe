@@ -15,7 +15,7 @@ brew install whisper-cpp
 brew install llama.cpp
 ```
 
-Scriibe looks for them in Homebrew's `PATH` (`/opt/homebrew/bin` on Apple silicon). The **Programs** card in **Engines and models** downloads nothing on a Mac (it shows the Homebrew commands): on a Mac the programs come from Homebrew. Models are downloaded from the **Recommended models** and **Add a model from Hugging Face** cards, or dropped by hand into `~/Library/Application Support/Scriibe/models/`. GGUF files are for cleanup, `ggml-….bin` files for Whisper.
+Scriibe looks for them in Homebrew's `PATH` (`/opt/homebrew/bin` on Apple silicon). On a Mac, the **Programs** card in **Engines and models** offers Scriibe's own two programs (zips from the signed manifest of the installed version, size and SHA-256 checked, stored in `~/Library/Application Support/Scriibe/engines/`) and recalls the Homebrew commands; a Homebrew program only takes priority over Scriibe's own if you tick “Use the system engines first”. Scriibe's updates renew its programs. Models are downloaded from the **Recommended models** and **Add a model from Hugging Face** cards, or dropped by hand into `~/Library/Application Support/Scriibe/models/`. GGUF files are for cleanup, `ggml-….bin` files for Whisper.
 
 ## Online engines (fallback)
 

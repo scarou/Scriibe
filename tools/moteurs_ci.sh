@@ -73,7 +73,7 @@ rows="$(jq -c --arg s "$system" '.engines | to_entries[] | .key as $id | .value 
 # Moteur factice (essai seulement) : zip du nom du verrou, programme compilé par le compilateur C du poste.
 stub_whisper() { # nom root options(json)
   local name="$1" root="$2" options="$3" pack cc_bin
-  [ "${GITHUB_REPOSITORY:-}" != "scarou/Scriibe" ] || fail "SCRIIBE_MOTEUR_CASSE est refusée sur scarou/Scriibe"
+  [ "$(printf %s "${GITHUB_REPOSITORY:-}" | tr '[:upper:]' '[:lower:]')" != "scarou/scriibe" ] || fail "SCRIIBE_MOTEUR_CASSE est refusée sur scarou/Scriibe"
   pack="$work/stub-$name"; mkdir -p "$pack/${root:-.}"
   for cc_bin in cc gcc clang; do command -v "$cc_bin" >/dev/null && break; done
   command -v "$cc_bin" >/dev/null || fail "aucun compilateur C pour le moteur factice"
