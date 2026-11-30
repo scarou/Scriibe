@@ -61,6 +61,9 @@ pub struct Manifest {
     pub ui_state_version: u64,
     /// Les systèmes connus dont l'entrée est lisible (les autres sont ignorés).
     pub app: Vec<(String, AppFile)>,
+    /// `engines` (lot 3) : liste ouverte, un moteur d'identifiant ou de cycle de vie inconnu est ignoré sans erreur (raison gardée pour le
+    /// journal). Vide si le manifeste n'en a pas (lots 1 et 2).
+    pub engines: scriibe_engines::managed::Engines,
 }
 
 impl Manifest {
@@ -155,6 +158,7 @@ fn parse(bytes: &[u8]) -> Result<Manifest, ManifestError> {
         settings_schema: number("settingsSchema")?,
         ui_state_version: number("uiStateVersion")?,
         app,
+        engines: scriibe_engines::managed::parse_engines(&json["engines"], scriibe_engines::managed::KNOWN_ENGINES),
     })
 }
 
@@ -162,20 +166,9 @@ fn parse(bytes: &[u8]) -> Result<Manifest, ManifestError> {
 fn app_file(entry: &Value) -> Option<AppFile> {
     let name = entry["name"].as_str().filter(|n| !n.is_empty() && !n.contains(['/', '\\']))?;
     let size = entry["size"].as_u64().filter(|&s| s > 0)?;
-    let sha256 = parse_sha256(entry["sha256"].as_str()?)?;
+    let sha256 = scriibe_engines::managed::parse_sha256(entry["sha256"].as_str()?)?;
     let signer = entry["signer"].as_str().map(str::to_ascii_lowercase);
     Some(AppFile { name: name.to_string(), size, sha256, signer })
-}
-
-fn parse_sha256(hex: &str) -> Option<[u8; 32]> {
-    if hex.len() != 64 {
-        return None;
-    }
-    let mut out = [0u8; 32];
-    for (i, byte) in out.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(hex.get(2 * i..2 * i + 2)?, 16).ok()?;
-    }
-    Some(out)
 }
 
 /// Ce que l'on demande à une version (règles 2 et 4).
@@ -334,6 +327,34 @@ mod tests {
         let m = verified("future.json", "future.json.a.sig").unwrap();
         assert_eq!(m.app.len(), 3);
         assert_eq!(check_file(PROGRAM, m.file_for("windows-x64").unwrap()), Ok(()));
+        // Ses moteurs (« whisper.cpp », « moteur-inconnu ») sont inconnus de cette version : ignorés sans erreur, une raison chacun.
+        assert!(m.engines.list.is_empty());
+        assert_eq!(m.engines.ignored.len(), 2, "{:?}", m.engines.ignored);
+        assert!(m.engines.ignored.iter().all(|reason| reason.contains("inconnu de cette version")));
+    }
+
+    #[test]
+    fn engines_are_read_as_an_open_list() {
+        // Manifeste du lot 3 (lu après vérification de la signature : ici `parse` seul, sans resigner `testdata/`).
+        let mut json: Value = serde_json::from_slice(&data("good.json")).unwrap();
+        let sum = "2236724330d4bd19f839c6f7609a96c70c0b8e5f2a6582056ee46a9310f27a12";
+        json["engines"] = serde_json::json!({
+            "whisper": {"lifecycle": "Server", "version": "v1.9.5", "files": {
+                "linux-x64": {"cpu": {"name": "whisper-server-v1.9.5-linux-x64.zip", "size": 10, "sha256": sum, "requiredOptions": ["-ac"]}}
+            }},
+            "llama": {"lifecycle": "Server", "version": "b8123", "files": {
+                "windows-x64": {"vulkan": {"name": "llama-b8123-bin-win-vulkan-x64.zip", "size": 20, "sha256": sum}}
+            }},
+            "parakeet": {"lifecycle": "PerCall", "version": "v1.9.5", "files": {}},
+            "speech": {"lifecycle": "Companion", "version": "1"}
+        });
+        let m = parse(json.to_string().as_bytes()).unwrap();
+        assert_eq!(m.app.len(), 3, "l'application reste installable");
+        assert_eq!(m.engines.get("whisper").unwrap().file("linux-x64", "cpu").unwrap().required_options, ["-ac"]);
+        assert_eq!(m.engines.get("llama").unwrap().version, "b8123");
+        assert_eq!(m.engines.ignored.len(), 2, "{:?}", m.engines.ignored);
+        assert!(m.engines.ignored.iter().any(|r| r.contains("« parakeet »")));
+        assert!(m.engines.ignored.iter().any(|r| r.contains("« speech »")));
     }
 
     #[test]

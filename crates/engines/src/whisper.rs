@@ -1,8 +1,9 @@
 //! Whisper sur cet ordinateur : choix du modèle et libération au repos. Port de la partie pure de `WhisperServer.swift` (Scribe).
 
 use crate::file_name;
-use crate::fs::{find_binary, FileSystem};
+use crate::fs::FileSystem;
 use crate::http::{send, HttpRequest, ServiceError};
+use crate::managed::{search, Origin, Places};
 use crate::server::{EngineServer, Launcher, Runtime, ServerConfig};
 use scriibe_core::settings::DictationLanguage;
 use std::collections::HashSet;
@@ -96,27 +97,27 @@ pub fn should_release(idle_seconds: f64, limit_minutes: i64, busy: bool) -> bool
     limit_minutes > 0 && !busy && idle_seconds > limit_minutes as f64 * 60.0
 }
 
-/// Emplacements habituels de `whisper-server`.
-pub fn binary_candidates() -> Vec<PathBuf> {
-    let mut list: Vec<PathBuf> =
-        ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].iter().map(|d| Path::new(d).join(binary_name())).collect();
-    // Le moteur rangé par version que désigne `engines/actuels.json` passe avant tout le reste (R1).
-    if let Some(managed) = crate::fs::managed_candidate_on_disk("whisper", binary_name()) {
-        list.insert(0, managed);
-    }
-    // À côté de l'appli, et dans le dossier des moteurs de l'appli (Windows : %LOCALAPPDATA%\Scriibe\engines).
+/// Emplacements de `whisper-server`, par origine (ordre de recherche : `managed::search`).
+pub fn places() -> Places {
+    let mut places = Places {
+        // Le moteur rangé par version que désigne `engines/actuels.json` (R1).
+        managed: crate::fs::managed_candidate_on_disk("whisper", binary_name()),
+        app: Vec::new(),
+        system: ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].iter().map(|d| Path::new(d).join(binary_name())).collect(),
+    };
+    // Rangé par Scriibe avant le lot 3 : à côté de l'appli, et dans le dossier des moteurs de l'appli (Windows : %LOCALAPPDATA%\Scriibe\engines).
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            list.push(dir.join(binary_name()));
-            list.push(dir.join("whisper").join(binary_name()));
+            places.app.push(dir.join(binary_name()));
+            places.app.push(dir.join("whisper").join(binary_name()));
         }
     }
     // Un dossier par moteur : whisper.cpp et llama.cpp livrent des DLL `ggml*.dll` de même nom mais de versions différentes.
     if let Some(dir) = crate::engines_folder() {
-        list.push(dir.join("whisper").join(binary_name()));
-        list.push(dir.join(binary_name()));
+        places.app.push(dir.join("whisper").join(binary_name()));
+        places.app.push(dir.join(binary_name()));
     }
-    list
+    places
 }
 
 fn binary_name() -> &'static str {
@@ -148,6 +149,7 @@ pub struct WhisperLauncher {
     config: ServerConfig,
     fs: Arc<dyn FileSystem>,
     binary: Option<PathBuf>,
+    origin: Option<Origin>,
     threads: usize,
     /// `-ac` : contexte audio réduit (serveur court) ; `None` : les 30 s de Whisper.
     audio_ctx: Option<u32>,
@@ -155,7 +157,13 @@ pub struct WhisperLauncher {
 
 impl WhisperLauncher {
     pub fn new(fs: Arc<dyn FileSystem>, port: u16, path_var: Option<&std::ffi::OsStr>) -> Self {
-        let binary = find_binary(fs.as_ref(), "whisper-server", &binary_candidates(), path_var);
+        Self::searched(fs, port, path_var, false)
+    }
+
+    /// `prefer_system` : réglage avancé « moteurs du système » (le moteur du système avant le moteur géré).
+    pub fn searched(fs: Arc<dyn FileSystem>, port: u16, path_var: Option<&std::ffi::OsStr>, prefer_system: bool) -> Self {
+        let found = search(fs.as_ref(), "whisper-server", &places(), path_var, prefer_system);
+        let (binary, origin) = (found.as_ref().map(|(p, _)| p.clone()), found.map(|(_, o)| o));
         let threads = crate::compute_threads();
         Self {
             config: ServerConfig {
@@ -171,9 +179,15 @@ impl WhisperLauncher {
             },
             fs,
             binary,
+            origin,
             threads,
             audio_ctx: None,
         }
+    }
+
+    /// D'où vient le programme trouvé (géré, rangé par Scriibe avant le lot 3, système).
+    pub fn origin(&self) -> Option<Origin> {
+        self.origin
     }
 
     /// Le même programme et les mêmes fils sur un autre port, avec le contexte audio réduit.
@@ -182,7 +196,14 @@ impl WhisperLauncher {
         config.name = "whisper court";
         config.port = SHORT_PORT;
         config.orphan_needles = vec!["whisper-server".into(), format!("--port {SHORT_PORT} ")];
-        Self { config, fs: self.fs.clone(), binary: self.binary.clone(), threads: self.threads, audio_ctx: Some(SHORT_AUDIO_CTX) }
+        Self {
+            config,
+            fs: self.fs.clone(),
+            binary: self.binary.clone(),
+            origin: self.origin,
+            threads: self.threads,
+            audio_ctx: Some(SHORT_AUDIO_CTX),
+        }
     }
 }
 

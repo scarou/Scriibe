@@ -46,6 +46,7 @@ use scriibe_core::microphone::MicLevel;
 use scriibe_core::settings::{is_device_name, owner_of, AppSettings, CleanupEngine, Owner, TranscriptionEngine};
 use scriibe_engines::fs::RealFs;
 use scriibe_engines::llama::{self, LlamaLauncher};
+use scriibe_engines::managed;
 use scriibe_engines::runtime::{KeyKind, Log};
 use scriibe_engines::server::Launcher;
 use scriibe_engines::whisper::{self, WhisperLauncher};
@@ -856,8 +857,20 @@ fn status(ctx: &Context) -> Value {
     let models = models_folder(&folder);
     let fs = Arc::new(RealFs);
     let path_var = std::env::var_os("PATH");
-    let whisper_binary = WhisperLauncher::new(fs.clone(), whisper::PORT, path_var.as_deref()).binary();
-    let llama_binary = LlamaLauncher::new(fs.clone(), llama::PORT, None, path_var.as_deref()).binary();
+    let system_first = settings.use_system_engines;
+    let whisper_launcher = WhisperLauncher::searched(fs.clone(), whisper::PORT, path_var.as_deref(), system_first);
+    let llama_launcher = LlamaLauncher::searched(fs.clone(), llama::PORT, None, path_var.as_deref(), system_first);
+    let whisper_binary = whisper_launcher.binary();
+    let llama_binary = llama_launcher.binary();
+    // Ce que montre la page Installation : origine du moteur et, s'il est géré, sa version (lot 3, § 4.3).
+    let current =
+        scriibe_engines::engines_folder().and_then(|e| std::fs::read_to_string(e.join(scriibe_engines::fs::CURRENT_ENGINES_FILE)).ok());
+    let shown = |binary: &Option<std::path::PathBuf>, origin, id| {
+        let found = binary.clone().zip(origin);
+        managed::describe(found.as_ref(), managed::current_folder(current.as_deref(), id).as_deref())
+    };
+    let whisper_engine = shown(&whisper_binary, whisper_launcher.origin(), "whisper");
+    let llama_engine = shown(&llama_binary, llama_launcher.origin(), "llama");
     let whisper_models = detect_whisper_models(fs.as_ref(), &models);
     let llama_models = llama::detect_models(fs.as_ref(), std::slice::from_ref(&models), Some(&models));
     let key = |kind| app.platform.secrets.get(kind).is_some();
@@ -909,8 +922,8 @@ fn status(ctx: &Context) -> Value {
         "llama_idle_minutes": settings.llama_idle_minutes,
         "cleanup_label": settings.cleanup_engine.label(),
         "pause_media": settings.pause_media,
-        "whisper": {"binary": whisper_binary.map(|p| p.display().to_string()), "models": whisper_models, "chosen": settings.whisper_model_path},
-        "llama": {"binary": llama_binary.map(|p| p.display().to_string()), "models": llama_models, "chosen": settings.llama_cpp_model},
+        "whisper": {"binary": whisper_binary.map(|p| p.display().to_string()), "engine": whisper_engine, "models": whisper_models, "chosen": settings.whisper_model_path},
+        "llama": {"binary": llama_binary.map(|p| p.display().to_string()), "engine": llama_engine, "models": llama_models, "chosen": settings.llama_cpp_model},
         // Reformulation de la sélection : la case « Autoriser l'envoi de la sélection à ce moteur » n'apparaît que pour un moteur hors de
         // cet ordinateur ; `given` dit si l'accord rangé vaut pour le moteur, le modèle et l'adresse choisis.
         "rewrite": {
@@ -1599,7 +1612,8 @@ fn engine_hints(path: &std::path::Path) -> Value {
 /// Ce que `llama-server --list-devices` dit des cartes graphiques qu'il sait utiliser (quelques lignes, 20 s au plus).
 fn llama_devices(ctx: &Context) -> Vec<String> {
     let path_var = std::env::var_os("PATH");
-    let Some(binary) = LlamaLauncher::new(Arc::new(RealFs), llama::PORT, None, path_var.as_deref()).binary() else {
+    let system_first = ctx.app.config.settings().use_system_engines;
+    let Some(binary) = LlamaLauncher::searched(Arc::new(RealFs), llama::PORT, None, path_var.as_deref(), system_first).binary() else {
         return vec!["llama-server introuvable".into()];
     };
     let mut command = std::process::Command::new(&binary);

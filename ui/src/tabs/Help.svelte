@@ -284,6 +284,9 @@
 
       <h3>À quoi sert le champ « Carte graphique » ?</h3>
       <p>Il ne concerne que la <b>mise au propre avec llama.cpp</b> (il n’apparaît pas pour les autres moteurs, et ne change rien à la transcription de Whisper). Il dit à <i>llama-server</i> sur quel matériel faire tourner le modèle. <b>Automatique</b> laisse llama.cpp décider, et Scriibe repasse seul sur le processeur si le modèle ne tient pas dans la mémoire de la carte. <b>Processeur seulement</b> force le processeur. « Lister les cartes » montre celles que <i>llama-server</i> sait utiliser. C’est utile sur un portable qui a deux cartes (une intégrée, une dédiée) quand le choix automatique tombe mal, ou quand le modèle est trop gros pour la carte.{#if mac} Sur Mac, llama.cpp utilise la carte du Mac (Metal) de lui-même : le réglage Automatique suffit presque toujours.{:else if linux} Sous Linux, le programme proposé par Scriibe est la version processeur : le champ n’a d’effet qu’avec un <i>llama-server</i> compilé pour une carte.{/if}</p>
+
+      <h3>Quelle version des programmes ?</h3>
+      <p>Les programmes que Scriibe installe lui-même sont <b>gérés</b> : chaque version de Scriibe fixe la version de <i>whisper-server</i> et de <i>llama-server</i> qu’elle a essayée, vérifiée par la signature de l’auteur. La page Installation montre cette version (« b8123 (vulkan), géré par Scriibe »). Un programme installé autrement (Homebrew, gestionnaire de paquets) est un <b>moteur du système</b> : Scriibe ne le prend que s’il n’a pas de moteur géré, sauf si tu coches « Utiliser d’abord les moteurs du système » dans Installation (réglage avancé, pour qui compile llama.cpp lui-même ; pris en compte au prochain lancement).</p>
       <div class="links">
         {@render go('Choisir les moteurs', 'engines', 'moteurs')}
         {@render go('Installer un modèle', 'engines', 'install-modeles-recommandes')}

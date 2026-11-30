@@ -270,8 +270,70 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 14
 
-- Fait :
+- Fait (session G, 30/11/2026) : (1) **Cadrage** `docs/CADRAGE_MISES_A_JOUR.md` § 4.3 (nouveau point « Moteurs en liste ouverte, essai par cycle de vie » : exigence de `CADRAGE_MOTEURS_DICTEE.md` § Conception 6, format du lot 1 inchangé ; nommage des dossiers versionnés), § 4.4 (ordre codé) et § 8 (ligne du lot 3). (2) **Code** : module `crates/engines/src/managed.rs` (`Lifecycle` `Server`/`PerCall`/`Helper`, `KNOWN_ENGINES` = whisper et llama en `Server`, `parse_engines` en liste ouverte, `version_folder`, `actuels.json` : `current_folder`, `with_current`, `write_current` atomique, ordre de recherche `search` avec `Origin` géré/ancien rangement/système, `describe` pour la page) ; `manifest.rs` lit `engines` (`Manifest.engines`), `update.rs` le porte dans `Latest.engines` et écrit une ligne au journal par moteur ignoré au début d'une installation (`log_engines`) ; `WhisperLauncher::searched` et `LlamaLauncher::searched` (réglage), `find_binary` retiré (remplacé par `managed::search`) ; réglage `useSystemEngines` (cœur, propre à l'ordinateur, lu au lancement), case « Utiliser d'abord les moteurs du système » et version des moteurs dans la page Installation (FR/EN), paragraphe « Quelle version des programmes ? » dans l'Aide (FR/EN) ; écart noté dans `docs/ECARTS.md`. Tests : `managed.rs` (9 : moteur connu lu, **id ou cycle de vie inconnus ignorés**, cycle de vie différent, entrées illisibles, dossiers, `actuels.json` qui garde l'inconnu et que lit une 0.14, écriture atomique, **ordre de recherche avec et sans moteur système, avec et sans le réglage**, `PATH` compté comme système, version affichée), `manifest.rs` (2 : `future.json` signé dont les moteurs sont ignorés, manifeste du lot 3 lu), `update.rs` (1 : ligne au journal), réglages (1). `cargo test --workspace` : 1039 passés ; clippy (aussi `--features scriibe-cli/depot-essai`) et fmt propres ; vitest 204, svelte-check 0 erreur.
+
+**Format d'`engines` dans le manifeste (lot 3, format 1 inchangé).** Objet `{id: entrée}` (la forme déjà présente dans `testdata/future.json`, que les 0.14 et 0.15 ignorent en entier) :
+
+```json
+"engines": {
+  "whisper": {
+    "lifecycle": "Server",
+    "version": "v1.9.5",
+    "files": {
+      "windows-x64": {"cpu":    {"name": "whisper-bin-x64.zip", "size": 0, "sha256": "<64 hex>", "requiredOptions": ["-m", "--host", "--port", "-l", "-t", "-ac"]}},
+      "linux-x64":   {"cpu":    {"name": "scriibe-whisper-server-linux-x64.zip", "size": 0, "sha256": "<64 hex>", "requiredOptions": ["…"]}},
+      "macos-arm64": {"metal":  {"name": "scriibe-whisper-server-macos-arm64.zip", "size": 0, "sha256": "<64 hex>", "requiredOptions": ["…"]}}
+    }
+  },
+  "llama": {
+    "lifecycle": "Server",
+    "version": "b8123",
+    "files": {
+      "windows-x64": {"cpu":    {"name": "llama-b8123-bin-win-cpu-x64.zip", "…": "…", "requiredOptions": ["<REQUIRED_OPTIONS de llama.rs>"]},
+                      "vulkan": {"name": "llama-b8123-bin-win-vulkan-x64.zip", "…": "…"}},
+      "linux-x64":   {"cpu":    {"…": "…"}},
+      "macos-arm64": {"metal":  {"name": "llama-b8123-bin-macos-arm64.zip", "…": "…", "root": "build/bin"}}
+    }
+  }
+}
+```
+
+- Entrée : `lifecycle` (`Server`, `PerCall`, `Helper`), `version` (lettres, chiffres, `.`, `_` ; **pas de tiret**), `files.<système>.<variante>`. Variante : minuscules et chiffres (`cpu`, `vulkan`, `metal`). Fichier : `name` (nom exact dans la Release de **Scriibe**, sans `/` ni `\`), `size` (> 0), `sha256` (64 hex), `requiredOptions` (facultatif : options que `--help` doit connaître, tâche 15), `root` (facultatif : dossier du zip dont le contenu devient le dossier versionné, chemin relatif sans `..` ; le programme doit se trouver à la racine du dossier versionné, là où une 0.14 le cherche).
+- Lecture (`managed::parse_engines`) : identifiant absent de `KNOWN_ENGINES`, cycle de vie inconnu, ou cycle de vie différent de celui que cette version attend pour cet identifiant → moteur ignoré, **une ligne au journal** (« moteur « parakeet » ignoré : inconnu de cette version »), jamais une erreur ; entrée sans version lisible → ignorée de même ; système inconnu, variante mal nommée ou fichier illisible → seulement cette variante ignorée ; `engines` absent → aucun moteur, rien au journal. Champs inconnus ignorés partout.
+- Dossier versionné : `engines/<id>/<version>-<variante>/` (`managed::version_folder`) ; `actuels.json` : `{"whisper": "v1.9.5-cpu", "llama": "b8123-vulkan"}`, réécrit par `managed::write_current` (fichier `.actuels.json.<pid>.tmp` du même dossier, `fsync`, renommage avec réessais sous Windows, `fsync` du dossier sous Unix) ; les autres clés (moteur d'une version plus récente) sont gardées telles quelles.
+
+**Format d'`engines.lock.json`** (racine du dépôt, à remplir par la tâche 17 ; lu par la CI et par `tools/signer_manifeste.sh`, pas par l'application) :
+
+```json
+{
+  "format": 1,
+  "engines": {
+    "llama": {
+      "lifecycle": "Server",
+      "version": "b8123",
+      "upstream": "ggml-org/llama.cpp",
+      "files": {
+        "windows-x64": {
+          "cpu":    {"name": "llama-b8123-bin-win-cpu-x64.zip", "from": "ggml-org", "size": 0, "sha256": "<64 hex>", "requiredOptions": ["…"]},
+          "vulkan": {"name": "llama-b8123-bin-win-vulkan-x64.zip", "from": "ggml-org", "size": 0, "sha256": "<64 hex>", "requiredOptions": ["…"]}
+        },
+        "macos-arm64": {"metal": {"name": "llama-b8123-bin-macos-arm64.zip", "from": "ggml-org", "size": 0, "sha256": "<64 hex>", "root": "build/bin", "requiredOptions": ["…"]}},
+        "linux-x64":   {"cpu":   {"name": "scriibe-llama-server-linux-x64.zip", "from": "ci", "workflow": "release-linux.yml", "requiredOptions": ["…"]}}
+      }
+    },
+    "whisper": {"lifecycle": "Server", "version": "v1.9.5", "upstream": "ggml-org/whisper.cpp", "files": {"…": "…"}}
+  }
+}
+```
+
+- Les mêmes clés que le manifeste (le script de signature recopie `lifecycle`, `version`, `name`, `root`, `requiredOptions` et **recalcule** `size` et `sha256` sur les fichiers de la Release), plus : `upstream` (dépôt d'origine), par fichier `from` = `ggml-org` (zip repris de la Release `version` d'`upstream` : `size` et `sha256` **épinglés dans le verrou**, la CI refuse un zip différent avant de le recopier dans la Release de Scriibe) ou `ci` (compilé par le workflow nommé dans `workflow` : pas de somme dans le verrou, la compilation n'est pas reproductible ; l'attestation de provenance la remplace, vérifiée par le script).
+- Monter un moteur = changer `version`, les noms et les sommes dans le verrou, dans une nouvelle version de Scriibe (§ 4.1 a).
+
+**Choix faits ici** (et pourquoi) : objet `{id: entrée}` plutôt qu'un tableau (un identifiant ne peut pas apparaître deux fois ; forme déjà essayée par les 0.14 avec `future.json`) ; un dossier par version **et** variante (passer de CPU à Vulkan à version égale garde les deux) ; le moteur rangé par Scriibe avant les moteurs gérés (`engines/<id>/` sans version, Windows et Linux) passe **avant** le système (c'est déjà un moteur de Scriibe ; le réglage remet le système en tête) ; réglage lu **au lancement** seulement (un moteur ne change jamais au milieu d'une session, comme pour la bascule de la tâche 15) ; `PATH` compté comme système.
 - Pièges :
+  - `managed_candidate_on_disk` lit le **vrai** `actuels.json` de la machine, même dans les tests des lanceurs (déjà le cas en 0.14) : un `actuels.json` sur la machine de test peut changer le programme trouvé par `tests/server.rs` (qui utilise un `FakeFs` : sans effet tant que le dossier désigné n'est pas dans la fausse liste).
+  - La page Installation lit l'origine par une recherche fraîche à chaque rafraîchissement, avec le réglage courant : après avoir coché la case, elle montre ce qui servira **au prochain lancement**, pas forcément ce qui tourne.
+  - Non vérifié à l'écran : la case et la version affichée (à voir à l'essai du lot 3, tâche 18). Clippy Windows non lancé (pas de mingw sur le Mac).
 - Relais :
 
 ## Tâche 15

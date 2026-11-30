@@ -3,7 +3,8 @@
   import { confirmBox, notice } from '../lib/dialog.svelte';
   import HelpButton from '../components/HelpButton.svelte';
   import { onMount } from 'svelte';
-  import { api, type DownloadProgress } from '../lib/api';
+  import { api, type DownloadProgress, type EngineFound } from '../lib/api';
+  import { settings } from '../lib/settings.svelte';
   import HubSearch from '../components/HubSearch.svelte';
   import InstalledModels from '../components/InstalledModels.svelte';
   import { base, percent } from '../lib/format';
@@ -81,12 +82,24 @@
     return () => clearInterval(timer);
   });
 
+  /** Où est le programme, et pour un moteur géré sa version (lot 3 des mises à jour). */
+  function engineDetail(e: { binary: string | null; engine?: EngineFound | null }, missing: string): string {
+    const found = e.engine;
+    if (!found) return e.binary ?? missing;
+    if (found.origin === 'managed') {
+      const version = found.variant ? `${found.version ?? ''} (${found.variant})` : (found.version ?? '');
+      return t('{version}, géré par Scriibe — {path}', { version, path: found.path });
+    }
+    if (found.origin === 'system') return t('moteur du système, version non suivie par Scriibe — {path}', { path: found.path });
+    return t('rangé par Scriibe avant les moteurs gérés, version inconnue — {path}', { path: found.path });
+  }
+
   let rows = $derived(
     s
       ? [
-          { label: 'whisper-server', ok: !!s.whisper.binary, detail: s.whisper.binary ?? (mac ? t('à installer avec Homebrew, ci-dessous') : t('à installer ci-dessous')) },
+          { label: 'whisper-server', ok: !!s.whisper.binary, detail: engineDetail(s.whisper, mac ? t('à installer avec Homebrew, ci-dessous') : t('à installer ci-dessous')) },
           { label: t('Modèle Whisper'), ok: s.whisper.models.length > 0, detail: s.whisper.models.map(base).join(', ') || t('à installer ci-dessous') },
-          { label: 'llama-server', ok: !!s.llama.binary, detail: s.llama.binary ?? (mac ? t('à installer avec Homebrew, ci-dessous — seulement si la mise au propre est activée') : t('à installer ci-dessous — seulement si la mise au propre est activée')) },
+          { label: 'llama-server', ok: !!s.llama.binary, detail: engineDetail(s.llama, mac ? t('à installer avec Homebrew, ci-dessous — seulement si la mise au propre est activée') : t('à installer ci-dessous — seulement si la mise au propre est activée')) },
           { label: t('Modèle de mise au propre (GGUF)'), ok: s.llama.models.length > 0, detail: s.llama.models.map(base).join(', ') || t('à installer ci-dessous') },
           { label: t('Micro'), ok: s.microphones.length > 0, detail: s.microphones.join(' | ') || t('aucun micro détecté') },
           { label: t('Touche globale'), ok: !s.keys_error, detail: s.keys_error ?? (s.translate_label ? t('{key} ({translate} : traduire)', { key: keyName(s.dictation_label), translate: keyName(s.translate_label) }) : keyName(s.dictation_label)) },
@@ -127,15 +140,27 @@
   </div>
 {/snippet}
 
+{#snippet systemEngines()}
+  {#if settings.value}
+    <div class="item">
+      <label><input type="checkbox" checked={settings.value.useSystemEngines} onchange={(e) => settings.change({ useSystemEngines: e.currentTarget.checked })} />
+        {t('Utiliser d’abord les moteurs du système (réglage avancé)')}</label>
+      <div class="muted">{t('Pour qui installe ou compile whisper.cpp et llama.cpp lui-même (Homebrew, /usr/bin, PATH) : ils passent alors avant les moteurs gérés et vérifiés par Scriibe. Pris en compte au prochain lancement de Scriibe.')}</div>
+    </div>
+  {/if}
+{/snippet}
+
 {#if mac}
   <Card help="engines" id="install-les-programmes" title={t('Les programmes')} intro={t('Sur Mac, les deux programmes s’installent avec Homebrew : rien ne se télécharge ici. Colle ces commandes dans le Terminal, puis reviens sur cette page.')}>
-    <div class="item"><b>whisper-server</b> <span class={s?.whisper.binary ? 'ok' : 'muted'}>{s?.whisper.binary ?? t('pas encore installé')}</span><pre>brew install whisper-cpp</pre></div>
-    <div class="item"><b>llama-server</b> <span class={s?.llama.binary ? 'ok' : 'muted'}>{s?.llama.binary ?? t('pas encore installé')}</span><pre>brew install llama.cpp</pre></div>
+    <div class="item"><b>whisper-server</b> <span class={s?.whisper.binary ? 'ok' : 'muted'}>{s ? engineDetail(s.whisper, t('pas encore installé')) : t('pas encore installé')}</span><pre>brew install whisper-cpp</pre></div>
+    <div class="item"><b>llama-server</b> <span class={s?.llama.binary ? 'ok' : 'muted'}>{s ? engineDetail(s.llama, t('pas encore installé')) : t('pas encore installé')}</span><pre>brew install llama.cpp</pre></div>
     <p class="muted">{t('La carte graphique du Mac (Metal) est utilisée automatiquement par llama.cpp.')}</p>
+    {@render systemEngines()}
   </Card>
 {:else}
   <Card help="engines" id="install-les-programmes" title={t('Les programmes')} intro={t('Rien n’est téléchargé sans ton accord : « Voir » affiche le nom, la taille réelle et la source, puis il faut confirmer.')}>
     {#each items.filter((i) => i.kind === 'program') as it (it.id)}{@render offer(it)}{/each}
+    {@render systemEngines()}
   </Card>
 {/if}
 

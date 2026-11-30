@@ -165,6 +165,9 @@ pub struct Latest {
     pub settings_schema: Option<u64>,
     /// « Revenir à » : le nom de l'instantané dont les réglages sont repris au retour (D4) ; `None` : les réglages actuels sont gardés.
     pub restore_snapshot: Option<String>,
+    /// Les moteurs épinglés par le manifeste que cette version connaît, et ceux qu'elle a ignorés (lot 3, liste ouverte) ; vide tant que
+    /// le manifeste n'est pas vérifié, ou pour un manifeste sans `engines` (lots 1 et 2).
+    pub engines: scriibe_engines::managed::Engines,
     manifest_url: String,
     signature_url: String,
 }
@@ -289,6 +292,7 @@ fn parse_release_for(release: &Value, platform: Platform) -> Result<Latest, Stri
         purpose: Purpose::Update,
         settings_schema: None,
         restore_snapshot: None,
+        engines: Default::default(),
         manifest_url: url_of(manifest::MANIFEST_ASSET),
         signature_url: url_of(manifest::SIGNATURE_ASSET),
     })
@@ -305,15 +309,24 @@ fn verify_release(
     installed_signer: Option<&str>,
 ) {
     latest.verification = match check_release(latest, signed, release, platform, keys, installed_signer) {
-        Ok((file, signer_changed, url, schema)) => {
+        Ok((file, signer_changed, url, found)) => {
             latest.size = file.size;
             latest.download_url = url;
-            latest.settings_schema = Some(schema);
+            latest.settings_schema = Some(found.settings_schema);
+            latest.engines = found.engines;
             Verification::Verified { file, signer_changed }
         }
         Err(ManifestError::NewerFormat(_)) => Verification::Manual,
         Err(e) => Verification::Unverifiable(e.to_string()),
     };
+}
+
+/// Une ligne au journal pour chaque moteur du manifeste que cette version ignore (identifiant ou cycle de vie inconnu, entrée illisible) :
+/// liste ouverte, jamais une erreur (lot 3, § 4.3).
+fn log_engines(latest: &Latest, log: &dyn Log) {
+    for reason in &latest.engines.ignored {
+        log.write(&format!("mise à jour: manifeste de la version {} : {reason}", latest.version));
+    }
 }
 
 fn check_release(
@@ -323,7 +336,7 @@ fn check_release(
     platform: Platform,
     keys: &[&str],
     installed_signer: Option<&str>,
-) -> Result<(AppFile, bool, String, u64), ManifestError> {
+) -> Result<(AppFile, bool, String, manifest::Manifest), ManifestError> {
     let (bytes, signature) = signed.ok_or(ManifestError::Missing)?;
     let found = manifest::verify(bytes, signature, keys)?;
     // Règle 2 : la version vient du manifeste ; l'étiquette de GitHub n'est qu'un contrôle en plus.
@@ -340,7 +353,7 @@ fn check_release(
     } else {
         false
     };
-    Ok((file, signer_changed, url.to_string(), found.settings_schema))
+    Ok((file, signer_changed, url.to_string(), found))
 }
 
 /// Cherche la dernière version publiée et vérifie son manifeste (seuls le manifeste et sa signature sont téléchargés, 64 Ko au plus).
@@ -1130,6 +1143,7 @@ impl Updater {
             latest.size / 1_048_576,
             current.display()
         ));
+        log_engines(&latest, log.as_ref());
         let me = Arc::clone(self);
         std::thread::spawn(move || {
             let data = scriibe_platform::storage::data_folder();
@@ -1451,6 +1465,23 @@ mod tests {
         let (bytes, sig) = (data(json_file), data(&format!("{json_file}.a.sig")));
         verify_release(&mut latest, Some((&bytes, &sig)), &release, platform, &[KEY_A], installed);
         latest
+    }
+
+    #[test]
+    fn unknown_engines_of_a_manifest_are_ignored_with_a_line_in_the_log() {
+        let latest = checked("future.json", "v9.0.0", Platform::Windows, None);
+        assert!(matches!(latest.verification, Verification::Verified { .. }), "l'application reste installable");
+        assert!(latest.engines.list.is_empty());
+        let log = scriibe_engines::runtime::MemoryLog::default();
+        log_engines(&latest, &log);
+        let lines = log.lines();
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(lines.iter().any(|l| l.contains("« moteur-inconnu » ignoré")));
+        // Sans `engines` (lots 1 et 2) : rien au journal.
+        let plain = checked("good.json", "v9.0.0", Platform::Windows, None);
+        let quiet = scriibe_engines::runtime::MemoryLog::default();
+        log_engines(&plain, &quiet);
+        assert!(quiet.lines().is_empty());
     }
 
     #[test]

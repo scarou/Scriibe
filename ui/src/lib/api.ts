@@ -100,13 +100,22 @@ export interface Status {
   llama_device: string;
   llama_idle_minutes: number;
   pause_media: boolean;
-  whisper: { binary: string | null; models: string[]; chosen: string };
-  llama: { binary: string | null; models: string[]; chosen: string };
+  whisper: { binary: string | null; engine?: EngineFound | null; models: string[]; chosen: string };
+  llama: { binary: string | null; engine?: EngineFound | null; models: string[]; chosen: string };
   /** Reformulation de la sélection : possible sur ce système ; la case d'accord est utile (moteur hors de cet ordinateur) ; accord donné. */
   rewrite: { available: boolean; needsConsent: boolean; given: boolean };
   keys: { deepgram: boolean; openrouter: boolean };
   microphones: string[];
   microphone_list: { uid: string; label: string }[];
+}
+
+/** Le programme d'un moteur trouvé : son origine (géré par Scriibe et vérifié, rangé par Scriibe avant les moteurs gérés, ou du système) et,
+ *  s'il est géré, sa version et sa variante (`b8123`, `vulkan`). */
+export interface EngineFound {
+  path: string;
+  origin: 'managed' | 'app' | 'system';
+  version: string | null;
+  variant: string | null;
 }
 
 /** Les réglages, avec les clés du fichier de réglages (le format de Scribe). */
@@ -164,6 +173,8 @@ export interface Settings {
   theme: 'auto' | 'light' | 'dark';
   /** Chercher toutes les 6 heures s'il existe une nouvelle version. */
   checkUpdates: boolean;
+  /** Réglage avancé « moteurs du système » : les moteurs installés hors de Scriibe passent avant les moteurs gérés (au prochain lancement). */
+  useSystemEngines: boolean;
   /** Le curseur du logo de la barre latérale clignote (vrai par défaut) ou reste fixe. */
   animatedLogo?: boolean;
   animatedWave?: boolean;

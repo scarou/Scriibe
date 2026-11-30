@@ -301,6 +301,9 @@
 
       <h3>What is the “Graphics card” field for?</h3>
       <p>It only matters for <b>cleanup with llama.cpp</b> (it does not appear for the other engines, and changes nothing for Whisper’s transcription). It tells <i>llama-server</i> which hardware should run the model. <b>Automatic</b> lets llama.cpp decide, and Scriibe falls back to the processor by itself if the model does not fit in the card’s memory. <b>CPU only</b> forces the processor. “List the cards” shows the ones <i>llama-server</i> can use. It helps on a laptop with two cards (one integrated, one dedicated) when the automatic choice goes wrong, or when the model is too big for the card.{#if mac} On a Mac, llama.cpp uses the Mac’s graphics card (Metal) by itself: Automatic is almost always enough.{:else if linux} On Linux, the program Scriibe offers is the processor version: the field only has an effect with a <i>llama-server</i> built for a card.{/if}</p>
+
+      <h3>Which version of the programs?</h3>
+      <p>The programs Scriibe installs itself are <b>managed</b>: each version of Scriibe pins the version of <i>whisper-server</i> and <i>llama-server</i> it was tried with, verified by the author’s signature. The Installation page shows that version (“b8123 (vulkan), managed by Scriibe”). A program installed another way (Homebrew, package manager) is a <b>system engine</b>: Scriibe only uses it when it has no managed engine, unless you tick “Use the system engines first” in Installation (advanced setting, for those who build llama.cpp themselves; takes effect the next time Scriibe starts).</p>
       <div class="links">
         {@render go('Choose the engines', 'engines', 'moteurs')}
         {@render go('Install a model', 'engines', 'install-modeles-recommandes')}

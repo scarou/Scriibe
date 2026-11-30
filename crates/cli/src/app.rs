@@ -63,15 +63,18 @@ pub fn build(config: Arc<FileConfig>, log: Arc<FileLog>, platform: Platform, cho
     let runtime =
         Runtime { http: Arc::new(UreqHttp::default()), spawner: Arc::new(RealSpawner), clock: clock.clone(), log: log_dyn.clone() };
     let path_var = std::env::var_os("PATH");
+    let startup = config.settings();
+    // Réglage avancé « moteurs du système » : lu au lancement seulement (un moteur ne change jamais au milieu d'une session).
+    let system_first = startup.use_system_engines;
 
-    let whisper = Arc::new(Whisper::new(WhisperLauncher::new(fs.clone(), whisper::PORT, path_var.as_deref()), runtime.clone()));
+    let whisper =
+        Arc::new(Whisper::new(WhisperLauncher::searched(fs.clone(), whisper::PORT, path_var.as_deref(), system_first), runtime.clone()));
     // Le journal du moteur s'allonge à chaque requête : on le repart de zéro au lancement s'il est devenu gros.
     let llama_log = folder.join("llama-server.log");
     if std::fs::metadata(&llama_log).is_ok_and(|m| m.len() > 2_000_000) {
         let _ = std::fs::remove_file(&llama_log);
     }
-    let llama_launcher = LlamaLauncher::new(fs.clone(), llama::PORT, Some(llama_log), path_var.as_deref());
-    let startup = config.settings();
+    let llama_launcher = LlamaLauncher::searched(fs.clone(), llama::PORT, Some(llama_log), path_var.as_deref(), system_first);
     llama_launcher.set_device(&startup.llama_device);
     let llama = Arc::new(llama::new_server(llama_launcher, runtime.clone()));
     llama.set_idle_limit(idle_limit(startup.llama_idle_minutes));
