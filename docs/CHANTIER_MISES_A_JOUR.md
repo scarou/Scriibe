@@ -179,6 +179,20 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 - **Sortie : version 0.14.0 publiée le 29/11/2026**, commit `1a0c743` (étiquette `v0.14.0`), Release « Latest » de `scarou/Scriibe` avec `scriibe-manifest.json` et sa signature (clé courante, signée par l'auteur), zips Mac, Windows, Linux attestés et deux zips de moteurs Linux (workflow `release-linux-moteurs.yml`, premier passage réussi). Les installations 0.13 et antérieures l'installent sans vérification (connu, § 0) ; la vérification commence avec 0.14.0 installée. Dépôt d'essai `scarou/scriibe-essai` : Releases 0.13.90 à 0.13.96 laissées (essais), variable `SCRIIBE_CASSEE` supprimée.
 - Relais :
 
+## Tâche 9 bis
+
+- Fait (session E, 30/11/2026, non poussé) : les quatre reliquats de la relecture du lot 1, un test chacun ; `cargo test --workspace` 1010 tests verts, clippy (dont `depot-essai`) et fmt propres.
+  - **M3** (`web/update.rs`, `revert_with`) : avant un retour sur Mac, `Scriibe.app.old` est contrôlée en entier (`codesign --verify --deep --strict`), après la somme de l'exécutable et **avant** tout renommage ; refus = rien ne bouge, la version quittée n'est pas notée refusée, `version-precedente.json` reste. Ailleurs qu'au Mac, rien de plus que la somme. Le contrôle est injecté (`revert_at` des tests le neutralise) ; test : `a_kept_app_that_fails_the_signature_check_is_not_put_back` (+ le vrai `codesign` sur une fausse application, sur Mac).
+  - **M4** : `begin_watch` rend le résultat ; si `mise-a-jour.json` ne s'écrit pas, `install_checked` rend `Relaunch::Plain` (la version est installée, l'ancienne gardée pour « Revenir », le journal le dit) au lieu de lancer un veilleur qui n'aurait rien à surveiller. Test : `an_update_whose_state_file_cannot_be_written_falls_back_to_a_plain_relaunch` (un dossier à la place du fichier).
+  - **M5** : `Updater::refuse_revert_while_installing` (409 si l'état est « en cours » ou « installée »), appelé par `api/update/revert` avant `update::revert`. Test sur l'état ; la route elle-même n'est pas testée (pas de banc de routes).
+  - **M6** (`pending_update.rs`) : `Pending` garde les champs inconnus (`#[serde(flatten)] extra`), relus et réécrits par `mark_alive`, `mark_started`, `dismiss_notice`, `refuse`, et repris par `begin` ; `refusees` se lit même si le reste du fichier est illisible (`refused_list`, aussi pour `begin`, `refuse` et `auto_check_skips`). Tests : `unknown_fields_survive_every_rewrite_and_the_next_update`, `refused_versions_are_kept_when_the_file_cannot_be_read_as_a_whole`.
+- Pièges :
+  - `Pending` a un champ de plus (`extra`) : tout nouveau littéral de `Pending` doit l'initialiser (`Default::default()`).
+  - Un fichier **qui n'est pas du JSON** perd encore `refusees` (rien à lire) : écriture atomique, donc cas improbable.
+  - `begin` reprend aussi les champs inconnus d'un fichier lisible : un champ périmé d'une version plus récente passe donc d'une mise à jour à l'autre (voulu).
+  - M3 ne compare pas le signataire de `.old` à celui de la version qui tourne : seulement la validité de la signature.
+- Relais :
+
 ## Tâche 10
 
 - Fait :
