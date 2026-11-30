@@ -180,7 +180,6 @@ fn parse_sha256(hex: &str) -> Option<[u8; 32]> {
 
 /// Ce que l'on demande à une version (règles 2 et 4).
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[allow(dead_code)] // `GoBack` : bouton « Revenir à » (tâche 10 du chantier).
 pub enum Purpose {
     /// Mise à jour (vérification automatique ou bouton) : strictement plus récente.
     Update,
@@ -188,6 +187,20 @@ pub enum Purpose {
     Reinstall,
     /// « Revenir à » : plus ancienne, seulement sur action explicite.
     GoBack,
+}
+
+/// La plus ancienne version proposée par « Revenir à » (D3) : avant elle, pas de manifeste signé, donc rien de vérifiable.
+pub const OLDEST_GO_BACK: &str = "0.14.0";
+
+/// Règle D3 : « revenir à » ne descend pas sous la première version qui a un manifeste signé (installation à la main, guide de l'aide).
+pub fn check_go_back_floor(version: &str) -> Result<(), ManifestError> {
+    use crate::web::update::parse_version;
+    match (parse_version(version), parse_version(OLDEST_GO_BACK)) {
+        (Some(v), Some(floor)) if v >= floor => Ok(()),
+        _ => Err(ManifestError::Version(format!(
+            "la version {version} est d'avant la {OLDEST_GO_BACK} : elle n'a pas de manifeste signé, Scriibe ne l'installe pas (installation à la main)"
+        ))),
+    }
 }
 
 /// Compare la version du manifeste à la version installée selon ce qu'on demande. Un manifeste ancien rejoué ne fait jamais redescendre

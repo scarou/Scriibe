@@ -195,8 +195,17 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 10
 
-- Fait :
+- Fait (session E, 30/11/2026, non poussé) : liste des versions et choix d'une version (rien dans l'interface : la page est la tâche 12). `cargo test --workspace` 1015 tests verts, clippy (dont `depot-essai`) et fmt propres.
+  - **Liste** (`update::versions`, `choosable`) : `GET /releases?per_page=30`, brouillons et préversions écartés, **vérification tentée seulement pour les étiquettes ≥ 0.14.0** (D3 : aucun accès réseau pour les autres), seules les Releases au manifeste **valide pour ce système** restent (sans manifeste, signature fausse, format plus récent, pas de fichier pour ce système : absentes), triées de la plus récente à la plus ancienne. Chaque entrée porte son action d'après la version installée : `update` (plus récente), `reinstall` (la même), `go-back` (plus ancienne) — `purpose_for`.
+  - **Choix** (`update::chosen`) : la version est relue par son étiquette et revérifiée (jamais crue sur la liste), l'action décidée d'après la version installée ; une version d'avant 0.14.0 est refusée avant le réseau (`manifest::check_go_back_floor`, message qui renvoie à l'installation à la main).
+  - **Installation** : `Updater::start` refuse toujours une version plus ancienne hors de `Purpose::GoBack` (règle 4, `check_version`) et, pour `GoBack`, sous 0.14.0 ; une version plus récente en « revenir à » est refusée aussi. Un retour choisi se déroule comme une mise à jour (instantané si le schéma change, `.old` gardé, veilleur) et **note la version quittée comme refusée** (`refuse_version_left`), comme « Revenir » : sinon la vérification automatique la reproposerait.
+  - **Routes** : `POST api/update/versions` (`{installed, versions:[{version,title,date,size,action,releaseUrl}], source}`) ; `POST api/update/version-check {version}` (même réponse que `check`, plus `goBack` et `update` ; retient la version pour `api/update/install`, qui demande toujours `confirmed`).
+  - Tests : liste filtrée et triée (dont « jamais demandée » pour < 0.14.0, brouillon, préversion, étiquette illisible), version sans manifeste valide absente, action d'après la place (dont 0.9 < 0.10), plancher 0.14.0 au choix et à l'installation, ancienne version refusée hors « revenir à » (et plus récente refusée en « revenir à »), retour choisi (`.old` gardé, instantané, veilleur, version quittée refusée).
 - Pièges :
+  - **Pas de test réseau** : `versions()` et `chosen()` (appels GitHub) ne sont pas essayés pour de vrai ; `choosable` reçoit la vérification en paramètre. À essayer sur le dépôt d'essai au lot 2 (tâche 13), avec au moins deux Releases signées.
+  - **Une seule page de 30 Releases** : au-delà, les versions plus anciennes ne sont pas listées (choix : limite des appels à GitHub, 60 par heure sans jeton ; une liste = 1 appel + 2 par Release ≥ 0.14.0, soit jusqu'à 61 appels). Attention à la limite de GitHub si la liste grossit : la page devra la montrer (message « GitHub limite les demandes ») et ne pas relancer la liste à chaque ouverture.
+  - Le guide d'installation à la main (versions d'avant 0.14.0, Aide FR/EN) et l'affichage sont à la tâche 12 ; le message d'erreur du plancher dit « installation à la main » en attendant.
+  - Le choix des réglages au retour (D4) n'est **pas** fait ici : un retour choisi prend l'instantané (si le schéma change) mais ne restaure rien lui-même : seul le veilleur restaure, en cas d'échec ; la proposition « garder / reprendre » est la tâche 11.
 - Relais :
 
 ## Tâche 11

@@ -699,6 +699,15 @@ fn handle(ctx: &Context, mut request: Request) {
             Ok(()) => ok(request, json!({"ok": true})),
             Err(e) => fail(request, 500, &e.to_string()),
         },
+        (Method::Post, "api/update/versions") => match list_versions() {
+            Ok(list) => ok(request, list),
+            Err(e) => fail(request, 502, &e),
+        },
+        (Method::Post, "api/update/version-check") => match input["version"].as_str().map(|v| check_chosen(ctx, v)) {
+            Some(Ok(found)) => ok(request, found),
+            Some(Err(e)) => fail(request, 502, &e),
+            None => fail(request, 400, "version manquante"),
+        },
         (Method::Post, "api/update/reinstall-check") => match check_reinstall(ctx) {
             Ok(found) => ok(request, found),
             Err(e) => fail(request, 502, &e),
@@ -1427,6 +1436,30 @@ fn check_reinstall(ctx: &Context) -> Result<Value, String> {
     Ok(found_json(ctx, latest, false))
 }
 
+/// La liste des versions qu'on peut choisir (Releases au manifeste valide pour ce système, depuis 0.14.0). Rien n'est retenu : le choix
+/// d'une version passe par `check_chosen`, qui la relit et la revérifie.
+fn list_versions() -> Result<Value, String> {
+    let versions: Vec<Value> = update::versions()?.into_iter().map(|v| version_entry(&v)).collect();
+    Ok(json!({"ok": true, "installed": update::current_version(), "versions": versions, "source": format!("github.com/{}", update::REPO)}))
+}
+
+fn version_entry(latest: &update::Latest) -> Value {
+    let action = match latest.purpose {
+        manifest::Purpose::Update => "update",
+        manifest::Purpose::Reinstall => "reinstall",
+        manifest::Purpose::GoBack => "go-back",
+    };
+    json!({"version": latest.version, "title": latest.title, "date": latest.date, "size": latest.size, "action": action,
+        "releaseUrl": latest.release_url})
+}
+
+/// Une version choisie dans la liste : relue, revérifiée, retenue pour `api/update/install` (qui demande la confirmation).
+fn check_chosen(ctx: &Context, version: &str) -> Result<Value, String> {
+    let latest = update::chosen(version)?;
+    let newer = latest.purpose == manifest::Purpose::Update;
+    Ok(found_json(ctx, latest, newer))
+}
+
 fn found_json(ctx: &Context, latest: update::Latest, newer: bool) -> Value {
     let (verified, problem, signer_changed) = match &latest.verification {
         update::Verification::Verified { signer_changed, .. } => (true, None, *signer_changed),
@@ -1446,6 +1479,9 @@ fn found_json(ctx: &Context, latest: update::Latest, newer: bool) -> Value {
         // Cette version (ou une plus récente) a été refusée au démarrage : la page propose de la « réessayer ».
         "refused": newer && scriibe_platform::pending_update::auto_check_skips(ctx.app.config.folder(), &latest.version),
         "reinstall": latest.purpose == manifest::Purpose::Reinstall,
+        // Version plus ancienne que l'installée, choisie dans la liste : « Revenir à » (seule action qui descend).
+        "goBack": latest.purpose == manifest::Purpose::GoBack,
+        "update": latest.purpose == manifest::Purpose::Update,
         "installable": update::can_install() && verified && !latest.download_url.is_empty(),
         // Release sans manifeste valide : signalée, jamais installée ; format plus récent : mise à jour à la main.
         "unverifiable": problem,

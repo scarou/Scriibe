@@ -231,9 +231,19 @@ fn fetch_release_tag(version: &str) -> Result<Value, String> {
     )
 }
 
+fn releases_url(path: &str) -> String {
+    let separator = if path.starts_with('?') { "" } else { "/" };
+    format!("https://api.github.com/repos/{REPO}/releases{separator}{path}")
+}
+
+/// Les Releases publiées (les plus récentes d'abord ; une page de 30 : au-delà, les versions sont trop anciennes pour « Revenir à »).
+fn fetch_release_list() -> Result<Value, String> {
+    fetch_release_at("?per_page=30", "aucune version n'est publiée sur GitHub pour l'instant")
+}
+
 fn fetch_release_at(path: &str, missing: &str) -> Result<Value, String> {
     let result = agent()
-        .get(&format!("https://api.github.com/repos/{REPO}/releases/{path}"))
+        .get(&releases_url(path))
         .set("Accept", "application/vnd.github+json")
         .set("X-GitHub-Api-Version", "2022-11-28")
         .set("User-Agent", "scriibe")
@@ -338,6 +348,51 @@ pub fn latest() -> Result<Latest, String> {
 /// La Release de la version installée, lue par son étiquette et vérifiée par son manifeste (« Réinstaller cette version »).
 pub fn installed() -> Result<Latest, String> {
     load(&fetch_release_tag(current_version())?, Purpose::Reinstall)
+}
+
+/// Ce qu'on demande à une version d'après la version installée : plus récente = mise à jour, la même = réinstallation, plus ancienne =
+/// « revenir à » (seule action qui descend). `None` : numéro illisible.
+fn purpose_for(candidate: &str, installed: &str) -> Option<Purpose> {
+    Some(match parse_version(candidate)?.cmp(&parse_version(installed)?) {
+        std::cmp::Ordering::Greater => Purpose::Update,
+        std::cmp::Ordering::Equal => Purpose::Reinstall,
+        std::cmp::Ordering::Less => Purpose::GoBack,
+    })
+}
+
+/// La liste des versions qu'on peut choisir : les Releases publiées **au manifeste valide pour ce système**, de la plus récente à la plus
+/// ancienne. Une Release sans manifeste valide, d'un format plus récent, sans fichier pour ce système, ou d'avant 0.14.0 (D3) n'y figure
+/// pas : sa vérification n'est même pas tentée pour celles d'avant 0.14.0. `verify` lit et vérifie le manifeste d'une Release.
+fn choosable(releases: &Value, installed: &str, verify: &dyn Fn(&Value, Purpose) -> Result<Latest, String>) -> Vec<Latest> {
+    let mut found: Vec<Latest> = releases
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|r| r["draft"].as_bool() != Some(true) && r["prerelease"].as_bool() != Some(true))
+        .filter_map(|release| {
+            let version = release["tag_name"].as_str()?.trim().trim_start_matches('v');
+            manifest::check_go_back_floor(version).ok()?;
+            let latest = verify(release, purpose_for(version, installed)?).ok()?;
+            matches!(latest.verification, Verification::Verified { .. }).then_some(latest)
+        })
+        .collect();
+    found.sort_by_key(|l| std::cmp::Reverse(parse_version(&l.version)));
+    found.dedup_by(|a, b| a.version == b.version);
+    found
+}
+
+/// Les versions qu'on peut choisir (voir `choosable`), lues sur GitHub : un manifeste et sa signature (64 Ko au plus) par Release.
+pub fn versions() -> Result<Vec<Latest>, String> {
+    Ok(choosable(&fetch_release_list()?, current_version(), &|release, purpose| load(release, purpose)))
+}
+
+/// Une version choisie dans la liste, relue par son étiquette et revérifiée (jamais crue sur la liste affichée plus tôt) ; la mise à jour,
+/// la réinstallation ou le retour se décide d'après la version installée. Une version d'avant 0.14.0 est refusée avant tout accès réseau.
+pub fn chosen(version: &str) -> Result<Latest, String> {
+    let version = version.trim().trim_start_matches('v');
+    manifest::check_go_back_floor(version).map_err(|e| e.to_string())?;
+    let purpose = purpose_for(version, current_version()).ok_or_else(|| format!("numéro de version illisible : « {version} »"))?;
+    load(&fetch_release_tag(version)?, purpose)
 }
 
 fn load(release: &Value, purpose: Purpose) -> Result<Latest, String> {
@@ -719,6 +774,17 @@ fn watched_or_plain(
     }
 }
 
+/// Un retour à une version plus ancienne (choisie dans la liste) quitte la version qui tournait, comme « Revenir » : elle est notée refusée,
+/// sinon la vérification automatique la reproposerait au lancement suivant.
+fn refuse_version_left(swap: &Swap, log: &Arc<dyn Log>) {
+    if swap.purpose != Purpose::GoBack {
+        return;
+    }
+    if let Err(e) = scriibe_platform::pending_update::refuse(swap.data, current_version()) {
+        log.write(&format!("retour: version {} non notée comme refusée ({e})", current_version()));
+    }
+}
+
 /// `version-precedente.json` (R21) : la version qui vient d'être mise de côté, sa somme SHA-256 et la date, pour proposer « Revenir à … »
 /// sans exécuter le programme de côté. Écrit dans le dossier de données (le dossier des applications reste propre).
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -899,7 +965,9 @@ fn install_checked(
         }
         let previous = sibling(current, ".old");
         record_previous(swap.data, &previous);
-        return Ok(watched_or_plain(swap, current, &previous, snapshot, log, previous.clone()));
+        let relaunch = watched_or_plain(swap, current, &previous, snapshot, log, previous.clone());
+        refuse_version_left(swap, log);
+        return Ok(relaunch);
     }
     let expected = file.signer.clone().unwrap_or_default();
     if signer_changed {
@@ -909,7 +977,9 @@ fn install_checked(
     let Some(bundle) = bundle_of(current).filter(|_| keep_previous) else { return Ok(Relaunch::Plain) };
     let previous = sibling(&bundle, ".old");
     record_previous(swap.data, &previous.join(MAC_PROGRAM));
-    Ok(watched_or_plain(swap, &bundle, &previous, snapshot, log, previous.join(MAC_PROGRAM)))
+    let relaunch = watched_or_plain(swap, &bundle, &previous, snapshot, log, previous.join(MAC_PROGRAM));
+    refuse_version_left(swap, log);
+    Ok(relaunch)
 }
 
 #[derive(Default)]
@@ -955,6 +1025,9 @@ impl Updater {
             Verification::Manual => return Err("cette version se met à jour à la main".into()),
         };
         manifest::check_version(purpose, &latest.version, current_version()).map_err(|e| e.to_string())?;
+        if purpose == Purpose::GoBack {
+            manifest::check_go_back_floor(&latest.version).map_err(|e| e.to_string())?;
+        }
         if latest.download_url.is_empty() {
             return Err(if cfg!(windows) {
                 format!("cette version ne contient pas de fichier pour Windows ({ASSET})")
@@ -974,7 +1047,11 @@ impl Updater {
         }
         log.write(&format!(
             "{}: version {} ({}, {} Mo) depuis GitHub {REPO} vers {} — demandée et confirmée dans l'interface",
-            if purpose == Purpose::Reinstall { "réinstallation" } else { "mise à jour" },
+            match purpose {
+                Purpose::Reinstall => "réinstallation",
+                Purpose::GoBack => "retour à une version précédente",
+                Purpose::Update => "mise à jour",
+            },
             latest.version,
             latest.title,
             latest.size / 1_048_576,
@@ -1533,6 +1610,120 @@ mod tests {
         if cfg!(target_os = "macos") {
             assert!(verify_kept_app(&old).unwrap_err().contains("signature"));
         }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    // --- Liste des versions et « revenir à » (tâche 10).
+
+    /// Une Release publiée dont le manifeste est vérifié d'avance (le contrôle de la signature est celui de `verify_release`, testé plus haut).
+    fn verified_latest(version: &str, purpose: Purpose) -> Latest {
+        let release = release_9(&format!("v{version}"));
+        let mut latest = parse_release_for(&release, Platform::Windows).unwrap();
+        latest.purpose = purpose;
+        latest.verification =
+            Verification::Verified { file: AppFile { name: ASSET.into(), size: 17, sha256: [0; 32], signer: None }, signer_changed: false };
+        latest
+    }
+
+    #[test]
+    fn the_list_has_only_releases_with_a_valid_manifest_from_0_14_0_newest_first() {
+        let releases = json!([
+            {"tag_name": "v0.15.1"}, {"tag_name": "v0.15.0"}, {"tag_name": "v0.14.2"}, {"tag_name": "v0.14.1"},
+            {"tag_name": "v0.14.0"}, {"tag_name": "v0.13.9"}, {"tag_name": "v0.2.0"}, {"tag_name": "v0.15.2", "draft": true},
+            {"tag_name": "v0.16.0-beta", "prerelease": true}, {"tag_name": "pas-une-version"}
+        ]);
+        let asked = Mutex::new(Vec::new());
+        let list = choosable(&releases, "0.15.0", &|release, purpose| {
+            let version = release["tag_name"].as_str().unwrap().trim_start_matches('v').to_string();
+            asked.lock().unwrap().push(version.clone());
+            match version.as_str() {
+                // Sans manifeste valide (absent, signature fausse, autre système, format plus récent…) : absente de la liste.
+                "0.14.1" => {
+                    let mut latest = verified_latest(&version, purpose);
+                    latest.verification = Verification::Unverifiable(ManifestError::Missing.to_string());
+                    Ok(latest)
+                }
+                "0.14.2" => Err("GitHub injoignable".into()),
+                "0.15.1" => {
+                    let mut latest = verified_latest(&version, purpose);
+                    latest.verification = Verification::Manual;
+                    Ok(latest)
+                }
+                _ => Ok(verified_latest(&version, purpose)),
+            }
+        });
+        let shown: Vec<(&str, Purpose)> = list.iter().map(|l| (l.version.as_str(), l.purpose)).collect();
+        assert_eq!(shown, vec![("0.15.0", Purpose::Reinstall), ("0.14.0", Purpose::GoBack)]);
+        let asked = asked.lock().unwrap();
+        for never in ["0.13.9", "0.2.0", "0.15.2", "0.16.0-beta", "pas-une-version"] {
+            assert!(!asked.iter().any(|v| v == never), "{never} : sa vérification n'est même pas tentée");
+        }
+    }
+
+    #[test]
+    fn each_release_is_asked_for_the_action_that_fits_its_place_against_the_installed_version() {
+        assert_eq!(purpose_for("0.16.0", "0.15.0"), Some(Purpose::Update));
+        assert_eq!(purpose_for("0.15.0", "0.15.0"), Some(Purpose::Reinstall));
+        assert_eq!(purpose_for("0.14.3", "0.15.0"), Some(Purpose::GoBack));
+        assert_eq!(purpose_for("0.9.0", "0.10.0"), Some(Purpose::GoBack), "les numéros se comparent en nombres, pas en texte");
+        assert_eq!(purpose_for("n'importe quoi", "0.15.0"), None);
+    }
+
+    #[test]
+    fn nothing_before_the_first_signed_version_can_be_chosen_or_installed() {
+        assert!(manifest::check_go_back_floor("0.14.0").is_ok() && manifest::check_go_back_floor("0.14.7").is_ok());
+        assert!(manifest::check_go_back_floor("0.13.99").is_err() && manifest::check_go_back_floor("0.2.0").is_err());
+        // Le choix d'une telle version est refusé avant tout accès réseau.
+        let error = chosen("0.13.5").unwrap_err();
+        assert!(error.contains("0.14.0") && error.contains("à la main"), "{error}");
+        assert!(chosen("n'importe quoi").is_err());
+        // L'installation aussi : même un manifeste valide d'une version d'avant 0.14.0 ne s'installe pas.
+        let updater = Arc::new(Updater::default());
+        let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        let old = verified_latest("0.13.5", Purpose::GoBack);
+        let error = updater.start(old, log, |_| {}).unwrap_err();
+        assert!(error.contains("0.14.0"), "{error}");
+        assert_eq!(updater.state(), State::Idle);
+    }
+
+    #[test]
+    fn an_older_version_is_installed_only_when_the_action_is_go_back() {
+        let updater = Arc::new(Updater::default());
+        let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        // Une version plus ancienne que celle qui tourne, présentée comme mise à jour ou comme réinstallation : refusée.
+        for purpose in [Purpose::Update, Purpose::Reinstall] {
+            let error = updater.start(verified_latest("0.13.0", purpose), log.clone(), |_| {}).unwrap_err();
+            assert!(error.contains("version"), "{error}");
+        }
+        // Et « revenir à » ne monte pas : une version plus récente est refusée.
+        assert!(updater.start(verified_latest("99.0.0", Purpose::GoBack), log, |_| {}).is_err());
+        assert_eq!(updater.state(), State::Idle);
+    }
+
+    #[test]
+    fn going_back_keeps_the_previous_version_takes_a_snapshot_and_refuses_the_version_left() {
+        let dir = temp("retour-choisi");
+        let data = dir.join("donnees");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("settings.json"), r#"{"schemaVersion": 2}"#).unwrap();
+        let current = dir.join("scriibe.exe");
+        std::fs::write(&current, fake_program(2)).unwrap();
+        let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        let zip = zip_with(&[("scriibe.exe", fake_program(1))]);
+        // `to` ≠ la version qui tourne (0.14.x) : sinon aucun instantané (même version).
+        let swap = Swap { data: &data, to: "0.13.9", purpose: Purpose::GoBack, schema_change: true };
+        let relaunch = install_checked(&current, &zip, &app_file_for(&zip), Platform::Windows, false, &log, &swap).unwrap();
+        assert_eq!(relaunch, Relaunch::Watched { watcher: dir.join("scriibe.exe.old") }, "le veilleur surveille aussi un retour");
+        assert_eq!(std::fs::read(&current).unwrap(), fake_program(1));
+        assert_eq!(std::fs::read(dir.join("scriibe.exe.old")).unwrap(), fake_program(2), "la version quittée reste gardée");
+        assert!(
+            scriibe_platform::pending_update::auto_check_skips(&data, current_version()),
+            "la version quittée n'est plus proposée toute seule"
+        );
+        let waiting = scriibe_platform::pending_update::read(&data).unwrap();
+        assert_eq!(waiting.phase, scriibe_platform::pending_update::Phase::Attente, "la surveillance est bien en place");
+        assert_eq!(waiting.refusees, vec![current_version().to_string()]);
+        assert!(waiting.schema_change && waiting.snapshot.is_some(), "l'état courant est sauvegardé avant l'échange (instantané)");
         let _ = std::fs::remove_dir_all(dir);
     }
 
