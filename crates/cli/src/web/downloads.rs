@@ -261,7 +261,16 @@ fn hub_resolved(repo: &str, file: &str, models: PathBuf) -> Result<Resolved, Str
 /// Décompresse à plat : le programme et ses DLL côte à côte (jamais de chemin du zip, donc pas d'écriture hors du dossier).
 fn unzip_flat(zip_path: &Path, dest: &Path) -> Result<usize, String> {
     let file = std::fs::File::open(zip_path).map_err(|e| e.to_string())?;
-    let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("zip illisible ({e})"))?;
+    unzip_flat_from(file, dest)
+}
+
+/// Comme `unzip_flat`, depuis les octets déjà vérifiés (moteur géré : jamais relu depuis le disque après la vérification).
+pub(crate) fn unzip_flat_bytes(bytes: &[u8], dest: &Path) -> Result<usize, String> {
+    unzip_flat_from(std::io::Cursor::new(bytes), dest)
+}
+
+fn unzip_flat_from<R: std::io::Read + std::io::Seek>(reader: R, dest: &Path) -> Result<usize, String> {
+    let mut archive = zip::ZipArchive::new(reader).map_err(|e| format!("zip illisible ({e})"))?;
     std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
     let mut written = 0;
     for i in 0..archive.len() {

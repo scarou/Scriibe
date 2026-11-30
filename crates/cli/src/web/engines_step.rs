@@ -1,0 +1,217 @@
+//! Les moteurs gérés vus de l'application (lot 3, docs/CADRAGE_MISES_A_JOUR.md § 4.3) : quels moteurs sont **en service**, quelle
+//! variante prendre, l'essai d'un programme avec les modèles réellement configurés, l'étape des moteurs de la mise à jour et la
+//! surveillance qui fait le retour automatique.
+
+use crate::app::{detect_whisper_models, models_folder, App};
+use crate::web::{downloads, update};
+use scriibe_core::settings::{AppSettings, CleanupEngine, TranscriptionEngine};
+use scriibe_engines::engine_update::{self, Io, Prepared};
+use scriibe_engines::fs::{FileSystem, RealFs, CURRENT_ENGINES_FILE};
+use scriibe_engines::http::UreqHttp;
+use scriibe_engines::llama::{self, LlamaLauncher};
+use scriibe_engines::managed::{self, Binary, ManagedEngine, Origin};
+use scriibe_engines::rollback::{self, Watch};
+use scriibe_engines::runtime::{Log, RealSpawner, SystemClock};
+use scriibe_engines::server::Runtime;
+use scriibe_engines::trial::{self, TrialError, RESERVE_LLAMA_PORT, RESERVE_WHISPER_PORT};
+use scriibe_engines::whisper::{self, WhisperLauncher};
+use std::path::Path;
+use std::sync::Arc;
+
+/// Les moteurs en service (§ 4.3) : le moteur de dictée choisi s'il est local, llama.cpp si la mise au propre locale est choisie. Seuls
+/// ceux-là sont téléchargés et essayés à la mise à jour.
+pub fn in_service(settings: &AppSettings) -> Vec<&'static str> {
+    let mut ids = Vec::new();
+    if settings.transcription_engine == TranscriptionEngine::Whisper {
+        ids.push("whisper");
+    }
+    if settings.cleanup_enabled && settings.cleanup_engine == CleanupEngine::LlamaCpp {
+        ids.push("llama");
+    }
+    ids
+}
+
+/// La variante à prendre : celle du moteur géré en service si le manifeste l'a encore ; sinon, sous Windows, Vulkan pour llama.cpp si
+/// le moteur rangé avant les moteurs gérés l'était (`ggml-vulkan.dll`) ; sinon la première du manifeste pour ce système (processeur).
+pub fn variant_for(engine: &ManagedEngine, system: &str, current: Option<&str>, legacy_vulkan: bool) -> Option<String> {
+    let offered = engine.variants(system);
+    if let Some(variant) = current.and_then(|f| managed::describe_folder(f).1).filter(|v| offered.contains(&v.as_str())) {
+        return Some(variant);
+    }
+    if legacy_vulkan && offered.contains(&"vulkan") {
+        return Some("vulkan".into());
+    }
+    if offered.contains(&"cpu") {
+        return Some("cpu".into());
+    }
+    offered.first().map(|v| v.to_string())
+}
+
+pub fn program_name(id: &str) -> &'static str {
+    match (id, cfg!(windows)) {
+        ("whisper", true) => "whisper-server.exe",
+        ("whisper", false) => "whisper-server",
+        (_, true) => "llama-server.exe",
+        (_, false) => "llama-server",
+    }
+}
+
+fn runtime(log: Arc<dyn Log>) -> Runtime {
+    Runtime { http: Arc::new(UreqHttp::default()), spawner: Arc::new(RealSpawner), clock: Arc::new(SystemClock::default()), log }
+}
+
+/// Le modèle configuré pour ce moteur (celui que la dictée chargerait).
+fn configured_model(id: &str, settings: &AppSettings, data: &Path) -> String {
+    let models = models_folder(data);
+    if id == "whisper" {
+        whisper::resolved_model(&settings.whisper_model_path, &detect_whisper_models(&RealFs, &models))
+    } else {
+        let detected = llama::detect_models(&RealFs, std::slice::from_ref(&models), Some(&models));
+        llama::resolved_model(&RealFs, &settings.llama_cpp_model, &detected)
+    }
+}
+
+/// Essai `Server` d'un programme de whisper ou llama, sur le port de réserve, avec le modèle configuré.
+pub fn try_program(
+    rt: &Runtime,
+    id: &str,
+    program: &Path,
+    required: &[String],
+    settings: &AppSettings,
+    data: &Path,
+) -> Result<(), TrialError> {
+    let model = configured_model(id, settings, data);
+    let fs: Arc<dyn FileSystem> = Arc::new(RealFs);
+    let binary = Binary::new(Some((program.to_path_buf(), Origin::Managed)));
+    if id == "whisper" {
+        let launcher = WhisperLauncher::with_binary(fs, RESERVE_WHISPER_PORT, binary);
+        trial::server_trial(rt, launcher, &model, required, trial::whisper_request)
+    } else {
+        let launcher = LlamaLauncher::with_binary(fs, RESERVE_LLAMA_PORT, None, binary);
+        launcher.set_device(&settings.llama_device);
+        trial::server_trial(rt, launcher, &model, required, trial::llama_request)
+    }
+}
+
+/// L'étape des moteurs de la mise à jour, branchée dans `Updater`.
+pub fn step(app: Arc<App>) -> update::EngineStep {
+    Arc::new(move |latest: &update::Latest| {
+        let log: Arc<dyn Log> = app.log.clone();
+        let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
+        let settings = app.config.settings();
+        let system = update::system_key();
+        let wanted: Vec<&ManagedEngine> = in_service(&settings).into_iter().filter_map(|id| latest.engines.get(id)).collect();
+        if wanted.is_empty() {
+            return Ok((engines, Vec::new()));
+        }
+        // À un moment inactif : jamais pendant une dictée (l'essai arrête le moteur en service).
+        if app.controller.is_recording() || app.controller.is_busy() {
+            return Err("dictée en cours : réessaie quand elle est finie".into());
+        }
+        let current_text = std::fs::read_to_string(engines.join(CURRENT_ENGINES_FILE)).ok();
+        let rt = runtime(log.clone());
+        let data = app.config.folder().to_path_buf();
+        let fetch = |file: &managed::EngineFile| {
+            let url = latest.asset_url(&file.name).ok_or_else(|| format!("{} absent de la Release", file.name))?;
+            update::download(url, file.size, file.size, &|_, _| {})
+        };
+        let extract = |bytes: &[u8], dest: &Path, _root: Option<&str>| downloads::unzip_flat_bytes(bytes, dest).map(|_| ());
+        let stop_running = |id: &str| match id {
+            "whisper" => app.whisper.stop(),
+            _ => app.llama.stop(),
+        };
+        let try_it =
+            |id: &str, program: &Path, file: &managed::EngineFile| try_program(&rt, id, program, &file.required_options, &settings, &data);
+        let io = Io { fetch: &fetch, extract: &extract, stop_running: &stop_running, trial: &try_it, log: log.as_ref() };
+        let mut prepared: Vec<Prepared> = Vec::new();
+        // Un moteur à la fois (R14).
+        for engine in wanted {
+            let current = managed::current_folder(current_text.as_deref(), &engine.id);
+            let legacy_vulkan = engines.join(&engine.id).join("ggml-vulkan.dll").exists();
+            let variant = variant_for(engine, system, current.as_deref(), legacy_vulkan)
+                .ok_or_else(|| format!("{} : aucun fichier pour ce système dans le manifeste", engine.id))?;
+            if let Some(ready) = engine_update::prepare(&engines, engine, system, &variant, program_name(&engine.id), &latest.version, &io)?
+            {
+                prepared.push(ready);
+            }
+        }
+        Ok((engines, prepared))
+    })
+}
+
+/// Branche le retour automatique sur les serveurs de whisper et de llama.cpp ; rend les surveillances (leur message va à la page).
+pub fn watch(app: &App) -> Vec<Arc<Watch>> {
+    let Some(engines) = scriibe_engines::engines_folder() else { return Vec::new() };
+    let version = update::current_version();
+    let make = |id: &'static str, label: &'static str, binary: Arc<Binary>| {
+        let config = app.config.clone();
+        let log: Arc<dyn Log> = app.log.clone();
+        let rt = runtime(log.clone());
+        let trial: rollback::TrialFn = Box::new(move |program: &Path| {
+            // Les options obligatoires de la version précédente ne sont plus connues ici : l'essai vérifie démarrage et requête.
+            try_program(&rt, id, program, &[], &config.settings(), config.folder())
+        });
+        Watch::new(engines.clone(), id, label, program_name(id), version, binary, trial, log)
+    };
+    let whisper = make("whisper", "whisper.cpp", app.whisper.shared_binary());
+    let llama = make("llama", "llama.cpp", app.llama.launcher().shared_binary());
+    for (watch, set) in [(whisper.clone(), true), (llama.clone(), false)] {
+        let hook: scriibe_engines::server::StartHook = Arc::new(move |report| {
+            let watch = watch.clone();
+            // L'essai de la version précédente peut durer : hors du fil de la dictée.
+            std::thread::spawn(move || watch.report(report));
+        });
+        if set {
+            app.whisper.set_start_hook(hook);
+        } else {
+            app.llama.set_start_hook(hook);
+        }
+    }
+    vec![whisper, llama]
+}
+
+/// Le message du dernier retour automatique de chaque moteur (« llama.cpp b8123 n'a pas démarré, retour à b8001 »).
+pub fn notices(watches: &[Arc<Watch>]) -> Vec<String> {
+    watches.iter().filter_map(|w| w.notice.lock().ok().and_then(|n| n.clone())).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scriibe_engines::managed::{EngineFile, Lifecycle};
+
+    fn engine(variants: &[&str]) -> ManagedEngine {
+        let file = EngineFile { name: "z.zip".into(), size: 1, sha256: [0; 32], root: None, required_options: Vec::new() };
+        ManagedEngine {
+            id: "llama".into(),
+            lifecycle: Lifecycle::Server,
+            version: "b2".into(),
+            files: variants.iter().map(|v| ("windows-x64".to_string(), v.to_string(), file.clone())).collect(),
+        }
+    }
+
+    #[test]
+    fn only_the_engines_in_service_are_fetched_and_tried() {
+        let mut settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..Default::default() };
+        settings.cleanup_engine = CleanupEngine::LlamaCpp;
+        settings.cleanup_enabled = true;
+        assert_eq!(in_service(&settings), ["whisper", "llama"]);
+        settings.cleanup_enabled = false;
+        assert_eq!(in_service(&settings), ["whisper"], "mise au propre coupée : pas de llama.cpp");
+        settings.cleanup_enabled = true;
+        settings.cleanup_engine = CleanupEngine::OpenRouter;
+        settings.transcription_engine = TranscriptionEngine::Deepgram;
+        assert!(in_service(&settings).is_empty(), "moteurs en ligne : rien à télécharger");
+    }
+
+    #[test]
+    fn the_variant_follows_the_engine_in_service() {
+        let both = engine(&["cpu", "vulkan"]);
+        assert_eq!(variant_for(&both, "windows-x64", Some("b1-vulkan"), false).as_deref(), Some("vulkan"));
+        assert_eq!(variant_for(&both, "windows-x64", Some("b1-cpu"), true).as_deref(), Some("cpu"));
+        assert_eq!(variant_for(&both, "windows-x64", None, true).as_deref(), Some("vulkan"), "ancien rangement Vulkan");
+        assert_eq!(variant_for(&both, "windows-x64", None, false).as_deref(), Some("cpu"));
+        assert_eq!(variant_for(&engine(&["metal"]), "windows-x64", Some("b1-cpu"), false).as_deref(), Some("metal"));
+        assert_eq!(variant_for(&both, "linux-x64", None, false), None, "rien pour ce système");
+    }
+}

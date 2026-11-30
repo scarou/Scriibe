@@ -9,6 +9,7 @@ mod commands_io;
 pub(crate) mod data;
 mod dictionary_io;
 pub(crate) mod downloads;
+pub(crate) mod engines_step;
 mod export;
 mod hub;
 mod import;
@@ -61,6 +62,8 @@ use tiny_http::{Header, Method, Request, Response, Server};
 
 pub struct Context {
     app: Arc<App>,
+    /// Retour automatique des moteurs gérés (lot 3) : leur dernier message va à la page Installation.
+    engine_watches: Vec<Arc<scriibe_engines::rollback::Watch>>,
     history: Arc<FileHistory>,
     bench: BenchStore,
     /// Les états d'affichage de la page (cartes repliées…), retenus d'un lancement à l'autre : le stockage du navigateur repart vide (port libre à chaque fois).
@@ -112,7 +115,11 @@ pub fn start(
     let bench = BenchStore::open(BenchStore::standard_folder(app.config.folder()));
     let ui_state = UiStateStore::new(app.config.folder());
     app.prefill.set_url(url.clone());
+    let engine_watches = engines_step::watch(&app);
+    let updater = Arc::new(update::Updater::default());
+    updater.set_engine_step(engines_step::step(app.clone()));
     let context = Arc::new(Context {
+        engine_watches,
         app,
         history,
         bench,
@@ -120,7 +127,7 @@ pub fn start(
         overlay,
         sinks,
         downloads: Arc::new(Downloads::default()),
-        updater: Arc::new(update::Updater::default()),
+        updater,
         found: Mutex::new(None),
         token,
         port,
@@ -923,6 +930,7 @@ fn status(ctx: &Context) -> Value {
         "cleanup_label": settings.cleanup_engine.label(),
         "pause_media": settings.pause_media,
         "whisper": {"binary": whisper_binary.map(|p| p.display().to_string()), "engine": whisper_engine, "models": whisper_models, "chosen": settings.whisper_model_path},
+        "engine_notices": engines_step::notices(&ctx.engine_watches),
         "llama": {"binary": llama_binary.map(|p| p.display().to_string()), "engine": llama_engine, "models": llama_models, "chosen": settings.llama_cpp_model},
         // Reformulation de la sélection : la case « Autoriser l'envoi de la sélection à ce moteur » n'apparaît que pour un moteur hors de
         // cet ordinateur ; `given` dit si l'accord rangé vaut pour le moteur, le modèle et l'adresse choisis.

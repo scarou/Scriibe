@@ -116,6 +116,7 @@
       {/each}
     </tbody>
   </table>
+  {#each s?.engine_notices ?? [] as notice (notice)}<p class="bad">{t(notice)}</p>{/each}
 </Card>
 
 {#snippet offer(it: Item)}
