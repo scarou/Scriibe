@@ -435,9 +435,9 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 19
 
-- Fait :
-- Pièges :
-- Relais :
+- Fait (30/11/2026) : ROADMAP n°23 (lots 1 à 3 faits avec commits, lot 4 à découper, moteur de dictée découpable) ; carnet : lignes du 13/11 et du 16/11 Faites et archivées, 17/11 et 20/11 restent Transmises, deux lignes ajoutées (0.16.1 : M1 à M8 et M10 ; moteurs mis en service au premier démarrage après 0.15 → 0.16) ; aucune ligne « Publier la version » en attente ; `log.md` du vault (MAJ et livraison).
+- Pièges : aucun.
+- Relais : rien en cours ; prochain chantier : découper le lot 4 et le choix du moteur de dictée avec /superviser.
 
 ## Orchestration
 
