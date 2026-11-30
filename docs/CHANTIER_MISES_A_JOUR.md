@@ -226,8 +226,16 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 12
 
-- Fait :
+- Fait (session E, 30/11/2026, non poussé) : page « Mise à jour » (`ui/src/tabs/Update.svelte`) refaite autour des tâches 10 et 11. `vitest` 204 tests verts (dont `i18n.test.ts` : chaque texte a sa traduction, `Help`/`HelpEn` de même structure), `svelte-check` 0 erreur, `npm run build` passe.
+  - **Boutons** : « Chercher une nouvelle version », « Réinstaller la version X », **« Choisir une version »** (nouveau), « Revenir à la version précédente (X) ».
+  - **Choisir une version** : liste des versions vérifiables (`api/update/versions`) avec date, taille et « plus récente / version installée / plus ancienne » ; « Choisir » appelle `version-check` (relue et revérifiée côté serveur).
+  - **Retour** (version plus ancienne choisie) : encadré « Revenir à la version X ? » (source, taille, « plus ancienne, plus proposée toute seule, la version actuelle est gardée »), choix des réglages en deux boutons radio (garder les actuels / reprendre ceux d'en quittant cette version, du jj/mm/aaaa), défaut = celui du serveur (D4). Texte du « Cas particulier » (§ 2.2) quand la version visée ne sait pas lire les réglages actuels ; texte d'avertissement s'il n'y a aucun instantané (lecture seule). Confirmation avant installation, puis `install` avec `settings`.
+  - **Carte « Comment ça marche ? »** : sections « Choisir une autre version » et « Installer à la main une version d'avant la 0.14.0 » (par système : fichier à télécharger, quoi remplacer, sauvegarde d'abord, ce qui manque aux anciennes versions) ; **Aide FR et EN** : une question de plus (« Comment choisir une autre version, ou en remettre une d'avant la 0.14.0 ? »). Traductions dans `locales/en.ts`.
 - Pièges :
+  - **Pas vu à l'écran** : ni Playwright (`docs/TESTS.md`) ni essai réel de la page ; la liste et le retour ne parlent à GitHub que sur le dépôt d'essai (tâche 13). À regarder à l'essai du lot 2 : mise en page de l'encadré de retour et de la liste.
+  - Le guide d'installation à la main est dans la page et l'Aide (FR/EN), **pas** dans les six `docs/INSTALLATION_*.md` : à ajouter si tu veux le retrouver dans les guides d'installation.
+  - `up_to_date` d'un retour est vrai côté serveur : la page teste `goBack` avant lui (sinon « Tu as déjà cette version »).
+  - La page ne montre pas encore de bouton de retour pour une version *plus récente* déjà choisie autrement que par le flux normal « Installer » (même code qu'une mise à jour : voulu).
 - Relais :
 
 ## Tâche 13
