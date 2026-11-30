@@ -67,6 +67,7 @@ fn pending() -> Pending {
         message: None,
         reason: None,
         message_seen: false,
+        quittees: Vec::new(),
         restore_staged: false,
         extra: Default::default(),
     }
@@ -316,6 +317,19 @@ fn the_second_rename_failing_puts_the_new_version_back_and_loses_nothing() {
     assert!(p.message.unwrap().contains("reste installée"));
     assert_eq!(p.reason, Some(Reason::ReturnFailed));
     assert!(p.refusees.is_empty(), "pas de retour fait : la version n'est pas refusée");
+}
+
+#[test]
+fn a_version_left_on_purpose_still_gets_its_automatic_return_when_it_does_not_start() {
+    // Relecture du lot 2, I1 : une version quittée par « revenir à » n'a pas échoué ; si on la réessaie plus tard et qu'elle ne démarre pas,
+    // le filet du lot 1 joue (un retour automatique), contrairement à une version déjà retirée une fois.
+    let m = Machine::new(Script { alive_at: Some(secs(1)), dies_at: Some(secs(2)), ..Script::default() });
+    m.with(|i| i.pending.as_mut().unwrap().quittees = vec!["0.14.1".into()]);
+    assert_eq!(m.watch(timings(), None), Outcome::Returned);
+    assert_old_version_back(&m);
+    let p = m.saved();
+    assert_eq!(p.reason, Some(Reason::Returned));
+    assert_eq!(p.refusees, vec!["0.14.1".to_string()], "elle est refusée seulement maintenant qu'elle a échoué");
 }
 
 #[test]

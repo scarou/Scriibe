@@ -89,6 +89,10 @@ pub struct Pending {
     /// Les versions refusées (retour automatique fait, ou version refusée par l'utilisateur), de la plus ancienne à la plus récente.
     #[serde(default)]
     pub refusees: Vec<String>,
+    /// Les versions quittées volontairement (« Revenir », retour choisi dans la liste) : la vérification automatique ne les reproposera pas,
+    /// mais elles n'ont pas échoué, donc le veilleur garde son retour automatique si on les réessaie (relecture du lot 2, I1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quittees: Vec<String>,
     /// Ce que la page dit à l'utilisateur, jusqu'à ce qu'il l'ait lu.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
@@ -110,16 +114,21 @@ pub fn read(data: &Path) -> Option<Pending> {
     serde_json::from_str(&std::fs::read_to_string(data.join(FILE)).ok()?).ok()
 }
 
-/// Les versions refusées, même si le reste du fichier est illisible pour cette version (phase ou champ obligatoire manquant ou de
-/// type inattendu) : seule la liste est lue, au plus juste. Un fichier absent ou qui n'est pas du JSON n'en a aucune.
-fn refused_list(data: &Path) -> Vec<String> {
-    if let Some(pending) = read(data) {
-        return pending.refusees;
-    }
+/// Une liste de versions (`refusees` ou `quittees`), même si le reste du fichier est illisible pour cette version (phase ou champ
+/// obligatoire manquant ou de type inattendu) : seule la liste est lue, au plus juste. Un fichier absent ou qui n'est pas du JSON n'en a aucune.
+fn version_list(data: &Path, key: &str) -> Vec<String> {
     let Some(value) = std::fs::read_to_string(data.join(FILE)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else {
         return Vec::new();
     };
-    value["refusees"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default()
+    value[key].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default()
+}
+
+fn refused_list(data: &Path) -> Vec<String> {
+    version_list(data, "refusees")
+}
+
+fn left_list(data: &Path) -> Vec<String> {
+    version_list(data, "quittees")
 }
 
 pub fn write(data: &Path, pending: &Pending) -> std::io::Result<()> {
@@ -155,6 +164,7 @@ pub fn begin(
         schema_change,
         snapshot,
         refusees: refused_list(data),
+        quittees: left_list(data),
         message: None,
         reason: None,
         message_seen: false,
@@ -194,11 +204,20 @@ fn version_key(text: &str) -> Option<(u64, u64, u64)> {
     parts.next().is_none().then_some(key)
 }
 
+/// Cette version (ou une plus récente) a-t-elle **échoué** chez l'utilisateur (retour automatique, refus) ? Une version seulement quittée
+/// à la main ne compte pas : la page ne lui dit pas qu'elle « n'a pas démarré » (relecture du lot 2, I1 et M3).
+pub fn was_refused(data: &Path, candidate: &str) -> bool {
+    let Some(candidate) = version_key(candidate) else { return false };
+    refused_list(data).iter().filter_map(|v| version_key(v)).any(|refused| candidate <= refused)
+}
+
 /// La vérification **automatique** propose-t-elle cette version ? Non si elle (ou une plus récente) a été refusée : seule une version
 /// plus récente que la refusée est de nouveau proposée ; « réessayer » reste possible à la main.
 pub fn auto_check_skips(data: &Path, candidate: &str) -> bool {
     let Some(candidate) = version_key(candidate) else { return false };
-    refused_list(data).iter().filter_map(|v| version_key(v)).any(|refused| candidate <= refused)
+    let mut all = refused_list(data);
+    all.extend(left_list(data));
+    all.iter().filter_map(|v| version_key(v)).any(|refused| candidate <= refused)
 }
 
 /// Ce que le lancement doit savoir d'une mise à jour passée.
@@ -273,9 +292,19 @@ pub fn dismiss_notice(data: &Path) -> std::io::Result<()> {
     write(data, &pending)
 }
 
-/// Une version refusée à la main (aucune version ne la propose plus d'elle-même) : utilisée par « revenir » (tâche 8) pour noter la version
-/// qu'on quitte.
+/// Une version qui n'a pas démarré (ou refusée par l'utilisateur) : plus proposée toute seule, et le veilleur ne la retire pas une seconde
+/// fois si on la réessaie.
 pub fn refuse(data: &Path, version: &str) -> std::io::Result<()> {
+    note(data, version, false)
+}
+
+/// Une version quittée volontairement (« revenir » de la tâche 8, retour choisi dans la liste) : plus proposée toute seule non plus, mais le
+/// veilleur garde son retour automatique si on la réinstalle un jour et qu'elle ne démarre pas.
+pub fn leave(data: &Path, version: &str) -> std::io::Result<()> {
+    note(data, version, true)
+}
+
+fn note(data: &Path, version: &str, left: bool) -> std::io::Result<()> {
     let mut pending = read(data).unwrap_or_else(|| Pending {
         phase: Phase::Abandonnee,
         from: String::new(),
@@ -287,14 +316,16 @@ pub fn refuse(data: &Path, version: &str) -> std::io::Result<()> {
         schema_change: false,
         snapshot: None,
         refusees: refused_list(data),
+        quittees: left_list(data),
         message: None,
         reason: None,
         message_seen: true,
         restore_staged: false,
         extra: serde_json::Map::new(),
     });
-    if !pending.refusees.iter().any(|v| v == version) {
-        pending.refusees.push(version.into());
+    let list = if left { &mut pending.quittees } else { &mut pending.refusees };
+    if !list.iter().any(|v| v == version) {
+        list.push(version.into());
         write(data, &pending)?;
     }
     Ok(())
@@ -313,6 +344,29 @@ mod tests {
 
     fn places() -> Places {
         Places { program: "/a/scriibe".into(), previous: "/a/scriibe.old".into() }
+    }
+
+    #[test]
+    fn a_version_left_on_purpose_is_skipped_by_the_automatic_check_without_being_refused() {
+        // Relecture du lot 2, I1.
+        let dir = temp("left");
+        leave(&dir, "0.15.0").unwrap();
+        assert!(auto_check_skips(&dir, "0.15.0"), "plus proposée toute seule");
+        assert!(!was_refused(&dir, "0.15.0"), "mais la page ne dit pas qu'elle n'a pas démarré");
+        assert!(!auto_check_skips(&dir, "0.15.1"), "une version plus récente l'est de nouveau");
+        let waiting = read(&dir).unwrap();
+        assert_eq!(waiting.quittees, vec!["0.15.0".to_string()]);
+        assert!(waiting.refusees.is_empty(), "elle n'a pas échoué : le veilleur garde son retour automatique");
+        // Une mise à jour suivante garde la liste (sans quoi la version quittée serait reproposée).
+        let next = begin(&dir, "0.14.0", "0.15.1", places(), false, None, 1).unwrap();
+        assert_eq!(next.quittees, vec!["0.15.0".to_string()]);
+        // Un fichier devenu illisible pour cette version garde les deux listes.
+        std::fs::write(dir.join(FILE), r#"{"phase": 7, "refusees": ["0.14.5"], "quittees": ["0.15.0"]}"#).unwrap();
+        assert!(auto_check_skips(&dir, "0.14.5") && auto_check_skips(&dir, "0.15.0"));
+        refuse(&dir, "0.14.6").unwrap();
+        let again = read(&dir);
+        assert!(again.is_none() || again.unwrap().quittees == vec!["0.15.0".to_string()]);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
