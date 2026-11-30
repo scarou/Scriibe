@@ -615,6 +615,8 @@ Découpage : `decoupage-2026-11-30-mises-a-jour-lot-4.md` (vault, `1 - Projets/s
 
 ## Lot 4 · Tâche 7
 
+- Fait (30/11/2026) : ROADMAP n°23 soldé (lot 4 : 0.16.1, commit `3fdab01`) ; `CLAUDE.md` : « Découpage en cours : aucun » ; carnet : la ligne du 20/11 (mises à jour, avec ses sous-puces) passée en Faite et archivée ; les lignes du 17/11 et les deux du 30/11 étaient déjà archivées (« non publié » corrigé en « publié en 0.16.1 ») ; aucune ligne « Publier la version » en attente ; `log.md` du vault (MAJ et livraison). Les neuf lignes `[ ]` du 28 et 30/11 (menu replié, langues, hors ligne strict, bug Musique, dépôt public, « Ouvrir la parenthèse », signes) n'ont pas été rangées : hors tâche, à ranger au prochain /carnet.
+
 ## Lot 4 · Orchestration
 
 Essai du 30/11/2026 (4ᵉ orchestration) : une session Opus · Élevé (« Orch · lot 4 · tâches 1 à 5 ») lance B, B2 et C sur Sonnet · Élevé, vérifie chaque tâche en lecture seule (commit et fichiers, tests du code touché relancés, note, critère du tableau) et enchaîne. Tâche 0 vérifiée avant le lancement (`4ceb2fe`, CLAUDE.md pointe sur le découpage, § Tâche 0 remplie).
