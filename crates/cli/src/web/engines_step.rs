@@ -110,6 +110,57 @@ pub fn try_program(
     }
 }
 
+/// Arrête le serveur de ce moteur (il se relance à la demande) pour l'essai, sauf si une dictée est en cours : l'arrêter la perdrait.
+fn stop_if_idle(app: &App, id: &str) -> Result<(), String> {
+    if app.controller.is_recording() || app.controller.is_busy() {
+        return Err("dictée en cours : réessaie quand elle est finie".into());
+    }
+    match id {
+        "whisper" => app.whisper.stop(),
+        _ => app.llama.stop(),
+    }
+    Ok(())
+}
+
+/// Les boutons de la page Installation : le moteur du manifeste est installé **comme à la mise à jour** (`engine_update::install_chosen`) :
+/// téléchargement plafonné en https avec reprise du `.part`, taille et SHA-256 du manifeste, essai par cycle de vie avec les modèles
+/// configurés, puis seulement bascule (`actuels.json`, `record_switch`). Essai raté : rien n'est basculé, le dossier d'essai disparaît,
+/// la page dit à quelle étape. Le serveur en marche n'est pas échangé : le moteur en service change à la prochaine dictée.
+pub fn installer(app: Arc<App>) -> downloads::EngineInstaller {
+    Arc::new(move |install: &downloads::EngineInstall, progress: &dyn Fn(u64, u64)| {
+        let log: Arc<dyn Log> = app.log.clone();
+        let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
+        // À un moment inactif : le téléchargement ne commence pas pendant une dictée.
+        if app.controller.is_recording() || app.controller.is_busy() {
+            return Err("dictée en cours : réessaie quand elle est finie".into());
+        }
+        let settings = app.config.settings();
+        let rt = runtime(log.clone());
+        let data = app.config.folder().to_path_buf();
+        let folder = engines.join(&install.id);
+        let fetch = |file: &managed::EngineFile| downloads::fetch_engine_zip(&install.url, file, &folder, progress);
+        let extract = |bytes: &[u8], dest: &Path, root: Option<&str>| downloads::unpack_engine(bytes, dest, root);
+        let stop_running = |id: &str| stop_if_idle(&app, id);
+        let try_it =
+            |id: &str, program: &Path, file: &managed::EngineFile| try_program(&rt, id, program, &file.required_options, &settings, &data);
+        let io = Io { fetch: &fetch, extract: &extract, stop_running: &stop_running, trial: &try_it, log: log.as_ref() };
+        let program = program_name(&install.id);
+        match engine_update::install_chosen(
+            &engines,
+            &install.engine,
+            update::system_key(),
+            &install.variant,
+            program,
+            update::current_version(),
+            &io,
+        )? {
+            Some(_) => {}
+            None => log.write(&format!("moteurs: {} {} est déjà en service", install.id, install.folder)),
+        }
+        Ok(())
+    })
+}
+
 /// L'étape des moteurs de la mise à jour, branchée dans `Updater`.
 pub fn step(app: Arc<App>) -> update::EngineStep {
     Arc::new(move |latest: &update::Latest| {
@@ -134,16 +185,7 @@ pub fn step(app: Arc<App>) -> update::EngineStep {
         };
         let extract = |bytes: &[u8], dest: &Path, root: Option<&str>| downloads::unpack_engine(bytes, dest, root);
         // Le téléchargement dure des minutes : une dictée a pu commencer depuis le contrôle du début ; arrêter le moteur la perdrait.
-        let stop_running = |id: &str| -> Result<(), String> {
-            if app.controller.is_recording() || app.controller.is_busy() {
-                return Err("dictée en cours : réessaie quand elle est finie".into());
-            }
-            match id {
-                "whisper" => app.whisper.stop(),
-                _ => app.llama.stop(),
-            }
-            Ok(())
-        };
+        let stop_running = |id: &str| stop_if_idle(&app, id);
         let try_it =
             |id: &str, program: &Path, file: &managed::EngineFile| try_program(&rt, id, program, &file.required_options, &settings, &data);
         let io = Io { fetch: &fetch, extract: &extract, stop_running: &stop_running, trial: &try_it, log: log.as_ref() };

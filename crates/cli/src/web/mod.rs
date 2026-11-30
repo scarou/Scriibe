@@ -71,6 +71,8 @@ pub struct Context {
     overlay: Arc<OverlayModel>,
     sinks: Arc<TestSinks>,
     downloads: Arc<Downloads>,
+    /// Installe un moteur des boutons de la page Installation avec essai et bascule (comme la mise à jour).
+    engine_installer: downloads::EngineInstaller,
     updater: Arc<update::Updater>,
     /// Dernière version trouvée par « Chercher » : c'est elle, vue et confirmée, que « Installer » télécharge.
     found: Mutex<Option<update::Latest>>,
@@ -118,6 +120,7 @@ pub fn start(
     let engine_watches = engines_step::watch(&app);
     let updater = Arc::new(update::Updater::default());
     updater.set_engine_step(engines_step::step(app.clone()));
+    let engine_installer = engines_step::installer(app.clone());
     let context = Arc::new(Context {
         engine_watches,
         app,
@@ -127,6 +130,7 @@ pub fn start(
         overlay,
         sinks,
         downloads: Arc::new(Downloads::default()),
+        engine_installer,
         updater,
         found: Mutex::new(None),
         token,
@@ -676,12 +680,9 @@ fn handle(ctx: &Context, mut request: Request) {
             if input["confirmed"].as_bool() != Some(true) {
                 return fail(request, 400, "confirmation manquante");
             }
-            // Les fichiers d'un moteur en marche ne peuvent pas être remplacés.
-            if id.starts_with("llama-") {
-                ctx.app.llama.stop();
-            }
+            // Un moteur n'est arrêté qu'au moment de l'essai (`engines_step::installer`), jamais pendant une dictée.
             let result = downloads::resolve(&id, ctx.app.config.folder())
-                .and_then(|resolved| ctx.downloads.start(&id, resolved, ctx.app.log.clone() as Arc<dyn Log>));
+                .and_then(|resolved| ctx.downloads.start(&id, resolved, ctx.app.log.clone() as Arc<dyn Log>, ctx.engine_installer.clone()));
             match result {
                 Ok(()) => ok(request, json!({"ok": true})),
                 Err(e) => fail(request, 502, &e),
