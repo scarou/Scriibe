@@ -352,7 +352,15 @@ Clés publiques aussi dans le même dossier (`*.pub`).
   - `Helper` : protocole supposé (WAV sur l'entrée, fin d'entrée, une ligne JSON) ; le compagnon Apple (lot B) fixera le sien, le crochet se remplace sans toucher au reste.
   - Le délai d'essai d'un serveur est celui de son démarrage normal (whisper 30 s, llama 2 min) ; la mise à jour peut donc durer quelques minutes avec deux moteurs ; la page affiche seulement « en cours » pendant ce temps (pas de progression par moteur).
   - Non essayé pour de vrai : aucun vrai `whisper-server` ni `llama-server` lancé par l'essai (tests `FakeWorld` seulement) ; à voir à l'essai du lot 3 (tâche 18), avec un manifeste d'essai qui porte `engines` (tâche 17).
-- Relais :
+- Relais (30/11/2026, session G à 35 % de contexte : la tâche 16 passe à une session G2, Opus · Moyen) :
+  - Fait : tâche 14 (`a809905`) et tâche 15 (`c04b404`, `5cb332e`), commits locaux, rien de poussé ; 1056 tests Rust, vitest 204.
+  - En cours : rien (arbre propre hormis `docs/YOUTUBE.md` et `tools/__pycache__/`, jamais commités).
+  - Prochain pas, tâche 16 :
+    1. **Décompression** : `web/engines_step.rs::step`, fermeture `extract` (aujourd'hui `downloads::unzip_flat_bytes`, `root` ignoré). Ajouter au zip des moteurs le refus des entrées de même nom (à plat) et un plafond de taille décompressée (bombe de zip), § 4.2 ; Mac : `ditto -x -k` (comme `update.rs::unpack_app`) dans le dossier d'essai, sans aplatir, puis contenu de `root` remonté à la racine du dossier versionné (liens symboliques et `@rpath` gardés, R16). `engine_update::prepare` vérifie déjà que le programme est à la racine.
+    2. **Retour de Scriibe** : « revenir à » (lot 2) passe déjà par `Updater::start` → `run_update` → l'étape prépare et bascule les moteurs du manifeste visé (dossiers gardés réutilisés, sinon retéléchargés et vérifiés) ; une version visée sans `engines` (lots 1 et 2) garde les moteurs actuels (`step` rend une liste vide). Restent : **« Revenir » (`update::revert`, `.old`) et le veilleur** (retour automatique de l'application), qui ne touchent pas `actuels.json` : la version rétablie tournerait avec les moteurs de la quittée. Piste : noter dans `version-precedente.json` (ou à côté) le contenu d'`actuels.json` d'avant la bascule (l'`Undo` de `engine_update::switch`) et le remettre au retour.
+    3. **Nettoyage** (D5) : après une bascule réussie, garder 2 dossiers versionnés par moteur (en service + `previous` d'`etat.json`), supprimer les autres et les `.essai-*` restés ; jamais un dossier désigné par `actuels.json` ou `previous`. Moment proposé : au premier démarrage réussi de la nouvelle version (après « démarrée » du veilleur), pas avant l'échange (un retour de Scriibe en aurait besoin).
+    4. Un test par cas restant du § 4 (Tests) : zip avec doublon ou trop gros refusé, nettoyage au-delà de deux, Mac sans aplatissement (test sur un zip à sous-dossier, `ditto` seulement sur Mac).
+  - Pièges : voir ci-dessus (tâches 14 et 15) ; `managed_candidate_on_disk` lit le vrai `actuels.json` de la machine ; clippy Windows impossible sur le Mac ; tests du dossier temporaire nommés `scriibe-t15-*` (en ajouter avec un autre préfixe).
 
 ## Tâche 16
 
