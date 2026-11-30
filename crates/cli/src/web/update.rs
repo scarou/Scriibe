@@ -459,10 +459,39 @@ pub fn report() -> Result<String, String> {
     };
     let newer = if latest.is_newer() { "plus récente" } else { "pas plus récente" };
     Ok(format!(
-        "Dépôt : {REPO}\nVersion installée : {}\nDernière Release : {} ({newer})\nManifeste : {verdict}",
+        "Dépôt : {REPO}\nVersion installée : {}\nDernière Release : {} ({newer})\nManifeste : {verdict}\n{}",
         current_version(),
-        latest.version
+        latest.version,
+        engines_report(&latest)
     ))
+}
+
+/// Les moteurs que le manifeste vérifié épingle pour ce système (lot 3) : version, variantes, zip présent ou non dans la Release, et ce que
+/// cette version a ignoré.
+fn engines_report(latest: &Latest) -> String {
+    if latest.engines.list.is_empty() && latest.engines.ignored.is_empty() {
+        return "Moteurs : aucun (manifeste sans engines)".into();
+    }
+    let system = system_key();
+    let mut lines: Vec<String> = latest
+        .engines
+        .list
+        .iter()
+        .map(|engine| {
+            let variants: Vec<String> = engine
+                .variants(system)
+                .into_iter()
+                .filter_map(|variant| engine.file(system, variant).map(|f| (variant, f)))
+                .map(|(variant, f)| {
+                    let present = if latest.asset_url(&f.name).is_some() { "dans la Release" } else { "ABSENT de la Release" };
+                    format!("{variant} : {} ({} octets, {present})", f.name, f.size)
+                })
+                .collect();
+            format!("Moteur {} {} ({}) pour {system} : {}", engine.id, engine.version, engine.lifecycle.name(), variants.join(" ; "))
+        })
+        .collect();
+    lines.extend(latest.engines.ignored.iter().map(|why| format!("Ignoré : {why}")));
+    lines.join("\n")
 }
 
 /// L'empreinte du certificat de l'exigence de signature (`certificate leaf = H"…"`), dans la sortie de `codesign -d -r-`.

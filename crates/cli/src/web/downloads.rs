@@ -35,13 +35,13 @@ pub const ITEMS: [Item; 10] = [
     Item {
         id: "whisper-server-linux",
         label: "whisper-server (Linux)",
-        detail: "Le programme de transcription (whisper.cpp), compilé pour Linux x86-64 par la CI de Scriibe (un seul fichier, processeur avec AVX2).",
+        detail: "Le programme de transcription (whisper.cpp), compilé pour Linux x86-64 par la CI de Scriibe (un seul fichier, processeur avec AVX2) et vérifié par le manifeste signé.",
         kind: "program",
     },
     Item {
         id: "llama-server-linux",
         label: "llama-server (Linux, processeur)",
-        detail: "Le programme de mise au propre (llama.cpp), version processeur pour Linux x86-64 (fichier officiel de llama.cpp, remballé en zip par la CI de Scriibe).",
+        detail: "Le programme de mise au propre (llama.cpp), version processeur pour Linux x86-64 (fichier officiel de llama.cpp, remballé en zip par la CI de Scriibe) et vérifié par le manifeste signé.",
         kind: "program",
     },
     Item { id: "whisper-small", label: "Modèle Whisper « small »", detail: "Plus précis, plus lent.", kind: "whisper" },
@@ -77,9 +77,17 @@ pub const ITEMS: [Item; 10] = [
     },
 ];
 
-/// Les moteurs pour Linux que `release-linux.yml` ajoute à chaque Release (whisper.cpp n'en publie pas ; celui de llama.cpp est remballé en zip).
-const LINUX_WHISPER_ASSET: &str = "whisper-server-linux-x64.zip";
-const LINUX_LLAMA_ASSET: &str = "llama-server-linux-x64.zip";
+/// Le moteur et la variante que désigne un bouton de programme (`kind` « program »). Les fichiers viennent **du manifeste signé de la
+/// version installée** (§ 4.1, § 4.2) : zips de la Release de Scriibe, taille et SHA-256 vérifiés avant toute décompression ; plus aucune
+/// recherche « parmi les dernières Releases » de `ggml-org`.
+fn engine_of(id: &str) -> Option<(&'static str, &'static str)> {
+    match id {
+        "whisper-server" | "whisper-server-linux" => Some(("whisper", "cpu")),
+        "llama-server" | "llama-server-linux" => Some(("llama", "cpu")),
+        "llama-vulkan" => Some(("llama", "vulkan")),
+        _ => None,
+    }
+}
 
 /// La page ne montre que les programmes de son système : ceux de Windows seulement sous Windows, ceux de Linux seulement sous Linux. Sur Mac, aucun : les moteurs viennent de Homebrew (la page l'explique).
 pub fn offered(id: &str) -> bool {
@@ -95,9 +103,18 @@ pub struct Resolved {
     pub url: String,
     /// Dossier où le fichier (ou le contenu du zip) est rangé.
     pub dest: PathBuf,
-    pub unzip: bool,
-    /// Vide d'abord les programmes et DLL du dossier : deux versions d'un moteur (processeur, Vulkan) ne doivent pas se mélanger.
-    pub clean: bool,
+    /// Un moteur du manifeste : zip vérifié (taille, SHA-256), décompressé dans son dossier versionné, mis en service par `actuels.json`.
+    /// `None` : un modèle, rangé tel quel dans `dest`.
+    pub engine: Option<EngineInstall>,
+}
+
+/// Ce que le manifeste dit d'un moteur à installer.
+#[derive(Debug, Clone)]
+pub struct EngineInstall {
+    pub id: String,
+    /// Nom du dossier versionné (`b12859-vulkan`) : `dest` est `engines/<id>/<dossier>`.
+    pub folder: String,
+    pub file: scriibe_engines::managed::EngineFile,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -159,21 +176,6 @@ pub fn hub_search(words: &str, kind: hub::Kind, sort: &str) -> Result<Vec<hub::H
     Ok(hub::repos_from_search(&get_json_query("https://huggingface.co/api/models", &query)?))
 }
 
-/// Premier fichier de ces versions (la plus récente d'abord) dont le nom satisfait `wanted`.
-fn release_asset(repo: &str, wanted: impl Fn(&str) -> bool) -> Result<(String, u64, String), String> {
-    let releases = get_json(&format!("https://api.github.com/repos/{repo}/releases?per_page=30"))?;
-    for release in releases.as_array().into_iter().flatten() {
-        for asset in release["assets"].as_array().into_iter().flatten() {
-            let name = asset["name"].as_str().unwrap_or("");
-            if wanted(name) {
-                let url = asset["browser_download_url"].as_str().ok_or("adresse de téléchargement absente")?;
-                return Ok((name.to_string(), asset["size"].as_u64().unwrap_or(0), url.to_string()));
-            }
-        }
-    }
-    Err(format!("aucun fichier correspondant dans les dernières versions de {repo}"))
-}
-
 /// Taille d'un fichier d'un dépôt Hugging Face.
 fn hub_file(repo: &str, file: &str) -> Result<(String, u64, String), String> {
     let tree = get_json(&format!("https://huggingface.co/api/models/{repo}/tree/main"))?;
@@ -191,77 +193,64 @@ fn hub_file(repo: &str, file: &str) -> Result<(String, u64, String), String> {
     }
 }
 
+/// Le programme d'un moteur d'après le manifeste signé de la version installée (`update::installed`, relu et vérifié par sa signature).
+fn engine_resolved(engine: &str, variant: &str, engines: &Path) -> Result<Resolved, String> {
+    use super::update::{self, Verification};
+    let latest = update::installed().map_err(|e| format!("la Release de la version installée est introuvable ({e})"))?;
+    match &latest.verification {
+        Verification::Verified { .. } => {}
+        Verification::Unverifiable(why) => {
+            return Err(format!(
+                "la version installée n'a pas de manifeste signé vérifiable ({why}) : ses moteurs ne se téléchargent pas ici"
+            ))
+        }
+        Verification::Manual => {
+            return Err("le manifeste de la version installée est d'un format plus récent : mets Scriibe à jour d'abord".into())
+        }
+    }
+    let entry = latest
+        .engines
+        .get(engine)
+        .ok_or_else(|| format!("le manifeste de la version {} n'épingle pas ce moteur (versions d'avant le lot 3)", latest.version))?;
+    let file = entry
+        .file(update::system_key(), variant)
+        .ok_or_else(|| format!("le manifeste de la version {} n'a pas de fichier « {variant} » pour ce système", latest.version))?;
+    let url =
+        latest.asset_url(&file.name).ok_or_else(|| format!("{} n'est pas dans la Release de la version {}", file.name, latest.version))?;
+    let folder = scriibe_engines::managed::folder_name(&entry.version, variant).ok_or("version de moteur illisible dans le manifeste")?;
+    let dest = engines.join(engine).join(&folder);
+    let install = EngineInstall { id: engine.to_string(), folder, file: file.clone() };
+    Ok(Resolved { name: file.name.clone(), size: file.size, url: url.to_string(), dest, engine: Some(install) })
+}
+
 /// Le nom, la taille et la source de ce qu'on téléchargerait.
 pub fn resolve(id: &str, data: &Path) -> Result<Resolved, String> {
     let models = data.join("models");
-    let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
-    let windows_only = |what: &str| -> Result<(), String> {
-        if cfg!(windows) {
-            Ok(())
-        } else {
-            Err(format!("{what} : proposé seulement sous Windows pour l'instant"))
-        }
-    };
-    let linux_only = |what: &str| -> Result<(), String> {
-        if cfg!(target_os = "linux") {
-            Ok(())
-        } else {
-            Err(format!("{what} : ce fichier est celui de Linux"))
-        }
-    };
     if let Some((repo, file, _)) = hub::parse_download_id(id) {
         return hub_resolved(&repo, &file, models);
     }
-    let (found, dest, unzip) = match id {
-        "whisper-server" => {
-            windows_only("whisper-server")?;
-            (release_asset("ggml-org/whisper.cpp", |n| n == "whisper-bin-x64.zip")?, engines.join("whisper"), true)
+    if let Some((engine, variant)) = engine_of(id) {
+        if !offered(id) {
+            return Err(format!("{id} : ce programme n'est pas celui de ce système"));
         }
-        "llama-server" => {
-            windows_only("llama-server")?;
-            (
-                release_asset("ggml-org/llama.cpp", |n| n.starts_with("llama-") && n.ends_with("-bin-win-cpu-x64.zip"))?,
-                engines.join("llama"),
-                true,
-            )
-        }
-        "llama-vulkan" => {
-            windows_only("llama-server Vulkan")?;
-            (
-                release_asset("ggml-org/llama.cpp", |n| n.starts_with("llama-") && n.ends_with("-bin-win-vulkan-x64.zip"))?,
-                engines.join("llama"),
-                true,
-            )
-        }
-        "whisper-server-linux" => {
-            linux_only("whisper-server")?;
-            (release_asset(super::update::REPO, |n| n == LINUX_WHISPER_ASSET)?, engines.join("whisper"), true)
-        }
-        "llama-server-linux" => {
-            linux_only("llama-server")?;
-            (release_asset(super::update::REPO, |n| n == LINUX_LLAMA_ASSET)?, engines.join("llama"), true)
-        }
-        "whisper-base" => (hub_file("ggerganov/whisper.cpp", "ggml-base.bin")?, models, false),
-        "whisper-small" => (hub_file("ggerganov/whisper.cpp", "ggml-small.bin")?, models, false),
-        "qwen-0.5b" => (hub_file("Qwen/Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q4_k_m.gguf")?, models, false),
-        "qwen-1.5b" => (hub_file("Qwen/Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q4_k_m.gguf")?, models, false),
-        "qwen-3b" => (hub_file("Qwen/Qwen2.5-3B-Instruct-GGUF", "qwen2.5-3b-instruct-q4_k_m.gguf")?, models, false),
+        let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
+        return engine_resolved(engine, variant, &engines);
+    }
+    let found = match id {
+        "whisper-base" => hub_file("ggerganov/whisper.cpp", "ggml-base.bin")?,
+        "whisper-small" => hub_file("ggerganov/whisper.cpp", "ggml-small.bin")?,
+        "qwen-0.5b" => hub_file("Qwen/Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q4_k_m.gguf")?,
+        "qwen-1.5b" => hub_file("Qwen/Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q4_k_m.gguf")?,
+        "qwen-3b" => hub_file("Qwen/Qwen2.5-3B-Instruct-GGUF", "qwen2.5-3b-instruct-q4_k_m.gguf")?,
         other => return Err(format!("téléchargement inconnu : {other}")),
     };
     let (name, size, url) = found;
-    let clean = id.starts_with("llama-");
-    Ok(Resolved { name, size, url, dest, unzip, clean })
+    Ok(Resolved { name, size, url, dest: models, engine: None })
 }
 
 fn hub_resolved(repo: &str, file: &str, models: PathBuf) -> Result<Resolved, String> {
     let (name, size, url) = hub_file(repo, file)?;
-    Ok(Resolved { name, size, url, dest: models, unzip: false, clean: false })
-}
-
-/// Décompresse à plat : le programme et ses DLL côte à côte (jamais de chemin du zip, donc pas d'écriture hors du dossier).
-fn unzip_flat(zip_path: &Path, dest: &Path) -> Result<usize, String> {
-    let file = std::fs::File::open(zip_path).map_err(|e| e.to_string())?;
-    unzip_flat_from(file, dest, None, MAX_UNPACKED)
+    Ok(Resolved { name, size, url, dest: models, engine: None })
 }
 
 /// Plafond de la taille décompressée d'un zip de moteur (bombe de zip, § 4.2) : bien au-dessus d'un llama.cpp Vulkan (≈ 150 Mo).
@@ -400,27 +389,6 @@ fn unpack_tree(bytes: &[u8], dest: &Path, root: Option<&str>, max: u64) -> Resul
     outcome
 }
 
-/// Supprime les programmes et DLL d'un dossier de moteur (rien d'autre : les modèles sont ailleurs).
-fn clean_engine_folder(folder: &Path) -> Result<(), String> {
-    let Ok(entries) = std::fs::read_dir(folder) else { return Ok(()) };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        let is_engine_file = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("dll") || e.eq_ignore_ascii_case("so"))
-            || name.contains(".so.")
-            || name == "whisper-server"
-            || name == "llama-server";
-        if is_engine_file {
-            std::fs::remove_file(&path)
-                .map_err(|e| format!("{} ne peut pas être remplacé ({e}) : le moteur est-il encore lancé ?", path.display()))?;
-        }
-    }
-    Ok(())
-}
-
 /// Ce qu'une source rend quand on lui demande un fichier à partir d'un octet.
 struct Opened {
     reader: Box<dyn Read>,
@@ -527,6 +495,9 @@ fn receive(source: &dyn Source, part: &Path, expected: u64, pause: Duration, pro
 }
 
 fn fetch(resolved: &Resolved, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
+    if let Some(install) = &resolved.engine {
+        return fetch_engine(resolved, install, progress);
+    }
     std::fs::create_dir_all(&resolved.dest).map_err(|e| format!("{} : {e}", resolved.dest.display()))?;
     let part = resolved.dest.join(format!("{}.part", resolved.name));
     let source = HttpSource { url: resolved.url.clone() };
@@ -536,19 +507,46 @@ fn fetch(resolved: &Resolved, progress: &dyn Fn(u64, u64)) -> Result<(), String>
         let _ = std::fs::remove_file(&part);
         return Err(format!("taille inattendue ({received} octets au lieu de {})", resolved.size));
     }
-    if resolved.unzip {
-        if resolved.clean {
-            if let Err(e) = clean_engine_folder(&resolved.dest) {
-                let _ = std::fs::remove_file(&part);
-                return Err(e);
-            }
+    std::fs::rename(&part, resolved.dest.join(&resolved.name)).map_err(|e| e.to_string())
+}
+
+/// Le zip d'un moteur du manifeste : reçu (reprise possible), puis vérifié et rangé par `install_engine`.
+fn fetch_engine(resolved: &Resolved, install: &EngineInstall, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
+    let folder = resolved.dest.parent().ok_or("dossier du moteur illisible")?;
+    std::fs::create_dir_all(folder).map_err(|e| format!("{} : {e}", folder.display()))?;
+    let part = folder.join(format!(".{}.part", resolved.name));
+    let source = HttpSource { url: resolved.url.clone() };
+    let received = receive(&source, &part, resolved.size, Duration::from_secs(2), progress);
+    let bytes = received.and_then(|_| std::fs::read(&part).map_err(|e| e.to_string()));
+    let _ = std::fs::remove_file(&part);
+    let engines = folder.parent().ok_or("dossier des moteurs illisible")?;
+    install_engine(&bytes?, engines, install)
+}
+
+/// Taille et SHA-256 du manifeste **avant toute décompression**, puis décompression dans un dossier d'essai, programme présent à la
+/// racine, renommage en dossier versionné et mise en service par `actuels.json` (réécrit de façon atomique). Un dossier versionné déjà
+/// là (installé par ce même chemin, donc déjà vérifié) est gardé tel quel : on le remet seulement en service.
+pub(crate) fn install_engine(bytes: &[u8], engines: &Path, install: &EngineInstall) -> Result<(), String> {
+    use scriibe_engines::{engine_update, managed};
+    engine_update::check_zip(bytes, &install.file)?;
+    let program = super::engines_step::program_name(&install.id);
+    let target = engines.join(&install.id).join(&install.folder);
+    if !target.join(program).exists() {
+        let stage = engines.join(&install.id).join(format!(".essai-{}", install.folder));
+        let _ = std::fs::remove_dir_all(&stage);
+        std::fs::create_dir_all(&stage).map_err(|e| format!("dossier d'essai : {e}"))?;
+        let unpacked = unpack_engine(bytes, &stage, install.file.root.as_deref())
+            .and_then(|()| stage.join(program).exists().then_some(()).ok_or_else(|| format!("{program} absent du zip")));
+        let moved = unpacked.and_then(|()| {
+            let _ = std::fs::remove_dir_all(&target);
+            std::fs::rename(&stage, &target).map_err(|e| format!("rangement impossible ({e}) : le moteur est-il encore lancé ?"))
+        });
+        if let Err(e) = moved {
+            let _ = std::fs::remove_dir_all(&stage);
+            return Err(e);
         }
-        let count = unzip_flat(&part, &resolved.dest);
-        let _ = std::fs::remove_file(&part);
-        count.map(|_| ())
-    } else {
-        std::fs::rename(&part, resolved.dest.join(&resolved.name)).map_err(|e| e.to_string())
     }
+    managed::write_current(engines, &install.id, &install.folder).map_err(|e| format!("actuels.json : {e}"))
 }
 
 impl Downloads {
@@ -591,6 +589,10 @@ impl Downloads {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn unzip_flat(zip_path: &Path, dest: &Path) -> Result<usize, String> {
+        unzip_flat_from(std::fs::File::open(zip_path).map_err(|e| e.to_string())?, dest, None, MAX_UNPACKED)
+    }
 
     #[test]
     fn zip_entries_are_flattened_and_cannot_escape() {
@@ -727,39 +729,90 @@ mod tests {
     }
 
     #[test]
-    fn cleaning_an_engine_folder_removes_linux_programs_and_libraries_too() {
-        let dir = std::env::temp_dir().join(format!("scriibe-clean-linux-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        for name in ["llama-server", "libllama.so", "libggml.so.0", "notes.txt"] {
-            std::fs::write(dir.join(name), b"x").unwrap();
-        }
-        clean_engine_folder(&dir).unwrap();
-        assert!(!dir.join("llama-server").exists() && !dir.join("libllama.so").exists() && !dir.join("libggml.so.0").exists());
-        assert!(dir.join("notes.txt").exists());
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
     fn each_system_is_offered_its_own_engines_only() {
         assert_eq!(offered("whisper-server-linux"), cfg!(target_os = "linux"));
         assert_eq!(offered("llama-vulkan"), cfg!(windows));
         assert!(offered("whisper-base"));
     }
 
+    /// Le zip d'un moteur du manifeste (tâche 17) : le contenu de `Release/` seul, programme à la racine du dossier versionné.
+    fn install_of(zip: &[u8], root: Option<&str>) -> EngineInstall {
+        use sha2::{Digest, Sha256};
+        let file = scriibe_engines::managed::EngineFile {
+            name: "moteur.zip".into(),
+            size: zip.len() as u64,
+            sha256: Sha256::digest(zip).into(),
+            root: root.map(String::from),
+            required_options: Vec::new(),
+        };
+        EngineInstall { id: "whisper".into(), folder: "b5907-cpu".into(), file }
+    }
+
+    fn whisper_program() -> &'static str {
+        super::super::engines_step::program_name("whisper")
+    }
+
     #[test]
-    fn cleaning_an_engine_folder_removes_programs_and_dlls_only() {
-        let dir = std::env::temp_dir().join(format!("scriibe-clean-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        for name in ["llama-server.exe", "ggml-vulkan.dll", "notes.txt"] {
-            std::fs::write(dir.join(name), b"x").unwrap();
-        }
-        clean_engine_folder(&dir).unwrap();
-        assert!(!dir.join("llama-server.exe").exists() && !dir.join("ggml-vulkan.dll").exists());
-        assert!(dir.join("notes.txt").exists());
-        assert!(clean_engine_folder(&dir.join("absent")).is_ok());
+    fn a_verified_engine_zip_is_unpacked_into_its_versioned_folder_and_put_in_service() {
+        let dir = t16_dir("moteur-ok");
+        let zip = zip_bytes(&[
+            ("Release/whisper-server", b"p"),
+            ("Release/whisper-server.exe", b"p"),
+            ("Release/ggml.dll", b"d"),
+            ("LICENSE", b"x"),
+        ]);
+        let install = install_of(&zip, Some("Release"));
+        install_engine(&zip, &dir, &install).unwrap();
+        let folder = dir.join("whisper").join("b5907-cpu");
+        assert!(folder.join(whisper_program()).exists() && folder.join("ggml.dll").exists(), "contenu de root, programme à la racine");
+        assert!(!folder.join("LICENSE").exists(), "hors de root : ignoré");
+        let current = std::fs::read_to_string(dir.join("actuels.json")).unwrap();
+        assert_eq!(scriibe_engines::managed::current_folder(Some(&current), "whisper").as_deref(), Some("b5907-cpu"));
+        assert!(!dir.join("whisper").join(".essai-b5907-cpu").exists(), "dossier d'essai rangé");
+        // Une seconde fois : le dossier déjà là est gardé tel quel et remis en service.
+        std::fs::write(folder.join("ggml.dll"), b"modifie").unwrap();
+        install_engine(&zip, &dir, &install).unwrap();
+        assert_eq!(std::fs::read(folder.join("ggml.dll")).unwrap(), b"modifie");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_engine_zip_that_is_not_the_manifest_one_is_refused_before_anything_is_unpacked() {
+        let dir = t16_dir("moteur-somme");
+        let zip = zip_bytes(&[("whisper-server", b"p"), ("whisper-server.exe", b"p")]);
+        let mut install = install_of(&zip, None);
+        install.file.sha256[0] ^= 1;
+        let err = install_engine(&zip, &dir, &install).unwrap_err();
+        assert!(err.contains("SHA-256"), "{err}");
+        let mut install = install_of(&zip, None);
+        install.file.size += 1;
+        assert!(install_engine(&zip, &dir, &install).unwrap_err().contains("taille"));
+        assert!(!dir.join("whisper").exists() && !dir.join("actuels.json").exists(), "rien d'écrit, rien en service");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_engine_zip_without_its_program_at_the_root_is_refused_and_leaves_nothing() {
+        let dir = t16_dir("moteur-sans-programme");
+        let zip = zip_bytes(&[("Release/ggml.dll", b"d")]);
+        let install = install_of(&zip, None);
+        let err = install_engine(&zip, &dir, &install).unwrap_err();
+        assert!(err.contains("absent du zip"), "{err}");
+        assert!(!dir.join("whisper").join("b5907-cpu").exists() && !dir.join("whisper").join(".essai-b5907-cpu").exists());
+        assert!(!dir.join("actuels.json").exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn each_program_button_names_its_engine_and_variant() {
+        assert_eq!(engine_of("whisper-server"), Some(("whisper", "cpu")));
+        assert_eq!(engine_of("whisper-server-linux"), Some(("whisper", "cpu")));
+        assert_eq!(engine_of("llama-server-linux"), Some(("llama", "cpu")));
+        assert_eq!(engine_of("llama-vulkan"), Some(("llama", "vulkan")));
+        assert_eq!(engine_of("whisper-base"), None, "un modèle n'est pas un moteur");
+        for item in ITEMS.iter().filter(|i| i.kind == "program") {
+            assert!(engine_of(item.id).is_some(), "{} : programme sans moteur", item.id);
+        }
     }
 
     /// Une fausse source : `data`, qui coupe la connexion après `cut_after` octets reçus à chaque ouverture (jusqu'à `cuts` fois).
