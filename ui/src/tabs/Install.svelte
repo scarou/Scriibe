@@ -94,6 +94,40 @@
     return t('rangé par Scriibe avant les moteurs gérés, version inconnue — {path}', { path: found.path });
   }
 
+  /** Un moteur géré qui sert, avec une version précédente gardée : le bouton « Revenir à la version précédente » (lot 4). */
+  interface Back {
+    id: 'whisper' | 'llama';
+    label: string;
+    now: string;
+    before: string;
+  }
+  const versionOf = (v: string | null | undefined, variant: string | null | undefined) => (variant ? `${v ?? ''} (${variant})` : (v ?? ''));
+  let backs = $derived.by((): Back[] => {
+    if (!s) return [];
+    const out: Back[] = [];
+    for (const [id, label, e] of [['whisper', 'whisper.cpp', s.whisper], ['llama', 'llama.cpp', s.llama]] as const) {
+      if (e.engine?.origin === 'managed' && e.previous) {
+        out.push({ id, label, now: versionOf(e.engine.version, e.engine.variant), before: versionOf(e.previous.version, e.previous.variant) });
+      }
+    }
+    return out;
+  });
+  let going = $state<string | null>(null);
+
+  /** Retour manuel : la version précédente est essayée avec les modèles configurés ; refusée, rien ne change et la page dit pourquoi. */
+  async function goBack(b: Back) {
+    if (!(await confirmBox([t('Revenir à {engine} {version} ?', { engine: b.label, version: b.before }), t('Scriibe essaie d’abord cette version avec tes modèles ; si elle ne les lit pas, rien ne change. Le changement joue à la prochaine dictée.')].join('\n'), { confirm: t('Revenir') }))) return;
+    going = b.id;
+    try {
+      const out = await api<{ ok: boolean; error?: string; to?: string }>('engines/back', { id: b.id });
+      if (out.ok) await notice(t('{engine} est revenu à la version {version} ; elle sert à la prochaine dictée.', { engine: b.label, version: b.before }));
+      else await notice(out.error ? t(out.error) : t('retour impossible'));
+    } finally {
+      going = null;
+      await status.refresh();
+    }
+  }
+
   let rows = $derived(
     s
       ? [
@@ -117,6 +151,17 @@
     </tbody>
   </table>
   {#each s?.engine_notices ?? [] as notice (notice)}<p class="bad">{t(notice)}</p>{/each}
+  {#each backs as b (b.id)}
+    <div class="item">
+      <b>{b.label}</b>
+      <span class="muted">{t('{version} est en service ; la version précédente {previous} est gardée.', { version: b.now, previous: b.before })}</span>
+      <div>
+        <button onclick={() => goBack(b)} disabled={going !== null} title={t('Essaie d’abord la version précédente avec tes modèles ; si elle ne passe pas l’essai, rien ne change.')}>
+          {going === b.id ? t('Essai en cours…') : t('Revenir à la version précédente ({version})', { version: b.before })}
+        </button>
+      </div>
+    </div>
+  {/each}
 </Card>
 
 {#snippet offer(it: Item)}

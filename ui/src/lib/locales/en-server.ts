@@ -9,6 +9,9 @@ export const enServer: Record<string, string> = {
   'manifeste illisible ({why})': 'unreadable manifest ({why})',
   '{engine} {failed} n\'a pas démarré, retour à {previous}': '{engine} {failed} did not start, back to {previous}',
   'Au premier démarrage, les moteurs n\'ont pas pu être mis en service ({why}) : les moteurs actuels sont gardés, les boutons de programmes ci-dessous les installent à la main': 'At first start, the engines could not be put in service ({why}): the current engines are kept, the program buttons below install them by hand',
+  '{engine} : aucune version précédente gardée': '{engine}: no previous version kept',
+  '{engine} {previous} ne passe pas l\'essai ({why}) : pas de retour, {current} reste en service': '{engine} {previous} does not pass the trial ({why}): not going back, {current} stays in service',
+  '{engine} a changé pendant l\'essai : pas de retour': '{engine} changed during the trial: not going back',
   'fichier plus gros qu\'annoncé (plus de {n} Mo) : téléchargement arrêté': 'file bigger than announced (more than {n} MB): download stopped',
   '{engine} s\'est arrêté au démarrage alors que le modèle est lisible : c\'est le moteur qui ne démarre pas (voir {file})': '{engine} stopped at startup although the model is readable: the engine itself does not start (see {file})',
   '{engine} s\'est arrêté au démarrage alors que le modèle est lisible : c\'est le moteur qui ne démarre pas': '{engine} stopped at startup although the model is readable: the engine itself does not start',
@@ -495,7 +498,6 @@ export const enServer: Record<string, string> = {
   'ligne {n} : un mot sans texte': 'line {n}: a word with no text',
   'ligne {n} : une correction a besoin d\'un « Entendu » et d\'un « Écrit »': 'line {n}: a correction needs a “Heard” and a “Written”',
   'ligne {n} : la catégorie doit être « mot » ou « correction »': 'line {n}: the category must be “mot” (word) or “correction”',
-  '{engine} {failed} n\'a pas démarré, retour à {previous}': '{engine} {failed} did not start, back to {previous}',
   'moteurs de la version {version} : {why} ; rien n\'est échangé': 'engines of version {version}: {why}; nothing is swapped',
   'dictée en cours : réessaie quand elle est finie': 'dictation in progress: try again when it is over',
 };

@@ -967,3 +967,135 @@ fn the_first_start_notice_is_a_template_the_page_can_translate() {
     let table = include_str!("../../../ui/src/lib/locales/en-server.ts");
     assert!(table.contains(&format!("'{}'", engine_update::FIRST_START_NOTICE.replace('\'', "\\'"))), "modèle absent de en-server.ts");
 }
+
+// --- Retour manuel d'un moteur (lot 4, tâche 4) ---
+
+struct Back {
+    engines: PathBuf,
+}
+
+/// Un moteur en service `b2-cpu` avec une version précédente `b1-cpu` gardée (dossier et programme présents).
+fn back_setup(name: &str) -> Back {
+    let engines = temp(name);
+    for folder in ["b1-cpu", "b2-cpu"] {
+        std::fs::create_dir_all(engines.join("llama").join(folder)).unwrap();
+        std::fs::write(engines.join("llama").join(folder).join("llama-server"), folder).unwrap();
+    }
+    managed::write_current(&engines, "llama", "b2-cpu").unwrap();
+    rollback::record_switch(&engines, "llama", Some("b1-cpu")).unwrap();
+    Back { engines }
+}
+
+fn go_back_with(
+    engines: &Path,
+    stop: Result<(), String>,
+    trial: Result<(), TrialError>,
+    seen: &RefCell<Vec<String>>,
+    log: &MemoryLog,
+) -> Result<engine_update::GoneBack, String> {
+    let stop_fn = |id: &str| {
+        seen.borrow_mut().push(format!("arrêt {id}"));
+        stop.clone()
+    };
+    let trial_fn = |program: &Path| {
+        seen.borrow_mut().push(format!("essai {}", program.display()));
+        trial.clone()
+    };
+    let io = engine_update::BackIo { stop_running: &stop_fn, trial: &trial_fn, log };
+    engine_update::go_back(engines, "llama", "llama.cpp", "llama-server", &io)
+}
+
+#[test]
+fn a_manual_return_tries_the_previous_version_then_switches_and_swaps_the_two() {
+    let b = back_setup("retour-reussi");
+    let (seen, log) = (RefCell::new(Vec::new()), MemoryLog::default());
+    assert_eq!(engine_update::previous_folder(&b.engines, "llama", "llama-server").as_deref(), Some("b1-cpu"), "le bouton est offert");
+    let gone = go_back_with(&b.engines, Ok(()), Ok(()), &seen, &log).unwrap();
+    assert_eq!((gone.from.as_str(), gone.to.as_str()), ("b2-cpu", "b1-cpu"));
+    let seen = seen.borrow();
+    assert!(seen[0].starts_with("arrêt llama") && seen[1].contains("b1-cpu"), "moteur arrêté, puis essai du précédent : {seen:?}");
+    assert_eq!(managed::current_folder(actuels(&b.engines).as_deref(), "llama").as_deref(), Some("b1-cpu"), "actuels.json réécrit");
+    let state = rollback::read_state(&b.engines, "llama");
+    assert_eq!(
+        (state.previous.as_deref(), state.failures, state.rolled_back),
+        (Some("b2-cpu"), 0, None),
+        "record_switch : on peut y retourner"
+    );
+    assert!(b.engines.join("llama/b2-cpu/llama-server").exists(), "rien de supprimé");
+    assert_eq!(engine_update::previous_folder(&b.engines, "llama", "llama-server").as_deref(), Some("b2-cpu"));
+    let _ = std::fs::remove_dir_all(b.engines);
+}
+
+#[test]
+fn a_manual_return_is_refused_when_the_previous_version_fails_the_trial_and_nothing_changes() {
+    let b = back_setup("retour-refuse");
+    let (before, state_before) = (actuels(&b.engines), std::fs::read_to_string(b.engines.join(rollback::STATE_FILE)).ok());
+    let (seen, log) = (RefCell::new(Vec::new()), MemoryLog::default());
+    let unreadable = TrialError { step: Step::Start, reason: "le modèle gemma ne se charge pas".into() };
+    let err = go_back_with(&b.engines, Ok(()), Err(unreadable), &seen, &log).unwrap_err();
+    assert!(
+        err.contains("b1") && err.contains("gemma") && err.contains("b2") && err.contains("pas de retour"),
+        "la page dit pourquoi : {err}"
+    );
+    assert_eq!(actuels(&b.engines), before, "actuels.json intact");
+    assert_eq!(std::fs::read_to_string(b.engines.join(rollback::STATE_FILE)).ok(), state_before, "état intact");
+    assert!(b.engines.join("llama/b1-cpu/llama-server").exists(), "dossiers gardés");
+    // Une dictée en cours : rien n'est arrêté ni essayé.
+    let seen = RefCell::new(Vec::new());
+    let busy = go_back_with(&b.engines, Err("dictée en cours : réessaie quand elle est finie".into()), Ok(()), &seen, &log).unwrap_err();
+    assert!(busy.contains("dictée en cours"), "{busy}");
+    assert_eq!(seen.borrow().len(), 1, "arrêt refusé, aucun essai");
+    assert_eq!(actuels(&b.engines), before);
+    let _ = std::fs::remove_dir_all(b.engines);
+}
+
+#[test]
+fn without_a_kept_previous_version_there_is_no_button_and_no_return() {
+    let b = back_setup("retour-sans-precedent");
+    let (seen, log) = (RefCell::new(Vec::new()), MemoryLog::default());
+    type Break = Box<dyn Fn(&Path)>;
+    let cases: [(&str, Break); 4] = [
+        ("aucun précédent noté", Box::new(|e| rollback::record_switch(e, "llama", None).unwrap())),
+        ("dossier précédent supprimé", Box::new(|e| std::fs::remove_dir_all(e.join("llama/b1-cpu")).unwrap())),
+        ("précédent = en service", Box::new(|e| rollback::record_switch(e, "llama", Some("b2-cpu")).unwrap())),
+        ("nom de dossier qui n'est pas de Scriibe", Box::new(|e| rollback::record_switch(e, "llama", Some("../x")).unwrap())),
+    ];
+    for (what, break_it) in cases {
+        let b = back_setup("retour-sans-precedent-cas");
+        break_it(&b.engines);
+        assert_eq!(engine_update::previous_folder(&b.engines, "llama", "llama-server"), None, "{what} : pas de bouton");
+        let err = go_back_with(&b.engines, Ok(()), Ok(()), &seen, &log).unwrap_err();
+        assert!(err.contains("aucune version précédente"), "{what} : {err}");
+        assert!(seen.borrow().is_empty(), "{what} : rien arrêté ni essayé");
+        let _ = std::fs::remove_dir_all(b.engines);
+    }
+    assert_eq!(engine_update::previous_folder(&b.engines, "whisper", "whisper-server"), None, "moteur sans dossier en service");
+    let _ = std::fs::remove_dir_all(b.engines);
+}
+
+#[test]
+fn a_manual_return_does_not_write_over_an_engine_changed_during_the_trial() {
+    let b = back_setup("retour-change");
+    let log = MemoryLog::default();
+    let engines = b.engines.clone();
+    let stop_fn = |_: &str| Ok(());
+    let trial_fn = |_: &Path| {
+        managed::write_current(&engines, "llama", "b3-cpu").unwrap();
+        Ok(())
+    };
+    let io = engine_update::BackIo { stop_running: &stop_fn, trial: &trial_fn, log: &log };
+    let err = engine_update::go_back(&b.engines, "llama", "llama.cpp", "llama-server", &io).unwrap_err();
+    assert!(err.contains("a changé pendant l'essai"), "{err}");
+    assert_eq!(managed::current_folder(actuels(&b.engines).as_deref(), "llama").as_deref(), Some("b3-cpu"), "le changement est gardé");
+    assert_eq!(rollback::read_state(&b.engines, "llama").previous.as_deref(), Some("b1-cpu"), "état intact");
+    let _ = std::fs::remove_dir_all(b.engines);
+}
+
+/// Les messages du retour manuel sont des modèles avec valeurs, traduits par la page (`locales/en-server.ts`, même texte).
+#[test]
+fn the_manual_return_messages_are_templates_the_page_can_translate() {
+    let table = include_str!("../../../ui/src/lib/locales/en-server.ts");
+    for template in [engine_update::NO_PREVIOUS, engine_update::BACK_REFUSED, engine_update::BACK_CHANGED] {
+        assert!(table.contains(&format!("'{}'", template.replace('\'', "\\'"))), "modèle absent de en-server.ts : {template}");
+    }
+}
