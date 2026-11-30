@@ -91,9 +91,25 @@ pub struct LogTarget {
     pub append: bool,
 }
 
+/// Ce qu'a donné un programme lancé une fois (`Spawner::run`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RunOutput {
+    /// Code de sortie ; `None` : arrêté par un signal, ou arrêté par Scriibe au bout du délai.
+    pub code: Option<i32>,
+    /// Sortie normale (plafonnée à 1 Mo), puis sortie d'erreur à la suite (`--help` écrit parfois sur l'une, parfois sur l'autre).
+    pub output: Vec<u8>,
+    /// Le délai est passé : le programme a été arrêté.
+    pub timed_out: bool,
+}
+
 /// Lancer des processus et retrouver ceux d'une session précédente.
 pub trait Spawner: Send + Sync {
     fn spawn(&self, program: &Path, args: &[String], stderr: Option<&LogTarget>) -> io::Result<Box<dyn Child>>;
+    /// Lance le programme une fois, écrit `input` sur son entrée standard (puis la ferme), lit ses sorties ; au-delà de `timeout`, il est
+    /// arrêté (`timed_out`). Sert à l'essai d'un moteur avant bascule (`--help`, programme `PerCall` ou `Helper`).
+    fn run(&self, program: &Path, args: &[String], input: &[u8], timeout: Duration) -> io::Result<RunOutput>;
+    /// Ce port local est-il libre ? (Un démarrage raté sur un port pris n'est pas la faute du moteur.)
+    fn port_free(&self, port: u16) -> bool;
     /// Arrête tout processus dont la ligne de commande contient tous ces morceaux : un serveur resté d'un arrêt brutal de l'appli
     /// garderait son modèle en mémoire et son port.
     fn kill_matching(&self, needles: &[String]);
@@ -169,6 +185,69 @@ impl Spawner for RealSpawner {
             command.creation_flags(0x0800_0000);
         }
         Ok(Box::new(RealChild(command.spawn()?)))
+    }
+
+    fn run(&self, program: &Path, args: &[String], input: &[u8], timeout: Duration) -> io::Result<RunOutput> {
+        use std::io::{Read, Write};
+        use std::process::{Command, Stdio};
+        const MAX: u64 = 1024 * 1024;
+        let mut command = Command::new(program);
+        command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        #[cfg(target_os = "linux")]
+        if let Some(dir) = program.parent().filter(|d| !d.as_os_str().is_empty()) {
+            let mut paths = vec![dir.to_path_buf()];
+            if let Some(existing) = std::env::var_os("LD_LIBRARY_PATH") {
+                paths.extend(std::env::split_paths(&existing));
+            }
+            if let Ok(joined) = std::env::join_paths(paths) {
+                command.env("LD_LIBRARY_PATH", joined);
+            }
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000);
+        }
+        let mut child = command.spawn()?;
+        // Entrée et sorties sur des fils à part : un programme qui remplit sa sortie sans lire son entrée ne bloque pas Scriibe.
+        let stdin = child.stdin.take();
+        let data = input.to_vec();
+        let writer = std::thread::spawn(move || {
+            if let Some(mut stdin) = stdin {
+                let _ = stdin.write_all(&data);
+            }
+        });
+        let read = |pipe: Option<Box<dyn Read + Send>>| {
+            std::thread::spawn(move || {
+                let mut out = Vec::new();
+                if let Some(pipe) = pipe {
+                    let _ = pipe.take(MAX).read_to_end(&mut out);
+                }
+                out
+            })
+        };
+        let out = read(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+        let err = read(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+        let started = std::time::Instant::now();
+        let (code, timed_out) = loop {
+            if let Some(status) = child.try_wait()? {
+                break (status.code(), false);
+            }
+            if started.elapsed() >= timeout {
+                let _ = child.kill();
+                let _ = child.wait();
+                break (None, true);
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let _ = writer.join();
+        let mut output = out.join().unwrap_or_default();
+        output.extend(err.join().unwrap_or_default());
+        Ok(RunOutput { code, output, timed_out })
+    }
+
+    fn port_free(&self, port: u16) -> bool {
+        std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
     }
 
     fn kill_matching(&self, needles: &[String]) {

@@ -2,7 +2,7 @@
 //! un test qui attend 30 s de chargement dure quelques microsecondes.
 
 use crate::http::{Http, HttpRequest, HttpResponse, NetworkError};
-use crate::runtime::{Child, Clock, LogTarget, MemoryLog, Spawner};
+use crate::runtime::{Child, Clock, LogTarget, MemoryLog, RunOutput, Spawner};
 use crate::server::Runtime;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -40,6 +40,8 @@ struct Proc {
 
 type Handler = Box<dyn Fn(&HttpRequest) -> Result<HttpResponse, NetworkError> + Send>;
 type ScriptFn = Box<dyn Fn(&[String]) -> Script + Send>;
+/// Ce que répond un programme lancé une fois (`Spawner::run`) : sa sortie et le temps qu'il met.
+type RunFn = Box<dyn Fn(&Path, &[String], &[u8]) -> (RunOutput, Duration) + Send>;
 
 struct World {
     time: Duration,
@@ -49,6 +51,9 @@ struct World {
     requests: Vec<HttpRequest>,
     routes: Vec<(String, Handler)>,
     script: ScriptFn,
+    runner: RunFn,
+    runs: Vec<SpawnRecord>,
+    busy_ports: Vec<u16>,
 }
 
 pub struct FakeWorld {
@@ -67,6 +72,9 @@ impl FakeWorld {
                 requests: Vec::new(),
                 routes: Vec::new(),
                 script: Box::new(|_| Script::default()),
+                runner: Box::new(|_, _, _| (RunOutput { code: Some(0), output: Vec::new(), timed_out: false }, Duration::from_millis(100))),
+                runs: Vec::new(),
+                busy_ports: Vec::new(),
             }),
             log: Arc::new(MemoryLog::default()),
         })
@@ -79,6 +87,21 @@ impl FakeWorld {
     /// Le comportement des processus lancés, selon leurs options.
     pub fn set_script(&self, script: impl Fn(&[String]) -> Script + Send + 'static) {
         self.lock().script = Box::new(script);
+    }
+
+    /// Ce que répondent les programmes lancés une fois (`--help`, moteur `PerCall` ou `Helper`), et le temps qu'ils mettent.
+    pub fn set_runner(&self, runner: impl Fn(&Path, &[String], &[u8]) -> (RunOutput, Duration) + Send + 'static) {
+        self.lock().runner = Box::new(runner);
+    }
+
+    /// Les programmes lancés une fois, dans l'ordre.
+    pub fn runs(&self) -> Vec<SpawnRecord> {
+        self.lock().runs.clone()
+    }
+
+    /// Un autre programme tient ce port.
+    pub fn occupy_port(&self, port: u16) {
+        self.lock().busy_ports.push(port);
     }
 
     /// Répond aux requêtes dont l'adresse contient `url_part`.
@@ -188,12 +211,34 @@ impl Child for FakeChild {
 impl Spawner for Arc<FakeWorld> {
     fn spawn(&self, program: &Path, args: &[String], stderr: Option<&LogTarget>) -> io::Result<Box<dyn Child>> {
         let mut w = self.lock();
-        let script = (w.script)(args);
+        let mut script = (w.script)(args);
+        // Un serveur lancé sur un port qu'un autre programme tient s'arrête tout de suite.
+        if port_of(args).is_some_and(|port| w.busy_ports.contains(&port)) {
+            script.exit_with = Some(1);
+        }
         let started = w.time;
         w.spawns.push(SpawnRecord { program: program.to_path_buf(), args: args.to_vec(), stderr: stderr.cloned() });
         w.procs.push(Proc { args: args.to_vec(), started, script, killed: false });
         let index = w.procs.len() - 1;
         Ok(Box::new(FakeChild { world: self.clone(), index }))
+    }
+
+    fn run(&self, program: &Path, args: &[String], input: &[u8], timeout: Duration) -> io::Result<RunOutput> {
+        let mut w = self.lock();
+        w.runs.push(SpawnRecord { program: program.to_path_buf(), args: args.to_vec(), stderr: None });
+        let (output, takes) = (w.runner)(program, args, input);
+        if takes > timeout {
+            w.time += timeout;
+            return Ok(RunOutput { code: None, output: Vec::new(), timed_out: true });
+        }
+        w.time += takes;
+        Ok(output)
+    }
+
+    fn port_free(&self, port: u16) -> bool {
+        let w = self.lock();
+        !w.busy_ports.contains(&port)
+            && !w.procs.iter().any(|p| !p.killed && p.script.exit_with.is_none() && port_of(&p.args) == Some(port))
     }
 
     fn kill_matching(&self, needles: &[String]) {
