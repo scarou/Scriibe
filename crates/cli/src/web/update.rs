@@ -533,28 +533,49 @@ fn check_mac_signer(fresh: &Path, installed: &Path, expected: &str, signer_chang
         .map_err(|_| "la nouvelle version n'est pas signée comme la version installée : macOS lui retirerait ses autorisations".to_string())
 }
 
-/// Télécharge le zip : GitHub renvoie vers un stockage signé (https seulement).
-/// `max` (0 : sans limite) : au-delà, le téléchargement s'arrête et échoue (le manifeste, ou un fichier plus gros que le manifeste annonce).
-pub(crate) fn download(url: &str, expected: u64, max: u64, progress: &dyn Fn(u64, u64)) -> Result<Vec<u8>, String> {
+/// Pourquoi `open_https` n'a rien rendu : un code de réponse (avec la réponse, pour lire ses en-têtes) ou un refus déjà dit en français.
+pub(crate) enum OpenFailure {
+    Status(u16, Box<ureq::Response>),
+    Refused(String),
+}
+
+/// Ouvre une adresse **https seulement** ; GitHub renvoie vers un stockage signé : les redirections sont suivies à la main (3 au plus), et
+/// une adresse qui n'est pas en https, au départ ou au détour, est refusée. `from > 0` : reprise à cet octet (en-tête `Range`).
+pub(crate) fn open_https(url: &str, from: u64) -> Result<ureq::Response, OpenFailure> {
     let mut address = url.to_string();
     let mut hops = 0;
-    let response = loop {
+    loop {
         if !address.starts_with("https://") {
-            return Err("adresse non sécurisée : téléchargement refusé".into());
+            return Err(OpenFailure::Refused("adresse non sécurisée : téléchargement refusé".into()));
         }
-        let response = match agent().get(&address).set("User-Agent", "scriibe").call() {
+        let mut request = agent().get(&address).set("User-Agent", "scriibe");
+        if from > 0 {
+            request = request.set("Range", &format!("bytes={from}-"));
+        }
+        let response = match request.call() {
             Ok(r) => r,
-            Err(e) => return Err(format!("téléchargement refusé ({})", describe(&e))),
+            Err(ureq::Error::Status(code, response)) => return Err(OpenFailure::Status(code, Box::new(response))),
+            Err(e) => return Err(OpenFailure::Refused(format!("téléchargement refusé ({})", describe(&e)))),
         };
         if (300..400).contains(&response.status()) {
             hops += 1;
             if hops > 3 {
-                return Err("trop de redirections".into());
+                return Err(OpenFailure::Refused("trop de redirections".into()));
             }
-            address = response.header("Location").ok_or("redirection sans adresse")?.to_string();
+            address = response.header("Location").ok_or_else(|| OpenFailure::Refused("redirection sans adresse".into()))?.to_string();
         } else {
-            break response;
+            return Ok(response);
         }
+    }
+}
+
+/// Télécharge le zip : GitHub renvoie vers un stockage signé (https seulement).
+/// `max` (0 : sans limite) : au-delà, le téléchargement s'arrête et échoue (le manifeste, ou un fichier plus gros que le manifeste annonce).
+pub(crate) fn download(url: &str, expected: u64, max: u64, progress: &dyn Fn(u64, u64)) -> Result<Vec<u8>, String> {
+    let response = match open_https(url, 0) {
+        Ok(response) => response,
+        Err(OpenFailure::Refused(message)) => return Err(message),
+        Err(OpenFailure::Status(code, _)) => return Err(format!("téléchargement refusé (réponse {code})")),
     };
     let total = response.header("Content-Length").and_then(|v| v.parse().ok()).unwrap_or(expected);
     let mut reader = response.into_reader();

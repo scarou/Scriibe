@@ -50,6 +50,33 @@ pub fn check_zip(bytes: &[u8], file: &EngineFile) -> Result<(), String> {
     Ok(())
 }
 
+/// Marque, dans un dossier versionné, ce qui a été vérifié : le SHA-256 du zip du manifeste et celui du programme décompressé.
+pub const VERIFIED_FILE: &str = ".scriibe-verifie.json";
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Écrit la marque d'un dossier dont le contenu vient d'un zip vérifié (taille et SHA-256 du manifeste) et décompressé par Scriibe.
+pub fn mark_verified(folder: &Path, program: &str, file: &EngineFile) -> Result<(), String> {
+    let bytes = std::fs::read(folder.join(program)).map_err(|e| format!("{program} illisible ({e})"))?;
+    let mark = serde_json::json!({"zip": hex(&file.sha256), "programme": hex(&Sha256::digest(bytes))});
+    managed::write_atomic(&folder.join(VERIFIED_FILE), mark.to_string().as_bytes()).map_err(|e| format!("marque de vérification ({e})"))
+}
+
+/// Un dossier versionné est jugé bon par son **contenu**, pas par son nom : sa marque porte le SHA-256 du zip du manifeste, et le
+/// programme présent a toujours le SHA-256 relevé à la décompression. Un dossier du bon nom sans marque, ou dont le programme a changé,
+/// n'est pas repris (il est retéléchargé et remplacé).
+pub fn is_verified(folder: &Path, program: &str, file: &EngineFile) -> bool {
+    let Some(mark) =
+        std::fs::read_to_string(folder.join(VERIFIED_FILE)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+    else {
+        return false;
+    };
+    let Ok(bytes) = std::fs::read(folder.join(program)) else { return false };
+    mark["zip"].as_str() == Some(hex(&file.sha256).as_str()) && mark["programme"].as_str() == Some(hex(&Sha256::digest(bytes)).as_str())
+}
+
 fn current_text(engines: &Path) -> Option<String> {
     std::fs::read_to_string(engines.join(crate::fs::CURRENT_ENGINES_FILE)).ok()
 }
@@ -66,6 +93,40 @@ pub fn prepare(
     target_scriibe: &str,
     io: &Io,
 ) -> Result<Option<Prepared>, String> {
+    prepare_inner(engines, engine, system, variant, program, target_scriibe, io, true)
+}
+
+/// Un moteur installé **à la main** (bouton de la page Installation) : même téléchargement vérifié, même essai avec les modèles
+/// configurés, puis, seulement s'il a passé, bascule (`actuels.json` réécrit, `record_switch`) et nettoyage des vieux dossiers. Échec :
+/// rien de basculé, dossier d'essai supprimé. Un choix explicite l'emporte sur « quitté par un retour automatique » : l'essai décide.
+/// `Ok(None)` : déjà en service.
+pub fn install_chosen(
+    engines: &Path,
+    engine: &ManagedEngine,
+    system: &str,
+    variant: &str,
+    program: &str,
+    target_scriibe: &str,
+    io: &Io,
+) -> Result<Option<Prepared>, String> {
+    let Some(ready) = prepare_inner(engines, engine, system, variant, program, target_scriibe, io, false)? else { return Ok(None) };
+    switch(engines, std::slice::from_ref(&ready))?;
+    io.log.write(&format!("moteurs: {} {} mis en service à la demande de l'interface", ready.id, ready.folder));
+    clean(engines, io.log);
+    Ok(Some(ready))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn prepare_inner(
+    engines: &Path,
+    engine: &ManagedEngine,
+    system: &str,
+    variant: &str,
+    program: &str,
+    target_scriibe: &str,
+    io: &Io,
+    honor_refusal: bool,
+) -> Result<Option<Prepared>, String> {
     let id = engine.id.as_str();
     let file = engine.file(system, variant).ok_or_else(|| format!("{id} : pas de fichier {system} {variant} dans le manifeste"))?;
     let folder = managed::folder_name(&engine.version, variant).ok_or_else(|| format!("{id} : version illisible"))?;
@@ -73,15 +134,16 @@ pub fn prepare(
     if current.as_deref() == Some(folder.as_str()) {
         return Ok(None);
     }
-    if rollback::read_state(engines, id).is_refused(&folder, target_scriibe) {
+    if honor_refusal && rollback::read_state(engines, id).is_refused(&folder, target_scriibe) {
         io.log.write(&format!("mise à jour: {id} {folder} quitté par un retour automatique sous cette version : moteur actuel gardé"));
         return Ok(None);
     }
     let fail = |e: String| format!("{id} {} : {e}", engine.version);
     let target = managed::version_folder(engines, id, &engine.version, variant).ok_or_else(|| fail("dossier refusé".into()))?;
     let stage = engines.join(id).join(format!(".essai-{folder}"));
-    let kept = target.join(program).exists();
-    // Un dossier déjà là (gardé d'avant) est essayé tel quel ; sinon téléchargé, vérifié, décompressé dans un dossier d'essai.
+    // Un dossier déjà là n'est repris que si son contenu est vérifié (marque + programme inchangé), pas à son nom.
+    let kept = is_verified(&target, program, file);
+    // Un dossier vérifié (gardé d'avant) est essayé tel quel ; sinon téléchargé, vérifié, décompressé dans un dossier d'essai.
     let tried: PathBuf = if kept {
         target.clone()
     } else {
@@ -90,7 +152,8 @@ pub fn prepare(
         check_zip(&bytes, file).map_err(fail)?;
         std::fs::create_dir_all(&stage).map_err(|e| fail(format!("dossier d'essai ({e})")))?;
         let unpacked = (io.extract)(&bytes, &stage, file.root.as_deref())
-            .and_then(|()| stage.join(program).exists().then_some(()).ok_or_else(|| format!("{program} absent du zip")));
+            .and_then(|()| stage.join(program).exists().then_some(()).ok_or_else(|| format!("{program} absent du zip")))
+            .and_then(|()| mark_verified(&stage, program, file));
         if let Err(e) = unpacked {
             let _ = std::fs::remove_dir_all(&stage);
             return Err(fail(e));

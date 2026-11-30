@@ -441,6 +441,9 @@ fn going_back_reuses_the_kept_engine_folder_or_downloads_it_again() {
     let _ = std::fs::remove_dir_all(&engines);
     std::fs::create_dir_all(engines.join("llama/b1-cpu")).unwrap();
     std::fs::write(engines.join("llama/b1-cpu/llama-server"), b"ancien").unwrap();
+    // Un dossier gardé n'est repris que s'il a été vérifié à son installation (marque + programme inchangé).
+    let verified = llama_entry("b1").file("linux-x64", "cpu").unwrap().clone();
+    engine_update::mark_verified(&engines.join("llama/b1-cpu"), "llama-server", &verified).unwrap();
     managed::write_current(&engines, "llama", "b2-cpu").unwrap();
     let (c, log) = (calls(), MemoryLog::default());
     let ready = prepare_with(&engines, &llama_entry("b1"), &c, Ok(ZIP.to_vec()), Ok(()), &log).unwrap().unwrap();
@@ -520,4 +523,119 @@ fn a_dictation_started_during_the_download_refuses_the_update_before_the_running
     assert!(!engines.join("llama").join("b2-cpu").exists(), "rien de rangé");
     assert_eq!(actuels(&engines), None, "rien de basculé");
     let _ = std::fs::remove_dir_all(&engines);
+}
+
+// --- Boutons d'installation (lot 4, tâche 1 ; relecture du lot 3, M2) ---
+
+fn install_with(
+    engines: &Path,
+    entry: &ManagedEngine,
+    calls: &Calls,
+    trial: Result<(), TrialError>,
+    log: &MemoryLog,
+) -> Result<Option<Prepared>, String> {
+    let fetch_fn = |_: &EngineFile| {
+        *calls.fetched.borrow_mut() += 1;
+        Ok(ZIP.to_vec())
+    };
+    let extract_fn = |_: &[u8], dest: &Path, _: Option<&str>| {
+        *calls.extracted.borrow_mut() += 1;
+        std::fs::write(dest.join("llama-server"), b"programme").map_err(|e| e.to_string())
+    };
+    let stop_fn = |id: &str| -> Result<(), String> {
+        calls.stopped.borrow_mut().push(id.to_string());
+        Ok(())
+    };
+    let trial_fn = |_: &str, program: &Path, _: &EngineFile| {
+        calls.tried.borrow_mut().push(program.to_path_buf());
+        trial.clone()
+    };
+    let io = Io { fetch: &fetch_fn, extract: &extract_fn, stop_running: &stop_fn, trial: &trial_fn, log };
+    engine_update::install_chosen(engines, entry, "linux-x64", "cpu", "llama-server", "0.16.0", &io)
+}
+
+#[test]
+fn a_button_that_passes_its_trial_switches_records_the_previous_and_cleans_old_folders() {
+    let engines = temp("bouton-ok");
+    for old in ["llama/b0-cpu", "llama/b1-cpu"] {
+        std::fs::create_dir_all(engines.join(old)).unwrap();
+    }
+    managed::write_current(&engines, "llama", "b1-cpu").unwrap();
+    let (c, log) = (calls(), MemoryLog::default());
+    let ready = install_with(&engines, &llama_entry("b2"), &c, Ok(()), &log).unwrap().unwrap();
+    assert_eq!((ready.folder.as_str(), ready.previous.as_deref()), ("b2-cpu", Some("b1-cpu")));
+    assert_eq!(managed::current_folder(actuels(&engines).as_deref(), "llama").as_deref(), Some("b2-cpu"), "mis en service");
+    assert_eq!(rollback::read_state(&engines, "llama").previous.as_deref(), Some("b1-cpu"), "record_switch : previous à jour");
+    assert_eq!(c.stopped.borrow().as_slice(), ["llama"], "le moteur en service est arrêté pour l'essai");
+    assert!(c.tried.borrow()[0].to_string_lossy().contains(".essai-b2-cpu"), "essayé dans le dossier d'essai, avant le rangement");
+    assert!(engines.join("llama/b2-cpu/llama-server").exists() && !engines.join("llama/.essai-b2-cpu").exists());
+    assert!(engines.join("llama/b1-cpu").exists(), "le précédent est gardé (retour)");
+    assert!(!engines.join("llama/b0-cpu").exists(), "les dossiers plus vieux ne s'accumulent pas");
+    // Même version redemandée : déjà en service, rien de téléchargé ni de changé.
+    let again = calls();
+    assert_eq!(install_with(&engines, &llama_entry("b2"), &again, Ok(()), &log), Ok(None));
+    assert_eq!(*again.fetched.borrow(), 0);
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+#[test]
+fn a_button_whose_trial_fails_switches_nothing_and_removes_the_trial_folder() {
+    let engines = temp("bouton-essai-rate");
+    managed::write_current(&engines, "llama", "b1-cpu").unwrap();
+    let state = rollback::EngineState { previous: Some("b0-cpu".into()), ..Default::default() };
+    rollback::write_state(&engines, "llama", &state).unwrap();
+    let (before, state_before) = (actuels(&engines), std::fs::read_to_string(engines.join(rollback::STATE_FILE)).ok());
+    let (c, log) = (calls(), MemoryLog::default());
+    let refused = TrialError { step: Step::Start, reason: "le modèle ne se charge pas".into() };
+    let err = install_with(&engines, &llama_entry("b2"), &c, Err(refused), &log).unwrap_err();
+    assert!(err.contains("b2") && err.contains("le modèle ne se charge pas"), "la page dit pourquoi : {err}");
+    assert_eq!(*c.fetched.borrow(), 1);
+    assert_eq!(actuels(&engines), before, "actuels.json intact");
+    assert_eq!(std::fs::read_to_string(engines.join(rollback::STATE_FILE)).ok(), state_before, "previous intact (pas de record_switch)");
+    assert!(!engines.join("llama/.essai-b2-cpu").exists(), "dossier d'essai supprimé");
+    assert!(!engines.join("llama/b2-cpu").exists(), "rien de rangé");
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+#[test]
+fn a_folder_is_trusted_by_its_verified_content_not_by_its_name() {
+    let engines = temp("bouton-contenu");
+    managed::write_current(&engines, "llama", "b1-cpu").unwrap();
+    let entry = llama_entry("b2");
+    let file = entry.file("linux-x64", "cpu").unwrap().clone();
+    let folder = engines.join("llama/b2-cpu");
+    let log = MemoryLog::default();
+    // Un dossier du bon nom, programme présent, mais jamais vérifié (reste d'un essai, ancienne installation, dossier posé à la main) :
+    // il n'est pas repris, le zip est retéléchargé et vérifié, le dossier remplacé.
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("llama-server"), b"programme inconnu").unwrap();
+    let c = calls();
+    install_with(&engines, &entry, &c, Ok(()), &log).unwrap().unwrap();
+    assert_eq!(*c.fetched.borrow(), 1, "dossier sans marque : retéléchargé");
+    assert_eq!(std::fs::read(folder.join("llama-server")).unwrap(), b"programme");
+    assert!(engine_update::is_verified(&folder, "llama-server", &file), "marqué à l'installation");
+    // Le programme d'un dossier marqué a été modifié : il n'est plus jugé bon.
+    std::fs::write(folder.join("llama-server"), b"programme modifie").unwrap();
+    assert!(!engine_update::is_verified(&folder, "llama-server", &file));
+    // La marque d'un autre zip (autre SHA-256 dans le manifeste) ne vaut rien non plus.
+    std::fs::write(folder.join("llama-server"), b"programme").unwrap();
+    assert!(engine_update::is_verified(&folder, "llama-server", &file));
+    let mut other = file.clone();
+    other.sha256[0] ^= 1;
+    assert!(!engine_update::is_verified(&folder, "llama-server", &other));
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+#[test]
+fn a_chosen_engine_is_tried_even_if_a_return_left_it_but_a_plain_update_still_skips_it() {
+    let engines = temp("bouton-refus");
+    managed::write_current(&engines, "llama", "b1-cpu").unwrap();
+    let state = rollback::EngineState { refused: vec![("b2-cpu".into(), "0.16.0".into())], ..Default::default() };
+    rollback::write_state(&engines, "llama", &state).unwrap();
+    let (c, log) = (calls(), MemoryLog::default());
+    assert_eq!(prepare_with(&engines, &llama_entry("b2"), &c, Ok(ZIP.to_vec()), Ok(()), &log), Ok(None), "la mise à jour l'écarte");
+    let c = calls();
+    assert!(install_with(&engines, &llama_entry("b2"), &c, Ok(()), &log).unwrap().is_some(), "le bouton est un choix : l'essai décide");
+    assert_eq!(managed::current_folder(actuels(&engines).as_deref(), "llama").as_deref(), Some("b2-cpu"));
+    let _ = std::fs::remove_dir_all(engines);
 }

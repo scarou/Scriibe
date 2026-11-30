@@ -2,6 +2,7 @@
 //! Les noms de fichiers sont résolus à l'instant (API de GitHub et de Hugging Face) : on affiche la vraie taille avant de télécharger.
 
 use super::hub;
+use super::update::OpenFailure;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -129,8 +130,17 @@ pub struct EngineInstall {
     pub id: String,
     /// Nom du dossier versionné (`b12859-vulkan`) : `dest` est `engines/<id>/<dossier>`.
     pub folder: String,
-    pub file: scriibe_engines::managed::EngineFile,
+    pub variant: String,
+    /// Le moteur tel que le manifeste signé le décrit (version, fichiers) : c'est lui que `engine_update` télécharge, essaie et bascule.
+    pub engine: scriibe_engines::managed::ManagedEngine,
+    /// Adresse du zip dans la Release de Scriibe.
+    pub url: String,
 }
+
+/// Installe un moteur du manifeste **comme la mise à jour** : téléchargement plafonné et en https seulement (reprise du `.part`), taille et
+/// SHA-256 vérifiés, essai par cycle de vie avec les modèles configurés, puis seulement bascule. Fourni par `engines_step::installer`
+/// (il a besoin des réglages, du chef d'orchestre et des serveurs). Le second argument rend compte de la progression du téléchargement.
+pub type EngineInstaller = Arc<dyn Fn(&EngineInstall, &dyn Fn(u64, u64)) -> Result<(), String> + Send + Sync>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Progress {
@@ -234,7 +244,8 @@ fn engine_resolved(engine: &str, variant: &str, engines: &Path) -> Result<Resolv
         latest.asset_url(&file.name).ok_or_else(|| format!("{} n'est pas dans la Release de la version {}", file.name, latest.version))?;
     let folder = scriibe_engines::managed::folder_name(&entry.version, variant).ok_or("version de moteur illisible dans le manifeste")?;
     let dest = engines.join(engine).join(&folder);
-    let install = EngineInstall { id: engine.to_string(), folder, file: file.clone() };
+    let install =
+        EngineInstall { id: engine.to_string(), folder, variant: variant.to_string(), engine: entry.clone(), url: url.to_string() };
     Ok(Resolved { name: file.name.clone(), size: file.size, url: url.to_string(), dest, engine: Some(install) })
 }
 
@@ -429,11 +440,8 @@ fn total_from_content_range(header: &str) -> Option<u64> {
 
 impl Source for HttpSource {
     fn open(&self, from: u64) -> Result<Opened, String> {
-        let mut request = agent().get(&self.url).set("User-Agent", "scriibe");
-        if from > 0 {
-            request = request.set("Range", &format!("bytes={from}-"));
-        }
-        match request.call() {
+        // https seulement, au départ comme à chaque redirection (comme le téléchargement de la mise à jour).
+        match super::update::open_https(&self.url, from) {
             Ok(response) => {
                 let partial = response.status() == 206;
                 let length: u64 = response.header("Content-Length").and_then(|v| v.parse().ok()).unwrap_or(0);
@@ -445,7 +453,7 @@ impl Source for HttpSource {
                 Ok(Opened { reader: Box::new(response.into_reader()), start: if partial { from } else { 0 }, total })
             }
             // Rien à reprendre : le fichier est déjà entier, ou la reprise n'a pas de sens (fichier changé) : on repart de zéro.
-            Err(ureq::Error::Status(416, response)) => {
+            Err(OpenFailure::Status(416, response)) => {
                 let total = response.header("Content-Range").and_then(total_from_content_range).unwrap_or(0);
                 if total > 0 && total == from {
                     Ok(Opened { reader: Box::new(std::io::empty()), start: from, total })
@@ -453,7 +461,8 @@ impl Source for HttpSource {
                     self.open(0)
                 }
             }
-            Err(e) => Err(format!("téléchargement refusé ({e})")),
+            Err(OpenFailure::Status(code, _)) => Err(format!("téléchargement refusé (réponse {code})")),
+            Err(OpenFailure::Refused(message)) => Err(message),
         }
     }
 }
@@ -461,17 +470,35 @@ impl Source for HttpSource {
 /// Combien de fois une connexion coupée est reprise (là où elle s'est arrêtée) avant d'abandonner.
 const RESUME_ATTEMPTS: u32 = 6;
 
+/// Un essai de réception : à reprendre (coupure, réseau) ou à abandonner pour de bon (fichier plus gros que le plafond).
+enum Attempt {
+    Retry(String),
+    Stop(String),
+}
+
+impl From<String> for Attempt {
+    fn from(message: String) -> Self {
+        Attempt::Retry(message)
+    }
+}
+
 /// Reçoit le fichier dans `part`. Une coupure de connexion reprend toute seule à l'octet où elle s'est produite (en-tête `Range`) ; un
 /// fichier `.part` laissé par un échec précédent est repris de même. En cas d'abandon, `part` est gardé pour la prochaine fois.
+/// `max` (0 : sans limite) : plafond de la taille du fichier (celle que le manifeste annonce) ; au-delà, ou si la source annonce plus,
+/// la réception s'arrête tout de suite, sans reprise, et `part` est supprimé (ce n'est pas le bon fichier).
 /// Rend la taille reçue.
-fn receive(source: &dyn Source, part: &Path, expected: u64, pause: Duration, progress: &dyn Fn(u64, u64)) -> Result<u64, String> {
+fn receive(source: &dyn Source, part: &Path, expected: u64, max: u64, pause: Duration, progress: &dyn Fn(u64, u64)) -> Result<u64, String> {
+    let too_big = || format!("fichier plus gros qu'annoncé (plus de {} Mo) : téléchargement arrêté", max / 1_048_576);
     let mut failures = 0;
     loop {
         let have = std::fs::metadata(part).map(|m| m.len()).unwrap_or(0);
         // Un fichier plus gros que la taille annoncée n'est pas le bon : on repart de zéro.
         let from = if expected > 0 && have > expected { 0 } else { have };
-        let outcome = (|| -> Result<u64, String> {
+        let outcome = (|| -> Result<u64, Attempt> {
             let mut opened = source.open(from)?;
+            if max > 0 && opened.total > max {
+                return Err(Attempt::Stop(too_big()));
+            }
             let total = if opened.total > 0 { opened.total } else { expected };
             let mut out = if opened.start == 0 {
                 std::fs::File::create(part).map_err(|e| e.to_string())?
@@ -486,19 +513,26 @@ fn receive(source: &dyn Source, part: &Path, expected: u64, pause: Duration, pro
                 if n == 0 {
                     break;
                 }
-                out.write_all(&buffer[..n]).map_err(|e| e.to_string())?;
                 done += n as u64;
+                if max > 0 && done > max {
+                    return Err(Attempt::Stop(too_big()));
+                }
+                out.write_all(&buffer[..n]).map_err(|e| e.to_string())?;
                 progress(done, total);
             }
             out.flush().map_err(|e| e.to_string())?;
             if total > 0 && done < total {
-                return Err(format!("fichier incomplet ({} sur {} Mo)", done / 1_048_576, total / 1_048_576));
+                return Err(Attempt::Retry(format!("fichier incomplet ({} sur {} Mo)", done / 1_048_576, total / 1_048_576)));
             }
             Ok(done)
         })();
         match outcome {
             Ok(done) => return Ok(done),
-            Err(e) => {
+            Err(Attempt::Stop(e)) => {
+                let _ = std::fs::remove_file(part);
+                return Err(e);
+            }
+            Err(Attempt::Retry(e)) => {
                 failures += 1;
                 if failures > RESUME_ATTEMPTS {
                     return Err(format!("{e} ; ce qui est déjà reçu est gardé : relancer le téléchargement le reprend"));
@@ -509,14 +543,14 @@ fn receive(source: &dyn Source, part: &Path, expected: u64, pause: Duration, pro
     }
 }
 
-fn fetch(resolved: &Resolved, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
+fn fetch(resolved: &Resolved, installer: &EngineInstaller, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
     if let Some(install) = &resolved.engine {
-        return fetch_engine(resolved, install, progress);
+        return installer(install, progress);
     }
     std::fs::create_dir_all(&resolved.dest).map_err(|e| format!("{} : {e}", resolved.dest.display()))?;
     let part = resolved.dest.join(format!("{}.part", resolved.name));
     let source = HttpSource { url: resolved.url.clone() };
-    let received = receive(&source, &part, resolved.size, Duration::from_secs(2), progress)?;
+    let received = receive(&source, &part, resolved.size, 0, Duration::from_secs(2), progress)?;
     if resolved.size > 0 && received != resolved.size {
         // Reçu en entier mais pas de la taille annoncée : un fichier changé ou abîmé ne se reprend pas.
         let _ = std::fs::remove_file(&part);
@@ -525,43 +559,39 @@ fn fetch(resolved: &Resolved, progress: &dyn Fn(u64, u64)) -> Result<(), String>
     std::fs::rename(&part, resolved.dest.join(&resolved.name)).map_err(|e| e.to_string())
 }
 
-/// Le zip d'un moteur du manifeste : reçu (reprise possible), puis vérifié et rangé par `install_engine`.
-fn fetch_engine(resolved: &Resolved, install: &EngineInstall, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
-    let folder = resolved.dest.parent().ok_or("dossier du moteur illisible")?;
-    std::fs::create_dir_all(folder).map_err(|e| format!("{} : {e}", folder.display()))?;
-    let part = folder.join(format!(".{}.part", resolved.name));
-    let source = HttpSource { url: resolved.url.clone() };
-    let received = receive(&source, &part, resolved.size, Duration::from_secs(2), progress);
-    let bytes = received.and_then(|_| std::fs::read(&part).map_err(|e| e.to_string()));
-    let _ = std::fs::remove_file(&part);
-    let engines = folder.parent().ok_or("dossier des moteurs illisible")?;
-    install_engine(&bytes?, engines, install)
+/// Le zip d'un moteur du manifeste, reçu **comme celui de la mise à jour** : https seulement, plafonné à la taille du manifeste, avec reprise
+/// du `.part` (dans `folder`, nommé d'après le SHA-256 attendu : jamais le reste d'une autre version). Une coupure garde le `.part` ; il est
+/// supprimé dès que le zip est entier, ou s'il est refusé (taille ou SHA-256 du manifeste). Rend les octets, dont `engine_update` revérifie
+/// taille et SHA-256 avant toute décompression.
+pub(crate) fn fetch_engine_zip(
+    url: &str,
+    file: &scriibe_engines::managed::EngineFile,
+    folder: &Path,
+    progress: &dyn Fn(u64, u64),
+) -> Result<Vec<u8>, String> {
+    // Une adresse qui n'est pas en https est refusée tout de suite (pas de reprises inutiles).
+    if !url.starts_with("https://") {
+        return Err("adresse non sécurisée : téléchargement refusé".into());
+    }
+    fetch_zip_from(&HttpSource { url: url.to_string() }, file, folder, Duration::from_secs(2), progress)
 }
 
-/// Taille et SHA-256 du manifeste **avant toute décompression**, puis décompression dans un dossier d'essai, programme présent à la
-/// racine, renommage en dossier versionné et mise en service par `actuels.json` (réécrit de façon atomique). Un dossier versionné déjà
-/// là (installé par ce même chemin, donc déjà vérifié) est gardé tel quel : on le remet seulement en service.
-pub(crate) fn install_engine(bytes: &[u8], engines: &Path, install: &EngineInstall) -> Result<(), String> {
-    use scriibe_engines::{engine_update, managed};
-    engine_update::check_zip(bytes, &install.file)?;
-    let program = super::engines_step::program_name(&install.id);
-    let target = engines.join(&install.id).join(&install.folder);
-    if !target.join(program).exists() {
-        let stage = engines.join(&install.id).join(format!(".essai-{}", install.folder));
-        let _ = std::fs::remove_dir_all(&stage);
-        std::fs::create_dir_all(&stage).map_err(|e| format!("dossier d'essai : {e}"))?;
-        let unpacked = unpack_engine(bytes, &stage, install.file.root.as_deref())
-            .and_then(|()| stage.join(program).exists().then_some(()).ok_or_else(|| format!("{program} absent du zip")));
-        let moved = unpacked.and_then(|()| {
-            let _ = std::fs::remove_dir_all(&target);
-            std::fs::rename(&stage, &target).map_err(|e| format!("rangement impossible ({e}) : le moteur est-il encore lancé ?"))
-        });
-        if let Err(e) = moved {
-            let _ = std::fs::remove_dir_all(&stage);
-            return Err(e);
-        }
-    }
-    managed::write_current(engines, &install.id, &install.folder).map_err(|e| format!("actuels.json : {e}"))
+fn fetch_zip_from(
+    source: &dyn Source,
+    file: &scriibe_engines::managed::EngineFile,
+    folder: &Path,
+    pause: Duration,
+    progress: &dyn Fn(u64, u64),
+) -> Result<Vec<u8>, String> {
+    std::fs::create_dir_all(folder).map_err(|e| format!("{} : {e}", folder.display()))?;
+    let tag: String = file.sha256.iter().take(4).map(|b| format!("{b:02x}")).collect();
+    let part = folder.join(format!(".{}.{tag}.part", file.name));
+    receive(source, &part, file.size, file.size, pause, progress)?;
+    let bytes = std::fs::read(&part).map_err(|e| e.to_string());
+    let _ = std::fs::remove_file(&part);
+    let bytes = bytes?;
+    scriibe_engines::engine_update::check_zip(&bytes, file)?;
+    Ok(bytes)
 }
 
 impl Downloads {
@@ -570,7 +600,13 @@ impl Downloads {
     }
 
     /// Lance le téléchargement en arrière-plan. `log` reçoit une ligne au départ et à la fin (nom, taille, source : jamais de clé).
-    pub fn start(self: &Arc<Self>, id: &str, resolved: Resolved, log: Arc<dyn scriibe_engines::runtime::Log>) -> Result<(), String> {
+    pub fn start(
+        self: &Arc<Self>,
+        id: &str,
+        resolved: Resolved,
+        log: Arc<dyn scriibe_engines::runtime::Log>,
+        installer: EngineInstaller,
+    ) -> Result<(), String> {
         {
             let mut map = lock(&self.progress);
             if matches!(map.get(id), Some(Progress::Running { .. })) {
@@ -587,7 +623,7 @@ impl Downloads {
         ));
         let (me, id) = (Arc::clone(self), id.to_string());
         std::thread::spawn(move || {
-            let outcome = fetch(&resolved, &|done, total| {
+            let outcome = fetch(&resolved, &installer, &|done, total| {
                 lock(&me.progress).insert(id.clone(), Progress::Running { done, total });
             });
             log.write(&format!(
@@ -752,74 +788,6 @@ mod tests {
         assert!(offered("whisper-base"));
     }
 
-    /// Le zip d'un moteur du manifeste (tâche 17) : le contenu de `Release/` seul, programme à la racine du dossier versionné.
-    fn install_of(zip: &[u8], root: Option<&str>) -> EngineInstall {
-        use sha2::{Digest, Sha256};
-        let file = scriibe_engines::managed::EngineFile {
-            name: "moteur.zip".into(),
-            size: zip.len() as u64,
-            sha256: Sha256::digest(zip).into(),
-            root: root.map(String::from),
-            required_options: Vec::new(),
-        };
-        EngineInstall { id: "whisper".into(), folder: "b5907-cpu".into(), file }
-    }
-
-    fn whisper_program() -> &'static str {
-        super::super::engines_step::program_name("whisper")
-    }
-
-    #[test]
-    fn a_verified_engine_zip_is_unpacked_into_its_versioned_folder_and_put_in_service() {
-        let dir = t16_dir("moteur-ok");
-        let zip = zip_bytes(&[
-            ("Release/whisper-server", b"p"),
-            ("Release/whisper-server.exe", b"p"),
-            ("Release/ggml.dll", b"d"),
-            ("LICENSE", b"x"),
-        ]);
-        let install = install_of(&zip, Some("Release"));
-        install_engine(&zip, &dir, &install).unwrap();
-        let folder = dir.join("whisper").join("b5907-cpu");
-        assert!(folder.join(whisper_program()).exists() && folder.join("ggml.dll").exists(), "contenu de root, programme à la racine");
-        assert!(!folder.join("LICENSE").exists(), "hors de root : ignoré");
-        let current = std::fs::read_to_string(dir.join("actuels.json")).unwrap();
-        assert_eq!(scriibe_engines::managed::current_folder(Some(&current), "whisper").as_deref(), Some("b5907-cpu"));
-        assert!(!dir.join("whisper").join(".essai-b5907-cpu").exists(), "dossier d'essai rangé");
-        // Une seconde fois : le dossier déjà là est gardé tel quel et remis en service.
-        std::fs::write(folder.join("ggml.dll"), b"modifie").unwrap();
-        install_engine(&zip, &dir, &install).unwrap();
-        assert_eq!(std::fs::read(folder.join("ggml.dll")).unwrap(), b"modifie");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn an_engine_zip_that_is_not_the_manifest_one_is_refused_before_anything_is_unpacked() {
-        let dir = t16_dir("moteur-somme");
-        let zip = zip_bytes(&[("whisper-server", b"p"), ("whisper-server.exe", b"p")]);
-        let mut install = install_of(&zip, None);
-        install.file.sha256[0] ^= 1;
-        let err = install_engine(&zip, &dir, &install).unwrap_err();
-        assert!(err.contains("SHA-256"), "{err}");
-        let mut install = install_of(&zip, None);
-        install.file.size += 1;
-        assert!(install_engine(&zip, &dir, &install).unwrap_err().contains("taille"));
-        assert!(!dir.join("whisper").exists() && !dir.join("actuels.json").exists(), "rien d'écrit, rien en service");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn an_engine_zip_without_its_program_at_the_root_is_refused_and_leaves_nothing() {
-        let dir = t16_dir("moteur-sans-programme");
-        let zip = zip_bytes(&[("Release/ggml.dll", b"d")]);
-        let install = install_of(&zip, None);
-        let err = install_engine(&zip, &dir, &install).unwrap_err();
-        assert!(err.contains("absent du zip"), "{err}");
-        assert!(!dir.join("whisper").join("b5907-cpu").exists() && !dir.join("whisper").join(".essai-b5907-cpu").exists());
-        assert!(!dir.join("actuels.json").exists());
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
     #[test]
     fn each_program_button_names_its_engine_and_variant() {
         assert_eq!(engine_of("whisper-server"), Some(("whisper", "cpu")));
@@ -888,7 +856,7 @@ mod tests {
     fn a_cut_connection_resumes_where_it_stopped() {
         let part = temp_part("resume");
         let source = flaky(1_000_000, 300_000, 2, false);
-        let got = receive(&source, &part, 1_000_000, Duration::ZERO, &|_, _| {}).unwrap();
+        let got = receive(&source, &part, 1_000_000, 0, Duration::ZERO, &|_, _| {}).unwrap();
         assert_eq!(got, 1_000_000);
         assert_eq!(std::fs::read(&part).unwrap(), source.data, "les octets sont les bons, sans trou ni doublon");
         assert_eq!(*source.opens.borrow(), vec![0, 300_000, 600_000], "chaque reprise part de l'octet atteint");
@@ -900,7 +868,7 @@ mod tests {
         let part = temp_part("left");
         let source = flaky(500_000, 0, 0, false);
         std::fs::write(&part, &source.data[..200_000]).unwrap();
-        let got = receive(&source, &part, 500_000, Duration::ZERO, &|_, _| {}).unwrap();
+        let got = receive(&source, &part, 500_000, 0, Duration::ZERO, &|_, _| {}).unwrap();
         assert_eq!((got, std::fs::read(&part).unwrap()), (500_000, source.data.clone()));
         assert_eq!(*source.opens.borrow(), vec![200_000]);
         let _ = std::fs::remove_dir_all(part.parent().unwrap());
@@ -910,7 +878,7 @@ mod tests {
     fn a_source_that_ignores_the_range_restarts_from_zero_without_corrupting_the_file() {
         let part = temp_part("norange");
         let source = flaky(400_000, 150_000, 1, true);
-        let got = receive(&source, &part, 400_000, Duration::ZERO, &|_, _| {}).unwrap();
+        let got = receive(&source, &part, 400_000, 0, Duration::ZERO, &|_, _| {}).unwrap();
         assert_eq!((got, std::fs::read(&part).unwrap()), (400_000, source.data.clone()));
         let _ = std::fs::remove_dir_all(part.parent().unwrap());
     }
@@ -919,7 +887,7 @@ mod tests {
     fn too_many_cuts_give_up_but_keep_what_was_received() {
         let part = temp_part("giveup");
         let source = flaky(1_000_000, 100_000, 100, false);
-        let err = receive(&source, &part, 1_000_000, Duration::ZERO, &|_, _| {}).unwrap_err();
+        let err = receive(&source, &part, 1_000_000, 0, Duration::ZERO, &|_, _| {}).unwrap_err();
         assert!(err.contains("gardé"), "{err}");
         assert!(std::fs::metadata(&part).unwrap().len() >= 100_000);
         let _ = std::fs::remove_dir_all(part.parent().unwrap());
@@ -930,7 +898,7 @@ mod tests {
         let part = temp_part("toobig");
         let source = flaky(100_000, 0, 0, false);
         std::fs::write(&part, vec![7u8; 150_000]).unwrap();
-        let got = receive(&source, &part, 100_000, Duration::ZERO, &|_, _| {}).unwrap();
+        let got = receive(&source, &part, 100_000, 0, Duration::ZERO, &|_, _| {}).unwrap();
         assert_eq!((got, std::fs::read(&part).unwrap()), (100_000, source.data.clone()));
         let _ = std::fs::remove_dir_all(part.parent().unwrap());
     }
@@ -948,5 +916,107 @@ mod tests {
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), ITEMS.len());
+    }
+
+    // --- Boutons d'installation : même réception que la mise à jour (relecture du lot 3, M1) ---
+
+    fn zip_file_of(data: &[u8]) -> scriibe_engines::managed::EngineFile {
+        use sha2::{Digest, Sha256};
+        scriibe_engines::managed::EngineFile {
+            name: "moteur.zip".into(),
+            size: data.len() as u64,
+            sha256: Sha256::digest(data).into(),
+            root: None,
+            required_options: Vec::new(),
+        }
+    }
+
+    fn parts_in(dir: &Path) -> Vec<String> {
+        std::fs::read_dir(dir)
+            .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".part")).collect())
+            .unwrap_or_default()
+    }
+
+    /// Une source qui n'annonce aucune taille et envoie plus que le manifeste.
+    struct Unannounced(Vec<u8>);
+
+    impl Source for Unannounced {
+        fn open(&self, from: u64) -> Result<Opened, String> {
+            Ok(Opened { reader: Box::new(std::io::Cursor::new(self.0[from as usize..].to_vec())), start: from, total: 0 })
+        }
+    }
+
+    #[test]
+    fn a_button_zip_is_received_whole_verified_and_leaves_no_part() {
+        let dir = t16_dir("bouton-ok");
+        let source = flaky(700_000, 300_000, 1, false);
+        let file = zip_file_of(&source.data);
+        let bytes = fetch_zip_from(&source, &file, &dir, Duration::ZERO, &|_, _| {}).unwrap();
+        assert_eq!(bytes, source.data, "coupure reprise, zip entier");
+        assert!(parts_in(&dir).is_empty(), "plus de .part : {:?}", parts_in(&dir));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_button_zip_bigger_than_the_manifest_says_is_stopped_at_once_without_resume() {
+        let dir = t16_dir("bouton-plafond");
+        // La source annonce plus que le manifeste : refusé avant de lire un octet, une seule ouverture (pas de reprises), rien gardé.
+        let source = flaky(2_000_000, 1_000_000, 0, false);
+        let mut file = zip_file_of(&source.data);
+        file.size = 1_000_000;
+        let err = fetch_zip_from(&source, &file, &dir, Duration::ZERO, &|_, _| {}).unwrap_err();
+        assert!(err.contains("plus gros qu'annoncé"), "{err}");
+        assert_eq!(source.opens.borrow().len(), 1);
+        assert!(parts_in(&dir).is_empty());
+        // Une source qui ne dit pas sa taille et en envoie trop : arrêtée en route, partie reçue supprimée.
+        let liar = Unannounced((0..1_500_000).map(|i| (i % 251) as u8).collect());
+        let err = fetch_zip_from(&liar, &file, &dir, Duration::ZERO, &|_, _| {}).unwrap_err();
+        assert!(err.contains("plus gros qu'annoncé"), "{err}");
+        assert!(parts_in(&dir).is_empty(), "le .part d'un mauvais fichier ne reste pas");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_button_zip_cut_for_good_keeps_its_part_and_the_next_click_resumes_it() {
+        let dir = t16_dir("bouton-reprise");
+        let data = flaky(800_000, 100_000, 100, false).data;
+        let file = zip_file_of(&data);
+        // 7 essais de 100 000 octets : 700 000 sur 800 000, la réception abandonne.
+        let cutting = flaky(800_000, 100_000, 100, false);
+        let err = fetch_zip_from(&cutting, &file, &dir, Duration::ZERO, &|_, _| {}).unwrap_err();
+        assert!(err.contains("gardé"), "{err}");
+        let kept = parts_in(&dir);
+        assert_eq!(kept.len(), 1, "le .part reste : {kept:?}");
+        let have = std::fs::metadata(dir.join(&kept[0])).unwrap().len();
+        assert!(have > 0 && have < 800_000);
+        // Nouveau clic, réseau revenu : la réception reprend à l'octet où elle s'était arrêtée.
+        let healthy = flaky(800_000, 0, 0, false);
+        let bytes = fetch_zip_from(&healthy, &file, &dir, Duration::ZERO, &|_, _| {}).unwrap();
+        assert_eq!(bytes, data);
+        assert_eq!(healthy.opens.borrow()[0], have, "reprise, pas de départ à zéro");
+        assert!(parts_in(&dir).is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_button_zip_that_is_not_the_manifest_one_is_refused_and_its_part_removed() {
+        let dir = t16_dir("bouton-somme");
+        let source = flaky(300_000, 0, 0, false);
+        let mut file = zip_file_of(&source.data);
+        file.sha256[0] ^= 1;
+        let err = fetch_zip_from(&source, &file, &dir, Duration::ZERO, &|_, _| {}).unwrap_err();
+        assert!(err.contains("SHA-256"), "{err}");
+        assert!(parts_in(&dir).is_empty(), "un zip refusé ne reste pas : la prochaine fois repart de zéro");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_button_zip_from_an_address_that_is_not_https_is_refused_without_trying() {
+        let dir = t16_dir("bouton-http");
+        let file = zip_file_of(b"zip");
+        let err = fetch_engine_zip("http://exemple.org/moteur.zip", &file, &dir, &|_, _| {}).unwrap_err();
+        assert!(err.contains("non sécurisée"), "{err}");
+        assert!(parts_in(&dir).is_empty());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
