@@ -225,7 +225,10 @@ fn prepare_with(
         *calls.extracted.borrow_mut() += 1;
         std::fs::write(dest.join("llama-server"), b"programme").map_err(|e| e.to_string())
     };
-    let stop_fn = |id: &str| calls.stopped.borrow_mut().push(id.to_string());
+    let stop_fn = |id: &str| -> Result<(), String> {
+        calls.stopped.borrow_mut().push(id.to_string());
+        Ok(())
+    };
     let trial_fn = |_: &str, program: &Path, _: &EngineFile| {
         assert_eq!(calls.stopped.borrow().len(), 1, "le moteur en service est arrêté avant l'essai");
         calls.tried.borrow_mut().push(program.to_path_buf());
@@ -488,4 +491,33 @@ fn versions_beyond_two_are_cleaned_after_a_successful_switch() {
     assert!(log.lines().iter().any(|l| l.contains("nettoyage")));
     // whisper n'a pas de dossier en service : rien n'est sûr, son dossier reste (vérifié plus haut).
     let _ = std::fs::remove_dir_all(engines);
+}
+
+/// Relecture du lot 3, I1 : une dictée commencée pendant le téléchargement empêche d'arrêter le moteur en service : rien n'est essayé ni
+/// basculé, le dossier d'essai est supprimé et l'erreur dit de réessayer.
+#[test]
+fn a_dictation_started_during_the_download_refuses_the_update_before_the_running_engine_is_stopped() {
+    let engines = temp("busy");
+    let entry = llama_entry("b2");
+    let log = MemoryLog::default();
+    let (tried, stopped) = (RefCell::new(0), RefCell::new(0));
+    let fetch_fn = |_: &EngineFile| Ok(ZIP.to_vec());
+    let extract_fn =
+        |_: &[u8], dest: &Path, _: Option<&str>| std::fs::write(dest.join("llama-server"), b"programme").map_err(|e| e.to_string());
+    let stop_fn = |_: &str| -> Result<(), String> {
+        *stopped.borrow_mut() += 1;
+        Err("dictée en cours : réessaie quand elle est finie".to_string())
+    };
+    let trial_fn = |_: &str, _: &Path, _: &EngineFile| {
+        *tried.borrow_mut() += 1;
+        Ok(())
+    };
+    let io = Io { fetch: &fetch_fn, extract: &extract_fn, stop_running: &stop_fn, trial: &trial_fn, log: &log };
+    let err = engine_update::prepare(&engines, &entry, "linux-x64", "cpu", "llama-server", "0.16.0", &io).unwrap_err();
+    assert!(err.contains("dictée en cours"), "{err}");
+    assert_eq!((*stopped.borrow(), *tried.borrow()), (1, 0), "refusé avant tout essai");
+    assert!(!engines.join("llama").join(".essai-b2-cpu").exists(), "dossier d'essai supprimé");
+    assert!(!engines.join("llama").join("b2-cpu").exists(), "rien de rangé");
+    assert_eq!(actuels(&engines), None, "rien de basculé");
+    let _ = std::fs::remove_dir_all(&engines);
 }

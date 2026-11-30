@@ -31,8 +31,9 @@ pub struct Io<'a> {
     pub fetch: &'a dyn Fn(&EngineFile) -> Result<Vec<u8>, String>,
     /// Décompresse le zip vérifié dans ce dossier (contenu de `root` s'il est donné).
     pub extract: ExtractFn<'a>,
-    /// Arrête le moteur en service de ce moteur (il se relance à la demande), avant l'essai.
-    pub stop_running: &'a dyn Fn(&str),
+    /// Arrête le moteur en service de ce moteur (il se relance à la demande), avant l'essai. `Err` : une dictée a commencé depuis le début
+    /// de l'étape (le téléchargement dure des minutes) : rien n'est arrêté, la mise à jour est refusée et se réessaie.
+    pub stop_running: &'a dyn Fn(&str) -> Result<(), String>,
     /// Essaie le programme (crochet du cycle de vie, avec les modèles configurés).
     pub trial: &'a dyn Fn(&str, &Path, &EngineFile) -> Result<(), TrialError>,
     pub log: &'a dyn Log,
@@ -96,7 +97,12 @@ pub fn prepare(
         }
         stage.clone()
     };
-    (io.stop_running)(id);
+    if let Err(e) = (io.stop_running)(id) {
+        if !kept {
+            let _ = std::fs::remove_dir_all(&stage);
+        }
+        return Err(fail(e));
+    }
     io.log.write(&format!("mise à jour: essai de {id} {folder}"));
     if let Err(e) = (io.trial)(id, &tried.join(program), file) {
         io.log.write(&format!("mise à jour: {id} {folder} : {e}"));

@@ -18,14 +18,31 @@ use scriibe_engines::whisper::{self, WhisperLauncher};
 use std::path::Path;
 use std::sync::Arc;
 
-/// Les moteurs en service (§ 4.3) : le moteur de dictée choisi s'il est local, llama.cpp si la mise au propre locale est choisie. Seuls
-/// ceux-là sont téléchargés et essayés à la mise à jour.
+/// Un programme du système passe-t-il avant le moteur géré ? Réglage avancé « moteurs du système » coché **et** un programme du système
+/// trouvé : le moteur géré n'est alors pas celui qui sert, la mise à jour ne le télécharge ni ne l'essaie (un essai raté refuserait toute
+/// mise à jour de Scriibe pour un moteur que l'utilisateur n'utilise pas).
+fn system_engine_wins(settings: &AppSettings, id: &str) -> bool {
+    if !settings.use_system_engines {
+        return false;
+    }
+    let path_var = std::env::var_os("PATH");
+    let (name, places) = if id == "whisper" { ("whisper-server", whisper::places()) } else { ("llama-server", llama::places()) };
+    matches!(managed::search(&RealFs, name, &places, path_var.as_deref(), true), Some((_, Origin::System)))
+}
+
+/// Les moteurs en service (§ 4.3) : le moteur de dictée choisi s'il est local, llama.cpp si la mise au propre locale est choisie, sauf si
+/// un programme du système passe avant eux. Seuls ceux-là sont téléchargés et essayés à la mise à jour.
 pub fn in_service(settings: &AppSettings) -> Vec<&'static str> {
+    in_service_with(settings, &|id| system_engine_wins(settings, id))
+}
+
+/// `in_service` avec le test « un programme du système passe avant » donné (essais).
+pub fn in_service_with(settings: &AppSettings, system_wins: &dyn Fn(&str) -> bool) -> Vec<&'static str> {
     let mut ids = Vec::new();
-    if settings.transcription_engine == TranscriptionEngine::Whisper {
+    if settings.transcription_engine == TranscriptionEngine::Whisper && !system_wins("whisper") {
         ids.push("whisper");
     }
-    if settings.cleanup_enabled && settings.cleanup_engine == CleanupEngine::LlamaCpp {
+    if settings.cleanup_enabled && settings.cleanup_engine == CleanupEngine::LlamaCpp && !system_wins("llama") {
         ids.push("llama");
     }
     ids
@@ -116,9 +133,16 @@ pub fn step(app: Arc<App>) -> update::EngineStep {
             update::download(url, file.size, file.size, &|_, _| {})
         };
         let extract = |bytes: &[u8], dest: &Path, root: Option<&str>| downloads::unpack_engine(bytes, dest, root);
-        let stop_running = |id: &str| match id {
-            "whisper" => app.whisper.stop(),
-            _ => app.llama.stop(),
+        // Le téléchargement dure des minutes : une dictée a pu commencer depuis le contrôle du début ; arrêter le moteur la perdrait.
+        let stop_running = |id: &str| -> Result<(), String> {
+            if app.controller.is_recording() || app.controller.is_busy() {
+                return Err("dictée en cours : réessaie quand elle est finie".into());
+            }
+            match id {
+                "whisper" => app.whisper.stop(),
+                _ => app.llama.stop(),
+            }
+            Ok(())
         };
         let try_it =
             |id: &str, program: &Path, file: &managed::EngineFile| try_program(&rt, id, program, &file.required_options, &settings, &data);
@@ -202,6 +226,19 @@ mod tests {
         settings.cleanup_engine = CleanupEngine::OpenRouter;
         settings.transcription_engine = TranscriptionEngine::Deepgram;
         assert!(in_service(&settings).is_empty(), "moteurs en ligne : rien à télécharger");
+    }
+
+    /// Relecture du lot 3, I2 : avec « moteurs du système » et un programme du système trouvé, le moteur géré n'est ni téléchargé ni
+    /// essayé (un essai raté refuserait toute mise à jour) ; sans programme du système, il reste en service (recours).
+    #[test]
+    fn a_system_engine_that_wins_is_not_fetched_or_tried() {
+        let mut settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..Default::default() };
+        settings.cleanup_engine = CleanupEngine::LlamaCpp;
+        settings.cleanup_enabled = true;
+        settings.use_system_engines = true;
+        assert!(in_service_with(&settings, &|_| true).is_empty());
+        assert_eq!(in_service_with(&settings, &|id| id == "llama"), ["whisper"], "seul le moteur du système qui existe passe avant");
+        assert_eq!(in_service_with(&settings, &|_| false), ["whisper", "llama"], "aucun programme du système : le géré reste en service");
     }
 
     #[test]

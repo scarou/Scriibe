@@ -136,7 +136,7 @@ Wait for it to finish, the same way.
 2. Click **Engines and models** in the menu. Find the **Installation status** card: it says what is missing.
 3. Further down, in the **Recommended models** card, find the **Whisper “base” model**. Click **See the size and source**, read, then click **Download**. Wait for the progress bar to finish.
 4. In the same card, do the same for a cleanup model: **“Qwen 2.5 1.5 B”** (about 1 GB) is fine to start with.
-5. **The “Programs” card** shows the two Homebrew commands of step 5: nothing is downloaded there.
+5. **The “Programs” card** offers two buttons (Scriibe's own whisper-server and llama-server, checked against the author's signature: “See the size and source”, then confirm) and recalls the two Homebrew commands of step 5. Either is enough: if both are there, Scriibe uses its own.
 6. Higher up in the same **Engines and models** page, choose **Whisper** for transcription and **llama.cpp** for cleanup.
 
 **It worked when** the **Installation status** card no longer reports anything missing.

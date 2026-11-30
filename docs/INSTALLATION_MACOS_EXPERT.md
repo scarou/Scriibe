@@ -15,7 +15,7 @@ brew install whisper-cpp
 brew install llama.cpp
 ```
 
-Scriibe les cherche dans le `PATH` de Homebrew (`/opt/homebrew/bin` sur puce Apple). La carte **Les programmes** de **Moteurs et modèles** ne télécharge rien sur Mac (elle affiche les commandes Homebrew) : sur Mac, les programmes viennent de Homebrew. Les modèles se téléchargent depuis les cartes **Modèles recommandés** et **Ajouter un modèle depuis Hugging Face**, ou se déposent à la main dans `~/Library/Application Support/Scriibe/models/`. Les fichiers au format GGUF servent à la mise au propre, au format `ggml-….bin` à Whisper.
+Scriibe les cherche dans le `PATH` de Homebrew (`/opt/homebrew/bin` sur puce Apple). La carte **Les programmes** de **Moteurs et modèles** propose, sur Mac, les deux programmes de Scriibe (zips du manifeste signé de la version installée, taille et SHA-256 vérifiés, rangés dans `~/Library/Application Support/Scriibe/engines/`) et rappelle les commandes Homebrew ; un programme de Homebrew ne passe avant ceux de Scriibe que si vous cochez « Utiliser d'abord les moteurs du système ». Les mises à jour de Scriibe renouvellent ses programmes. Les modèles se téléchargent depuis les cartes **Modèles recommandés** et **Ajouter un modèle depuis Hugging Face**, ou se déposent à la main dans `~/Library/Application Support/Scriibe/models/`. Les fichiers au format GGUF servent à la mise au propre, au format `ggml-….bin` à Whisper.
 
 ## Moteurs en ligne (dépannage)
 
