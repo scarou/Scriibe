@@ -67,6 +67,8 @@ pub trait Ports {
     fn launch(&self, program: &Path) -> std::io::Result<()>;
     /// Programme la restauration de l'instantané par `.restauration/`.
     fn stage_restore(&self, snapshot: &str) -> Result<(), String>;
+    /// Remet les moteurs notés pour cette version de Scriibe (`engine_update::restore_for`, lot 3). Rien par défaut.
+    fn restore_engines(&self, _version: &str) {}
     fn log(&self, message: &str);
 }
 
@@ -289,6 +291,9 @@ impl Watcher<'_> {
             }
         }
 
+        // Ses moteurs aussi, avant sa relance : elle ne tourne pas avec ceux de la version quittée.
+        self.ports.restore_engines(&from);
+
         let message = format!("la version {to} n'a pas démarré, retour à la version {from}");
         pending.phase = Phase::Retournee;
         pending.pid = None;
@@ -398,6 +403,12 @@ pub mod system {
         fn stage_restore(&self, snapshot: &str) -> Result<(), String> {
             let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
             crate::snapshots::stage_restore(&self.data, snapshot, &stamp)
+        }
+
+        fn restore_engines(&self, version: &str) {
+            if let Some(engines) = scriibe_engines::engines_folder() {
+                scriibe_engines::engine_update::restore_for(&engines, version, self.log.as_ref());
+            }
         }
 
         fn log(&self, message: &str) {

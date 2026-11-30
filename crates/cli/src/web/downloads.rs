@@ -261,36 +261,143 @@ fn hub_resolved(repo: &str, file: &str, models: PathBuf) -> Result<Resolved, Str
 /// Décompresse à plat : le programme et ses DLL côte à côte (jamais de chemin du zip, donc pas d'écriture hors du dossier).
 fn unzip_flat(zip_path: &Path, dest: &Path) -> Result<usize, String> {
     let file = std::fs::File::open(zip_path).map_err(|e| e.to_string())?;
-    unzip_flat_from(file, dest)
+    unzip_flat_from(file, dest, None, MAX_UNPACKED)
 }
 
-/// Comme `unzip_flat`, depuis les octets déjà vérifiés (moteur géré : jamais relu depuis le disque après la vérification).
-pub(crate) fn unzip_flat_bytes(bytes: &[u8], dest: &Path) -> Result<usize, String> {
-    unzip_flat_from(std::io::Cursor::new(bytes), dest)
+/// Plafond de la taille décompressée d'un zip de moteur (bombe de zip, § 4.2) : bien au-dessus d'un llama.cpp Vulkan (≈ 150 Mo).
+pub(crate) const MAX_UNPACKED: u64 = 2 * 1024 * 1024 * 1024;
+
+/// Décompresse le zip vérifié d'un moteur géré dans son dossier d'essai (contenu de `root` s'il est donné). Mac : par `ditto`, sans aplatir
+/// (liens symboliques et bibliothèques liées par `@rpath` gardés, § 4.5, R16) ; ailleurs, à plat. Dans les deux cas, contrôles d'abord :
+/// pas deux entrées de même nom, taille décompressée plafonnée.
+pub(crate) fn unpack_engine(bytes: &[u8], dest: &Path, root: Option<&str>) -> Result<(), String> {
+    if cfg!(target_os = "macos") {
+        unpack_tree(bytes, dest, root, MAX_UNPACKED)
+    } else {
+        unzip_flat_from(std::io::Cursor::new(bytes), dest, root, MAX_UNPACKED).map(|_| ())
+    }
 }
 
-fn unzip_flat_from<R: std::io::Read + std::io::Seek>(reader: R, dest: &Path) -> Result<usize, String> {
+/// Le chemin d'une entrée sous `root` (`None` : hors de `root`, ou chemin qui sort du dossier).
+fn under_root<R: std::io::Read>(entry: &zip::read::ZipFile<'_, R>, root: Option<&Path>) -> Option<PathBuf> {
+    let path = entry.enclosed_name()?;
+    match root {
+        Some(root) => path.strip_prefix(root).ok().filter(|p| !p.as_os_str().is_empty()).map(Path::to_path_buf),
+        None => Some(path),
+    }
+}
+
+/// La clé qui détecte deux entrées qui s'écraseraient (sans la casse : les disques du Mac et de Windows ne la distinguent pas).
+fn duplicate_key(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/").to_lowercase()
+}
+
+fn too_big(max: u64) -> String {
+    format!("zip refusé : plus de {} Mo une fois décompressé", max / (1024 * 1024))
+}
+
+fn unzip_flat_from<R: std::io::Read + std::io::Seek>(reader: R, dest: &Path, root: Option<&str>, max: u64) -> Result<usize, String> {
     let mut archive = zip::ZipArchive::new(reader).map_err(|e| format!("zip illisible ({e})"))?;
-    std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
-    let mut written = 0;
+    let root = root.map(Path::new);
+    // Contrôles avant d'écrire quoi que ce soit : deux entrées de même nom s'écraseraient à l'aplatissement ; taille annoncée plafonnée.
+    let mut names = std::collections::HashSet::new();
+    let mut announced: u64 = 0;
+    let mut chosen = Vec::new();
     for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
+        let entry = archive.by_index(i).map_err(|e| e.to_string())?;
         if !entry.is_file() {
             continue;
         }
-        let Some(name) = entry.enclosed_name().and_then(|p| p.file_name().map(|n| n.to_owned())) else { continue };
+        let Some(name) = under_root(&entry, root).and_then(|p| p.file_name().map(PathBuf::from)) else { continue };
+        if !names.insert(duplicate_key(&name)) {
+            return Err(format!("zip refusé : deux entrées s'appellent {}", name.display()));
+        }
+        announced = announced.saturating_add(entry.size());
+        if announced > max {
+            return Err(too_big(max));
+        }
+        chosen.push((i, name));
+    }
+    std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
+    // La taille annoncée peut mentir : les octets réellement écrits sont comptés aussi.
+    let mut left = max;
+    for (i, name) in &chosen {
+        let entry = archive.by_index(*i).map_err(|e| e.to_string())?;
         let target = dest.join(name);
         let mut out = std::fs::File::create(&target).map_err(|e| e.to_string())?;
-        std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
+        let written = std::io::copy(&mut entry.take(left + 1), &mut out).map_err(|e| e.to_string())?;
+        if written > left {
+            drop(out);
+            let _ = std::fs::remove_file(&target);
+            return Err(too_big(max));
+        }
+        left -= written;
         // Un zip peut perdre le droit d'exécution : les programmes et bibliothèques des moteurs s'exécutent.
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
         }
-        written += 1;
     }
-    Ok(written)
+    Ok(chosen.len())
+}
+
+const SYMLINK_MODE: u32 = 0o120000;
+
+/// Contrôles d'un zip décompressé sans aplatir (Mac) : chemins enfermés, pas deux entrées de même chemin, taille annoncée plafonnée,
+/// liens symboliques relatifs qui ne remontent pas (`libllama.dylib -> libllama.0.dylib`).
+fn check_tree(bytes: &[u8], max: u64) -> Result<(), String> {
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| format!("zip illisible ({e})"))?;
+    let mut names = std::collections::HashSet::new();
+    let mut announced: u64 = 0;
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
+        let path = entry.enclosed_name().ok_or_else(|| format!("zip refusé : chemin interdit ({})", entry.name()))?;
+        if !names.insert(duplicate_key(&path)) {
+            return Err(format!("zip refusé : deux entrées s'appellent {}", path.display()));
+        }
+        announced = announced.saturating_add(entry.size());
+        if announced > max {
+            return Err(too_big(max));
+        }
+        if entry.unix_mode().is_some_and(|m| m & 0o170000 == SYMLINK_MODE) {
+            let mut target = String::new();
+            entry.by_ref().take(4096).read_to_string(&mut target).map_err(|e| e.to_string())?;
+            let target = Path::new(&target);
+            if target.is_absolute() || target.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+                return Err(format!("zip refusé : lien {} vers {} hors du dossier", path.display(), target.display()));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Mac : contrôles, puis `ditto` (l'outil de macOS, comme pour l'application) dans un dossier brut, puis le contenu de `root` (ou tout)
+/// remonté dans `dest` par renommages : rien n'est aplati, les liens restent des liens.
+fn unpack_tree(bytes: &[u8], dest: &Path, root: Option<&str>, max: u64) -> Result<(), String> {
+    check_tree(bytes, max)?;
+    let raw = dest.join(".scriibe-brut");
+    let zip = dest.join(".scriibe-moteur.zip");
+    let _ = std::fs::remove_dir_all(&raw);
+    std::fs::create_dir_all(&raw).map_err(|e| e.to_string())?;
+    let outcome = (|| {
+        std::fs::write(&zip, bytes).map_err(|e| format!("écriture impossible dans {} ({e})", dest.display()))?;
+        super::update::run_tool("/usr/bin/ditto", &[Path::new("-x"), Path::new("-k"), &zip, &raw])?;
+        let source = match root {
+            Some(root) => raw.join(root),
+            None => raw.clone(),
+        };
+        if !std::fs::symlink_metadata(&source).is_ok_and(|m| m.is_dir()) {
+            return Err(format!("dossier {} absent du zip", root.unwrap_or(".")));
+        }
+        for entry in std::fs::read_dir(&source).map_err(|e| e.to_string())?.flatten() {
+            std::fs::rename(entry.path(), dest.join(entry.file_name())).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    })();
+    let _ = std::fs::remove_file(&zip);
+    let _ = std::fs::remove_dir_all(&raw);
+    outcome
 }
 
 /// Supprime les programmes et DLL d'un dossier de moteur (rien d'autre : les modèles sont ailleurs).
@@ -507,6 +614,94 @@ mod tests {
         assert_eq!(count, 2, "le chemin qui remonte est ignoré");
         assert!(out.join("whisper-server.exe").exists() && out.join("ggml.dll").exists());
         assert!(!dir.join("evil.txt").exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn t16_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("scriibe-t16-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        for (name, content) in entries {
+            writer.start_file(*name, options).unwrap();
+            writer.write_all(content).unwrap();
+        }
+        writer.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn an_engine_zip_with_two_entries_of_the_same_name_is_refused_before_anything_is_written() {
+        let dir = t16_dir("doublon");
+        let zip = zip_bytes(&[("a/llama-server", b"bon"), ("b/LLAMA-SERVER", b"autre")]);
+        let err = unzip_flat_from(std::io::Cursor::new(&zip), &dir.join("out"), None, MAX_UNPACKED).unwrap_err();
+        assert!(err.contains("deux entrées"), "{err}");
+        assert!(!dir.join("out").exists(), "rien d'écrit");
+        let err = check_tree(&zip_bytes(&[("bin/x", b"1"), ("bin/X", b"2")]), MAX_UNPACKED).unwrap_err();
+        assert!(err.contains("deux entrées"), "sans aplatir aussi (Mac) : {err}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_engine_zip_too_big_once_unpacked_is_refused() {
+        let dir = t16_dir("bombe");
+        let zip = zip_bytes(&[("llama-server", &[0u8; 64]), ("libggml.so", &[0u8; 64])]);
+        let err = unzip_flat_from(std::io::Cursor::new(&zip), &dir.join("out"), None, 100).unwrap_err();
+        assert!(err.contains("décompressé"), "{err}");
+        assert!(check_tree(&zip, 100).is_err(), "Mac aussi");
+        assert_eq!(unzip_flat_from(std::io::Cursor::new(&zip), &dir.join("ok"), None, 128), Ok(2), "juste au plafond : accepté");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn only_the_root_folder_of_an_engine_zip_is_unpacked() {
+        let dir = t16_dir("racine");
+        let zip = zip_bytes(&[("build/bin/llama-server", b"p"), ("build/bin/libllama.so", b"l"), ("build/LICENSE", b"x")]);
+        let out = dir.join("out");
+        assert_eq!(unzip_flat_from(std::io::Cursor::new(&zip), &out, Some("build/bin"), MAX_UNPACKED), Ok(2));
+        assert!(out.join("llama-server").exists() && out.join("libllama.so").exists() && !out.join("LICENSE").exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_link_out_of_the_engine_folder_is_refused() {
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        writer.add_symlink("bin/libllama.dylib", "../../../etc/passwd", zip::write::SimpleFileOptions::default()).unwrap();
+        let zip = writer.finish().unwrap().into_inner();
+        let err = check_tree(&zip, MAX_UNPACKED).unwrap_err();
+        assert!(err.contains("hors du dossier"), "{err}");
+    }
+
+    /// Le zip `macos-arm64` de llama.cpp : un sous-dossier, des `.dylib` et des liens symboliques. `ditto` le décompresse sans aplatir.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn on_the_mac_an_engine_zip_is_unpacked_by_ditto_without_flattening() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = t16_dir("ditto");
+        let bin = dir.join("src/build/bin");
+        std::fs::create_dir_all(bin.join("sous")).unwrap();
+        std::fs::write(bin.join("llama-server"), b"programme").unwrap();
+        std::fs::set_permissions(bin.join("llama-server"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::write(bin.join("libllama.0.dylib"), b"bibliotheque").unwrap();
+        std::os::unix::fs::symlink("libllama.0.dylib", bin.join("libllama.dylib")).unwrap();
+        std::fs::write(bin.join("sous/ggml-metal.metal"), b"m").unwrap();
+        let zip = dir.join("moteur.zip");
+        crate::web::update::run_tool("/usr/bin/ditto", &[Path::new("-c"), Path::new("-k"), &dir.join("src"), &zip]).unwrap();
+        let out = dir.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        unpack_tree(&std::fs::read(&zip).unwrap(), &out, Some("build/bin"), MAX_UNPACKED).unwrap();
+        assert_eq!(std::fs::read(out.join("llama-server")).unwrap(), b"programme", "programme à la racine du dossier versionné");
+        assert_eq!(std::fs::metadata(out.join("llama-server")).unwrap().permissions().mode() & 0o111, 0o111);
+        assert!(std::fs::symlink_metadata(out.join("libllama.dylib")).unwrap().file_type().is_symlink(), "le lien reste un lien");
+        assert_eq!(std::fs::read(out.join("libllama.dylib")).unwrap(), b"bibliotheque");
+        assert!(out.join("sous/ggml-metal.metal").exists(), "sous-dossier gardé : pas d'aplatissement");
+        let left: Vec<_> = std::fs::read_dir(&out).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left.len(), 4, "ni zip ni dossier brut restés : {left:?}");
+        assert!(unpack_tree(&std::fs::read(&zip).unwrap(), &dir.join("out2"), Some("absent"), MAX_UNPACKED).is_err());
         let _ = std::fs::remove_dir_all(dir);
     }
 
