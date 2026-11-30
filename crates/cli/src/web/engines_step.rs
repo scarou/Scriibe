@@ -208,6 +208,55 @@ pub fn step(app: Arc<App>) -> update::EngineStep {
     })
 }
 
+/// La mise en service des moteurs au **premier démarrage** d'une version venue d'une mise à jour qui n'avait pas l'étape des moteurs
+/// (0.15 ou avant) : mêmes moteurs en service, même téléchargement vérifié (reprise du `.part`), même essai par cycle de vie que la mise à
+/// jour, puis bascule. À lancer à un moment inactif (`Busy` : réessayer plus tard). Hors ligne ou manifeste pas encore vérifiable : rien
+/// n'est noté, nouvel essai au démarrage suivant.
+pub fn first_start(app: &Arc<App>) -> engine_update::FirstStart {
+    use engine_update::FirstStart;
+    let Some(engines) = scriibe_engines::engines_folder() else { return FirstStart::NotDue };
+    let version = update::current_version();
+    if !engine_update::first_start_due(&engines, version) {
+        return FirstStart::NotDue;
+    }
+    if app.controller.is_recording() || app.controller.is_busy() {
+        return FirstStart::Busy;
+    }
+    let log: Arc<dyn Log> = app.log.clone();
+    let latest = match update::installed_once() {
+        Ok(latest) if matches!(latest.verification, update::Verification::Verified { .. }) => latest,
+        Ok(_) => return FirstStart::Offline("manifeste de la version installée pas encore vérifiable".into()),
+        Err(e) => {
+            log.write(&format!("moteurs: mise en service au premier démarrage repoussée ({e})"));
+            return FirstStart::Offline(e);
+        }
+    };
+    let settings = app.config.settings();
+    let system = update::system_key();
+    let current_text = std::fs::read_to_string(engines.join(CURRENT_ENGINES_FILE)).ok();
+    let mut wanted = Vec::new();
+    for id in in_service(&settings) {
+        let Some(engine) = latest.engines.get(id) else { continue };
+        let current = managed::current_folder(current_text.as_deref(), id);
+        let legacy_vulkan = engines.join(id).join("ggml-vulkan.dll").exists();
+        let Some(variant) = variant_for(engine, system, current.as_deref(), legacy_vulkan) else { continue };
+        wanted.push(engine_update::Wanted { engine, variant, program: program_name(id).to_string() });
+    }
+    let rt = runtime(log.clone());
+    let data = app.config.folder().to_path_buf();
+    let fetch = |file: &managed::EngineFile| {
+        let url = latest.asset_url(&file.name).ok_or_else(|| format!("{} absent de la Release", file.name))?;
+        let id = wanted.iter().find(|w| w.engine.files.iter().any(|(_, _, f)| f.name == file.name)).map_or("", |w| w.engine.id.as_str());
+        downloads::fetch_engine_zip(url, file, &engines.join(id), &|_, _| {})
+    };
+    let extract = |bytes: &[u8], dest: &Path, root: Option<&str>| downloads::unpack_engine(bytes, dest, root);
+    let stop_running = |id: &str| stop_if_idle(app, id);
+    let try_it =
+        |id: &str, program: &Path, file: &managed::EngineFile| try_program(&rt, id, program, &file.required_options, &settings, &data);
+    let io = Io { fetch: &fetch, extract: &extract, stop_running: &stop_running, trial: &try_it, log: log.as_ref() };
+    engine_update::first_start(&engines, version, system, &wanted, &io)
+}
+
 /// Branche le retour automatique sur les serveurs de whisper et de llama.cpp ; rend les surveillances (leur message va à la page).
 pub fn watch(app: &App) -> Vec<Arc<Watch>> {
     let Some(engines) = scriibe_engines::engines_folder() else { return Vec::new() };
@@ -241,7 +290,12 @@ pub fn watch(app: &App) -> Vec<Arc<Watch>> {
 
 /// Le message du dernier retour automatique de chaque moteur (« llama.cpp b8123 n'a pas démarré, retour à b8001 »).
 pub fn notices(watches: &[Arc<Watch>]) -> Vec<String> {
-    watches.iter().filter_map(|w| w.notice.lock().ok().and_then(|n| n.clone())).collect()
+    let mut notices: Vec<String> = watches.iter().filter_map(|w| w.notice.lock().ok().and_then(|n| n.clone())).collect();
+    // Une mise en service ratée au premier démarrage de cette version : la page le dit.
+    let first =
+        scriibe_engines::engines_folder().and_then(|engines| engine_update::first_start_notice(&engines, update::current_version()));
+    notices.extend(first);
+    notices
 }
 
 #[cfg(test)]

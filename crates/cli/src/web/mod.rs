@@ -155,7 +155,26 @@ pub fn start(
         })
         .map_err(|e| e.to_string())?;
     spawn_update_checker(&context);
+    spawn_first_start(&context);
     Ok((context, url))
+}
+
+/// Au premier démarrage d'une version venue d'une mise à jour sans étape des moteurs (0.15 ou avant), met en service les moteurs du
+/// manifeste (télécharger, essayer, basculer : `engines_step::first_start`). Une minute après le lancement, puis toutes les minutes tant
+/// qu'une dictée est en cours (au plus un quart d'heure) ; hors ligne, rien n'est noté et le démarrage suivant réessaie. Sans effet si
+/// ce n'est pas attendu.
+fn spawn_first_start(ctx: &Arc<Context>) {
+    use scriibe_engines::engine_update::FirstStart;
+    let app = ctx.app.clone();
+    let _ = std::thread::Builder::new().name("scriibe-moteurs-demarrage".into()).spawn(move || {
+        for _ in 0..15 {
+            std::thread::sleep(Duration::from_secs(60));
+            match engines_step::first_start(&app) {
+                FirstStart::Busy => continue,
+                FirstStart::NotDue | FirstStart::Offline(_) | FirstStart::Failed(_) | FirstStart::Done(_) => return,
+            }
+        }
+    });
 }
 
 /// Le délai entre deux vérifications automatiques de nouvelle version.
