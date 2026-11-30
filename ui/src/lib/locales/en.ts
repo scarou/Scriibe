@@ -68,7 +68,7 @@ export const en: Record<string, string> = {
   'Aide': 'Help',
   'Quitter Scriibe': 'Quit Scriibe',
   'Menu principal': 'Main menu',
-  'Sur Mac, les deux programmes s’installent avec Homebrew : rien ne se télécharge ici. Colle ces commandes dans le Terminal, puis reviens sur cette page.': 'On Mac, both programs are installed with Homebrew: nothing is downloaded here. Paste these commands in Terminal, then come back to this page.',
+  'Sur Mac, la mise à jour de Scriibe installe ces deux programmes (vérifiés par la signature de l’auteur). Pour les avoir sans attendre, ou les garder à toi, installe-les avec Homebrew : colle ces commandes dans le Terminal, puis reviens sur cette page.': 'On Mac, Scriibe’s update installs these two programs (checked against the author’s signature). To have them right away, or to keep them yours, install them with Homebrew: paste these commands in Terminal, then come back to this page.',
   'pas encore installé': 'not installed yet',
   'La carte graphique du Mac (Metal) est utilisée automatiquement par llama.cpp.': 'llama.cpp uses the Mac’s graphics card (Metal) automatically.',
   'à installer avec Homebrew, ci-dessous': 'to install with Homebrew, below',

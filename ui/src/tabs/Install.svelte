@@ -152,7 +152,7 @@
 {/snippet}
 
 {#if mac}
-  <Card help="engines" id="install-les-programmes" title={t('Les programmes')} intro={t('Sur Mac, les deux programmes s’installent avec Homebrew : rien ne se télécharge ici. Colle ces commandes dans le Terminal, puis reviens sur cette page.')}>
+  <Card help="engines" id="install-les-programmes" title={t('Les programmes')} intro={t('Sur Mac, la mise à jour de Scriibe installe ces deux programmes (vérifiés par la signature de l’auteur). Pour les avoir sans attendre, ou les garder à toi, installe-les avec Homebrew : colle ces commandes dans le Terminal, puis reviens sur cette page.')}>
     <div class="item"><b>whisper-server</b> <span class={s?.whisper.binary ? 'ok' : 'muted'}>{s ? engineDetail(s.whisper, t('pas encore installé')) : t('pas encore installé')}</span><pre>brew install whisper-cpp</pre></div>
     <div class="item"><b>llama-server</b> <span class={s?.llama.binary ? 'ok' : 'muted'}>{s ? engineDetail(s.llama, t('pas encore installé')) : t('pas encore installé')}</span><pre>brew install llama.cpp</pre></div>
     <p class="muted">{t('La carte graphique du Mac (Metal) est utilisée automatiquement par llama.cpp.')}</p>
