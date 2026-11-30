@@ -50,6 +50,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y cmake zip unzip
       - name: Préparation et vérification des zips
         shell: bash
+        env:
+          SCRIIBE_MOTEUR_CASSE: ${{ vars.SCRIIBE_MOTEUR_CASSE }}
         run: tools/moteurs_ci.sh "${{ matrix.system }}"
       - name: Attestation de provenance
         if: env.TAG != ''
