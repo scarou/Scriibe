@@ -257,6 +257,51 @@ pub fn first_start(app: &Arc<App>) -> engine_update::FirstStart {
     engine_update::first_start(&engines, version, system, &wanted, &io)
 }
 
+/// Le nom d'un moteur dans les messages.
+fn label_of(id: &str) -> &'static str {
+    if id == "whisper" {
+        "whisper.cpp"
+    } else {
+        "llama.cpp"
+    }
+}
+
+/// La version précédente que le bouton « Revenir à la version précédente » peut rétablir pour ce moteur (nom du dossier versionné) :
+/// seulement si le moteur en service est le moteur géré (pas un programme du système) et si le précédent est encore là.
+pub fn previous_for_page(id: &str, serving_is_managed: bool) -> Option<String> {
+    if !serving_is_managed {
+        return None;
+    }
+    engine_update::previous_folder(&scriibe_engines::engines_folder()?, id, program_name(id))
+}
+
+/// Retour manuel d'un moteur à sa version précédente gardée : même essai que la bascule (moteur arrêté s'il n'y a pas de dictée, essai
+/// par cycle de vie avec les modèles réellement configurés) ; raté = rien ne change, l'erreur dit pourquoi. Réussi : `actuels.json`
+/// réécrit, `record_switch`, le programme du moteur change pour la prochaine dictée.
+pub fn go_back(app: &Arc<App>, id: &str) -> Result<engine_update::GoneBack, String> {
+    if id != "whisper" && id != "llama" {
+        return Err("moteur inconnu".into());
+    }
+    let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
+    let log: Arc<dyn Log> = app.log.clone();
+    let settings = app.config.settings();
+    let rt = runtime(log.clone());
+    let data = app.config.folder().to_path_buf();
+    let stop_running = |id: &str| stop_if_idle(app, id);
+    // Les options obligatoires de la version précédente ne sont plus connues ici : l'essai vérifie démarrage et requête (comme le retour automatique).
+    let trial = |program: &Path| try_program(&rt, id, program, &[], &settings, &data);
+    let io = engine_update::BackIo { stop_running: &stop_running, trial: &trial, log: log.as_ref() };
+    let gone = engine_update::go_back(&engines, id, label_of(id), program_name(id), &io)?;
+    // Le serveur a été arrêté pour l'essai : la prochaine dictée lance le programme rétabli.
+    let program = engines.join(id).join(&gone.to).join(program_name(id));
+    if id == "whisper" {
+        app.whisper.shared_binary().set(program, Origin::Managed);
+    } else {
+        app.llama.launcher().shared_binary().set(program, Origin::Managed);
+    }
+    Ok(gone)
+}
+
 /// Branche le retour automatique sur les serveurs de whisper et de llama.cpp ; rend les surveillances (leur message va à la page).
 pub fn watch(app: &App) -> Vec<Arc<Watch>> {
     let Some(engines) = scriibe_engines::engines_folder() else { return Vec::new() };

@@ -185,6 +185,69 @@ fn prepare_inner(
     Ok(Some(Prepared { id: id.to_string(), folder, previous: current }))
 }
 
+// --- Retour manuel d'un moteur (lot 4, tâche 4) ---
+
+/// Les messages du retour manuel, **avec leurs valeurs** : la page les reconnaît par ces modèles (`locales/en-server.ts`, même texte).
+pub const NO_PREVIOUS: &str = "{engine} : aucune version précédente gardée";
+pub const BACK_REFUSED: &str = "{engine} {previous} ne passe pas l'essai ({why}) : pas de retour, {current} reste en service";
+pub const BACK_CHANGED: &str = "{engine} a changé pendant l'essai : pas de retour";
+
+/// Le dossier précédent que le retour manuel peut rétablir : celui que `etat.json` garde, différent de celui en service, au nom de dossier
+/// de Scriibe, et dont le programme est encore là. `None` : pas de bouton.
+pub fn previous_folder(engines: &Path, id: &str, program: &str) -> Option<String> {
+    let current = managed::current_folder(current_text(engines).as_deref(), id)?;
+    let previous = rollback::read_state(engines, id).previous?;
+    (previous != current && is_engine_folder(&previous) && engines.join(id).join(&previous).join(program).is_file()).then_some(previous)
+}
+
+/// Ce que le retour manuel rend : le dossier quitté et le dossier rétabli.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GoneBack {
+    pub from: String,
+    pub to: String,
+}
+
+/// Ce qu'il faut au retour manuel du monde extérieur.
+pub struct BackIo<'a> {
+    /// Arrête le moteur en service (il se relance à la demande), avant l'essai ; `Err` : une dictée est en cours, rien n'est fait.
+    pub stop_running: &'a dyn Fn(&str) -> Result<(), String>,
+    /// Essaie le programme précédent (cycle de vie du moteur, **avec les modèles réellement configurés** depuis : § 5).
+    pub trial: &'a dyn Fn(&Path) -> Result<(), TrialError>,
+    pub log: &'a dyn Log,
+}
+
+/// Retour **manuel** d'un moteur géré à la version précédente gardée (§ 4.3, lot 4) : même essai que la bascule, sur ce programme-là ; s'il
+/// ne passe pas (par exemple parce qu'il ne lit plus le modèle choisi depuis), rien ne change et le message dit pourquoi. Réussi :
+/// `actuels.json` réécrit, la version quittée devient la précédente (`record_switch` : on peut y retourner), aucun dossier supprimé.
+/// Le dossier précédent n'a pas besoin de la marque de vérification (`is_verified`) : il a déjà été en service et c'est l'essai qui
+/// décide. Le moteur se relance à la prochaine dictée, jamais au milieu d'une.
+pub fn go_back(engines: &Path, id: &str, label: &str, program: &str, io: &BackIo) -> Result<GoneBack, String> {
+    let current = managed::current_folder(current_text(engines).as_deref(), id);
+    let previous = previous_folder(engines, id, program).ok_or_else(|| NO_PREVIOUS.replace("{engine}", label))?;
+    let current = current.ok_or_else(|| NO_PREVIOUS.replace("{engine}", label))?;
+    let (version_now, version_before) = (managed::describe_folder(&current).0, managed::describe_folder(&previous).0);
+    (io.stop_running)(id)?;
+    io.log.write(&format!("moteurs: retour manuel de {id} {current} à {previous} : essai"));
+    let program_path = engines.join(id).join(&previous).join(program);
+    if let Err(e) = (io.trial)(&program_path) {
+        io.log.write(&format!("moteurs: retour manuel de {id} à {previous} refusé : {e}"));
+        return Err(BACK_REFUSED
+            .replace("{engine}", label)
+            .replace("{previous}", &version_before)
+            .replace("{why}", &e.to_string())
+            .replace("{current}", &version_now));
+    }
+    let _files = managed::files_lock();
+    // Un bouton ou une mise à jour a pu changer le moteur en service pendant l'essai : rien n'est écrit sur un état périmé.
+    if managed::current_folder(current_text(engines).as_deref(), id).as_deref() != Some(current.as_str()) {
+        return Err(BACK_CHANGED.replace("{engine}", label));
+    }
+    managed::write_current_locked(engines, id, &previous).map_err(|e| format!("{label} : retour impossible ({e})"))?;
+    let _ = rollback::record_switch_locked(engines, id, Some(&current));
+    io.log.write(&format!("moteurs: {id} {previous} remis en service à la demande de l'interface (quitté : {current})"));
+    Ok(GoneBack { from: current, to: previous })
+}
+
 // --- Mise en service des moteurs au premier démarrage (lot 4, tâche 3) ---
 
 /// `premier-demarrage.json` : où en est la mise en service des moteurs **au premier démarrage** d'une version venue d'une mise à jour sans

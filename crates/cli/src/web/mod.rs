@@ -707,6 +707,16 @@ fn handle(ctx: &Context, mut request: Request) {
                 Err(e) => fail(request, 502, &e),
             }
         }
+        (Method::Post, "api/engines/back") => {
+            let id = input["id"].as_str().unwrap_or("");
+            match engines_step::go_back(&ctx.app, id) {
+                Ok(gone) => ok(
+                    request,
+                    json!({"ok": true, "from": managed::describe_folder(&gone.from).0, "to": managed::describe_folder(&gone.to).0}),
+                ),
+                Err(e) => fail(request, 409, &e),
+            }
+        }
         (Method::Get, "api/update") => ok(request, update_state(ctx)),
         (Method::Post, "api/keys") => {
             let kind = match input["kind"].as_str() {
@@ -898,6 +908,15 @@ fn status(ctx: &Context) -> Value {
     };
     let whisper_engine = shown(&whisper_binary, whisper_launcher.origin(), "whisper");
     let llama_engine = shown(&llama_binary, llama_launcher.origin(), "llama");
+    // La version précédente que le bouton « Revenir » peut rétablir (seulement si c'est le moteur géré qui sert).
+    let previous = |id: &str, origin: Option<managed::Origin>| {
+        engines_step::previous_for_page(id, origin == Some(managed::Origin::Managed)).map(|folder| {
+            let (version, variant) = managed::describe_folder(&folder);
+            json!({"version": version, "variant": variant})
+        })
+    };
+    let whisper_previous = previous("whisper", whisper_launcher.origin());
+    let llama_previous = previous("llama", llama_launcher.origin());
     let whisper_models = detect_whisper_models(fs.as_ref(), &models);
     let llama_models = llama::detect_models(fs.as_ref(), std::slice::from_ref(&models), Some(&models));
     let key = |kind| app.platform.secrets.get(kind).is_some();
@@ -949,9 +968,9 @@ fn status(ctx: &Context) -> Value {
         "llama_idle_minutes": settings.llama_idle_minutes,
         "cleanup_label": settings.cleanup_engine.label(),
         "pause_media": settings.pause_media,
-        "whisper": {"binary": whisper_binary.map(|p| p.display().to_string()), "engine": whisper_engine, "models": whisper_models, "chosen": settings.whisper_model_path},
+        "whisper": {"binary": whisper_binary.map(|p| p.display().to_string()), "engine": whisper_engine, "previous": whisper_previous, "models": whisper_models, "chosen": settings.whisper_model_path},
         "engine_notices": engines_step::notices(&ctx.engine_watches),
-        "llama": {"binary": llama_binary.map(|p| p.display().to_string()), "engine": llama_engine, "models": llama_models, "chosen": settings.llama_cpp_model},
+        "llama": {"binary": llama_binary.map(|p| p.display().to_string()), "engine": llama_engine, "previous": llama_previous, "models": llama_models, "chosen": settings.llama_cpp_model},
         // Reformulation de la sélection : la case « Autoriser l'envoi de la sélection à ce moteur » n'apparaît que pour un moteur hors de
         // cet ordinateur ; `given` dit si l'accord rangé vaut pour le moteur, le modèle et l'adresse choisis.
         "rewrite": {

@@ -102,13 +102,19 @@ export interface Status {
   pause_media: boolean;
   /** Retours automatiques d'un moteur géré faits depuis le lancement (« llama.cpp b8123 n'a pas démarré, retour à b8001 »). */
   engine_notices?: string[];
-  whisper: { binary: string | null; engine?: EngineFound | null; models: string[]; chosen: string };
-  llama: { binary: string | null; engine?: EngineFound | null; models: string[]; chosen: string };
+  whisper: { binary: string | null; engine?: EngineFound | null; previous?: EnginePrevious | null; models: string[]; chosen: string };
+  llama: { binary: string | null; engine?: EngineFound | null; previous?: EnginePrevious | null; models: string[]; chosen: string };
   /** Reformulation de la sélection : possible sur ce système ; la case d'accord est utile (moteur hors de cet ordinateur) ; accord donné. */
   rewrite: { available: boolean; needsConsent: boolean; given: boolean };
   keys: { deepgram: boolean; openrouter: boolean };
   microphones: string[];
   microphone_list: { uid: string; label: string }[];
+}
+
+/** La version précédente gardée d'un moteur géré, que « Revenir à la version précédente » peut rétablir. */
+export interface EnginePrevious {
+  version: string;
+  variant: string | null;
 }
 
 /** Le programme d'un moteur trouvé : son origine (géré par Scriibe et vérifié, rangé par Scriibe avant les moteurs gérés, ou du système) et,

@@ -1183,4 +1183,12 @@ export const en: Record<string, string> = {
   'rangé par Scriibe avant les moteurs gérés, version inconnue — {path}': 'stored by Scriibe before managed engines, unknown version — {path}',
   'Utiliser d’abord les moteurs du système (réglage avancé)': 'Use the system engines first (advanced setting)',
   'Pour qui installe ou compile whisper.cpp et llama.cpp lui-même (Homebrew, /usr/bin, PATH) : ils passent alors avant les moteurs gérés et vérifiés par Scriibe. Pris en compte au prochain lancement de Scriibe.': 'For those who install or build whisper.cpp and llama.cpp themselves (Homebrew, /usr/bin, PATH): they then come before the engines managed and verified by Scriibe. Takes effect the next time Scriibe starts.',
+  '{version} est en service ; la version précédente {previous} est gardée.': '{version} is in service; the previous version {previous} is kept.',
+  'Essaie d’abord la version précédente avec tes modèles ; si elle ne passe pas l’essai, rien ne change.': 'First tries the previous version with your models; if it does not pass the trial, nothing changes.',
+  'Essai en cours…': 'Trial in progress…',
+  'Revenir à {engine} {version} ?': 'Go back to {engine} {version}?',
+  'Scriibe essaie d’abord cette version avec tes modèles ; si elle ne les lit pas, rien ne change. Le changement joue à la prochaine dictée.': 'Scriibe first tries that version with your models; if it cannot read them, nothing changes. The change applies at the next dictation.',
+  'Revenir': 'Go back',
+  '{engine} est revenu à la version {version} ; elle sert à la prochaine dictée.': '{engine} went back to version {version}; it serves the next dictation.',
+  'retour impossible': 'cannot go back',
 };
