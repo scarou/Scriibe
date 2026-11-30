@@ -100,11 +100,14 @@ pub fn try_program(
     let model = configured_model(id, settings, data);
     let fs: Arc<dyn FileSystem> = Arc::new(RealFs);
     let binary = Binary::new(Some((program.to_path_buf(), Origin::Managed)));
+    // La sortie du moteur d'essai est gardée dans `essai-<moteur>.log` ; un essai raté en reporte la fin au journal.
+    let output = data.join(format!("essai-{id}.log"));
+    // Le port de réserve est contrôlé à chaque essai : un autre programme peut l'occuper.
     if id == "whisper" {
-        let launcher = WhisperLauncher::with_binary(fs, RESERVE_WHISPER_PORT, binary);
+        let launcher = WhisperLauncher::with_binary(fs, trial::free_port(RESERVE_WHISPER_PORT), binary).with_log_file(output);
         trial::server_trial(rt, launcher, &model, required, trial::whisper_request)
     } else {
-        let launcher = LlamaLauncher::with_binary(fs, RESERVE_LLAMA_PORT, None, binary);
+        let launcher = LlamaLauncher::with_binary(fs, trial::free_port(RESERVE_LLAMA_PORT), Some(output), binary);
         launcher.set_device(&settings.llama_device);
         trial::server_trial(rt, launcher, &model, required, trial::llama_request)
     }

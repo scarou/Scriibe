@@ -9,6 +9,11 @@ pub trait FileSystem: Send + Sync {
     fn list_dir(&self, dir: &Path) -> Vec<String>;
     /// Tous les fichiers sous ce dossier, en descendant dans les sous-dossiers, sans les fichiers et dossiers cachés.
     fn walk(&self, root: &Path) -> Vec<PathBuf>;
+    /// Le fichier s'ouvre et se lit (un octet au moins) : présent ne veut pas dire lisible (droits, disque, fichier vide). Par défaut,
+    /// « existe » (les faux disques des essais).
+    fn readable(&self, path: &Path) -> bool {
+        self.exists(path)
+    }
 }
 
 /// Le vrai disque.
@@ -17,6 +22,11 @@ pub struct RealFs;
 impl FileSystem for RealFs {
     fn exists(&self, path: &Path) -> bool {
         path.exists()
+    }
+
+    fn readable(&self, path: &Path) -> bool {
+        use std::io::Read;
+        std::fs::File::open(path).and_then(|mut f| f.read(&mut [0u8; 1])).is_ok_and(|n| n > 0)
     }
 
     fn list_dir(&self, dir: &Path) -> Vec<String> {

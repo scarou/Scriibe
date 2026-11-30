@@ -107,9 +107,54 @@ fn a_server_that_never_gets_ready_is_given_up_on_and_stopped() {
     world.set_script(|_| Script { ready_after: Duration::from_secs(3600), exit_with: None });
     let server = whisper(&world, files(&["/m/ggml-a.bin"]));
     let error = server.ensure_running("/m/ggml-a.bin").unwrap_err();
-    assert_eq!(error.message, "Whisper n'a pas pu démarrer (modèle illisible ?)");
+    // Le modèle se lit : ce n'est pas lui qu'on met en cause, c'est le moteur qui ne démarre pas.
+    assert_eq!(error.message, "Whisper s'est arrêté au démarrage alors que le modèle est lisible : c'est le moteur qui ne démarre pas");
     assert_eq!(world.live_processes(), 0, "le serveur qui ne répond pas est arrêté");
     assert!(!server.is_running());
+}
+
+/// Phrase d'erreur d'un démarrage raté (tâche 2) : un modèle présent mais qu'on ne peut pas lire garde « modèle illisible ? » ; un modèle
+/// qui se lit met le moteur en cause ; le fichier où la sortie du serveur est gardée est nommé s'il y en a un.
+#[test]
+fn a_failed_start_blames_the_model_only_when_it_cannot_be_read() {
+    struct Unreadable(FakeFs);
+    impl FileSystem for Unreadable {
+        fn exists(&self, path: &Path) -> bool {
+            self.0.exists(path)
+        }
+        fn list_dir(&self, dir: &Path) -> Vec<String> {
+            self.0.list_dir(dir)
+        }
+        fn walk(&self, root: &Path) -> Vec<PathBuf> {
+            self.0.walk(root)
+        }
+        fn readable(&self, _: &Path) -> bool {
+            false
+        }
+    }
+    let world = FakeWorld::new();
+    world.set_script(|_| Script { exit_with: Some(1), ..Script::default() });
+    let unreadable = Arc::new(Unreadable(FakeFs(vec![
+        Path::new("/fake/bin").join(exe("whisper-server")),
+        Path::new("/fake/bin").join(exe("llama-server")),
+        PathBuf::from("/m/ggml-a.bin"),
+    ])));
+    let server = EngineServer::new(WhisperLauncher::new(unreadable.clone(), 8178, Some(&path_var())), world.runtime());
+    assert_eq!(server.ensure_running("/m/ggml-a.bin").unwrap_err().message, "Whisper n'a pas pu démarrer (modèle illisible ?)");
+    let server = llama::new_server(
+        LlamaLauncher::new(unreadable, 8179, Some(PathBuf::from("/fake/data/llama-server.log")), Some(&path_var())),
+        world.runtime(),
+    );
+    assert_eq!(
+        server.ensure_running("/m/ggml-a.bin").unwrap_err().message,
+        "llama.cpp n'a pas pu démarrer (modèle illisible ? voir llama-server.log)"
+    );
+    // Modèle lisible : le moteur s'arrête, et le message nomme le bon fichier (celui de ce lanceur, pas un nom figé).
+    let readable = files(&["/m/ggml-a.bin"]);
+    let launcher = LlamaLauncher::new(readable, 8179, Some(PathBuf::from("/fake/data/essai-llama.log")), Some(&path_var()));
+    let message = llama::new_server(launcher, world.runtime()).ensure_running("/m/ggml-a.bin").unwrap_err().message;
+    assert!(message.contains("modèle est lisible") && message.contains("c'est le moteur"), "{message}");
+    assert!(message.contains("essai-llama.log") && !message.contains("llama-server.log"), "{message}");
 }
 
 #[test]

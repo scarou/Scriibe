@@ -385,6 +385,25 @@ pub fn installed() -> Result<Latest, String> {
     load(&fetch_release_tag(current_version())?, Purpose::Reinstall)
 }
 
+/// `installed()` lu chez GitHub **une seule fois** par lancement : les boutons de la page Installation le demandent à chaque clic (la
+/// résolution, puis le téléchargement), et la Release de la version installée ne change pas pendant que Scriibe tourne. Un échec n'est
+/// pas gardé : le clic suivant réessaie.
+pub fn installed_once() -> Result<Latest, String> {
+    static CACHE: Mutex<Option<Latest>> = Mutex::new(None);
+    cached_with(&CACHE, installed)
+}
+
+/// Le contenu de `cache` s'il y en a un ; sinon `load()`, gardé s'il a réussi.
+fn cached_with(cache: &Mutex<Option<Latest>>, load: impl FnOnce() -> Result<Latest, String>) -> Result<Latest, String> {
+    let mut slot = cache.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(found) = slot.as_ref() {
+        return Ok(found.clone());
+    }
+    let found = load()?;
+    *slot = Some(found.clone());
+    Ok(found)
+}
+
 /// Ce qu'on demande à une version d'après la version installée : plus récente = mise à jour, la même = réinstallation, plus ancienne =
 /// « revenir à » (seule action qui descend). `None` : numéro illisible.
 fn purpose_for(candidate: &str, installed: &str) -> Option<Purpose> {
@@ -2272,6 +2291,27 @@ mod tests {
         assert_eq!(std::fs::read_to_string(current.join(MAC_PROGRAM)).unwrap(), "ancienne");
         assert!(!installed.join("Scriibe.app.old").exists() && !installed.join(".Scriibe-mise-a-jour").exists());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// M8 : la Release de la version installée n'est lue chez GitHub qu'une fois ; un échec n'est pas gardé (le clic suivant réessaie).
+    #[test]
+    fn the_installed_release_is_read_once_and_a_failure_is_not_kept() {
+        let cache = Mutex::new(None);
+        let reads = std::cell::Cell::new(0);
+        let latest = checked("good.json", "v9.0.0", Platform::Windows, None);
+        let failing = cached_with(&cache, || {
+            reads.set(reads.get() + 1);
+            Err("réseau injoignable".to_string())
+        });
+        assert_eq!(failing, Err("réseau injoignable".to_string()));
+        for _ in 0..3 {
+            let found = cached_with(&cache, || {
+                reads.set(reads.get() + 1);
+                Ok(latest.clone())
+            });
+            assert_eq!(found.unwrap().version, latest.version);
+        }
+        assert_eq!(reads.get(), 2, "un échec, puis une seule lecture réussie pour les trois clics");
     }
 
     #[test]

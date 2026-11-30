@@ -221,7 +221,7 @@ fn hub_file(repo: &str, file: &str) -> Result<(String, u64, String), String> {
 /// Le programme d'un moteur d'après le manifeste signé de la version installée (`update::installed`, relu et vérifié par sa signature).
 fn engine_resolved(engine: &str, variant: &str, engines: &Path) -> Result<Resolved, String> {
     use super::update::{self, Verification};
-    let latest = update::installed().map_err(|e| format!("la Release de la version installée est introuvable ({e})"))?;
+    let latest = update::installed_once().map_err(|e| format!("la Release de la version installée est introuvable ({e})"))?;
     match &latest.verification {
         Verification::Verified { .. } => {}
         Verification::Unverifiable(why) => {

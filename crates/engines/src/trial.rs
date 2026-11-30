@@ -17,6 +17,31 @@ use std::time::Duration;
 /// Ports de réserve : jamais ceux du moteur en service (8178, 8179, serveur court), pour que l'essai ne réponde pas à sa place.
 pub const RESERVE_WHISPER_PORT: u16 = 8278;
 pub const RESERVE_LLAMA_PORT: u16 = 8279;
+/// Le port de réserve de l'essai : `preferred` s'il est libre, sinon un port que le système vient de donner. Un port de réserve pris par
+/// un autre programme ferait échouer l'essai (ou, pire, répondre à la place du moteur essayé).
+pub fn free_port(preferred: u16) -> u16 {
+    pick_port(preferred, &|port| std::net::TcpListener::bind(("127.0.0.1", port)).is_ok(), &|| {
+        std::net::TcpListener::bind(("127.0.0.1", 0)).and_then(|l| l.local_addr()).ok().map(|a| a.port())
+    })
+}
+
+/// `free_port` avec ses deux gestes donnés (essais) : « ce port est-il libre ? » et « donne un port libre ».
+pub fn pick_port(preferred: u16, is_free: &dyn Fn(u16) -> bool, any_free: &dyn Fn() -> Option<u16>) -> u16 {
+    if is_free(preferred) {
+        return preferred;
+    }
+    any_free().unwrap_or(preferred)
+}
+
+/// La fin de la sortie du moteur d'essai gardée dans ce fichier (4 000 octets) : elle explique un échec de démarrage.
+fn output_tail(path: &Path) -> Option<String> {
+    let bytes = std::fs::read(path).ok()?;
+    let start = bytes.len().saturating_sub(4000);
+    let text = String::from_utf8_lossy(&bytes[start..]);
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
 /// `--help` doit répondre vite.
 pub const HELP_LIMIT: Duration = Duration::from_secs(20);
 /// N du cadrage : un programme `PerCall` ou `Helper` répond au WAV embarqué en moins de ce temps.
@@ -88,6 +113,7 @@ pub fn server_trial<L: Launcher>(
     let program = launcher.binary().ok_or_else(|| fail(Step::Help, "programme absent du dossier d'essai"))?;
     check_help(rt, &program, required)?;
     let port = launcher.config().port;
+    let log_file = launcher.config().log_file.clone();
     let server = EngineServer::new(launcher, rt.clone());
     let started = server.ensure_running(model);
     let outcome = match started {
@@ -95,6 +121,12 @@ pub fn server_trial<L: Launcher>(
         Ok(()) => request(rt, port).map_err(|reason| fail(Step::Request, reason)),
     };
     server.stop();
+    // Un essai raté garde au journal ce que le moteur a dit (sans quoi « le moteur s'arrête » ne s'explique pas).
+    if let (Err(e), Some(path)) = (&outcome, log_file) {
+        if let Some(tail) = output_tail(&path) {
+            rt.log.write(&format!("essai: échec à l'étape « {} » ; sortie du moteur ({}) :\n{tail}", e.step.name(), path.display()));
+        }
+    }
     outcome
 }
 

@@ -187,6 +187,13 @@ impl WhisperLauncher {
         }
     }
 
+    /// Garde la sortie du serveur dans ce fichier (écrasé à chaque lancement) : l'essai d'un moteur avant bascule en lit la fin pour le
+    /// journal quand il échoue.
+    pub fn with_log_file(mut self, path: PathBuf) -> Self {
+        self.config.log_file = Some(path);
+        self
+    }
+
     /// D'où vient le programme trouvé (géré, rangé par Scriibe avant le lot 3, système).
     pub fn origin(&self) -> Option<Origin> {
         self.binary.origin()
@@ -245,8 +252,8 @@ impl Launcher for WhisperLauncher {
         "Modèle Whisper introuvable — voir Réglages".into()
     }
 
-    fn start_failed(&self) -> String {
-        "Whisper n'a pas pu démarrer (modèle illisible ?)".into()
+    fn start_failed(&self, model: &str) -> String {
+        crate::server::start_failed_message("Whisper", self.fs.readable(Path::new(model)), self.config.log_file.as_deref())
     }
 }
 
