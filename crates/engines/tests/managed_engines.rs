@@ -812,3 +812,158 @@ fn the_return_notice_is_a_template_the_page_can_translate() {
     let table = include_str!("../../../ui/src/lib/locales/en-server.ts");
     assert!(table.contains(&format!("'{}'", rollback::RETURN_NOTICE.replace('\'', "\\'"))), "modèle absent de en-server.ts");
 }
+
+// --- Mise en service des moteurs au premier démarrage (lot 4, tâche 3) ---
+
+fn first_start_with(
+    engines: &Path,
+    entry: &ManagedEngine,
+    calls: &Calls,
+    fetch: Result<Vec<u8>, String>,
+    stop: Result<(), String>,
+    trial: Result<(), TrialError>,
+    log: &MemoryLog,
+) -> engine_update::FirstStart {
+    let fetch_fn = |_: &EngineFile| {
+        *calls.fetched.borrow_mut() += 1;
+        fetch.clone()
+    };
+    let extract_fn =
+        |_: &[u8], dest: &Path, _: Option<&str>| std::fs::write(dest.join("llama-server"), b"programme").map_err(|e| e.to_string());
+    let stop_fn = |id: &str| -> Result<(), String> {
+        calls.stopped.borrow_mut().push(id.to_string());
+        stop.clone()
+    };
+    let trial_fn = |_: &str, program: &Path, _: &EngineFile| {
+        calls.tried.borrow_mut().push(program.to_path_buf());
+        trial.clone()
+    };
+    let io = Io { fetch: &fetch_fn, extract: &extract_fn, stop_running: &stop_fn, trial: &trial_fn, log };
+    let wanted = [engine_update::Wanted { engine: entry, variant: "cpu".into(), program: "llama-server".into() }];
+    engine_update::first_start(engines, "0.16.1", "linux-x64", &wanted, &io)
+}
+
+fn waiting(name: &str) -> PathBuf {
+    let engines = temp(name);
+    assert!(engine_update::expect_first_start(&engines, "0.16.1", "0.15.0").unwrap(), "venue d'une 0.15 : attendue");
+    engines
+}
+
+fn marker(engines: &Path) -> String {
+    std::fs::read_to_string(engines.join(engine_update::FIRST_START_FILE)).unwrap_or_default()
+}
+
+#[test]
+fn only_an_update_from_before_the_engine_step_expects_the_first_start_setup() {
+    let engines = temp("premier-attendu");
+    for from in ["0.15.0", "0.14.1", "0.9.9", "illisible"] {
+        assert!(engine_update::lacked_engine_step(from), "{from}");
+    }
+    for from in ["0.16.0", "0.16.3", "1.0.0"] {
+        assert!(!engine_update::lacked_engine_step(from), "{from}");
+    }
+    assert!(!engine_update::expect_first_start(&engines, "0.16.1", "0.16.0").unwrap(), "venue d'une 0.16 : rien de noté");
+    assert_eq!(marker(&engines), "");
+    assert!(!engine_update::first_start_due(&engines, "0.16.1"));
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+#[test]
+fn first_start_downloads_tries_and_switches_the_engines_in_service() {
+    let engines = waiting("premier-reussi");
+    std::fs::create_dir_all(engines.join("llama/b1-cpu")).unwrap();
+    managed::write_current(&engines, "llama", "b1-cpu").unwrap();
+    let (c, log) = (calls(), MemoryLog::default());
+    let result = first_start_with(&engines, &llama_entry("b2"), &c, Ok(ZIP.to_vec()), Ok(()), Ok(()), &log);
+    let engine_update::FirstStart::Done(done) = result else { panic!("{result:?}") };
+    assert_eq!((done[0].folder.as_str(), done[0].previous.as_deref()), ("b2-cpu", Some("b1-cpu")));
+    assert_eq!(managed::current_folder(actuels(&engines).as_deref(), "llama").as_deref(), Some("b2-cpu"), "mis en service");
+    assert_eq!(rollback::read_state(&engines, "llama").previous.as_deref(), Some("b1-cpu"), "le précédent est gardé (retour automatique)");
+    assert_eq!(c.stopped.borrow().as_slice(), ["llama"]);
+    assert!(c.tried.borrow()[0].to_string_lossy().contains(".essai-b2-cpu"), "essayé avant d'être rangé");
+    assert!(marker(&engines).contains("\"fait\""));
+    assert!(!engine_update::first_start_due(&engines, "0.16.1"), "plus attendue");
+    assert_eq!(engine_update::first_start_notice(&engines, "0.16.1"), None, "rien à dire à la page");
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+#[test]
+fn a_failed_trial_keeps_the_current_engines_says_so_and_is_not_tried_again() {
+    let engines = waiting("premier-rate");
+    managed::write_current(&engines, "llama", "b1-cpu").unwrap();
+    let before = actuels(&engines);
+    let (c, log) = (calls(), MemoryLog::default());
+    let refused = TrialError { step: Step::Start, reason: "le modèle ne se charge pas".into() };
+    let result = first_start_with(&engines, &llama_entry("b2"), &c, Ok(ZIP.to_vec()), Ok(()), Err(refused), &log);
+    let engine_update::FirstStart::Failed(why) = result else { panic!("{result:?}") };
+    assert!(why.contains("b2") && why.contains("le modèle ne se charge pas"), "{why}");
+    assert_eq!(actuels(&engines), before, "moteurs actuels gardés");
+    assert!(!engines.join("llama/.essai-b2-cpu").exists() && !engines.join("llama/b2-cpu").exists(), "rien de rangé");
+    let notice = engine_update::first_start_notice(&engines, "0.16.1").expect("la page le dit");
+    assert!(notice.contains("moteurs actuels sont gardés") && notice.contains("le modèle ne se charge pas"), "{notice}");
+    assert_eq!(engine_update::first_start_notice(&engines, "0.17.0"), None, "pas pour une autre version");
+    // Une seule fois par version : au démarrage suivant, rien n'est retéléchargé ni réessayé.
+    let again = calls();
+    let second = first_start_with(&engines, &llama_entry("b2"), &again, Ok(ZIP.to_vec()), Ok(()), Ok(()), &log);
+    assert_eq!(second, engine_update::FirstStart::NotDue);
+    assert_eq!((*again.fetched.borrow(), again.tried.borrow().len()), (0, 0));
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+#[test]
+fn offline_changes_nothing_and_the_next_start_tries_again() {
+    let engines = waiting("premier-hors-ligne");
+    managed::write_current(&engines, "llama", "b1-cpu").unwrap();
+    let before = actuels(&engines);
+    let (c, log) = (calls(), MemoryLog::default());
+    let result = first_start_with(&engines, &llama_entry("b2"), &c, Err("réseau injoignable".into()), Ok(()), Ok(()), &log);
+    assert_eq!(result, engine_update::FirstStart::Offline("réseau injoignable".into()));
+    assert_eq!(actuels(&engines), before);
+    assert_eq!(c.stopped.borrow().len(), 0, "aucun moteur arrêté");
+    assert!(engine_update::first_start_due(&engines, "0.16.1"), "toujours attendue");
+    assert_eq!(engine_update::first_start_notice(&engines, "0.16.1"), None, "pas d'échec à annoncer");
+    // Réseau revenu au démarrage suivant : la mise en service se fait.
+    let c2 = calls();
+    let result = first_start_with(&engines, &llama_entry("b2"), &c2, Ok(ZIP.to_vec()), Ok(()), Ok(()), &log);
+    assert!(matches!(result, engine_update::FirstStart::Done(_)), "{result:?}");
+    assert_eq!(managed::current_folder(actuels(&engines).as_deref(), "llama").as_deref(), Some("b2-cpu"));
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+#[test]
+fn a_dictation_in_progress_postpones_it_without_noting_anything() {
+    let engines = waiting("premier-dictee");
+    let (c, log) = (calls(), MemoryLog::default());
+    let busy = Err("dictée en cours : réessaie quand elle est finie".to_string());
+    let result = first_start_with(&engines, &llama_entry("b2"), &c, Ok(ZIP.to_vec()), busy, Ok(()), &log);
+    assert_eq!(result, engine_update::FirstStart::Busy);
+    assert_eq!(c.tried.borrow().len(), 0, "aucun essai");
+    assert_eq!(actuels(&engines), None);
+    assert!(engine_update::first_start_due(&engines, "0.16.1"), "toujours attendue");
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+#[test]
+fn an_engine_already_in_service_is_not_downloaded_and_the_setup_is_done_once() {
+    let engines = waiting("premier-deja");
+    managed::write_current(&engines, "llama", "b2-cpu").unwrap();
+    let (c, log) = (calls(), MemoryLog::default());
+    let result = first_start_with(&engines, &llama_entry("b2"), &c, Ok(ZIP.to_vec()), Ok(()), Ok(()), &log);
+    assert_eq!(result, engine_update::FirstStart::Done(Vec::new()), "rien à changer");
+    assert_eq!((*c.fetched.borrow(), c.tried.borrow().len()), (0, 0));
+    // Déjà fait pour cette version : un deuxième démarrage (même venu d'une 0.15) n'y revient pas.
+    assert!(!engine_update::expect_first_start(&engines, "0.16.1", "0.15.0").unwrap());
+    assert_eq!(
+        first_start_with(&engines, &llama_entry("b3"), &calls(), Ok(ZIP.to_vec()), Ok(()), Ok(()), &log),
+        engine_update::FirstStart::NotDue
+    );
+    assert_eq!(managed::current_folder(actuels(&engines).as_deref(), "llama").as_deref(), Some("b2-cpu"));
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+/// Le message d'une mise en service ratée est un modèle avec valeur, traduit par la page (`locales/en-server.ts`, même texte).
+#[test]
+fn the_first_start_notice_is_a_template_the_page_can_translate() {
+    let table = include_str!("../../../ui/src/lib/locales/en-server.ts");
+    assert!(table.contains(&format!("'{}'", engine_update::FIRST_START_NOTICE.replace('\'', "\\'"))), "modèle absent de en-server.ts");
+}

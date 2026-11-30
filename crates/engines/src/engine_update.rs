@@ -185,6 +185,154 @@ fn prepare_inner(
     Ok(Some(Prepared { id: id.to_string(), folder, previous: current }))
 }
 
+// --- Mise en service des moteurs au premier démarrage (lot 4, tâche 3) ---
+
+/// `premier-demarrage.json` : où en est la mise en service des moteurs **au premier démarrage** d'une version venue d'une mise à jour sans
+/// étape des moteurs (0.15 ou avant). `{"version": "0.16.1", "etat": "attente" | "fait" | "rate", "message": "…"}`. Une seule fois par
+/// version : `fait` et `rate` ne se rejouent pas ; `attente` (réseau absent, dictée en cours) se réessaie au démarrage suivant.
+pub const FIRST_START_FILE: &str = "premier-demarrage.json";
+
+/// Le message d'un essai raté au premier démarrage, **avec sa valeur** : la page le reconnaît par ce modèle (`locales/en-server.ts`, même
+/// texte).
+pub const FIRST_START_NOTICE: &str =
+    "Au premier démarrage, les moteurs n'ont pas pu être mis en service ({why}) : les moteurs actuels sont gardés, les boutons de programmes ci-dessous les installent à la main";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FirstStartState {
+    Waiting,
+    Done,
+    Failed(String),
+}
+
+fn read_first_start(engines: &Path) -> Option<(String, FirstStartState)> {
+    let value: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(engines.join(FIRST_START_FILE)).ok()?).ok()?;
+    let version = value["version"].as_str()?.to_string();
+    let state = match value["etat"].as_str()? {
+        "attente" => FirstStartState::Waiting,
+        "fait" => FirstStartState::Done,
+        "rate" => FirstStartState::Failed(value["message"].as_str().unwrap_or("raison inconnue").to_string()),
+        _ => return None,
+    };
+    Some((version, state))
+}
+
+fn write_first_start(engines: &Path, version: &str, state: &FirstStartState) -> std::io::Result<()> {
+    let _files = managed::files_lock();
+    let (name, message) = match state {
+        FirstStartState::Waiting => ("attente", None),
+        FirstStartState::Done => ("fait", None),
+        FirstStartState::Failed(why) => ("rate", Some(why.as_str())),
+    };
+    let mut value = serde_json::json!({"version": version, "etat": name});
+    if let Some(message) = message {
+        value["message"] = message.into();
+    }
+    std::fs::create_dir_all(engines)?;
+    managed::write_atomic(&engines.join(FIRST_START_FILE), value.to_string().as_bytes())
+}
+
+/// Une version venue de `from` a-t-elle pu mettre les moteurs en service par sa mise à jour ? Non avant la 0.16.0 (la mise à jour n'avait
+/// pas l'étape des moteurs) ; un numéro illisible est traité comme « non » (la mise en service est sans danger : un moteur déjà en service
+/// n'est ni téléchargé ni touché).
+pub fn lacked_engine_step(from: &str) -> bool {
+    let mut parts = from.trim().trim_start_matches('v').split('.').map(|p| p.parse::<u64>().ok());
+    match (parts.next().flatten(), parts.next().flatten(), parts.next().flatten()) {
+        (Some(major), Some(minor), Some(_)) => (major, minor) < (0, 16),
+        _ => true,
+    }
+}
+
+/// Note, au premier démarrage d'une version venue d'une mise à jour, que les moteurs en service doivent être mis en service à un moment
+/// inactif. Sans effet si cette version l'a déjà fait (ou raté) : une seule fois par version.
+pub fn expect_first_start(engines: &Path, scriibe: &str, from: &str) -> std::io::Result<bool> {
+    if !lacked_engine_step(from) || read_first_start(engines).is_some_and(|(version, _)| version == scriibe) {
+        return Ok(false);
+    }
+    write_first_start(engines, scriibe, &FirstStartState::Waiting)?;
+    Ok(true)
+}
+
+/// La mise en service du premier démarrage de cette version reste-t-elle à faire ?
+pub fn first_start_due(engines: &Path, scriibe: &str) -> bool {
+    read_first_start(engines).is_some_and(|(version, state)| version == scriibe && state == FirstStartState::Waiting)
+}
+
+/// Ce que la page Installation dit d'une mise en service ratée au premier démarrage de cette version (`None` : rien à dire).
+pub fn first_start_notice(engines: &Path, scriibe: &str) -> Option<String> {
+    match read_first_start(engines) {
+        Some((version, FirstStartState::Failed(why))) if version == scriibe => Some(FIRST_START_NOTICE.replace("{why}", &why)),
+        _ => None,
+    }
+}
+
+/// Un moteur en service à mettre en service : celui du manifeste, sa variante, le nom de son programme.
+pub struct Wanted<'a> {
+    pub engine: &'a ManagedEngine,
+    pub variant: String,
+    pub program: String,
+}
+
+/// Le résultat d'une mise en service au premier démarrage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FirstStart {
+    /// Rien à faire (pas attendue, ou déjà faite / ratée pour cette version).
+    NotDue,
+    /// Une dictée est en cours : à réessayer plus tard, rien n'est noté.
+    Busy,
+    /// Réseau injoignable : rien n'est noté, nouvel essai au démarrage suivant.
+    Offline(String),
+    /// Un essai a échoué : moteurs actuels gardés, la raison est notée pour la page, pas de nouvel essai pour cette version.
+    Failed(String),
+    /// Mis en service (liste vide : ils l'étaient déjà).
+    Done(Vec<Prepared>),
+}
+
+/// Télécharge, vérifie par le manifeste et essaie les moteurs en service **comme la mise à jour** (`prepare`), puis les bascule tous
+/// ensemble (aucun n'est basculé si un seul échoue, comme à la mise à jour). L'appelant ne la lance qu'à un moment inactif ; `Io` refuse
+/// de toute façon d'arrêter un moteur pendant une dictée.
+pub fn first_start(engines: &Path, scriibe: &str, system: &str, wanted: &[Wanted], io: &Io) -> FirstStart {
+    if !first_start_due(engines, scriibe) {
+        return FirstStart::NotDue;
+    }
+    // Ce qui arrête l'étape sans que le moteur soit en cause (réseau, dictée en cours) se réessaie ; un essai raté ne se rejoue pas.
+    let offline = std::cell::RefCell::new(None::<String>);
+    let busy = std::cell::Cell::new(false);
+    let fetch = |file: &EngineFile| (io.fetch)(file).inspect_err(|e| *offline.borrow_mut() = Some(e.clone()));
+    let stop = |id: &str| (io.stop_running)(id).inspect_err(|_| busy.set(true));
+    let wrapped = Io { fetch: &fetch, extract: io.extract, stop_running: &stop, trial: io.trial, log: io.log };
+    let mut prepared = Vec::new();
+    for w in wanted {
+        match prepare(engines, w.engine, system, &w.variant, &w.program, scriibe, &wrapped) {
+            Ok(Some(ready)) => prepared.push(ready),
+            Ok(None) => {}
+            Err(why) => {
+                if busy.get() {
+                    return FirstStart::Busy;
+                }
+                if let Some(network) = offline.borrow_mut().take() {
+                    io.log.write(&format!("moteurs: mise en service au premier démarrage repoussée ({network})"));
+                    return FirstStart::Offline(network);
+                }
+                io.log.write(&format!("moteurs: mise en service au premier démarrage refusée : {why}"));
+                let _ = write_first_start(engines, scriibe, &FirstStartState::Failed(why.clone()));
+                return FirstStart::Failed(why);
+            }
+        }
+    }
+    if !prepared.is_empty() {
+        if let Err(why) = switch(engines, &prepared) {
+            let _ = write_first_start(engines, scriibe, &FirstStartState::Failed(why.clone()));
+            return FirstStart::Failed(why);
+        }
+        for p in &prepared {
+            io.log.write(&format!("moteurs: {} {} mis en service au premier démarrage", p.id, p.folder));
+        }
+        clean(engines, io.log);
+    }
+    let _ = write_first_start(engines, scriibe, &FirstStartState::Done);
+    FirstStart::Done(prepared)
+}
+
 /// Le contenu d'`actuels.json` et d'`etat.json` avant une bascule, pour l'annuler (`None` : pas de fichier).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Undo(Option<String>, Option<String>);

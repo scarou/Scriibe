@@ -167,8 +167,15 @@ pub fn watch_update(args: &[String]) -> Result<(), String> {
 
 /// « Démarrée » pour le veilleur : serveur, réglages, fenêtre, icône et crochet clavier sont prêts (R10). Avant le chargement des modèles.
 fn announce_started(folder: &std::path::Path, log: &Arc<dyn Log>) {
+    let from = scriibe_platform::pending_update::read(folder).map(|p| p.from);
     if scriibe_platform::pending_update::mark_started(folder, crate::web::app_version()) {
         log.write("mise à jour: cette version a démarré (serveur, réglages, fenêtre, icône, crochet clavier)");
+        // Venue d'une version sans étape des moteurs (0.15 ou avant) : ses moteurs sont mis en service à un moment inactif (une fois).
+        if let (Some(from), Some(engines)) = (from, scriibe_engines::engines_folder()) {
+            if scriibe_engines::engine_update::expect_first_start(&engines, crate::web::app_version(), &from).unwrap_or(false) {
+                log.write(&format!("moteurs: version venue de la {from}, sans étape des moteurs : mise en service au premier démarrage"));
+            }
+        }
         // Bascule réussie : les anciennes versions des moteurs partent (D5 : deux par moteur), hors du fil du démarrage.
         if let Some(engines) = scriibe_engines::engines_folder() {
             let log = log.clone();

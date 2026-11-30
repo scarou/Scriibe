@@ -8,6 +8,7 @@ export const enServer: Record<string, string> = {
   'la signature du manifeste n\'est pas celle de l\'auteur': 'the manifest signature is not the author’s',
   'manifeste illisible ({why})': 'unreadable manifest ({why})',
   '{engine} {failed} n\'a pas démarré, retour à {previous}': '{engine} {failed} did not start, back to {previous}',
+  'Au premier démarrage, les moteurs n\'ont pas pu être mis en service ({why}) : les moteurs actuels sont gardés, les boutons de programmes ci-dessous les installent à la main': 'At first start, the engines could not be put in service ({why}): the current engines are kept, the program buttons below install them by hand',
   'fichier plus gros qu\'annoncé (plus de {n} Mo) : téléchargement arrêté': 'file bigger than announced (more than {n} MB): download stopped',
   '{engine} s\'est arrêté au démarrage alors que le modèle est lisible : c\'est le moteur qui ne démarre pas (voir {file})': '{engine} stopped at startup although the model is readable: the engine itself does not start (see {file})',
   '{engine} s\'est arrêté au démarrage alors que le modèle est lisible : c\'est le moteur qui ne démarre pas': '{engine} stopped at startup although the model is readable: the engine itself does not start',
