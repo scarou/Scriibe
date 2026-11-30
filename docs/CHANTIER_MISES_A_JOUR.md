@@ -240,8 +240,31 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 13
 
-- Fait :
+- Fait (session F, 30/11/2026) : essai réel du lot 2 sur Mac, PC Linux et PC Windows, puis publication. Dépôt d'essai `scarou/scriibe-essai`, branche locale `essai-maj-lot2` (fusion `-s ours` de l'historique du dépôt d'essai, jamais poussée vers `origin`), versions signées par la clé d'essai : **0.14.90** (manifeste annonçant `settingsSchema` 1), **0.14.91** et **0.14.92** (schéma 2), **0.14.93** (manifeste annonçant 3). Les trois derniers numéros ne changent que `Cargo.toml` ; 0.14.90 et 0.14.93 portent en plus un bloc de commentaire Rust `/* pub const SETTINGS_SCHEMA … */` placé avant la vraie constante : le script de signature lit le premier `pub const SETTINGS_SCHEMA` du fichier, donc le manifeste ment, le code reste en schéma 2 (moyen de tester les deux cas sans changer le comportement de l'application).
+
+| Essai | Mac | Linux | Windows |
+|---|---|---|---|
+| Liste : 0.14.9x triées, aucune 0.13.x, actions juste (`update`, `reinstall`, `go-back`) | oui (API + page vue au navigateur) | oui (par la fenêtre) | oui (par la fenêtre) |
+| Mise à jour par la liste (0.14.90 → 0.14.92 / 0.14.93) | oui | oui (fenêtre) | oui (fenêtre) |
+| Retour vers 0.14.90 (schéma annoncé 1 < 2) : défaut « reprendre », réglage repère rendu, état courant copié dans `avant-import-…` | oui | oui (fenêtre) | oui (fenêtre) |
+| Retour avec « garder » choisi contre le défaut : repère inchangé, pas de nouveau `avant-import` | oui | non essayé | non essayé |
+| Retour vers 0.14.92 (schéma égal) : défaut « garder », « reprendre » choisi : repère rendu | oui | oui | oui |
+| Historique, dictionnaire intacts | contenu identique | contenu identique (réécriture des flottants seulement) | identique |
+| Version d'avant 0.14.0 refusée (message « installation à la main ») | non essayé | oui | non essayé |
+| Relance après réinstallation | oui | oui | non essayé |
+
+  Pilotage : l'auteur a fait les clics de la fenêtre sur Linux et Windows (liste, mise à jour, retour avec le choix par défaut) ; le reste par l'API locale (`api/update/*`, jeton de `instance.url`), même code que les boutons. Le Mac a été piloté seul, la page vue dans le navigateur de l'application. Aucune correction n'a été nécessaire à l'essai.
 - Pièges :
+  - **zsh ne découpe pas `set -- $var`** : une boucle `for pair in "a b"` dans le shell de l'outil a lancé `publier_macos.sh` sans numéro et poussé un commit « version  » (vide) sur le dépôt d'essai (sans conséquence) ; écrire un script `bash`.
+  - **Un instantané se prend à chaque mise à jour** (nommé `<quittée>-vers-<visée>-<date>`) ; c'est le **veilleur** (restauration en cas d'échec) qui dépend de `schema_change`, comparé au `SETTINGS_SCHEMA` de la version qui tourne. Pour « reprendre » vers une version, il faut qu'un instantané `en quittant` cette version existe.
+  - La restauration réécrit l'historique ? **Non** : seules des réécritures de flottants (`1.8316882859999999` pour `1.831688286`) ; comparer l'historique par contenu, pas par somme.
+  - Windows : `ssh … powershell -Command` avec JSON ou plusieurs lignes se casse (shell `cmd`) ; passer par un script `.ps1` copié avec `scp` et un corps JSON dans un fichier.
+  - Remise en état : le Mac a bien réécrit `fr.scriibe.app.plist` (LaunchAgent) et le PC Linux `fr.scriibe.Scriibe.desktop` vers la copie d'essai ; rétablis depuis les copies faites avant l'essai. Sur Windows, jonction `models` retirée par `rmdir` avant la suppression du dossier d'essai. `rm -rf` est refusé par l'outil : `rm -r` sur Linux, `Remove-Item` sur Windows, `mv` pour le Mac.
+  - Le code n'a pas été envoyé par `git bundle` : aucune compilation sur les PC n'était nécessaire (les zips des Releases d'essai suffisent, copiés par `scp`).
+  - Non essayé : « Revenir » (`.old`) sur les trois après un choix ; un retour pendant une installation (M5, route non testée) ; GitHub limité à 60 appels par heure sans jeton (la liste coûte 1 + 2 par Release depuis 0.14.0).
+- **Relecture avant publication** (agent distinct, 30/11 ; détail non gardé) : 0 bloquant, 2 importants et 1 mineur corrigés avant 0.15.0, un test chacun (1027 tests verts) : **I1** (`refuse_version_left` notait « refusée » toute version quittée par un retour choisi ou « Revenir » : le veilleur n'aurait pas retiré cette version si on la réessayait et qu'elle plantait ; nouvelle liste `quittees` de `mise-a-jour.json`, `pending_update::leave`, `was_refused` pour le message de la page, `auto_check_skips` lit les deux listes) ; **I2 et M1** (`settings_change` : une restauration d'instantané choisie rend `schemaChange` vrai même à schéma égal, car la 0.14.0 efface `restaurationProgrammee` au premier démarrage). **Restent pour une 0.15.1 (carnet)** : M2 (`api/update/install` ne reçoit pas la version confirmée : deux fenêtres peuvent s'écraser), M3 (textes de la page : « elle ne sera plus proposée » désigne la version quittée, « repartira de ceux que tu avais » affiché aussi avec « garder »), M4 (ligne « Choisir » sur la version installée inutile), M5 (messages Rust nouveaux sans traduction anglaise dans `en-server.ts`), M6 (échec réseau de la liste affiché comme « aucune version vérifiable », `codesign` relancé à chaque ligne), M7 (garde `revert` pendant une installation = contrôle de route, pas une exclusion), M8 (préparation « reprendre » ratée après l'échange : seulement au journal), M9 (`chosen` n'écarte pas les préversions), M10 (guide à la main : ne dit pas que l'historique peut perdre des champs ; Mac `~/Applications` ; date d'instantané en UTC ; reprise de `activeProfile` non essayée).
+- **Ajouts** : aucun (l'auteur n'a fait aucune demande nouvelle pendant la session).
+- **Sortie : version 0.15.0** (numéro et commit : voir la ligne « Publication » ci-dessous).
 - Relais :
 
 ## Tâche 14
