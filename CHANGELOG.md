@@ -2,6 +2,16 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## 0.16.1 — 2026-11-30 · Revenir à la version précédente d'un moteur (lot 4)
+
+- **Ce que tu vois** : sur la page Installation, chaque moteur géré (whisper, llama) qui a une version précédente gardée propose **« Revenir à la version précédente »** : Scriibe essaie d'abord cette version avec tes modèles, et ne change rien si elle ne démarre pas ou ne lit pas le modèle choisi (la page dit pourquoi). Les boutons d'installation des programmes font maintenant le même essai avant de basculer.
+- **llama.cpp b12864** (au lieu de b12859) pour les trois systèmes ; whisper.cpp reste à b5907. Première montée d'un moteur par le mécanisme de mise à jour.
+- **Après une mise à jour venue d'une 0.15 ou d'avant**, les moteurs en service sont mis en service au premier démarrage (téléchargés, vérifiés par le manifeste, essayés, basculés), une fois par version ; hors ligne, rien n'est fait et c'est réessayé au démarrage suivant.
+- **Boutons d'installation plus sûrs** : téléchargement en https seulement, plafonné à la taille annoncée, avec reprise après une coupure ; un dossier n'est cru bon que si son contenu est vérifié ; un essai raté ne bascule rien.
+- **Mineurs de la relecture du lot 3** : ports de réserve libres vérifiés, sortie du moteur d'essai gardée au journal (`essai-<moteur>.log`), nettoyage limité aux dossiers de Scriibe, verrou sur `actuels.json` et `etat.json`, renommage avec reprises sous Windows, version installée lue une fois, message de retour automatique traduisible, phrase d'erreur d'un moteur qui s'arrête au démarrage plus juste.
+- **Essai réel** (Mac, Windows, Linux, dépôt d'essai) : mise à jour qui monte llama, retour manuel réussi et refusé, retour automatique avec deux versions réelles, premier démarrage, boutons : tout juste du premier coup. **Relecture indépendante** (0 bloquant, 2 importants corrigés) : une redirection relative n'est plus refusée (téléchargements de modèles), une seule opération sur les moteurs à la fois.
+- **Documentation** : `docs/CHANTIER_MISES_A_JOUR.md` (§ Lot 4), onglet Aide.
+
 ## 0.16.0 — 2026-11-30 · Les moteurs suivent les mises à jour (lot 3)
 
 - **Ce que tu vois** : les programmes de dictée (`whisper-server`) et de mise au propre (`llama-server`) deviennent ceux de Scriibe, **vérifiés par la signature de l'auteur** comme l'application. Une mise à jour qui change un moteur le télécharge, l'**essaie pour de vrai** (démarrage et courte requête) avant d'échanger quoi que ce soit : si l'essai échoue, rien n'est échangé et la page l'explique. La page Installation affiche la version de chaque moteur (« b5907 (metal), géré par Scriibe ») ; « Revenir à la version précédente » et le retour automatique rétablissent aussi les moteurs de cette version.
