@@ -306,3 +306,26 @@ Fin : `cargo test --workspace` 1003 passés ; Vitest 204 ; rien poussé ; `docs/
 4. « Dans l'aide » : écrire « onglet Aide (`Help.svelte` et `HelpEn.svelte`) » ; « l'aide » a été lu comme l'onglet Mise à jour.
 5. Archivage : autoriser l'orchestrateur à archiver une session vérifiée sans demander (réversible) ; deux interventions sur trois en viennent.
 6. Étape 0 : « § Tâches 0 à 3 remplies » aurait arrêté l'essai pour une ligne vide (tâche 0, commits présents) ; dire « commits et critères présents ».
+
+### Tâches 9 bis à 12
+
+Deuxième essai, le 30/11/2026 : une session Opus · Élevé (« Orch · tâches 9 bis à 12 ») lance la session E (Sonnet), vérifie chaque tâche en lecture seule et enchaîne ; journal tenu hors de la note pendant que E codait. Tâche 9 vérifiée avant le lancement : commits `a75207a` à `43a7c26`, étiquette `v0.14.0` sur `1a0c743`, Release « Latest » avec manifeste et signature.
+
+| Tâche | Session | Modèle · effort | Vérification | Retours envoyés | Contexte en fin de tâche |
+|---|---|---|---|---|---|
+| 9 bis | E | Sonnet · Élevé | juste du premier coup (`696a4d4` ; workspace 1010 ; un test par point M3 à M6) | — | 14 % |
+| 10 | E | Sonnet · Élevé | juste du premier coup (`2c433ad` ; workspace 1015 ; liste filtrée, sans manifeste absente, ancien refusé hors « revenir à », plancher 0.14.0) | — | 19 % |
+| 11 | E | Sonnet · Élevé | juste du premier coup (`7952e2e` ; workspace 1024 ; « utilisateurs jamais touchés » couvert par le test de restauration de la tâche 6, même chemin `restore::apply_pending`) | — | 23 % |
+| 12 | E | Sonnet · Moyen | juste du premier coup (`421bcaa` ; Vitest 204 dont `i18n.test.ts`, svelte-check 0 erreur ; Aide FR/EN) | — | 26 % |
+
+Fin : rien poussé ; chaque commit ne contient que ses fichiers. Non vérifié : la page à l'écran, et les appels GitHub de la liste et du choix (`versions`, `chosen`) : à l'essai du lot 2 (tâche 13).
+
+**Bilan**
+- Tâches justes sans retour : 4 / 4.
+- Interventions de l'auteur : 2 (première consigne collée dans une session Opus, renvoyée ; archivage de E à faire à la main : l'app l'a refusé à l'orchestrateur, session « gardée pour l'utilisateur »). Aucune autorisation demandée par la session E.
+- Pas de relais : E finit à 26 % (seuil lu avant chaque envoi) ; orchestrateur à 15 % après la tâche 10.
+
+**À changer à la consigne**
+1. Archivage : l'app refuse d'archiver une session ouverte à l'écran ou épinglée ; ne pas l'ouvrir pendant l'orchestration, ou garder « propose-moi d'archiver » en repli.
+2. Tâche d'interface : dire dans la vérification ce qui tient lieu de « vue à l'écran » (capture Playwright, `docs/TESTS.md`) ou la reporter explicitement à l'essai du lot.
+3. Critère partagé avec une tâche précédente (utilisateurs intacts, tâche 6) : préciser qu'un test existant sur le même chemin de code suffit.
