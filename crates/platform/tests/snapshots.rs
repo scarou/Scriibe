@@ -143,3 +143,45 @@ fn an_announced_snapshot_is_not_taken_again_and_a_reinstall_takes_none() {
     let _ = std::fs::remove_dir_all(dir);
     let _ = std::fs::remove_dir_all(fresh);
 }
+
+#[test]
+fn going_back_keeps_the_current_settings_when_the_target_reads_them_and_offers_the_snapshot_anyway() {
+    use snapshots::SettingsChoice::{FromSnapshot, Keep};
+    let dir = data("retour-lit");
+    snapshots::take(&dir, "0.14.0", "0.15.0", "20261201-101500").unwrap();
+    // Même schéma, ou plus récent : la version visée sait lire les réglages actuels.
+    for target_schema in [2, 3] {
+        let options = snapshots::return_options(&dir, "0.14.0", target_schema, 2);
+        assert_eq!((options.default, options.target_reads_current), (Keep, true), "schéma {target_schema}");
+        assert_eq!(options.snapshot.map(|s| s.name), Some("0.14.0-vers-0.15.0-20261201-101500".to_string()), "l'autre choix reste proposé");
+    }
+    // Schéma plus ancien : elle ne les lirait pas, on reprend ceux de l'instantané qu'elle a laissé.
+    let older = snapshots::return_options(&dir, "0.14.0", 1, 2);
+    assert_eq!((older.default, older.target_reads_current), (FromSnapshot, false));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn without_a_snapshot_of_the_target_version_only_keeping_is_possible() {
+    use snapshots::SettingsChoice::Keep;
+    let dir = data("retour-sans");
+    // Des instantanés d'autres versions ne sont pas ceux de la version visée.
+    snapshots::take(&dir, "0.15.0", "0.16.0", "20261201-101500").unwrap();
+    for schema in [2, 1] {
+        let options = snapshots::return_options(&dir, "0.14.0", schema, 2);
+        assert_eq!((options.default, options.snapshot), (Keep, None), "schéma {schema}");
+    }
+    assert!(!snapshots::return_options(&dir, "0.14.0", 1, 2).target_reads_current, "lecture seule : la page le dit");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_snapshot_offered_is_the_latest_one_taken_when_leaving_the_target_version() {
+    let dir = data("retour-recent");
+    snapshots::take(&dir, "0.14.0", "0.15.0", "20261201-101500").unwrap();
+    snapshots::take(&dir, "0.15.0", "0.14.0", "20261205-101500").unwrap();
+    snapshots::take(&dir, "0.14.0", "0.15.1", "20261210-101500").unwrap();
+    let options = snapshots::return_options(&dir, "0.14.0", 1, 2);
+    assert_eq!(options.snapshot.map(|s| s.name), Some("0.14.0-vers-0.15.1-20261210-101500".to_string()));
+    let _ = std::fs::remove_dir_all(dir);
+}

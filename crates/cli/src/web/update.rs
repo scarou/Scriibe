@@ -8,7 +8,7 @@
 use super::manifest::{self, AppFile, ManifestError, Purpose};
 use scriibe_engines::runtime::{Log, SystemClock};
 use scriibe_platform::watcher;
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -163,6 +163,8 @@ pub struct Latest {
     pub purpose: Purpose,
     /// Le schéma des réglages que cette version écrit (manifeste) ; `None` tant que le manifeste n'est pas vérifié.
     pub settings_schema: Option<u64>,
+    /// « Revenir à » : le nom de l'instantané dont les réglages sont repris au retour (D4) ; `None` : les réglages actuels sont gardés.
+    pub restore_snapshot: Option<String>,
     manifest_url: String,
     signature_url: String,
 }
@@ -286,6 +288,7 @@ fn parse_release_for(release: &Value, platform: Platform) -> Result<Latest, Stri
         verification: Verification::Unverifiable(ManifestError::Missing.to_string()),
         purpose: Purpose::Update,
         settings_schema: None,
+        restore_snapshot: None,
         manifest_url: url_of(manifest::MANIFEST_ASSET),
         signature_url: url_of(manifest::SIGNATURE_ASSET),
     })
@@ -717,6 +720,8 @@ struct Swap<'a> {
     purpose: Purpose,
     /// Le schéma des réglages de la nouvelle version n'est pas celui de l'ancienne : le veilleur restaure l'instantané s'il doit revenir.
     schema_change: bool,
+    /// « Revenir à » avec les réglages de l'instantané de ce nom : programmé après l'échange, appliqué par la version visée à son lancement.
+    restore: Option<&'a str>,
 }
 
 /// Comment le programme se relance après l'échange.
@@ -783,6 +788,64 @@ fn refuse_version_left(swap: &Swap, log: &Arc<dyn Log>) {
     if let Err(e) = scriibe_platform::pending_update::refuse(swap.data, current_version()) {
         log.write(&format!("retour: version {} non notée comme refusée ({e})", current_version()));
     }
+}
+
+/// « Revenir à » avec les réglages de l'instantané (D4) : la restauration est programmée (`.restauration/`, même mécanisme que la sauvegarde
+/// manuelle) **après** l'échange, donc jamais pour une installation qui a échoué. La version visée l'applique à son premier lancement, avant
+/// toute lecture : elle copie d'abord l'état courant dans `avant-import-<date>/`. L'état d'avant le retour est de toute façon dans
+/// l'instantané pris juste avant l'échange (`take_snapshot`), que le veilleur remet si la version visée ne démarre pas. Un échec ici laisse
+/// les réglages actuels en place (la version visée les lira, en lecture seule si son schéma est plus ancien), dit au journal.
+fn stage_chosen_restore(swap: &Swap, log: &Arc<dyn Log>) {
+    let Some(name) = swap.restore.filter(|_| swap.purpose == Purpose::GoBack) else { return };
+    let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
+    match scriibe_platform::snapshots::stage_restore(swap.data, name, &stamp) {
+        Ok(()) => {
+            log.write(&format!("retour: restauration des réglages de l'instantané {name} programmée (état actuel copié avant)"));
+            if let Err(e) = scriibe_platform::pending_update::mark_restore_staged(swap.data) {
+                log.write(&format!("retour: restauration non notée pour le veilleur ({e})"));
+            }
+        }
+        Err(e) => log.write(&format!("retour: restauration de l'instantané {name} impossible ({e}) ; les réglages actuels sont gardés")),
+    }
+}
+
+/// Les choix de réglages d'un retour vers `latest` (D4) : `None` hors d'un « revenir à » vérifié.
+pub fn return_settings(data: &Path, latest: &Latest) -> Option<scriibe_platform::snapshots::ReturnOptions> {
+    if latest.purpose != Purpose::GoBack {
+        return None;
+    }
+    let schema = latest.settings_schema?;
+    Some(scriibe_platform::snapshots::return_options(data, &latest.version, schema, scriibe_core::settings::SETTINGS_SCHEMA))
+}
+
+/// Le nom de l'instantané à reprendre d'après ce que la page demande : « keep » (réglages actuels), « snapshot » (ceux de l'instantané), ou
+/// rien (le choix proposé par défaut). « snapshot » sans instantané est refusé.
+pub fn choose_restore(options: &scriibe_platform::snapshots::ReturnOptions, requested: Option<&str>) -> Result<Option<String>, String> {
+    use scriibe_platform::snapshots::SettingsChoice::{FromSnapshot, Keep};
+    let choice = match requested {
+        None => options.default,
+        Some("keep") => Keep,
+        Some("snapshot") => FromSnapshot,
+        Some(other) => return Err(format!("choix de réglages inconnu : « {other} »")),
+    };
+    match (choice, &options.snapshot) {
+        (Keep, _) => Ok(None),
+        (FromSnapshot, Some(snapshot)) => Ok(Some(snapshot.name.clone())),
+        (FromSnapshot, None) => {
+            Err("aucun instantané de réglages n'existe pour cette version : seuls les réglages actuels peuvent être gardés".into())
+        }
+    }
+}
+
+/// Ce que la page montre pour choisir les réglages au retour : le choix proposé, si la version visée sait lire les réglages actuels (sinon
+/// elle les montrerait en lecture seule : la page le dit, avec la date de l'instantané) et l'instantané que l'on peut reprendre.
+pub fn settings_json(options: &scriibe_platform::snapshots::ReturnOptions) -> Value {
+    use scriibe_platform::snapshots::SettingsChoice;
+    json!({
+        "default": if options.default == SettingsChoice::FromSnapshot { "snapshot" } else { "keep" },
+        "targetReadsCurrent": options.target_reads_current,
+        "snapshot": options.snapshot.as_ref().map(|s| json!({"name": s.name, "date": s.date, "from": s.from, "to": s.to})),
+    })
 }
 
 /// `version-precedente.json` (R21) : la version qui vient d'être mise de côté, sa somme SHA-256 et la date, pour proposer « Revenir à … »
@@ -967,6 +1030,7 @@ fn install_checked(
         record_previous(swap.data, &previous);
         let relaunch = watched_or_plain(swap, current, &previous, snapshot, log, previous.clone());
         refuse_version_left(swap, log);
+        stage_chosen_restore(swap, log);
         return Ok(relaunch);
     }
     let expected = file.signer.clone().unwrap_or_default();
@@ -979,6 +1043,7 @@ fn install_checked(
     record_previous(swap.data, &previous.join(MAC_PROGRAM));
     let relaunch = watched_or_plain(swap, &bundle, &previous, snapshot, log, previous.join(MAC_PROGRAM));
     refuse_version_left(swap, log);
+    stage_chosen_restore(swap, log);
     Ok(relaunch)
 }
 
@@ -1062,7 +1127,7 @@ impl Updater {
             let data = scriibe_platform::storage::data_folder();
             // Le schéma est comparé à celui que cette version écrit ; un manifeste sans numéro de schéma est traité comme « a changé ».
             let schema_change = latest.settings_schema.is_none_or(|schema| schema != scriibe_core::settings::SETTINGS_SCHEMA);
-            let swap = Swap { data: &data, to: &latest.version, purpose, schema_change };
+            let swap = Swap { data: &data, to: &latest.version, purpose, schema_change, restore: latest.restore_snapshot.as_deref() };
             let outcome = download(&latest.download_url, file.size, file.size, &|done, total| me.set(State::Running { done, total }))
                 .and_then(|zip| install_checked(&current, &zip, &file, Platform::this(), signer_changed, &log, &swap));
             match outcome {
@@ -1458,7 +1523,7 @@ mod tests {
         let current = dir.join("scriibe.exe");
         std::fs::write(&current, fake_program(1)).unwrap();
         let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
-        let swap = Swap { data: &dir.join("donnees"), to: "9.0.0", purpose: Purpose::Update, schema_change: false };
+        let swap = Swap { data: &dir.join("donnees"), to: "9.0.0", purpose: Purpose::Update, schema_change: false, restore: None };
         let zip = zip_with(&[("scriibe.exe", fake_program(2))]);
         let file = app_file_for(&zip);
         let mut altered = zip.clone();
@@ -1486,7 +1551,7 @@ mod tests {
         let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
         let zip = zip_with(&[("scriibe.exe", fake_program(2))]);
         let file = app_file_for(&zip);
-        let swap = Swap { data: &data, to: "9.0.0", purpose: Purpose::Update, schema_change: true };
+        let swap = Swap { data: &data, to: "9.0.0", purpose: Purpose::Update, schema_change: true, restore: None };
         let relaunch = install_checked(&current, &zip, &file, Platform::Windows, false, &log, &swap).unwrap();
         // Le veilleur : l'ancienne version, depuis son fichier mis de côté ; `mise-a-jour.json` dit où sont les deux programmes.
         assert_eq!(relaunch, Relaunch::Watched { watcher: dir.join("scriibe.exe.old") });
@@ -1513,7 +1578,7 @@ mod tests {
         assert_eq!(previous["sha256"].as_str().unwrap().len(), 64);
         // Réinstallation : pas d'instantané, `.old` et `version-precedente.json` inchangés, la copie provisoire part au lancement suivant.
         let again = zip_with(&[("scriibe.exe", fake_program(3))]);
-        let reinstall = Swap { data: &data, to: "9.0.0", purpose: Purpose::Reinstall, schema_change: false };
+        let reinstall = Swap { data: &data, to: "9.0.0", purpose: Purpose::Reinstall, schema_change: false, restore: None };
         let relaunch = install_checked(&current, &again, &app_file_for(&again), Platform::Windows, false, &log, &reinstall).unwrap();
         assert_eq!(relaunch, Relaunch::Plain, "une réinstallation n'a pas de veilleur");
         assert_eq!(scriibe_platform::snapshots::list(&data).len(), 1);
@@ -1533,7 +1598,7 @@ mod tests {
         std::fs::write(&current, fake_program(1)).unwrap();
         let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
         let zip = zip_with(&[("scriibe.exe", fake_program(2))]);
-        let swap = Swap { data: &data, to: "9.0.0", purpose: Purpose::Update, schema_change };
+        let swap = Swap { data: &data, to: "9.0.0", purpose: Purpose::Update, schema_change, restore: None };
         install_checked(&current, &zip, &app_file_for(&zip), Platform::Windows, false, &log, &swap).unwrap();
         (dir, current, fake_program(1))
     }
@@ -1566,7 +1631,7 @@ mod tests {
         std::fs::write(&current, fake_program(1)).unwrap();
         let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
         let zip = zip_with(&[("scriibe.exe", fake_program(2))]);
-        let swap = Swap { data: &data, to: "9.0.0", purpose: Purpose::Update, schema_change: false };
+        let swap = Swap { data: &data, to: "9.0.0", purpose: Purpose::Update, schema_change: false, restore: None };
         let relaunch = install_checked(&current, &zip, &app_file_for(&zip), Platform::Windows, false, &log, &swap).unwrap();
         assert_eq!(relaunch, Relaunch::Plain);
         assert_eq!(std::fs::read(&current).unwrap(), fake_program(2), "la nouvelle version est bien en place");
@@ -1711,7 +1776,7 @@ mod tests {
         let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
         let zip = zip_with(&[("scriibe.exe", fake_program(1))]);
         // `to` ≠ la version qui tourne (0.14.x) : sinon aucun instantané (même version).
-        let swap = Swap { data: &data, to: "0.13.9", purpose: Purpose::GoBack, schema_change: true };
+        let swap = Swap { data: &data, to: "0.13.9", purpose: Purpose::GoBack, schema_change: true, restore: None };
         let relaunch = install_checked(&current, &zip, &app_file_for(&zip), Platform::Windows, false, &log, &swap).unwrap();
         assert_eq!(relaunch, Relaunch::Watched { watcher: dir.join("scriibe.exe.old") }, "le veilleur surveille aussi un retour");
         assert_eq!(std::fs::read(&current).unwrap(), fake_program(1));
@@ -1725,6 +1790,125 @@ mod tests {
         assert_eq!(waiting.refusees, vec![current_version().to_string()]);
         assert!(waiting.schema_change && waiting.snapshot.is_some(), "l'état courant est sauvegardé avant l'échange (instantané)");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    // --- Réglages au retour (tâche 11, D4).
+
+    /// Un retour vers « 0.13.9 » : l'instantané pris en la quittant (réglages d'alors), puis des réglages changés depuis, un historique et un
+    /// dictionnaire que le retour ne doit pas toucher. Rend le dossier, le programme actuel et le nom de l'instantané.
+    fn going_back_setup(name: &str) -> (PathBuf, PathBuf, String) {
+        use scriibe_platform::snapshots;
+        let dir = temp(name);
+        let data = dir.join("donnees");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("settings.json"), r#"{"schemaVersion": 1, "soundVolume": 0.1}"#).unwrap();
+        let taken = snapshots::take(&data, "0.13.9", "0.14.0", "20261101-100000").unwrap().unwrap();
+        std::fs::write(data.join("settings.json"), r#"{"schemaVersion": 2, "soundVolume": 0.9}"#).unwrap();
+        std::fs::write(data.join("history.json"), "[1,2,3]").unwrap();
+        std::fs::write(data.join("dictionary.json"), r#"{"words":["nouveau"]}"#).unwrap();
+        let current = dir.join("scriibe.exe");
+        std::fs::write(&current, fake_program(2)).unwrap();
+        (dir, current, taken.name)
+    }
+
+    fn go_back(dir: &Path, current: &Path, restore: Option<&str>, zip: &[u8], file: &AppFile) -> Result<Relaunch, String> {
+        let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        let swap = Swap { data: &dir.join("donnees"), to: "0.13.9", purpose: Purpose::GoBack, schema_change: true, restore };
+        install_checked(current, zip, file, Platform::Windows, false, &log, &swap)
+    }
+
+    #[test]
+    fn going_back_with_the_snapshot_settings_saves_the_current_state_first_and_touches_nothing_else() {
+        let (dir, current, snapshot) = going_back_setup("retour-reprendre");
+        let data = dir.join("donnees");
+        let zip = zip_with(&[("scriibe.exe", fake_program(1))]);
+        let relaunch = go_back(&dir, &current, Some(&snapshot), &zip, &app_file_for(&zip)).unwrap();
+        assert!(matches!(relaunch, Relaunch::Watched { .. }));
+        // Avant l'échange : l'état courant est dans un instantané (celui que le veilleur remettrait).
+        let waiting = scriibe_platform::pending_update::read(&data).unwrap();
+        assert!(waiting.restore_staged, "le veilleur sait que la restauration est programmée");
+        let before = waiting.snapshot.unwrap();
+        assert!(std::fs::read_to_string(data.join("sauvegardes-versions").join(&before).join("settings.json")).unwrap().contains("0.9"));
+        // La version visée, à son premier lancement : les réglages de l'instantané reviennent, l'état courant est copié, le reste ne bouge pas.
+        let message = scriibe_platform::restore::apply_pending(&data).unwrap();
+        assert!(message.contains("settings.json"), "{message}");
+        assert!(std::fs::read_to_string(data.join("settings.json")).unwrap().contains("0.1"));
+        let copies: Vec<_> =
+            std::fs::read_dir(&data).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("avant-import-")).collect();
+        assert_eq!(copies.len(), 1, "l'état courant est copié avant d'être remplacé");
+        assert!(std::fs::read_to_string(copies[0].path().join("settings.json")).unwrap().contains("0.9"));
+        assert_eq!(std::fs::read_to_string(data.join("history.json")).unwrap(), "[1,2,3]", "l'historique n'est jamais touché");
+        assert_eq!(std::fs::read_to_string(data.join("dictionary.json")).unwrap(), r#"{"words":["nouveau"]}"#);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn going_back_keeping_the_current_settings_programs_no_restoration() {
+        let (dir, current, _) = going_back_setup("retour-garder");
+        let data = dir.join("donnees");
+        let zip = zip_with(&[("scriibe.exe", fake_program(1))]);
+        go_back(&dir, &current, None, &zip, &app_file_for(&zip)).unwrap();
+        assert!(!data.join(".restauration").exists());
+        assert!(!scriibe_platform::pending_update::read(&data).unwrap().restore_staged);
+        assert!(scriibe_platform::restore::apply_pending(&data).is_none());
+        assert!(std::fs::read_to_string(data.join("settings.json")).unwrap().contains("0.9"), "réglages actuels gardés");
+        assert!(data.join("sauvegardes-versions").read_dir().unwrap().count() >= 2, "l'état courant est quand même sauvegardé");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_return_that_fails_programs_no_restoration() {
+        let (dir, current, snapshot) = going_back_setup("retour-echec");
+        let data = dir.join("donnees");
+        let zip = zip_with(&[("scriibe.exe", fake_program(1))]);
+        let other = zip_with(&[("scriibe.exe", fake_program(7))]);
+        // Le fichier ne correspond pas au manifeste : refusé avant tout, rien n'est programmé pour la version qui tourne.
+        assert!(go_back(&dir, &current, Some(&snapshot), &zip, &app_file_for(&other)).is_err());
+        assert!(!data.join(".restauration").exists());
+        assert_eq!(std::fs::read(&current).unwrap(), fake_program(2));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_settings_choice_defaults_to_what_the_target_version_can_read_and_the_other_stays_possible() {
+        use scriibe_platform::snapshots::{ReturnOptions, SettingsChoice};
+        let snapshot = scriibe_platform::snapshots::Snapshot {
+            name: "0.13.9-vers-0.14.0-20261101-100000".into(),
+            from: "0.13.9".into(),
+            to: "0.14.0".into(),
+            date: "20261101-100000".into(),
+            files: vec![],
+        };
+        let reads = ReturnOptions { default: SettingsChoice::Keep, snapshot: Some(snapshot.clone()), target_reads_current: true };
+        assert_eq!(choose_restore(&reads, None), Ok(None));
+        assert_eq!(choose_restore(&reads, Some("keep")), Ok(None));
+        assert_eq!(choose_restore(&reads, Some("snapshot")), Ok(Some(snapshot.name.clone())), "l'autre choix reste possible");
+        let cannot = ReturnOptions { default: SettingsChoice::FromSnapshot, snapshot: Some(snapshot.clone()), target_reads_current: false };
+        assert_eq!(choose_restore(&cannot, None), Ok(Some(snapshot.name.clone())), "schéma plus récent : l'instantané par défaut");
+        assert_eq!(choose_restore(&cannot, Some("keep")), Ok(None), "garder reste possible (lecture seule)");
+        let json = settings_json(&cannot);
+        assert_eq!((json["default"].as_str(), json["targetReadsCurrent"].as_bool()), (Some("snapshot"), Some(false)));
+        assert_eq!(json["snapshot"]["date"], "20261101-100000", "la page dit de quand sont les réglages repris");
+        // Sans instantané : garder seulement.
+        let none = ReturnOptions { default: SettingsChoice::Keep, snapshot: None, target_reads_current: false };
+        assert_eq!(choose_restore(&none, None), Ok(None));
+        assert!(choose_restore(&none, Some("snapshot")).unwrap_err().contains("aucun instantané"));
+        assert!(choose_restore(&none, Some("n'importe quoi")).is_err());
+        assert!(settings_json(&none)["snapshot"].is_null());
+    }
+
+    #[test]
+    fn the_settings_choice_is_only_offered_for_a_verified_return() {
+        let mut older = verified_latest("0.13.9", Purpose::GoBack);
+        let data = temp("choix-seulement-retour");
+        assert!(return_settings(&data, &older).is_none(), "pas de schéma : manifeste pas vérifié");
+        older.settings_schema = Some(1);
+        let options = return_settings(&data, &older).unwrap();
+        assert!(!options.target_reads_current, "schéma 1 < celui de cette version : lecture seule");
+        let mut newer = verified_latest("99.0.0", Purpose::Update);
+        newer.settings_schema = Some(3);
+        assert!(return_settings(&data, &newer).is_none());
+        let _ = std::fs::remove_dir_all(data);
     }
 
     #[test]

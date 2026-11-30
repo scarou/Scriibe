@@ -96,6 +96,10 @@ pub struct Pending {
     pub reason: Option<Reason>,
     #[serde(default, rename = "messageVu")]
     pub message_seen: bool,
+    /// Un retour choisi a programmé la restauration d'un instantané (`.restauration/`) pour le premier lancement de la version visée : si
+    /// celle-ci ne démarre pas, le veilleur remet l'état d'avant le retour (`snapshot`) même si le schéma n'a pas changé.
+    #[serde(default, rename = "restaurationProgrammee", skip_serializing_if = "std::ops::Not::not")]
+    pub restore_staged: bool,
     /// Les champs qu'une version plus récente a ajoutés : relus et réécrits tels quels (sinon une version plus ancienne les efface au
     /// premier `mark_alive` ou `dismiss_notice`).
     #[serde(flatten)]
@@ -154,6 +158,7 @@ pub fn begin(
         message: None,
         reason: None,
         message_seen: false,
+        restore_staged: false,
         extra,
     };
     write(data, &pending)?;
@@ -254,6 +259,13 @@ pub fn notice(data: &Path, current: &str) -> Option<Notice> {
     Some(Notice { reason: pending.reason.unwrap_or(Reason::Other), from: pending.from, to: pending.to, message: pending.message? })
 }
 
+/// Un retour choisi vient de programmer la restauration d'un instantané : le veilleur le saura (voir `Pending::restore_staged`).
+pub fn mark_restore_staged(data: &Path) -> std::io::Result<()> {
+    let Some(mut pending) = read(data) else { return Ok(()) };
+    pending.restore_staged = true;
+    write(data, &pending)
+}
+
 /// L'utilisateur a lu le message.
 pub fn dismiss_notice(data: &Path) -> std::io::Result<()> {
     let Some(mut pending) = read(data) else { return Ok(()) };
@@ -278,6 +290,7 @@ pub fn refuse(data: &Path, version: &str) -> std::io::Result<()> {
         message: None,
         reason: None,
         message_seen: true,
+        restore_staged: false,
         extra: serde_json::Map::new(),
     });
     if !pending.refusees.iter().any(|v| v == version) {

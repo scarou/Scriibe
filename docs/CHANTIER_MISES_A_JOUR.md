@@ -210,8 +210,18 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 11
 
-- Fait :
+- Fait (session E, 30/11/2026, non poussé) : choix des réglages au retour (D4), côté code et API (la page est la tâche 12). `cargo test --workspace` 1024 tests verts, clippy (dont `depot-essai`) et fmt propres.
+  - **Choix par défaut** (`snapshots::return_options`, platform) : la version visée « sait lire » les réglages actuels si le `settingsSchema` de son manifeste est au moins `SETTINGS_SCHEMA` ; alors défaut = **garder**. Sinon défaut = **reprendre l'instantané pris en quittant cette version** (le plus récent dont `de` est la version visée). L'autre choix reste proposé s'il existe ; **sans instantané, seul « garder » est possible** (la version visée les lira en lecture seule : la page doit le dire).
+  - **Installation d'un retour** : l'état courant est sauvegardé d'abord (instantané `<actuelle>-vers-<visée>` pris avant l'échange, déjà le cas pour tout retour). Si « reprendre » est choisi, `stage_chosen_restore` programme `.restauration/` **après** l'échange réussi (jamais pour une installation échouée) ; la version visée l'applique à son premier lancement, avant toute lecture, en copiant l'état courant dans `avant-import-<date>/`. Seuls `settings.json`, `ui-state.json` et les `profile.json` des utilisateurs existants sont remplacés ; historique, dictionnaire et utilisateurs ne sont jamais touchés.
+  - **Veilleur** : `Pending.restore_staged` (`restaurationProgrammee`) ; si la version visée ne démarre pas, le veilleur remet l'état d'avant le retour (`pending.snapshot`) **même si le schéma n'a pas changé** (sinon l'ancienne version appliquerait au lancement une restauration restée en attente).
+  - **API** : `found_json` (`version-check`) ajoute `settings: {default: "keep"|"snapshot", targetReadsCurrent, snapshot: {name,date,from,to}|null}` pour un retour ; `api/update/install` accepte `settings: "keep"|"snapshot"` (absent : le défaut) ; « snapshot » sans instantané, ou valeur inconnue : refusé (409) avant tout.
+  - **Schéma plus récent** (§ 2.2 « Cas particulier ») : c'est le cas `targetReadsCurrent = false` ; la page doit dire « X ne sait pas lire tes réglages actuels ; elle repartira de ceux que tu avais en la quittant (instantané du `date`), tes réglages actuels restent sauvegardés » (texte et traductions : tâche 12).
+  - Tests : défaut selon le schéma (≥ : garder ; < : instantané), autre choix possible, instantané le plus récent de la version visée et pas ceux des autres versions, sans instantané (garder seul), retour avec reprise de l'instantané de bout en bout (instantané avant l'échange, restauration appliquée, copie de l'état courant, historique et dictionnaire intacts), retour en gardant (rien de programmé), retour échoué (rien de programmé), veilleur qui remet l'état d'avant quand la restauration était programmée, choix refusé sans instantané.
 - Pièges :
+  - Un instantané n'est pris que si `de` ≠ `vers` : un retour vers la version qui tourne n'existe pas, mais dans un test la version visée doit différer de `CARGO_PKG_VERSION` (0.14.x).
+  - Les réglages repris viennent de l'instantané « en quittant X » : tout réglage changé depuis est perdu (copié dans `avant-import-<date>/`) ; la page doit le dire.
+  - Pas d'essai réel : le chemin « reprendre » (restauration au premier lancement de la version visée) n'est essayé qu'en test ; à essayer sur le dépôt d'essai à la tâche 13 (retour avec schéma plus ancien, puis avec schéma égal et « reprendre » choisi).
+  - Le retour du veilleur (version visée qui ne démarre pas) et « Revenir » (`.old` gardé) ne passent pas par ce choix : le premier restaure selon le schéma, le second aussi (`revert_with`) ; seul le retour choisi dans la liste propose le choix.
 - Relais :
 
 ## Tâche 12
