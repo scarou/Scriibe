@@ -15,6 +15,8 @@ system="${1:-}"
 case "$system" in windows-x64|linux-x64|macos-arm64) ;; *) echo "Usage : tools/moteurs_ci.sh windows-x64|linux-x64|macos-arm64"; exit 1 ;; esac
 lock="${LOCK:-engines.lock.json}"
 command -v jq >/dev/null || { echo "jq est nécessaire"; exit 1; }
+# jq de Windows termine ses lignes par CR LF : un « \r » au bout d'une option la ferait manquer à --help.
+jq() { command jq "$@" | tr -d '\r'; }
 [ "$(jq -r .format "$lock")" = "1" ] || { echo "::error::$lock : format inconnu"; exit 1; }
 root_dir="$PWD"
 out="$root_dir/out"
@@ -53,9 +55,9 @@ check_zip() { # zip root moteur options(json)
   [ -f "$program" ] || { ls -R "$dir" | head -40; fail "$(basename "$zip") : $(basename "$program") absent à la racine du dossier versionné"; }
   chmod +x "$program" 2>/dev/null || true
   help="$(cd "$dir" && LD_LIBRARY_PATH=. DYLD_LIBRARY_PATH=. "$program" --help 2>&1 < /dev/null || true)"
-  echo "── $(basename "$zip") : --help (début) ──"; printf '%s\n' "$help" | head -12
+  echo "── $(basename "$zip") : --help (début) ──"; head -12 <<<"$help"
   while IFS= read -r option; do
-    printf '%s\n' "$help" | grep -F -q -e "$option" || missing="$missing $option"
+    grep -F -q -e "$option" <<<"$help" || missing="$missing $option"
   done < <(jq -r '.[]' <<<"$options")
   [ -z "$missing" ] || fail "$(basename "$zip") : options absentes de --help :$missing (verrou : requiredOptions)"
   echo "Options obligatoires présentes : $(basename "$zip")"
