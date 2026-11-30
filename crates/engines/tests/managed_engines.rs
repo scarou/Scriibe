@@ -1099,3 +1099,29 @@ fn the_manual_return_messages_are_templates_the_page_can_translate() {
         assert!(table.contains(&format!("'{}'", template.replace('\'', "\\'"))), "modèle absent de en-server.ts : {template}");
     }
 }
+
+#[test]
+fn two_engine_operations_never_overlap() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    // Relecture du lot 4 (I2) : un bouton, la mise à jour ou le premier démarrage ne nettoient pas le dossier d'essai l'un de l'autre.
+    let inside = Arc::new(AtomicUsize::new(0));
+    let worst = Arc::new(AtomicUsize::new(0));
+    let threads: Vec<_> = (0..4)
+        .map(|_| {
+            let (inside, worst) = (inside.clone(), worst.clone());
+            std::thread::spawn(move || {
+                for _ in 0..20 {
+                    let _guard = engine_update::operation_lock();
+                    let now = inside.fetch_add(1, Ordering::SeqCst) + 1;
+                    worst.fetch_max(now, Ordering::SeqCst);
+                    std::thread::sleep(Duration::from_millis(1));
+                    inside.fetch_sub(1, Ordering::SeqCst);
+                }
+            })
+        })
+        .collect();
+    for t in threads {
+        t.join().unwrap();
+    }
+    assert_eq!(worst.load(Ordering::SeqCst), 1);
+}

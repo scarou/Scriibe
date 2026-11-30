@@ -592,6 +592,26 @@ Découpage : `decoupage-2026-11-30-mises-a-jour-lot-4.md` (vault, `1 - Projets/s
 
 ## Lot 4 · Tâche 6
 
+- Fait (30/11/2026, session D) : essai réel du lot 4 sur Mac, PC Windows et PC Linux, dépôt d'essai `scarou/scriibe-essai`. Aucun `git bundle` ni branche envoyée aux PC : les zips des Releases d'essai suffisent (comme en tâche 18). Départs : **0.15.95** (lot 3, moteurs `b5907` + `b12859` installés par ses boutons) et **0.14.91** (sans étape des moteurs) ; cible **0.16.90** (Release d'essai « Latest », llama `b12864`). Copies d'essai isolées jusqu'aux moteurs (Mac `open -n --env HOME=… --env SCRIIBE_DATA=…`, Linux `XDG_DATA_HOME`, Windows `LOCALAPPDATA` par tâche planifiée `/IT`), copiées puis supprimées ; installations de l'auteur intactes (Linux : `.desktop` inchangé, `~/.local/share/Scriibe/engines` non touché ; Windows : aucune entrée de démarrage, tâches supprimées ; Mac : LaunchAgent sans « essai »).
+
+| Essai | Mac | Windows | Linux |
+|---|---|---|---|
+| Mise à jour 0.15.95 → 0.16.90 qui **monte llama** `b12859` → `b12864` (essai du vrai serveur avec le modèle configuré, bascule, `previous` = `b12859`) | oui | oui | oui |
+| Retour manuel `b12864` → `b12859` réussi (essai, `actuels.json`, `record_switch`) puis retour en avant | oui | oui | oui |
+| Retour manuel **refusé** (version visée remplacée par un programme qui s'arrête) : message exact « … ne passe pas l'essai (essai raté à l'étape « démarrage » : … c'est le moteur qui ne démarre pas (voir essai-llama.log)) : pas de retour, b12859 reste en service », fichiers intacts | oui | oui | oui |
+| Retour **automatique** avec deux versions réelles (`b12864` cassé, relance : 2 échecs propres → retour à `b12859`, `refused` noté, notice « llama.cpp b12864 n'a pas démarré, retour à b12859 ») | oui | oui | oui |
+| **Premier démarrage** après 0.14.91 → 0.16.90 : déclencheur écrit, 1 min plus tard whisper `b5907` et llama `b12864` essayés puis mis en service, état `fait` | oui | oui | oui |
+| **Boutons** du lot 4 (essai avant bascule, dossier marqué `.scriibe-verifie.json`) | oui | oui | oui |
+
+- **Aucune correction nécessaire** : tous les cas ont donné le résultat attendu du premier coup.
+- **Non essayé en réel** : plafond de taille et reprise du `.part` des boutons (tests `a_button_zip_*` seulement ; il faudrait un serveur HTTP qui ment), llama Vulkan sur Windows, les trois Qwen 2.5 sur le Mac (absents du Mac), clic à l'écran sur la page Installation (les API ont été appelées directement ; la page n'a pas été regardée), port de réserve occupé, renommage tenu par un antivirus.
+- Pièges :
+  - **Ports des moteurs fixes** (8177 à 8179) : la copie d'essai du Mac exige que la Scriibe de l'auteur soit fermée pendant l'essai (relancée ensuite par `open -g -a ~/Applications/Scriibe.app --args lancer --sans-navigateur`, comme le LaunchAgent).
+  - **Le réglage `useSystemEngines` de l'auteur est à `true`** (`~/Library/Application Support/Scriibe/settings.json`, modifié à 17:06 le 30/11) : sa Scriibe réelle prend donc Homebrew avant les moteurs gérés. Une copie qui en hérite (copie du fichier) fait pareil et l'essai du retour automatique ne tombe pas sur le moteur géré : le mettre à `false` dans la copie. À décider avec l'auteur pour son Mac avant la mise à jour finale.
+  - Zsh : un `$A` contenant une commande ne se découpe pas ; un heredoc non guillemeté développe `$HOME` au lancement, pas à l'écriture (vérifié : HOME bien isolé).
+  - Windows : le JSON passé en argument à un second `powershell` perd ses guillemets ; définir les fonctions d'appel dans le même script (`wlib.ps1` jeté avec les copies). Un programme qui s'arrête (copie de `whoami.exe`) tient lieu de moteur cassé ; Linux et Mac : `#!/bin/sh` + `exit 1`.
+- **Relecture avant publication** (sous-agent Sonnet distinct, 30/11 ; détail non gardé hors de la session) : 0 bloquant, 2 importants, 6 mineurs. **Corrigés avant 0.16.1** (un test chacun, 1099 tests verts, clippy et fmt propres) : **I1** (`open_https` refusait une redirection `Location` relative, par exemple celle de Hugging Face pour les modèles : `update::resolve_location`, test `a_relative_redirect_is_resolved_*`), **I2** (`clean` d'une opération pouvait effacer le dossier d'essai d'une autre : `engine_update::operation_lock`, une opération sur les moteurs à la fois pour bouton, mise à jour, premier démarrage et retour manuel ; test `two_engine_operations_never_overlap`). **Restent (carnet, sans urgence)** : `installed_once` garde un manifeste non vérifiable jusqu'au redémarrage ; au premier démarrage `Offline` n'est pas réessayé avant le lancement suivant et un SHA-256 faux compte comme « hors ligne » ; `remove_dir_all(target)` précède le renommage (échec sous Windows : dossier précédent perdu) ; la marque `.scriibe-verifie.json` ne couvre que le programme, pas les bibliothèques ; `.part` d'anciennes versions non nettoyés ; `essai-<moteur>.log` sans borne.
+
 ## Lot 4 · Tâche 7
 
 ## Lot 4 · Orchestration
