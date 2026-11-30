@@ -133,6 +133,8 @@ pub fn installer(app: Arc<App>) -> downloads::EngineInstaller {
     Arc::new(move |install: &downloads::EngineInstall, progress: &dyn Fn(u64, u64)| {
         let log: Arc<dyn Log> = app.log.clone();
         let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
+        // Une opération sur les moteurs à la fois : deux boutons de suite attendent leur tour.
+        let _operation = engine_update::operation_lock();
         // À un moment inactif : le téléchargement ne commence pas pendant une dictée.
         if app.controller.is_recording() || app.controller.is_busy() {
             return Err("dictée en cours : réessaie quand elle est finie".into());
@@ -169,6 +171,7 @@ pub fn step(app: Arc<App>) -> update::EngineStep {
     Arc::new(move |latest: &update::Latest| {
         let log: Arc<dyn Log> = app.log.clone();
         let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
+        let _operation = engine_update::operation_lock();
         let settings = app.config.settings();
         let system = update::system_key();
         let wanted: Vec<&ManagedEngine> = in_service(&settings).into_iter().filter_map(|id| latest.engines.get(id)).collect();
@@ -219,6 +222,7 @@ pub fn first_start(app: &Arc<App>) -> engine_update::FirstStart {
     if !engine_update::first_start_due(&engines, version) {
         return FirstStart::NotDue;
     }
+    let _operation = engine_update::operation_lock();
     if app.controller.is_recording() || app.controller.is_busy() {
         return FirstStart::Busy;
     }
@@ -283,6 +287,7 @@ pub fn go_back(app: &Arc<App>, id: &str) -> Result<engine_update::GoneBack, Stri
         return Err("moteur inconnu".into());
     }
     let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
+    let _operation = engine_update::operation_lock();
     let log: Arc<dyn Log> = app.log.clone();
     let settings = app.config.settings();
     let rt = runtime(log.clone());

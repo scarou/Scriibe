@@ -12,6 +12,15 @@ use crate::runtime::Log;
 use crate::trial::TrialError;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
+
+/// Une seule opération sur les moteurs à la fois (bouton, mise à jour, premier démarrage, retour manuel) : `clean` supprime les dossiers
+/// d'essai non gardés, ce qui effacerait celui d'une autre opération en cours. Un fil qui plante ne la bloque pas.
+static OPERATION: Mutex<()> = Mutex::new(());
+
+pub fn operation_lock() -> MutexGuard<'static, ()> {
+    OPERATION.lock().unwrap_or_else(|p| p.into_inner())
+}
 
 /// Un moteur prêt : essayé dans son dossier versionné, pas encore en service.
 #[derive(Debug, Clone, PartialEq, Eq)]

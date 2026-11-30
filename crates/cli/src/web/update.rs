@@ -558,6 +558,27 @@ pub(crate) enum OpenFailure {
     Refused(String),
 }
 
+/// L'adresse d'une redirection : absolue, ou relative à l'adresse qui la renvoie (`/chemin`, comme le fait Hugging Face). Une adresse
+/// relative ne change jamais de schéma ni de serveur ; le contrôle https se fait ensuite sur le résultat.
+pub(crate) fn resolve_location(base: &str, location: &str) -> String {
+    if location.contains("://") {
+        return location.to_string();
+    }
+    let Some(rest) = base.strip_prefix("https://") else { return location.to_string() };
+    let host_end = rest.find('/').unwrap_or(rest.len());
+    let origin = &base[..8 + host_end];
+    if location.starts_with("//") {
+        return format!("https:{location}");
+    }
+    if location.starts_with('/') {
+        return format!("{origin}{location}");
+    }
+    // Relative au dossier de l'adresse d'origine (sans requête ni fragment).
+    let path = rest[host_end..].split(['?', '#']).next().unwrap_or("");
+    let dir = path.rfind('/').map_or("/", |i| &path[..=i]);
+    format!("{origin}{dir}{location}")
+}
+
 /// Ouvre une adresse **https seulement** ; GitHub renvoie vers un stockage signé : les redirections sont suivies à la main (3 au plus), et
 /// une adresse qui n'est pas en https, au départ ou au détour, est refusée. `from > 0` : reprise à cet octet (en-tête `Range`).
 pub(crate) fn open_https(url: &str, from: u64) -> Result<ureq::Response, OpenFailure> {
@@ -581,7 +602,8 @@ pub(crate) fn open_https(url: &str, from: u64) -> Result<ureq::Response, OpenFai
             if hops > 3 {
                 return Err(OpenFailure::Refused("trop de redirections".into()));
             }
-            address = response.header("Location").ok_or_else(|| OpenFailure::Refused("redirection sans adresse".into()))?.to_string();
+            let location = response.header("Location").ok_or_else(|| OpenFailure::Refused("redirection sans adresse".into()))?;
+            address = resolve_location(&address, location);
         } else {
             return Ok(response);
         }
@@ -1323,6 +1345,19 @@ impl Updater {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_relative_redirect_is_resolved_against_its_origin_and_never_leaves_https() {
+        use super::resolve_location as r;
+        assert_eq!(
+            r("https://huggingface.co/a/b/resolve/main/m.gguf", "/api/resolve-cache/x?y=1"),
+            "https://huggingface.co/api/resolve-cache/x?y=1"
+        );
+        assert_eq!(r("https://h.example/a/b.zip?q=1", "c.zip"), "https://h.example/a/c.zip");
+        assert_eq!(r("https://h.example/a/b.zip", "//cdn.example/z"), "https://cdn.example/z");
+        assert_eq!(r("https://h.example/a", "https://cdn.example/z"), "https://cdn.example/z");
+        assert!(!r("https://h.example/a", "http://cdn.example/z").starts_with("https://"));
+    }
+
     use super::*;
     use serde_json::json;
 
