@@ -511,3 +511,31 @@ Fin : rien poussé vers `origin` (`origin/main` toujours `304cbd3`) ; push et Re
 1. Lancement d'une session après une autre : l'app ne laisse démarrer une session que sur un message de l'auteur ; un orchestrateur réveillé ne peut que proposer une carte. Prévoir que l'auteur clique la carte (G2, H), ou lancer toutes les sessions dès le premier message quand elles n'ont pas d'ordre imposé.
 2. Relais d'une session Opus : une tâche Opus · Élevé de conception consomme ≈ 11 points de contexte par tâche ; avec 24 % après la première, la deuxième dépasse le seuil : prévoir le relais après deux tâches Opus, pas trois.
 3. Quota : lire le quota de 5 heures avant d'envoyer une tâche Opus ; au-delà de 85 %, attendre la remise plutôt que de risquer une coupure en pleine tâche.
+
+# Lot 4 (0.16.1)
+
+Découpage : `decoupage-2026-11-30-mises-a-jour-lot-4.md` (vault, `1 - Projets/scriibe/decoupages/`).
+
+## Lot 4 · Tâche 0
+
+- Fait (30/11/2026, Mac de l'auteur, Scriibe 0.16.0) : passage de Homebrew aux moteurs gérés par les deux boutons de la page Installation. Zips du manifeste signé de la v0.16.0 : `whisper-server-macos-arm64.zip` (2 Mo, exécutable 8,2 Mo, Metal embarqué) puis `llama-server-macos-arm64.zip` (16 Mo, essai passé).
+- **Versions en service sur le Mac** : whisper `b5907-metal`, llama `b12859-metal` ; `~/Library/Application Support/Scriibe/engines/actuels.json` = `{"llama":"b12859-metal","whisper":"b5907-metal"}`, dossiers `engines/whisper/b5907-metal` et `engines/llama/b12859-metal`. Page Installation : les deux « géré par Scriibe » après redémarrage.
+- Dictée réelle (Notes, `scriibe.log`) avec les processus gérés (vérifiés par `ps`) : transcription 6,09 s au premier appui (démarrage à froid de whisper) puis 0,46 s ; mise au propre 0,49 à 0,56 s (llama.cpp, gemma-4-E4B) ; texte juste, « euh » retiré.
+- Piège : **les boutons n'échangent pas les serveurs déjà lancés**. Juste après l'installation, la dictée est passée par les serveurs Homebrew encore en cours (`ps` : `/opt/homebrew/bin/…`) ; il faut quitter et relancer Scriibe pour que les moteurs gérés servent. À dire dans l'aide ou le texte du bouton (idée pour la tâche 2 ou le carnet).
+- Retour à Homebrew : case « Utiliser d'abord les moteurs du système » (page Installation, effet au prochain lancement), ou suppression de `~/Library/Application Support/Scriibe/engines/` puis relance. Homebrew n'a pas été touché (`/opt/homebrew/bin/whisper-server` et `llama-server` toujours là).
+
+## Lot 4 · Tâche 1
+
+## Lot 4 · Tâche 2
+
+## Lot 4 · Tâche 3
+
+## Lot 4 · Tâche 4
+
+## Lot 4 · Tâche 5
+
+## Lot 4 · Tâche 6
+
+## Lot 4 · Tâche 7
+
+## Lot 4 · Orchestration
