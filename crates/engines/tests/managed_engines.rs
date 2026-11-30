@@ -258,6 +258,7 @@ fn an_engine_that_passes_is_kept_in_its_folder_and_switched_only_by_the_switch()
     // L'échange de l'application a échoué : la bascule est annulée.
     engine_update::undo(&engines, undo);
     assert_eq!(actuels(&engines), before);
+    assert_eq!(rollback::read_state(&engines, "llama").previous, None, "état du retour remis aussi");
 
     // Déjà en service : rien à faire, rien de téléchargé.
     managed::write_current(&engines, "llama", "b2-cpu").unwrap();

@@ -6,6 +6,7 @@
 //! taille et SHA-256 vérifiées avant toute décompression ; sur Mac, aussi le certificat qui signe `Scriibe.app` (R25).
 
 use super::manifest::{self, AppFile, ManifestError, Purpose};
+use scriibe_engines::engine_update::{self, Prepared};
 use scriibe_engines::runtime::{Log, SystemClock};
 use scriibe_platform::watcher;
 use serde_json::{json, Value};
@@ -79,6 +80,11 @@ impl Platform {
 }
 
 /// Vrai là où Scriibe sait s'installer seul (Windows, Mac et Linux) ; ailleurs il prévient seulement.
+/// La clé de ce système dans le manifeste (`windows-x64`, `macos-arm64`, `linux-x64`).
+pub fn system_key() -> &'static str {
+    Platform::this().key()
+}
+
 pub fn can_install() -> bool {
     cfg!(any(windows, target_os = "macos", target_os = "linux"))
 }
@@ -168,6 +174,8 @@ pub struct Latest {
     /// Les moteurs épinglés par le manifeste que cette version connaît, et ceux qu'elle a ignorés (lot 3, liste ouverte) ; vide tant que
     /// le manifeste n'est pas vérifié, ou pour un manifeste sans `engines` (lots 1 et 2).
     pub engines: scriibe_engines::managed::Engines,
+    /// Fichiers de la Release (nom, adresse) : les zips des moteurs s'y prennent par le nom que donne le manifeste.
+    assets: Vec<(String, String)>,
     manifest_url: String,
     signature_url: String,
 }
@@ -185,6 +193,11 @@ pub enum Verification {
 }
 
 impl Latest {
+    /// L'adresse d'un fichier de la Release, par son nom exact.
+    pub fn asset_url(&self, name: &str) -> Option<&str> {
+        self.assets.iter().find(|(n, _)| n == name).map(|(_, u)| u.as_str()).filter(|u| !u.is_empty())
+    }
+
     pub fn is_newer(&self) -> bool {
         is_newer(&self.version, current_version())
     }
@@ -293,6 +306,12 @@ fn parse_release_for(release: &Value, platform: Platform) -> Result<Latest, Stri
         settings_schema: None,
         restore_snapshot: None,
         engines: Default::default(),
+        assets: release["assets"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|a| Some((a["name"].as_str()?.to_string(), a["browser_download_url"].as_str()?.to_string())))
+            .collect(),
         manifest_url: url_of(manifest::MANIFEST_ASSET),
         signature_url: url_of(manifest::SIGNATURE_ASSET),
     })
@@ -487,7 +506,7 @@ fn check_mac_signer(fresh: &Path, installed: &Path, expected: &str, signer_chang
 
 /// Télécharge le zip : GitHub renvoie vers un stockage signé (https seulement).
 /// `max` (0 : sans limite) : au-delà, le téléchargement s'arrête et échoue (le manifeste, ou un fichier plus gros que le manifeste annonce).
-fn download(url: &str, expected: u64, max: u64, progress: &dyn Fn(u64, u64)) -> Result<Vec<u8>, String> {
+pub(crate) fn download(url: &str, expected: u64, max: u64, progress: &dyn Fn(u64, u64)) -> Result<Vec<u8>, String> {
     let mut address = url.to_string();
     let mut hops = 0;
     let response = loop {
@@ -1068,12 +1087,54 @@ fn install_checked(
     Ok(relaunch)
 }
 
+/// L'étape des moteurs (lot 3) : télécharge, vérifie et essaie les moteurs en service de la version visée ; rend le dossier des moteurs
+/// et ceux qui sont prêts à basculer. Branchée par le serveur de la page (`set_engine_step`), qui sait arrêter les moteurs en service.
+pub type EngineStep = Arc<dyn Fn(&Latest) -> Result<(PathBuf, Vec<Prepared>), String> + Send + Sync>;
+
 #[derive(Default)]
 pub struct Updater {
     state: Mutex<Option<State>>,
+    engine_step: Mutex<Option<EngineStep>>,
+}
+
+/// L'ordre d'une mise à jour avec moteurs (§ 4.3, R15) : (1) moteurs en service téléchargés, vérifiés, essayés ; un échec, ou le réseau
+/// absent, arrête tout avant le téléchargement de l'application ; (2) application téléchargée ; (3) bascule des moteurs juste avant
+/// l'échange ; (4) échange, et si l'échange échoue, la bascule est annulée.
+fn run_update(
+    step: Option<&EngineStep>,
+    latest: &Latest,
+    log: &dyn Log,
+    download_app: impl FnOnce() -> Result<Vec<u8>, String>,
+    install: impl FnOnce(&[u8]) -> Result<Relaunch, String>,
+) -> Result<Relaunch, String> {
+    let ready = match step {
+        Some(step) => Some(step(latest).map_err(|e| format!("moteurs de la version {} : {e} ; rien n'est échangé", latest.version))?),
+        None => None,
+    };
+    let zip = download_app()?;
+    let switched = match &ready {
+        Some((engines, prepared)) if !prepared.is_empty() => {
+            let undo = engine_update::switch(engines, prepared)?;
+            let names: Vec<String> = prepared.iter().map(|p| format!("{} {}", p.id, p.folder)).collect();
+            log.write(&format!("mise à jour: moteurs basculés ({})", names.join(", ")));
+            Some((engines.clone(), undo))
+        }
+        _ => None,
+    };
+    install(&zip).inspect_err(|_| {
+        if let Some((engines, undo)) = switched {
+            engine_update::undo(&engines, undo);
+            log.write("mise à jour: échange raté, moteurs remis comme avant");
+        }
+    })
 }
 
 impl Updater {
+    /// L'étape des moteurs, faite avant l'échange de chaque installation.
+    pub fn set_engine_step(&self, step: EngineStep) {
+        *lock(&self.engine_step) = Some(step);
+    }
+
     pub fn state(&self) -> State {
         lock(&self.state).clone().unwrap_or(State::Idle)
     }
@@ -1145,13 +1206,19 @@ impl Updater {
         ));
         log_engines(&latest, log.as_ref());
         let me = Arc::clone(self);
+        let step = lock(&self.engine_step).clone();
         std::thread::spawn(move || {
             let data = scriibe_platform::storage::data_folder();
             // Le schéma est comparé à celui que cette version écrit ; un manifeste sans numéro de schéma est traité comme « a changé ».
             let schema_change = settings_change(latest.settings_schema, latest.restore_snapshot.is_some());
             let swap = Swap { data: &data, to: &latest.version, purpose, schema_change, restore: latest.restore_snapshot.as_deref() };
-            let outcome = download(&latest.download_url, file.size, file.size, &|done, total| me.set(State::Running { done, total }))
-                .and_then(|zip| install_checked(&current, &zip, &file, Platform::this(), signer_changed, &log, &swap));
+            let outcome = run_update(
+                step.as_ref(),
+                &latest,
+                log.as_ref(),
+                || download(&latest.download_url, file.size, file.size, &|done, total| me.set(State::Running { done, total })),
+                |zip| install_checked(&current, zip, &file, Platform::this(), signer_changed, &log, &swap),
+            );
             match outcome {
                 Ok(relaunch) => {
                     log.write("mise à jour: installée, redémarrage");
@@ -1465,6 +1532,63 @@ mod tests {
         let (bytes, sig) = (data(json_file), data(&format!("{json_file}.a.sig")));
         verify_release(&mut latest, Some((&bytes, &sig)), &release, platform, &[KEY_A], installed);
         latest
+    }
+
+    #[test]
+    fn a_failed_engine_step_stops_everything_before_the_app_is_downloaded() {
+        let latest = checked("good.json", "v9.0.0", Platform::Windows, None);
+        let log = scriibe_engines::runtime::MemoryLog::default();
+        let step: EngineStep = Arc::new(|_: &Latest| Err("llama b2 : essai raté à l'étape « démarrage » : n'a pas démarré".to_string()));
+        let downloaded = std::cell::Cell::new(false);
+        let installed = std::cell::Cell::new(false);
+        let err = run_update(
+            Some(&step),
+            &latest,
+            &log,
+            || {
+                downloaded.set(true);
+                Ok(Vec::new())
+            },
+            |_| {
+                installed.set(true);
+                Ok(Relaunch::Plain)
+            },
+        )
+        .unwrap_err();
+        assert!(err.contains("rien n'est échangé") && err.contains("démarrage"), "{err}");
+        assert!(!downloaded.get() && !installed.get(), "ni téléchargement ni échange de l'application");
+        // Hors ligne : le téléchargement des moteurs échoue de même, avant tout.
+        let offline: EngineStep = Arc::new(|_: &Latest| Err("réseau injoignable".to_string()));
+        assert!(run_update(Some(&offline), &latest, &log, || panic!("pas de téléchargement"), |_| panic!("pas d'échange")).is_err());
+    }
+
+    #[test]
+    fn engines_are_switched_just_before_the_swap_and_switched_back_if_it_fails() {
+        let engines = temp("moteurs-bascule");
+        scriibe_engines::managed::write_current(&engines, "llama", "b1-cpu").unwrap();
+        let before = std::fs::read_to_string(engines.join("actuels.json")).unwrap();
+        let latest = checked("good.json", "v9.0.0", Platform::Windows, None);
+        let log = scriibe_engines::runtime::MemoryLog::default();
+        let ready = Prepared { id: "llama".into(), folder: "b2-cpu".into(), previous: Some("b1-cpu".into()) };
+        let (root, list) = (engines.clone(), vec![ready]);
+        let step: EngineStep = Arc::new(move |_: &Latest| Ok((root.clone(), list.clone())));
+        let seen = engines.clone();
+        let failed = run_update(
+            Some(&step),
+            &latest,
+            &log,
+            || Ok(b"zip".to_vec()),
+            |_| {
+                let during = std::fs::read_to_string(seen.join("actuels.json")).unwrap();
+                assert!(during.contains("b2-cpu"), "bascule faite avant l'échange");
+                Err("échange raté".into())
+            },
+        );
+        assert_eq!(failed, Err("échange raté".into()));
+        assert_eq!(std::fs::read_to_string(engines.join("actuels.json")).unwrap(), before, "bascule annulée");
+        assert_eq!(run_update(Some(&step), &latest, &log, || Ok(b"zip".to_vec()), |_| Ok(Relaunch::Plain)), Ok(Relaunch::Plain));
+        assert!(std::fs::read_to_string(engines.join("actuels.json")).unwrap().contains("b2-cpu"));
+        let _ = std::fs::remove_dir_all(engines);
     }
 
     #[test]

@@ -376,6 +376,17 @@ impl Whisper {
         self.short.release_if_idle() || normal
     }
 
+    /// Le crochet de démarrage des deux serveurs (retour automatique d'un moteur géré).
+    pub fn set_start_hook(&self, hook: crate::server::StartHook) {
+        self.server.set_start_hook(hook.clone());
+        self.short.set_start_hook(hook);
+    }
+
+    /// Le programme, partagé par les deux serveurs.
+    pub fn shared_binary(&self) -> Arc<crate::managed::Binary> {
+        self.server.launcher().shared_binary()
+    }
+
     /// Arrêt définitif des deux serveurs.
     pub fn stop(&self) {
         self.server.stop();

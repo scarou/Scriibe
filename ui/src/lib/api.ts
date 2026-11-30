@@ -100,6 +100,8 @@ export interface Status {
   llama_device: string;
   llama_idle_minutes: number;
   pause_media: boolean;
+  /** Retours automatiques d'un moteur géré faits depuis le lancement (« llama.cpp b8123 n'a pas démarré, retour à b8001 »). */
+  engine_notices?: string[];
   whisper: { binary: string | null; engine?: EngineFound | null; models: string[]; chosen: string };
   llama: { binary: string | null; engine?: EngineFound | null; models: string[]; chosen: string };
   /** Reformulation de la sélection : possible sur ce système ; la case d'accord est utile (moteur hors de cet ordinateur) ; accord donné. */

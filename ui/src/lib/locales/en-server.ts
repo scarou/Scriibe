@@ -482,4 +482,7 @@ export const enServer: Record<string, string> = {
   'ligne {n} : un mot sans texte': 'line {n}: a word with no text',
   'ligne {n} : une correction a besoin d\'un « Entendu » et d\'un « Écrit »': 'line {n}: a correction needs a “Heard” and a “Written”',
   'ligne {n} : la catégorie doit être « mot » ou « correction »': 'line {n}: the category must be “mot” (word) or “correction”',
+  '{engine} {failed} n\'a pas démarré, retour à {previous}': '{engine} {failed} did not start, back to {previous}',
+  'moteurs de la version {version} : {why} ; rien n\'est échangé': 'engines of version {version}: {why}; nothing is swapped',
+  'dictée en cours : réessaie quand elle est finie': 'dictation in progress: try again when it is over',
 };

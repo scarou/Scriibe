@@ -116,33 +116,36 @@ pub fn prepare(
     Ok(Some(Prepared { id: id.to_string(), folder, previous: current }))
 }
 
-/// Le contenu d'`actuels.json` avant une bascule, pour l'annuler (`None` : pas de fichier).
-pub struct Undo(Option<String>);
+/// Le contenu d'`actuels.json` et d'`etat.json` avant une bascule, pour l'annuler (`None` : pas de fichier).
+pub struct Undo(Option<String>, Option<String>);
 
 /// Bascule les moteurs prêts (juste avant l'échange de l'application) : `actuels.json` réécrit, état du retour automatique remis à zéro.
 pub fn switch(engines: &Path, prepared: &[Prepared]) -> Result<Undo, String> {
     let before = current_text(engines);
+    let state = std::fs::read_to_string(engines.join(rollback::STATE_FILE)).ok();
     for p in prepared {
         if let Err(e) = managed::write_current(engines, &p.id, &p.folder) {
-            undo(engines, Undo(before));
+            undo(engines, Undo(before, state));
             return Err(format!("bascule de {} impossible ({e})", p.id));
         }
     }
     for p in prepared {
         let _ = rollback::record_switch(engines, &p.id, p.previous.as_deref());
     }
-    Ok(Undo(before))
+    Ok(Undo(before, state))
 }
 
 /// Annule une bascule (l'échange de l'application a échoué) : `actuels.json` redevient ce qu'il était.
 pub fn undo(engines: &Path, undo: Undo) {
-    let path = engines.join(crate::fs::CURRENT_ENGINES_FILE);
-    match undo.0 {
-        Some(text) => {
-            let _ = managed::write_atomic(&path, text.as_bytes());
-        }
-        None => {
-            let _ = std::fs::remove_file(path);
+    for (name, text) in [(crate::fs::CURRENT_ENGINES_FILE, undo.0), (rollback::STATE_FILE, undo.1)] {
+        let path = engines.join(name);
+        match text {
+            Some(text) => {
+                let _ = managed::write_atomic(&path, text.as_bytes());
+            }
+            None => {
+                let _ = std::fs::remove_file(path);
+            }
         }
     }
 }
