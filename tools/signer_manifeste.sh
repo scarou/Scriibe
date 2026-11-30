@@ -4,8 +4,10 @@
 #   tools/signer_manifeste.sh 0.14.0
 # Contrôles, dans l'ordre : version jamais signée (journal local), Release en brouillon sans manifeste, commit de l'étiquette = commit de ce
 # Mac, attestation de provenance de chaque fichier Windows et Linux (bon dépôt, bon workflow, commit de l'étiquette), zip Mac identique à
-# celui déposé par publier_macos.sh et signé, workflows changés depuis la dernière version signée (montrés, « oui » demandé). Les sommes
-# sont recalculées ici, sur les fichiers téléchargés ; rien de ce que dit GitHub n'est repris tel quel.
+# celui déposé par publier_macos.sh et signé, **moteurs** (si le commit a un engines.lock.json : chaque zip du verrou est dans le brouillon,
+# attesté par release-moteurs.yml, et ceux repris de ggml-org ont la taille et la somme épinglées dans le verrou), workflows changés depuis
+# la dernière version signée (montrés, « oui » demandé). Les sommes sont recalculées ici, sur les fichiers téléchargés ; rien de ce que dit
+# GitHub n'est repris tel quel. Le manifeste porte alors `engines` (docs/CADRAGE_MISES_A_JOUR.md § 4.2, lot 3).
 # Clé : la clé courante (mot de passe demandé) ; clé de secours : SCRIIBE_CLE=<fichier>. Dépôt d'essai : SCRIIBE_DEPOT=scarou/scriibe-essai
 # (clé d'essai, sans mot de passe). Clés et journal : ~/Library/Application Support/Scriibe-signature/ (hors iCloud).
 set -euo pipefail
@@ -55,6 +57,33 @@ atteste() {
 }
 atteste "$win" release-windows.yml
 atteste "$lin" release-linux.yml
+# 4 bis. Les moteurs du verrou (lot 3) : dans le brouillon, attestés, et ceux de ggml-org conformes aux sommes épinglées.
+verrou="$(git show "$commit:engines.lock.json" 2>/dev/null || true)"
+sums='{}'
+if [ -n "$verrou" ]; then
+  jq -e '.format == 1 and (.engines | type == "object")' <<<"$verrou" >/dev/null || { echo "engines.lock.json : format inconnu ou illisible : refusé."; exit 1; }
+  [ -z "$(jq -r '[.engines[].files[][] | .name] | group_by(.) | map(select(length > 1)) | .[][0]' <<<"$verrou")" ] \
+    || { echo "engines.lock.json : un même nom de zip sert à deux fichiers : refusé."; exit 1; }
+  mkdir "$tmp/moteurs"
+  moteurs="$(jq -c '.engines | to_entries[] | .key as $id | .value.files | to_entries[] | .key as $sys | .value | to_entries[] | .value + {id: $id, system: $sys, variant: .key}' <<<"$verrou")"
+  echo; echo "── Moteurs (engines.lock.json) ──"
+  while IFS= read -r ligne <&3; do
+    nom="$(jq -r .name <<<"$ligne")"; origine="$(jq -r .from <<<"$ligne")"
+    case "$nom" in */*|*\\*|"") echo "Nom de zip de moteur invalide : « $nom » : refusé."; exit 1 ;; esac
+    gh release download "$tag" --repo "$depot" --dir "$tmp/moteurs" --pattern "$nom" \
+      || { echo "$nom manque dans le brouillon : attends la fin de release-moteurs.yml (gh run list --repo $depot --branch $tag)."; exit 1; }
+    [ -f "$tmp/moteurs/$nom" ] || { echo "$nom manque dans le brouillon : attends la fin de release-moteurs.yml."; exit 1; }
+    taille="$(stat -f %z "$tmp/moteurs/$nom")"; somme="$(shasum -a 256 "$tmp/moteurs/$nom" | cut -d' ' -f1)"
+    if [ "$origine" = "ggml-org" ]; then
+      [ "$taille" = "$(jq -r .size <<<"$ligne")" ] && [ "$somme" = "$(jq -r .sha256 <<<"$ligne")" ] \
+        || { echo "$nom : taille ou SHA-256 différents de ceux épinglés dans le verrou : refusé."; exit 1; }
+    elif [ "$origine" != "ci" ]; then
+      echo "$nom : origine « $origine » inconnue dans le verrou : refusé."; exit 1
+    fi
+    atteste "moteurs/$nom" release-moteurs.yml
+    sums="$(jq -c --arg n "$nom" --argjson t "$taille" --arg s "$somme" '. + {($n): {size: $t, sha256: $s}}' <<<"$sums")"
+  done 3<<<"$moteurs"
+fi
 attendu="$(cat "$dir/zips-mac/${depot//\//_}-$version.sha256" 2>/dev/null || true)"
 [ -n "$attendu" ] && [ "$(shasum -a 256 "$tmp/$mac" | cut -d' ' -f1)" = "$attendu" ] \
   || { echo "Le zip Mac du brouillon n'est pas celui déposé par publier_macos.sh sur ce Mac : refusé."; exit 1; }
@@ -94,6 +123,9 @@ ui="$(git show "$commit:crates/platform/src/ui_state.rs" | sed -n 's/^const VERS
 [ -n "$schema" ] && [ -n "$ui" ] || { echo "SETTINGS_SCHEMA ou la version de ui-state introuvable dans le code."; exit 1; }
 entree() { printf '{"name": "%s", "size": %s, "sha256": "%s"%s}' "$1" "$(stat -f %z "$tmp/$1")" "$(shasum -a 256 "$tmp/$1" | cut -d' ' -f1)" "${2:-}"; }
 manifeste="$tmp/scriibe-manifest.json"
+moteurs_json=""
+[ -z "$verrou" ] || moteurs_json=",
+  \"engines\": $(jq -c --argjson sums "$sums" -f tools/engines_manifeste.jq <<<"$verrou")"
 cat > "$manifeste" <<JSON
 {
   "format": 1,
@@ -106,7 +138,7 @@ cat > "$manifeste" <<JSON
     "windows-x64": $(entree "$win"),
     "macos-arm64": $(entree "$mac" ", \"signer\": \"$signer\""),
     "linux-x64": $(entree "$lin")
-  }
+  }$moteurs_json
 }
 JSON
 jq -e . "$manifeste" >/dev/null || { echo "Manifeste mal formé."; exit 1; }

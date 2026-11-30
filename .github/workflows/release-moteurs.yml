@@ -40,7 +40,7 @@ jobs:
           - system: linux-x64
             runner: ubuntu-22.04
           - system: macos-arm64
-            runner: macos-14
+            runner: macos-latest
     steps:
       - uses: actions/checkout@v4
         with:
