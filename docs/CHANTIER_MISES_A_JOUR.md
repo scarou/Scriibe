@@ -547,6 +547,19 @@ Découpage : `decoupage-2026-11-30-mises-a-jour-lot-4.md` (vault, `1 - Projets/s
 - **M10, retour automatique** : `rollback::RETURN_NOTICE` (« {engine} {failed} n'a pas démarré, retour à {previous} ») rempli par `return_notice`, traduit par la page d'après son modèle (`en-server.ts`, même texte, contrôlé par un test Rust qui lit le fichier). Traductions ajoutées à `en-server.ts` : ce modèle, « fichier plus gros qu'annoncé (plus de {n} Mo) : téléchargement arrêté » (tâche 1), les quatre messages de démarrage raté. Test vitest de ces traductions.
 - Non fait / à voir : clippy ciblé Windows non lancé (le code ajouté n'a que des `cfg!(windows)` simples) ; l'essai réel d'un port occupé et d'un renommage tenu par un antivirus reste à la tâche 6 si le cas se présente.
 
+### Relais (fin de la session B, 30/11/2026, contexte à 29 %)
+
+- **Fait** : tâche 1 (commit `01aaf62`) et tâche 2 (commit `568040e`), détail dans leurs sections ; tests, fmt et clippy verts à ce commit ; rien poussé.
+- **En cours** : rien (arrêt à un point stable).
+- **Prochain pas** : tâche 3 du découpage (mise en service des moteurs au premier démarrage après 0.15 → 0.16), puis tâche 4 (retour manuel d'un moteur). Même session de reprise : B2.
+- **Pièges et outils à réutiliser** :
+  - `engine_update::install_chosen` (essai + bascule + `record_switch` + nettoyage) et `prepare` (sans bascule) ; `Io { fetch, extract, stop_running, trial, log }` se construit comme dans `engines_step::step` / `installer` ; `engines_step::stop_if_idle` refuse pendant une dictée. La tâche 3 peut appeler `step`-like avec `switch` ; la tâche 4 (retour manuel) doit essayer **le dossier précédent déjà gardé** : `prepare` ne convient pas tel quel (il télécharge depuis le manifeste), utiliser `is_verified` pour juger le dossier et `try_program` pour l'essai avec les modèles configurés.
+  - Un dossier versionné n'est repris que s'il porte `.scriibe-verifie.json` valide : les dossiers installés par la 0.16.0 (dont ceux du Mac de l'auteur) n'en ont pas. Pour le retour manuel, un dossier précédent sans marque est essayé mais pas « vérifié » : décider s'il est accepté (essai raté = pas de retour) ou retéléchargé.
+  - Verrou `managed::files_lock()` : ne jamais le reprendre dans une fonction qui le tient déjà (variantes `_locked`).
+  - Mac : le serveur lancé n'est pas échangé par la bascule, elle joue à la prochaine dictée.
+  - `fmt` puis `clippy --workspace --all-targets -- -D warnings` puis `cargo test --workspace` (≈ 2 min) ; `cd ui && npx vitest run src/lib/i18n.test.ts` pour les textes (nouveaux textes Rust à traduire dans `en-server.ts`, textes de la page dans `en.ts`, Aide : `Help.svelte` et `HelpEn.svelte`).
+  - Commits à faire avec `git add <chemins>` de ses seuls fichiers ; ne pas pousser.
+
 ## Lot 4 · Tâche 3
 
 ## Lot 4 · Tâche 4
