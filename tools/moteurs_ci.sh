@@ -78,7 +78,8 @@ stub_whisper() { # nom root options(json)
   for cc_bin in cc gcc clang; do command -v "$cc_bin" >/dev/null && break; done
   command -v "$cc_bin" >/dev/null || fail "aucun compilateur C pour le moteur factice"
   "$cc_bin" -O1 -DOPTIONS="\"$(jq -r 'join(" ")' <<<"$options")\"" -o "$pack/${root:-.}/whisper-server$exe" tools/moteur_casse.c
-  (cd "$pack" && zip -qry "$out/$name" .)
+  # Git Bash de Windows n'a pas `zip` : 7z (celui de extract()).
+  if [ "$system" = "windows-x64" ]; then (cd "$pack" && 7z a -tzip "$out/$name" . >/dev/null); else (cd "$pack" && zip -qry "$out/$name" .); fi
   echo "Moteur factice (SCRIIBE_MOTEUR_CASSE) : $name"
 }
 
