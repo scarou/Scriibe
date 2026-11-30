@@ -595,3 +595,27 @@ Découpage : `decoupage-2026-11-30-mises-a-jour-lot-4.md` (vault, `1 - Projets/s
 ## Lot 4 · Tâche 7
 
 ## Lot 4 · Orchestration
+
+Essai du 30/11/2026 (4ᵉ orchestration) : une session Opus · Élevé (« Orch · lot 4 · tâches 1 à 5 ») lance B, B2 et C sur Sonnet · Élevé, vérifie chaque tâche en lecture seule (commit et fichiers, tests du code touché relancés, note, critère du tableau) et enchaîne. Tâche 0 vérifiée avant le lancement (`4ceb2fe`, CLAUDE.md pointe sur le découpage, § Tâche 0 remplie).
+
+| Tâche | Session | Vérification | Retours envoyés | Contexte en fin de tâche |
+|---|---|---|---|---|
+| 1 | B | juste du premier coup (`01aaf62` ; cli + engines 312) | — (rappel : traduire le message de plafond en tâche 2, prévu par la session) | 22 % |
+| 2 | B | juste du premier coup (`568040e` ; cli + engines 321, i18n 10) ; clippy Windows impossible sur le Mac (pas de mingw) : à la CI Windows au push | relais demandé : 29 % ≥ 25 % (`5524a58`, § Relais) | 29 % |
+| 3 | B2 (relais de B) | juste du premier coup (`6b52246` ; cli + engines 328, i18n 10) | — | 17 % |
+| 4 | B2 | juste du premier coup (`505c4cd` ; cli + engines 333, Vitest 205, svelte-check 0 erreur) ; la session a retiré un doublon de clé de `en-server.ts` laissé par la tâche 2, que ma vérification de la tâche 2 n'avait pas vu (svelte-check non lancé) | — | 23 % |
+| 5 | C | juste du premier coup (`dd068c5` verrou, `8d181ba` note ; test `lock` 3) ; `gh release view` : `v0.16.90` sur `scarou/scriibe-essai`, 12 fichiers, manifeste signé avec `engines` = whisper `b5907`, llama `b12864` pour Windows CPU/Vulkan, Linux, Mac (tailles = fichiers de la Release) ; rien poussé vers `origin` (8 commits locaux, seule étiquette distante `v0.16.0`) | — | non relevé |
+
+À voir à l'essai (tâche 6) : boutons et retour manuel à l'écran, déclencheur du premier démarrage (mise à jour réelle venue de 0.15), retour automatique avec deux versions réelles, chargement des modèles sous Windows et Linux avec `b12864`, les trois Qwen 2.5 non essayés.
+
+**Bilan**
+- Tâches justes sans retour : 5 / 5 ; un seul message hors « tâche N » : la demande de relais.
+- Interventions de l'auteur : 0 (archivage de B, B2 et C par l'orchestrateur, sans refus ; aucune autorisation ni signature demandée).
+- Sessions : B (1-2), B2 (3-4, relais), C (5). Orchestrateur : 15 % de contexte à la fin, aucun relais. Quota de 5 heures monté à 90 % pendant la tâche 4, sans blocage (remise à zéro juste après).
+- Choix de llama `b12864` : seule étiquette publiée après `b12859`, du jour même ; « pas de la veille » n'était pas tenable, l'essai avant bascule reste le garde-fou.
+
+**À changer à la consigne**
+1. Vérification de l'interface : lancer `svelte-check` et Vitest entier dès qu'une tâche touche `ui/` ou `en-server.ts`, pas seulement `i18n.test.ts`.
+2. Clippy ciblé Windows : impossible sur le Mac sans `gcc-mingw-w64` ; le confier à la CI Windows de la tâche 6 (ou installer mingw par Homebrew, avec accord).
+3. Relever le taux de contexte de la dernière session avant de l'archiver (ici perdu pour C).
+4. Consigne de la tâche 5 : remplacer « pas de la veille » par « au moins un jour d'ancienneté si possible, sinon dire pourquoi ».
