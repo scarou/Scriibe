@@ -67,6 +67,7 @@ fn pending() -> Pending {
         message: None,
         reason: None,
         message_seen: false,
+        restore_staged: false,
         extra: Default::default(),
     }
 }
@@ -370,6 +371,16 @@ fn the_settings_snapshot_is_staged_only_when_the_schema_changed() {
     let same = Machine::new(Script { alive_at: Some(secs(1)), dies_at: Some(secs(2)), ..Script::default() });
     assert_eq!(same.watch(timings(), None), Outcome::Returned);
     assert!(same.inner.lock().unwrap().restores.is_empty());
+}
+
+#[test]
+fn a_chosen_settings_restoration_is_undone_when_the_target_version_does_not_start() {
+    // Retour choisi avec « reprendre mes réglages d'alors » : la restauration programmée ne doit pas rester pour l'ancienne version, même
+    // si le schéma n'a pas changé.
+    let m = Machine::new(Script { alive_at: Some(secs(1)), dies_at: Some(secs(2)), ..Script::default() });
+    m.with(|i| i.pending.as_mut().unwrap().restore_staged = true);
+    assert_eq!(m.watch(timings(), None), Outcome::Returned);
+    assert_eq!(m.inner.lock().unwrap().restores, vec!["0.14.0-vers-0.14.1-20261129-120000".to_string()]);
 }
 
 #[test]

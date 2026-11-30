@@ -716,7 +716,7 @@ fn handle(ctx: &Context, mut request: Request) {
             if input["confirmed"].as_bool() != Some(true) {
                 return fail(request, 400, "confirmation manquante");
             }
-            match install_update(ctx) {
+            match install_update(ctx, input["settings"].as_str()) {
                 Ok(()) => ok(request, json!({"ok": true})),
                 Err(e) => fail(request, 409, &e),
             }
@@ -1481,6 +1481,8 @@ fn found_json(ctx: &Context, latest: update::Latest, newer: bool) -> Value {
         "reinstall": latest.purpose == manifest::Purpose::Reinstall,
         // Version plus ancienne que l'installée, choisie dans la liste : « Revenir à » (seule action qui descend).
         "goBack": latest.purpose == manifest::Purpose::GoBack,
+        // Retour : les réglages actuels ou ceux de l'instantané pris en quittant cette version (D4).
+        "settings": update::return_settings(ctx.app.config.folder(), &latest).map(|o| update::settings_json(&o)),
         "update": latest.purpose == manifest::Purpose::Update,
         "installable": update::can_install() && verified && !latest.download_url.is_empty(),
         // Release sans manifeste valide : signalée, jamais installée ; format plus récent : mise à jour à la main.
@@ -1498,8 +1500,12 @@ fn found_json(ctx: &Context, latest: update::Latest, newer: bool) -> Value {
     found
 }
 
-fn install_update(ctx: &Context) -> Result<(), String> {
-    let latest = lock(&ctx.found).clone().ok_or("cherche d'abord la dernière version")?;
+/// `settings` : pour « Revenir à » seulement, « keep » ou « snapshot » (rien : le choix proposé par défaut, voir `update::return_settings`).
+fn install_update(ctx: &Context, settings: Option<&str>) -> Result<(), String> {
+    let mut latest = lock(&ctx.found).clone().ok_or("cherche d'abord la dernière version")?;
+    if let Some(options) = update::return_settings(ctx.app.config.folder(), &latest) {
+        latest.restore_snapshot = update::choose_restore(&options, settings)?;
+    }
     let app = ctx.app.clone();
     ctx.updater.start(latest, ctx.app.log.clone() as Arc<dyn Log>, move |relaunch| restart(&app, relaunch))
 }

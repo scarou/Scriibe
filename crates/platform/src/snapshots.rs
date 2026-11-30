@@ -117,6 +117,36 @@ pub fn list(data: &Path) -> Vec<Snapshot> {
     found
 }
 
+/// Ce qu'on fait des réglages en revenant à une version plus ancienne (D4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsChoice {
+    /// Garder les réglages actuels (la version visée sait les lire).
+    Keep,
+    /// Reprendre ceux que l'utilisateur avait en quittant la version visée (instantané pris à ce moment-là).
+    FromSnapshot,
+}
+
+/// Les deux choix possibles au retour vers une version, et celui qui est proposé d'abord.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReturnOptions {
+    pub default: SettingsChoice,
+    /// L'instantané pris en quittant la version visée (le plus récent) ; `None` : il n'y en a pas, seul « garder » reste possible.
+    pub snapshot: Option<Snapshot>,
+    /// La version visée sait lire les réglages actuels (son schéma est au moins celui de la version qui tourne). Faux : elle les afficherait
+    /// en lecture seule (`storage.rs`), sans pouvoir enregistrer un réglage.
+    pub target_reads_current: bool,
+}
+
+/// Le choix des réglages au retour vers `target` (§ 2.2, D4) : par défaut on garde les réglages actuels si la version visée sait les lire
+/// (`target_schema` du manifeste, au moins `current_schema`), sinon on reprend ceux de l'instantané pris en la quittant. L'autre choix reste
+/// proposé s'il existe. Sans instantané, « garder » reste le seul choix, même si la version visée ne sait pas les lire (lecture seule).
+pub fn return_options(data: &Path, target: &str, target_schema: u64, current_schema: u64) -> ReturnOptions {
+    let snapshot = list(data).into_iter().find(|s| s.from == target);
+    let target_reads_current = target_schema >= current_schema;
+    let default = if !target_reads_current && snapshot.is_some() { SettingsChoice::FromSnapshot } else { SettingsChoice::Keep };
+    ReturnOptions { default, snapshot, target_reads_current }
+}
+
 /// Prend l'instantané de la montée (ou du retour) `from` → `to`. `None` : rien à copier, même version (réinstallation), ou écritures coupées.
 pub fn take(data: &Path, from: &str, to: &str, stamp: &str) -> Result<Option<Snapshot>, String> {
     if from == to || is_frozen() {

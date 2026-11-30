@@ -275,8 +275,10 @@ impl Watcher<'_> {
             return self.abandon(pending, message.clone(), Reason::ReturnFailed, Outcome::Failed(message));
         }
 
-        // Le schéma des réglages a changé : l'ancienne version ne lirait pas ce que la nouvelle a écrit.
-        if pending.schema_change {
+        // Le schéma des réglages a changé : l'ancienne version ne lirait pas ce que la nouvelle a écrit. Ou un retour choisi avait programmé
+        // la restauration d'un instantané que la version visée n'a pas eu le temps d'appliquer (ou a appliquée avant de planter) : on
+        // remet l'état d'avant, `pending.snapshot`.
+        if pending.schema_change || pending.restore_staged {
             if let Some(snapshot) = pending.snapshot.clone() {
                 match self.ports.stage_restore(&snapshot) {
                     Ok(()) => self.ports.log(&format!("veilleur: restauration des réglages programmée ({snapshot})")),
