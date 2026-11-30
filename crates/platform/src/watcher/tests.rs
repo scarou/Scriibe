@@ -67,6 +67,7 @@ fn pending() -> Pending {
         message: None,
         reason: None,
         message_seen: false,
+        extra: Default::default(),
     }
 }
 

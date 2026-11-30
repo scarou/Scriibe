@@ -96,10 +96,26 @@ pub struct Pending {
     pub reason: Option<Reason>,
     #[serde(default, rename = "messageVu")]
     pub message_seen: bool,
+    /// Les champs qu'une version plus récente a ajoutés : relus et réécrits tels quels (sinon une version plus ancienne les efface au
+    /// premier `mark_alive` ou `dismiss_notice`).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
 pub fn read(data: &Path) -> Option<Pending> {
     serde_json::from_str(&std::fs::read_to_string(data.join(FILE)).ok()?).ok()
+}
+
+/// Les versions refusées, même si le reste du fichier est illisible pour cette version (phase ou champ obligatoire manquant ou de
+/// type inattendu) : seule la liste est lue, au plus juste. Un fichier absent ou qui n'est pas du JSON n'en a aucune.
+fn refused_list(data: &Path) -> Vec<String> {
+    if let Some(pending) = read(data) {
+        return pending.refusees;
+    }
+    let Some(value) = std::fs::read_to_string(data.join(FILE)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else {
+        return Vec::new();
+    };
+    value["refusees"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default()
 }
 
 pub fn write(data: &Path, pending: &Pending) -> std::io::Result<()> {
@@ -112,7 +128,8 @@ pub struct Places {
     pub previous: String,
 }
 
-/// L'ancienne version, juste après l'échange : la nouvelle est attendue. Les versions refusées d'avant sont gardées.
+/// L'ancienne version, juste après l'échange : la nouvelle est attendue. Les versions refusées d'avant sont gardées (même si le fichier
+/// est devenu illisible), ainsi que les champs inconnus d'un fichier lisible.
 pub fn begin(
     data: &Path,
     from: &str,
@@ -122,7 +139,7 @@ pub fn begin(
     snapshot: Option<String>,
     now: u64,
 ) -> std::io::Result<Pending> {
-    let refused = read(data).map(|p| p.refusees).unwrap_or_default();
+    let extra = read(data).map(|p| p.extra).unwrap_or_default();
     let pending = Pending {
         phase: Phase::Attente,
         from: from.into(),
@@ -133,10 +150,11 @@ pub fn begin(
         previous: places.previous,
         schema_change,
         snapshot,
-        refusees: refused,
+        refusees: refused_list(data),
         message: None,
         reason: None,
         message_seen: false,
+        extra,
     };
     write(data, &pending)?;
     Ok(pending)
@@ -175,7 +193,7 @@ fn version_key(text: &str) -> Option<(u64, u64, u64)> {
 /// plus récente que la refusée est de nouveau proposée ; « réessayer » reste possible à la main.
 pub fn auto_check_skips(data: &Path, candidate: &str) -> bool {
     let Some(candidate) = version_key(candidate) else { return false };
-    read(data).is_some_and(|p| p.refusees.iter().filter_map(|v| version_key(v)).any(|refused| candidate <= refused))
+    refused_list(data).iter().filter_map(|v| version_key(v)).any(|refused| candidate <= refused)
 }
 
 /// Ce que le lancement doit savoir d'une mise à jour passée.
@@ -256,10 +274,11 @@ pub fn refuse(data: &Path, version: &str) -> std::io::Result<()> {
         previous: String::new(),
         schema_change: false,
         snapshot: None,
-        refusees: Vec::new(),
+        refusees: refused_list(data),
         message: None,
         reason: None,
         message_seen: true,
+        extra: serde_json::Map::new(),
     });
     if !pending.refusees.iter().any(|v| v == version) {
         pending.refusees.push(version.into());
@@ -341,5 +360,46 @@ mod tests {
         assert_eq!(read(&dir).unwrap().phase, Phase::Inconnue);
         assert!(reconcile_at_launch(&dir, "0.14.0", 1).messages.is_empty());
         assert!(auto_check_skips(&dir, "0.15.0"));
+    }
+
+    #[test]
+    fn unknown_fields_survive_every_rewrite_and_the_next_update() {
+        // M6 de la relecture du lot 1 : un champ ajouté par une version plus récente ne s'efface pas quand celle-ci écrit le fichier.
+        let dir = temp("extra");
+        std::fs::write(
+            dir.join(FILE),
+            r#"{"phase":"attente","de":"0.14.0","vers":"0.14.1","nouveau":{"a":1},"autre":"x","refusees":["0.15.0"]}"#,
+        )
+        .unwrap();
+        assert!(mark_alive(&dir, "0.14.1", 9));
+        assert!(mark_started(&dir, "0.14.1"));
+        dismiss_notice(&dir).unwrap();
+        refuse(&dir, "0.14.0").unwrap();
+        let text = std::fs::read_to_string(dir.join(FILE)).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["nouveau"]["a"], 1, "{text}");
+        assert_eq!(value["autre"], "x", "{text}");
+        begin(&dir, "0.14.1", "0.14.2", places(), false, None, 300).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join(FILE)).unwrap()).unwrap();
+        assert_eq!(value["nouveau"]["a"], 1, "begin garde aussi les champs inconnus");
+        assert_eq!(read(&dir).unwrap().refusees, vec!["0.15.0".to_string(), "0.14.0".to_string()]);
+    }
+
+    #[test]
+    fn refused_versions_are_kept_when_the_file_cannot_be_read_as_a_whole() {
+        // M6 : un fichier dont la phase manque (ou d'une forme inattendue) n'est pas lisible en entier, mais `refusees` l'est.
+        let dir = temp("illisible");
+        std::fs::write(dir.join(FILE), r#"{"vers":"0.14.1","refusees":["0.14.1","0.14.2",7]}"#).unwrap();
+        assert!(read(&dir).is_none());
+        assert!(auto_check_skips(&dir, "0.14.2"), "la liste est encore consultée");
+        begin(&dir, "0.14.0", "0.14.3", places(), false, None, 100).unwrap();
+        assert_eq!(read(&dir).unwrap().refusees, vec!["0.14.1".to_string(), "0.14.2".to_string()]);
+        std::fs::write(dir.join(FILE), r#"{"phase":3,"refusees":["0.14.5"]}"#).unwrap();
+        refuse(&dir, "0.14.6").unwrap();
+        assert_eq!(read(&dir).unwrap().refusees, vec!["0.14.5".to_string(), "0.14.6".to_string()], "refuse() ne perd rien non plus");
+        // Rien d'exploitable : liste vide, sans erreur.
+        std::fs::write(dir.join(FILE), "pas du json").unwrap();
+        begin(&dir, "0.14.0", "0.14.7", places(), false, None, 100).unwrap();
+        assert!(read(&dir).unwrap().refusees.is_empty());
     }
 }

@@ -716,6 +716,9 @@ fn handle(ctx: &Context, mut request: Request) {
             if input["confirmed"].as_bool() != Some(true) {
                 return fail(request, 400, "confirmation manquante");
             }
+            if let Err(e) = ctx.updater.refuse_revert_while_installing() {
+                return fail(request, 409, &e);
+            }
             match update::revert(ctx.app.config.folder(), ctx.app.log.as_ref()) {
                 Ok(relaunch) => {
                     ok(request, json!({"ok": true}));

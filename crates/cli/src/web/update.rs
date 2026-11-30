@@ -690,13 +690,32 @@ fn take_snapshot(swap: &Swap) -> Result<Option<String>, String> {
 }
 
 /// `mise-a-jour.json` (phase « attente ») : où sont les deux programmes, pour que le veilleur puisse constater, arrêter et remettre en place.
-fn begin_watch(swap: &Swap, programme: &Path, previous: &Path, snapshot: Option<String>) {
+fn begin_watch(swap: &Swap, programme: &Path, previous: &Path, snapshot: Option<String>) -> std::io::Result<()> {
     use scriibe_platform::pending_update::{self, Places};
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let places = Places { program: programme.display().to_string(), previous: previous.display().to_string() };
-    if let Err(e) = pending_update::begin(swap.data, current_version(), swap.to, places, swap.schema_change, snapshot, now) {
-        // Sans cet état le veilleur n'a rien à surveiller : la nouvelle version démarre comme avant, sans filet.
-        eprintln!("{} non écrit ({e}) : la nouvelle version ne sera pas surveillée", pending_update::FILE);
+    pending_update::begin(swap.data, current_version(), swap.to, places, swap.schema_change, snapshot, now).map(|_| ())
+}
+
+/// Écrit l'état de la surveillance. Sans lui le veilleur n'aurait rien à surveiller (il se lancerait, ne trouverait pas de mise à jour en
+/// attente et s'arrêterait) : on retombe alors sur une relance simple de la nouvelle version, dite au journal.
+fn watched_or_plain(
+    swap: &Swap,
+    programme: &Path,
+    previous: &Path,
+    snapshot: Option<String>,
+    log: &Arc<dyn Log>,
+    watcher: PathBuf,
+) -> Relaunch {
+    match begin_watch(swap, programme, previous, snapshot) {
+        Ok(()) => Relaunch::Watched { watcher },
+        Err(e) => {
+            log.write(&format!(
+                "mise à jour: {} non écrit ({e}) : la nouvelle version ne sera pas surveillée, relance simple",
+                scriibe_platform::pending_update::FILE
+            ));
+            Relaunch::Plain
+        }
     }
 }
 
@@ -774,10 +793,35 @@ fn is_bundle(target: &Path) -> bool {
 pub fn revert(data: &Path, log: &dyn Log) -> Result<Relaunch, String> {
     let target = revert_target()
         .ok_or("Scriibe ne tourne pas depuis son emplacement d'installation (ou depuis la version mise de côté) : rien à remettre")?;
-    revert_at(data, &target, current_version(), log)
+    revert_with(data, &target, current_version(), log, &verify_kept_app)
 }
 
+/// Mac : la somme SHA-256 ne porte que sur l'exécutable ; l'application mise de côté est aussi contrôlée en entier (signature, ressources)
+/// avant d'être remise en place. Ailleurs, rien de plus que la somme.
+fn verify_kept_app(app: &Path) -> Result<(), String> {
+    if !cfg!(target_os = "macos") {
+        return Ok(());
+    }
+    run_tool("/usr/bin/codesign", &[Path::new("--verify"), Path::new("--deep"), Path::new("--strict"), app]).map_err(|e| {
+        format!(
+            "la version précédente ({}) n'a plus une signature valide ({e}) : elle n'est pas remise. Réinstalle-la à la main",
+            app.display()
+        )
+    })
+}
+
+#[cfg(test)]
 fn revert_at(data: &Path, target: &Path, running: &str, log: &dyn Log) -> Result<Relaunch, String> {
+    revert_with(data, target, running, log, &|_| Ok(()))
+}
+
+fn revert_with(
+    data: &Path,
+    target: &Path,
+    running: &str,
+    log: &dyn Log,
+    verify_app: &dyn Fn(&Path) -> Result<(), String>,
+) -> Result<Relaunch, String> {
     let info = previous_at(data, target)
         .ok_or("aucune version précédente n'est gardée : réinstalle-la à la main (guide d'installation, « réparer à la main »)")?;
     let previous = sibling(target, ".old");
@@ -790,6 +834,9 @@ fn revert_at(data: &Path, target: &Path, running: &str, log: &dyn Log) -> Result
         ));
     }
     drop(bytes);
+    if is_bundle(target) {
+        verify_app(&previous)?;
+    }
     log.write(&format!("retour: de la version {running} à la version {} demandé et confirmé", info.version));
     let aside = sibling(target, watcher::RETURN_SUFFIX);
     clear_aside(&aside)?;
@@ -852,8 +899,7 @@ fn install_checked(
         }
         let previous = sibling(current, ".old");
         record_previous(swap.data, &previous);
-        begin_watch(swap, current, &previous, snapshot);
-        return Ok(Relaunch::Watched { watcher: previous });
+        return Ok(watched_or_plain(swap, current, &previous, snapshot, log, previous.clone()));
     }
     let expected = file.signer.clone().unwrap_or_default();
     if signer_changed {
@@ -863,8 +909,7 @@ fn install_checked(
     let Some(bundle) = bundle_of(current).filter(|_| keep_previous) else { return Ok(Relaunch::Plain) };
     let previous = sibling(&bundle, ".old");
     record_previous(swap.data, &previous.join(MAC_PROGRAM));
-    begin_watch(swap, &bundle, &previous, snapshot);
-    Ok(Relaunch::Watched { watcher: previous.join(MAC_PROGRAM) })
+    Ok(watched_or_plain(swap, &bundle, &previous, snapshot, log, previous.join(MAC_PROGRAM)))
 }
 
 #[derive(Default)]
@@ -875,6 +920,17 @@ pub struct Updater {
 impl Updater {
     pub fn state(&self) -> State {
         lock(&self.state).clone().unwrap_or(State::Idle)
+    }
+
+    /// « Revenir » est refusé tant qu'une installation est en cours (ou finie, programme sur le point de se relancer) : les deux
+    /// remplaceraient en même temps le programme et la version gardée.
+    pub fn refuse_revert_while_installing(&self) -> Result<(), String> {
+        match self.state() {
+            State::Running { .. } | State::Installed => {
+                Err("une installation est en cours : attends qu'elle soit finie avant de revenir à la version précédente".into())
+            }
+            State::Idle | State::Failed(_) => Ok(()),
+        }
     }
 
     fn set(&self, state: State) {
@@ -1419,6 +1475,64 @@ mod tests {
         assert!(!data.join(".restauration").exists(), "schéma inchangé : les réglages ne sont pas restaurés");
         assert!(previous_at(&data, &current).is_none(), "plus rien à remettre");
         assert!(revert_at(&data, &current, "9.0.0", &scriibe_engines::runtime::NoLog).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_update_whose_state_file_cannot_be_written_falls_back_to_a_plain_relaunch() {
+        // M4 : sans `mise-a-jour.json` le veilleur n'aurait rien à surveiller ; la version est quand même installée et relancée simplement.
+        let dir = temp("maj-sans-etat");
+        let data = dir.join("donnees");
+        // Un dossier à la place du fichier : l'écriture (renommage) échoue.
+        std::fs::create_dir_all(data.join(scriibe_platform::pending_update::FILE)).unwrap();
+        let current = dir.join("scriibe.exe");
+        std::fs::write(&current, fake_program(1)).unwrap();
+        let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        let zip = zip_with(&[("scriibe.exe", fake_program(2))]);
+        let swap = Swap { data: &data, to: "9.0.0", purpose: Purpose::Update, schema_change: false };
+        let relaunch = install_checked(&current, &zip, &app_file_for(&zip), Platform::Windows, false, &log, &swap).unwrap();
+        assert_eq!(relaunch, Relaunch::Plain);
+        assert_eq!(std::fs::read(&current).unwrap(), fake_program(2), "la nouvelle version est bien en place");
+        assert_eq!(std::fs::read(dir.join("scriibe.exe.old")).unwrap(), fake_program(1), "et l'ancienne gardée pour « Revenir »");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_revert_is_refused_while_an_installation_runs_or_has_just_finished() {
+        // M5 : `api/update/revert` appelle ce contrôle avant de toucher à quoi que ce soit.
+        let updater = Updater::default();
+        assert!(updater.refuse_revert_while_installing().is_ok());
+        updater.set(State::Running { done: 1, total: 10 });
+        assert!(updater.refuse_revert_while_installing().unwrap_err().contains("installation"));
+        updater.set(State::Installed);
+        assert!(updater.refuse_revert_while_installing().is_err());
+        updater.set(State::Failed("échec".into()));
+        assert!(updater.refuse_revert_while_installing().is_ok(), "une installation échouée ne bloque plus rien");
+    }
+
+    #[test]
+    fn a_kept_app_that_fails_the_signature_check_is_not_put_back() {
+        // M3 : le contrôle vient après la somme et avant tout renommage.
+        let dir = temp("retour-mac-signature");
+        let data = dir.join("donnees");
+        std::fs::create_dir_all(&data).unwrap();
+        let (bundle, old) = (dir.join("Scriibe.app"), dir.join("Scriibe.app.old"));
+        for (app, v) in [(&bundle, 2u8), (&old, 1)] {
+            std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+            std::fs::write(app.join(MAC_PROGRAM), fake_program(v)).unwrap();
+        }
+        record_previous(&data, &old.join(MAC_PROGRAM));
+        let refuse = |_: &Path| Err::<(), String>("signature invalide".into());
+        let error = revert_with(&data, &bundle, "9.0.0", &scriibe_engines::runtime::NoLog, &refuse).unwrap_err();
+        assert!(error.contains("signature"), "{error}");
+        assert_eq!(std::fs::read(bundle.join(MAC_PROGRAM)).unwrap(), fake_program(2), "rien n'a bougé");
+        assert!(old.exists() && !dir.join("Scriibe.app.retour").exists());
+        assert!(!scriibe_platform::pending_update::auto_check_skips(&data, "9.0.0"), "la version n'est pas refusée pour autant");
+        assert!(data.join(PREVIOUS_VERSION_FILE).exists(), "la version gardée reste décrite");
+        // Le vrai contrôle (Mac) refuse une application sans signature, et ne s'applique pas à un programme seul.
+        if cfg!(target_os = "macos") {
+            assert!(verify_kept_app(&old).unwrap_err().contains("signature"));
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 
