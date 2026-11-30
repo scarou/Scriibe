@@ -11,6 +11,8 @@ rust-version.workspace = true
 scriibe-core = { path = "../core", default-features = false }
 fancy-regex = "0.14"
 serde_json = "1"
+# Sommes SHA-256 des moteurs téléchargés (manifeste signé, lot 3).
+sha2 = "0.10"
 # Client HTTP bloquant, sans moteur asynchrone : les appels se font sur des fils de travail.
 ureq = { version = "2", default-features = true }
 # Retrouver (et arrêter) un serveur resté d'une session précédente, sur tous les systèmes.

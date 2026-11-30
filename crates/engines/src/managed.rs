@@ -231,27 +231,34 @@ pub fn with_current(text: Option<&str>, id: &str, folder: &str) -> String {
 /// Réécrit `engines/actuels.json` de façon atomique : fichier temporaire du même dossier, `fsync`, renommage, puis `fsync` du dossier
 /// (Unix). Une coupure laisse l'ancien fichier ou le nouveau, jamais un fichier à moitié écrit.
 pub fn write_current(engines: &Path, id: &str, folder: &str) -> std::io::Result<()> {
-    use std::io::Write;
     if !KNOWN_ENGINES.iter().any(|(k, _)| *k == id) || current_folder(Some(&with_current(None, id, folder)), id).is_none() {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("moteur ou dossier refusé ({id}, {folder})")));
     }
     std::fs::create_dir_all(engines)?;
     let path = engines.join(CURRENT_ENGINES_FILE);
     let text = with_current(std::fs::read_to_string(&path).ok().as_deref(), id, folder);
-    let temp = engines.join(format!(".{CURRENT_ENGINES_FILE}.{}.tmp", std::process::id()));
+    write_atomic(&path, text.as_bytes())
+}
+
+/// Écrit un fichier de façon atomique : fichier temporaire du même dossier, `fsync`, renommage, puis `fsync` du dossier (Unix).
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let dir = path.parent().ok_or_else(|| std::io::Error::other("fichier sans dossier"))?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let temp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
     let written = (|| {
         let mut file = std::fs::File::create(&temp)?;
-        file.write_all(text.as_bytes())?;
+        file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);
-        rename_retried(&temp, &path)
+        rename_retried(&temp, path)
     })();
     if written.is_err() {
         let _ = std::fs::remove_file(&temp);
     }
     written?;
     #[cfg(unix)]
-    if let Ok(dir) = std::fs::File::open(engines) {
+    if let Ok(dir) = std::fs::File::open(dir) {
         let _ = dir.sync_all();
     }
     Ok(())
@@ -292,6 +299,33 @@ impl Origin {
             Origin::App => "app",
             Origin::System => "system",
         }
+    }
+}
+
+/// Le programme d'un moteur, partagé par ses lanceurs (Whisper : serveur normal et serveur court) : le retour automatique d'un moteur
+/// le change en cours de route (`set`), sans relancer Scriibe.
+#[derive(Debug, Default)]
+pub struct Binary(std::sync::Mutex<Option<(PathBuf, Origin)>>);
+
+impl Binary {
+    pub fn new(found: Option<(PathBuf, Origin)>) -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self(std::sync::Mutex::new(found)))
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<(PathBuf, Origin)>> {
+        self.0.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    pub fn path(&self) -> Option<PathBuf> {
+        self.lock().as_ref().map(|(p, _)| p.clone())
+    }
+
+    pub fn origin(&self) -> Option<Origin> {
+        self.lock().as_ref().map(|(_, o)| *o)
+    }
+
+    pub fn set(&self, path: PathBuf, origin: Origin) {
+        *self.lock() = Some((path, origin));
     }
 }
 

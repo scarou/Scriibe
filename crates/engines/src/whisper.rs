@@ -3,7 +3,7 @@
 use crate::file_name;
 use crate::fs::FileSystem;
 use crate::http::{send, HttpRequest, ServiceError};
-use crate::managed::{search, Origin, Places};
+use crate::managed::{search, Binary, Origin, Places};
 use crate::server::{EngineServer, Launcher, Runtime, ServerConfig};
 use scriibe_core::settings::DictationLanguage;
 use std::collections::HashSet;
@@ -148,8 +148,7 @@ pub fn resolved_model(chosen: &str, detected: &[String]) -> String {
 pub struct WhisperLauncher {
     config: ServerConfig,
     fs: Arc<dyn FileSystem>,
-    binary: Option<PathBuf>,
-    origin: Option<Origin>,
+    binary: Arc<Binary>,
     threads: usize,
     /// `-ac` : contexte audio réduit (serveur court) ; `None` : les 30 s de Whisper.
     audio_ctx: Option<u32>,
@@ -163,7 +162,11 @@ impl WhisperLauncher {
     /// `prefer_system` : réglage avancé « moteurs du système » (le moteur du système avant le moteur géré).
     pub fn searched(fs: Arc<dyn FileSystem>, port: u16, path_var: Option<&std::ffi::OsStr>, prefer_system: bool) -> Self {
         let found = search(fs.as_ref(), "whisper-server", &places(), path_var, prefer_system);
-        let (binary, origin) = (found.as_ref().map(|(p, _)| p.clone()), found.map(|(_, o)| o));
+        Self::with_binary(fs, port, Binary::new(found))
+    }
+
+    /// Avec un programme donné : l'essai d'un moteur avant bascule (sur un port de réserve), ou un programme partagé.
+    pub fn with_binary(fs: Arc<dyn FileSystem>, port: u16, binary: Arc<Binary>) -> Self {
         let threads = crate::compute_threads();
         Self {
             config: ServerConfig {
@@ -179,7 +182,6 @@ impl WhisperLauncher {
             },
             fs,
             binary,
-            origin,
             threads,
             audio_ctx: None,
         }
@@ -187,7 +189,12 @@ impl WhisperLauncher {
 
     /// D'où vient le programme trouvé (géré, rangé par Scriibe avant le lot 3, système).
     pub fn origin(&self) -> Option<Origin> {
-        self.origin
+        self.binary.origin()
+    }
+
+    /// Le programme, partagé avec le serveur court (retour automatique d'un moteur).
+    pub fn shared_binary(&self) -> Arc<Binary> {
+        self.binary.clone()
     }
 
     /// Le même programme et les mêmes fils sur un autre port, avec le contexte audio réduit.
@@ -196,14 +203,7 @@ impl WhisperLauncher {
         config.name = "whisper court";
         config.port = SHORT_PORT;
         config.orphan_needles = vec!["whisper-server".into(), format!("--port {SHORT_PORT} ")];
-        Self {
-            config,
-            fs: self.fs.clone(),
-            binary: self.binary.clone(),
-            origin: self.origin,
-            threads: self.threads,
-            audio_ctx: Some(SHORT_AUDIO_CTX),
-        }
+        Self { config, fs: self.fs.clone(), binary: self.binary.clone(), threads: self.threads, audio_ctx: Some(SHORT_AUDIO_CTX) }
     }
 }
 
@@ -213,7 +213,7 @@ impl Launcher for WhisperLauncher {
     }
 
     fn binary(&self) -> Option<PathBuf> {
-        self.binary.clone()
+        self.binary.path()
     }
 
     fn model_exists(&self, model: &str) -> bool {

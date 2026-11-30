@@ -1,0 +1,430 @@
+//! Moteurs gérés à la mise à jour (lot 3, tâche 15) : essai par cycle de vie, étape avant l'échange, retour automatique ; dans un monde
+//! simulé (processus, réseau et horloge faux) et des dossiers temporaires.
+
+use scriibe_engines::engine_update::{self, Io, Prepared};
+use scriibe_engines::fs::{FileSystem, CURRENT_ENGINES_FILE};
+use scriibe_engines::llama::{self, LlamaLauncher};
+use scriibe_engines::managed::{self, Binary, EngineFile, Lifecycle, ManagedEngine, Origin};
+use scriibe_engines::rollback::{self, Watch};
+use scriibe_engines::runtime::{Log, MemoryLog, RunOutput};
+use scriibe_engines::server::{Runtime, StartReport};
+use scriibe_engines::testing::{FakeWorld, Script};
+use scriibe_engines::trial::{self, Candidate, Step, TrialError, RESERVE_LLAMA_PORT, RESERVE_WHISPER_PORT};
+use scriibe_engines::whisper::WhisperLauncher;
+use sha2::{Digest, Sha256};
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+struct FakeFs(Vec<PathBuf>);
+
+impl FileSystem for FakeFs {
+    fn exists(&self, path: &Path) -> bool {
+        self.0.iter().any(|f| f == path)
+    }
+    fn list_dir(&self, _: &Path) -> Vec<String> {
+        Vec::new()
+    }
+    fn walk(&self, _: &Path) -> Vec<PathBuf> {
+        Vec::new()
+    }
+}
+
+const MODEL: &str = "/m/modele.gguf";
+const WHISPER_MODEL: &str = "/m/ggml-base.bin";
+
+fn help_with(options: &[&str]) -> impl Fn(&Path, &[String], &[u8]) -> (RunOutput, Duration) + Send + 'static {
+    let text = options.join("\n");
+    move |_, _, _| (RunOutput { code: Some(0), output: text.clone().into_bytes(), timed_out: false }, Duration::from_millis(200))
+}
+
+fn binary(path: &str) -> Arc<Binary> {
+    Binary::new(Some((PathBuf::from(path), Origin::Managed)))
+}
+
+fn whisper_trial_launcher(program: &str) -> WhisperLauncher {
+    WhisperLauncher::with_binary(Arc::new(FakeFs(vec![PathBuf::from(WHISPER_MODEL)])), RESERVE_WHISPER_PORT, binary(program))
+}
+
+fn llama_launcher(port: u16, program: &str, models: &[&str]) -> LlamaLauncher {
+    let fs = Arc::new(FakeFs(models.iter().map(PathBuf::from).collect()));
+    LlamaLauncher::with_binary(fs, port, None, binary(program))
+}
+
+fn options(list: &[&str]) -> Vec<String> {
+    list.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn a_server_engine_passes_its_trial_on_the_reserve_port_and_is_stopped_after() {
+    let world = FakeWorld::new();
+    world.set_runner(help_with(&["-m", "--port", "-ac"]));
+    world.route_fixed("/inference", 200, r#"{"text": ""}"#);
+    let result = trial::server_trial(
+        &world.runtime(),
+        whisper_trial_launcher("/e/whisper/.essai-v2-cpu/whisper-server"),
+        WHISPER_MODEL,
+        &options(&["-m", "-ac"]),
+        trial::whisper_request,
+    );
+    assert_eq!(result, Ok(()));
+    let spawns = world.spawns();
+    assert_eq!(spawns.len(), 1);
+    assert!(spawns[0].args.windows(2).any(|w| w[0] == "--port" && w[1] == RESERVE_WHISPER_PORT.to_string()), "port de réserve");
+    assert!(spawns[0].args.windows(2).any(|w| w[0] == "-m" && w[1] == WHISPER_MODEL), "le modèle configuré");
+    assert_eq!(world.live_processes(), 0, "serveur d'essai arrêté");
+}
+
+#[test]
+fn each_failed_step_of_a_server_trial_is_named() {
+    // Étape 1 : une option obligatoire manque à --help ; le serveur n'est pas lancé.
+    let world = FakeWorld::new();
+    world.set_runner(help_with(&["-m"]));
+    let err = trial::server_trial(
+        &world.runtime(),
+        whisper_trial_launcher("/e/w"),
+        WHISPER_MODEL,
+        &options(&["-m", "-ac"]),
+        trial::whisper_request,
+    )
+    .unwrap_err();
+    assert_eq!(err.step, Step::Help);
+    assert!(err.reason.contains("-ac"));
+    assert!(world.spawns().is_empty());
+
+    // Étape 2 : pas de /health (le serveur s'arrête aussitôt).
+    let world = FakeWorld::new();
+    world.set_runner(help_with(&["--jinja"]));
+    world.set_script(|_| Script { exit_with: Some(1), ..Script::default() });
+    let err = trial::server_trial(
+        &world.runtime(),
+        llama_launcher(RESERVE_LLAMA_PORT, "/e/l", &[MODEL]),
+        MODEL,
+        &options(&["--jinja"]),
+        trial::llama_request,
+    )
+    .unwrap_err();
+    assert_eq!(err.step, Step::Start);
+
+    // Étape 3 : la requête courte répond vide.
+    let world = FakeWorld::new();
+    world.set_runner(help_with(&["--jinja"]));
+    world.route_fixed("/v1/chat/completions", 200, r#"{"choices": [{"message": {"content": "  "}}]}"#);
+    let err = trial::server_trial(
+        &world.runtime(),
+        llama_launcher(RESERVE_LLAMA_PORT, "/e/l", &[MODEL]),
+        MODEL,
+        &options(&["--jinja"]),
+        trial::llama_request,
+    )
+    .unwrap_err();
+    assert_eq!(err.step, Step::Request);
+    assert_eq!(world.live_processes(), 0, "serveur d'essai arrêté même après un échec");
+}
+
+fn run_returns(
+    code: Option<i32>,
+    output: &str,
+    takes: Duration,
+) -> impl Fn(&Path, &[String], &[u8]) -> (RunOutput, Duration) + Send + 'static {
+    let output = output.to_string();
+    move |_, _, input| {
+        assert!(input.starts_with(b"RIFF"), "le WAV embarqué arrive sur l'entrée");
+        (RunOutput { code, output: output.clone().into_bytes(), timed_out: false }, takes)
+    }
+}
+
+fn try_fake(world: &Arc<FakeWorld>, lifecycle: Lifecycle) -> Result<(), TrialError> {
+    let program = PathBuf::from("/e/factice/v1-cpu/moteur");
+    let candidate: Candidate<WhisperLauncher> = match lifecycle {
+        Lifecycle::PerCall => Candidate::PerCall { program, args: vec!["-".into()] },
+        Lifecycle::Helper => Candidate::Helper { program, args: Vec::new() },
+        Lifecycle::Server => unreachable!(),
+    };
+    assert_eq!(candidate.lifecycle(), lifecycle);
+    trial::try_candidate(&world.runtime(), candidate)
+}
+
+#[test]
+fn a_fake_per_call_engine_is_tried_on_the_embedded_wav() {
+    let world = FakeWorld::new();
+    world.set_runner(run_returns(Some(0), "bonjour\n", Duration::from_secs(2)));
+    assert_eq!(try_fake(&world, Lifecycle::PerCall), Ok(()));
+    for (code, text, takes, why) in [
+        (Some(1), "bonjour", Duration::from_secs(1), "code de sortie"),
+        (Some(0), " \n", Duration::from_secs(1), "texte vide"),
+        (Some(0), "bonjour", Duration::from_secs(31), "pas de réponse en 30 s"),
+    ] {
+        let world = FakeWorld::new();
+        world.set_runner(run_returns(code, text, takes));
+        let err = try_fake(&world, Lifecycle::PerCall).unwrap_err();
+        assert_eq!(err.step, Step::Request);
+        assert!(err.reason.contains(why), "{err}");
+    }
+}
+
+#[test]
+fn a_fake_helper_engine_must_answer_valid_json_in_time() {
+    let world = FakeWorld::new();
+    world.set_runner(run_returns(Some(0), "\n{\"text\": \"bonjour\"}\n", Duration::from_secs(3)));
+    assert_eq!(try_fake(&world, Lifecycle::Helper), Ok(()));
+    for (text, takes) in [("bonjour", Duration::from_secs(1)), ("{\"text\": \"b\"}", Duration::from_secs(40))] {
+        let world = FakeWorld::new();
+        world.set_runner(run_returns(Some(0), text, takes));
+        assert_eq!(try_fake(&world, Lifecycle::Helper).unwrap_err().step, Step::Request);
+    }
+}
+
+// --- Étape de la mise à jour : préparer, basculer, annuler ---
+
+const ZIP: &[u8] = b"zip du moteur";
+
+fn temp(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("scriibe-t15-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn llama_entry(version: &str) -> ManagedEngine {
+    let sha256: [u8; 32] = Sha256::digest(ZIP).into();
+    let file = EngineFile { name: "llama.zip".into(), size: ZIP.len() as u64, sha256, root: None, required_options: options(&["--jinja"]) };
+    ManagedEngine {
+        id: "llama".into(),
+        lifecycle: Lifecycle::Server,
+        version: version.into(),
+        files: vec![("linux-x64".into(), "cpu".into(), file)],
+    }
+}
+
+struct Calls {
+    fetched: RefCell<u32>,
+    extracted: RefCell<u32>,
+    stopped: RefCell<Vec<String>>,
+    tried: RefCell<Vec<PathBuf>>,
+}
+
+fn calls() -> Calls {
+    Calls { fetched: RefCell::new(0), extracted: RefCell::new(0), stopped: RefCell::new(Vec::new()), tried: RefCell::new(Vec::new()) }
+}
+
+fn prepare_with(
+    engines: &Path,
+    entry: &ManagedEngine,
+    calls: &Calls,
+    fetch: Result<Vec<u8>, String>,
+    trial: Result<(), TrialError>,
+    log: &MemoryLog,
+) -> Result<Option<Prepared>, String> {
+    let fetch_fn = |_: &EngineFile| {
+        *calls.fetched.borrow_mut() += 1;
+        fetch.clone()
+    };
+    let extract_fn = |_: &[u8], dest: &Path, _: Option<&str>| {
+        *calls.extracted.borrow_mut() += 1;
+        std::fs::write(dest.join("llama-server"), b"programme").map_err(|e| e.to_string())
+    };
+    let stop_fn = |id: &str| calls.stopped.borrow_mut().push(id.to_string());
+    let trial_fn = |_: &str, program: &Path, _: &EngineFile| {
+        assert_eq!(calls.stopped.borrow().len(), 1, "le moteur en service est arrêté avant l'essai");
+        calls.tried.borrow_mut().push(program.to_path_buf());
+        trial.clone()
+    };
+    let io = Io { fetch: &fetch_fn, extract: &extract_fn, stop_running: &stop_fn, trial: &trial_fn, log };
+    engine_update::prepare(engines, entry, "linux-x64", "cpu", "llama-server", "0.16.0", &io)
+}
+
+fn actuels(engines: &Path) -> Option<String> {
+    std::fs::read_to_string(engines.join(CURRENT_ENGINES_FILE)).ok()
+}
+
+#[test]
+fn an_engine_that_passes_is_kept_in_its_folder_and_switched_only_by_the_switch() {
+    let engines = temp("ok");
+    managed::write_current(&engines, "llama", "b1-cpu").unwrap();
+    let before = actuels(&engines);
+    let (c, log) = (calls(), MemoryLog::default());
+    let prepared = prepare_with(&engines, &llama_entry("b2"), &c, Ok(ZIP.to_vec()), Ok(()), &log).unwrap().unwrap();
+    assert_eq!(prepared, Prepared { id: "llama".into(), folder: "b2-cpu".into(), previous: Some("b1-cpu".into()) });
+    assert!(c.tried.borrow()[0].to_string_lossy().contains(".essai-b2-cpu"), "essayé dans le dossier d'essai");
+    assert!(engines.join("llama/b2-cpu/llama-server").exists());
+    assert!(!engines.join("llama/.essai-b2-cpu").exists());
+    assert_eq!(actuels(&engines), before, "rien de basculé avant l'échange");
+
+    let undo = engine_update::switch(&engines, std::slice::from_ref(&prepared)).unwrap();
+    assert_eq!(managed::current_folder(actuels(&engines).as_deref(), "llama").as_deref(), Some("b2-cpu"));
+    assert_eq!(rollback::read_state(&engines, "llama").previous.as_deref(), Some("b1-cpu"));
+    // L'échange de l'application a échoué : la bascule est annulée.
+    engine_update::undo(&engines, undo);
+    assert_eq!(actuels(&engines), before);
+
+    // Déjà en service : rien à faire, rien de téléchargé.
+    managed::write_current(&engines, "llama", "b2-cpu").unwrap();
+    let c = calls();
+    assert_eq!(prepare_with(&engines, &llama_entry("b2"), &c, Ok(ZIP.to_vec()), Ok(()), &log), Ok(None));
+    assert_eq!(*c.fetched.borrow(), 0);
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+#[test]
+fn each_failure_leaves_nothing_switched_and_no_trial_folder() {
+    let engines = temp("echecs");
+    managed::write_current(&engines, "llama", "b1-cpu").unwrap();
+    let before = actuels(&engines);
+    let log = MemoryLog::default();
+    let help = TrialError { step: Step::Help, reason: "options absentes de --help : --jinja".into() };
+    type Case = (Result<Vec<u8>, String>, Result<(), TrialError>, &'static str);
+    let cases: [Case; 4] = [
+        (Err("réseau injoignable".into()), Ok(()), "réseau injoignable"),
+        (Ok(b"zip modifie!!".to_vec()), Ok(()), "SHA-256"),
+        (Ok(b"court".to_vec()), Ok(()), "taille"),
+        (Ok(ZIP.to_vec()), Err(help), "options (--help)"),
+    ];
+    for (fetch, trial, why) in cases {
+        let c = calls();
+        let err = prepare_with(&engines, &llama_entry("b2"), &c, fetch, trial, &log).unwrap_err();
+        assert!(err.contains(why), "{err}");
+        assert_eq!(actuels(&engines), before, "{why} : rien de basculé");
+        assert!(!engines.join("llama/b2-cpu").exists() && !engines.join("llama/.essai-b2-cpu").exists(), "{why} : dossier supprimé");
+        if why != "options (--help)" {
+            assert_eq!(*c.extracted.borrow(), 0, "{why} : rien de décompressé ni d'essayé");
+            assert!(c.tried.borrow().is_empty());
+        }
+    }
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+#[test]
+fn a_version_left_by_a_return_is_not_tried_again_under_the_same_scriibe() {
+    let engines = temp("refus");
+    managed::write_current(&engines, "llama", "b1-cpu").unwrap();
+    let state = rollback::EngineState { refused: vec![("b2-cpu".into(), "0.16.0".into())], ..Default::default() };
+    rollback::write_state(&engines, "llama", &state).unwrap();
+    let (c, log) = (calls(), MemoryLog::default());
+    assert_eq!(prepare_with(&engines, &llama_entry("b2"), &c, Ok(ZIP.to_vec()), Ok(()), &log), Ok(None));
+    assert_eq!(*c.fetched.borrow(), 0);
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+// --- Retour automatique ---
+
+struct Setup {
+    engines: PathBuf,
+    world: Arc<FakeWorld>,
+    watch: Arc<Watch>,
+    server: scriibe_engines::server::EngineServer<LlamaLauncher>,
+}
+
+/// b2 en service (tout démarrage sur le port normal échoue), b1 gardé comme précédent ; `previous_passes` : b1 passe l'essai.
+fn setup(name: &str, previous_passes: bool, models: &[&str]) -> Setup {
+    let engines = temp(name);
+    for folder in ["b1-cpu", "b2-cpu"] {
+        std::fs::create_dir_all(engines.join("llama").join(folder)).unwrap();
+        std::fs::write(engines.join("llama").join(folder).join("llama-server"), b"programme").unwrap();
+    }
+    managed::write_current(&engines, "llama", "b2-cpu").unwrap();
+    rollback::record_switch(&engines, "llama", Some("b1-cpu")).unwrap();
+    let world = FakeWorld::new();
+    world.set_script(|args| {
+        let normal = args.windows(2).any(|w| w[0] == "--port" && w[1] == llama::PORT.to_string());
+        Script { exit_with: normal.then_some(1), ..Script::default() }
+    });
+    world.set_runner(help_with(&["--jinja"]));
+    world.route_fixed("/v1/chat/completions", 200, r#"{"choices": [{"message": {"content": "oui"}}]}"#);
+    let current = engines.join("llama/b2-cpu/llama-server");
+    let shared = Binary::new(Some((current, Origin::Managed)));
+    let fs = Arc::new(FakeFs(models.iter().map(PathBuf::from).collect()));
+    let rt: Runtime = world.runtime();
+    let trial_rt = rt.clone();
+    let trial_fs = fs.clone();
+    let trial: rollback::TrialFn = Box::new(move |program: &Path| {
+        if !previous_passes {
+            return Err(TrialError { step: Step::Start, reason: "ne démarre pas".into() });
+        }
+        let launcher = LlamaLauncher::with_binary(trial_fs.clone(), RESERVE_LLAMA_PORT, None, binary(&program.to_string_lossy()));
+        trial::server_trial(&trial_rt, launcher, MODEL, &options(&["--jinja"]), trial::llama_request)
+    });
+    let watch = Watch::new(
+        engines.clone(),
+        "llama",
+        "llama.cpp",
+        "llama-server",
+        "0.16.0",
+        shared.clone(),
+        trial,
+        world.log.clone() as Arc<dyn Log>,
+    );
+    let server = llama::new_server(LlamaLauncher::with_binary(fs, llama::PORT, None, shared), rt);
+    let hook_watch = watch.clone();
+    server.set_start_hook(Arc::new(move |report| hook_watch.report(report)));
+    Setup { engines, world, watch, server }
+}
+
+fn current(s: &Setup) -> Option<String> {
+    managed::current_folder(actuels(&s.engines).as_deref(), "llama")
+}
+
+fn returns(s: &Setup) -> usize {
+    s.world.log.lines().iter().filter(|l| l.contains("n'a pas démarré, retour à")).count()
+}
+
+#[test]
+fn two_engine_failures_return_once_to_the_previous_version() {
+    let s = setup("retour", true, &[MODEL]);
+    assert!(s.server.ensure_running(MODEL).is_err());
+    assert_eq!(current(&s).as_deref(), Some("b2-cpu"), "un échec : pas encore de retour");
+    assert!(s.server.ensure_running(MODEL).is_err());
+    assert_eq!(current(&s).as_deref(), Some("b1-cpu"), "deuxième échec propre : retour");
+    assert_eq!(s.server.launcher().shared_binary().path(), Some(s.engines.join("llama/b1-cpu/llama-server")));
+    assert_eq!(s.watch.notice.lock().unwrap().as_deref(), Some("llama.cpp b2 n'a pas démarré, retour à b1"));
+    assert!(rollback::read_state(&s.engines, "llama").is_refused("b2-cpu", "0.16.0"));
+    // Le rétabli échoue à son tour (même script) : pas de second retour.
+    for _ in 0..3 {
+        assert!(s.server.ensure_running(MODEL).is_err());
+    }
+    assert_eq!(returns(&s), 1, "un seul retour");
+    assert_eq!(current(&s).as_deref(), Some("b1-cpu"));
+    let _ = std::fs::remove_dir_all(&s.engines);
+}
+
+#[test]
+fn no_return_when_the_model_is_missing_the_port_is_taken_or_the_previous_version_fails() {
+    // Modèle absent : la vraie cause, aucun compte.
+    let s = setup("modele", true, &[]);
+    for _ in 0..3 {
+        assert!(s.server.ensure_running(MODEL).is_err());
+    }
+    assert_eq!((current(&s).as_deref(), returns(&s)), (Some("b2-cpu"), 0));
+    assert!(s.world.log.lines().iter().any(|l| l.contains("démarrage raté (modèle absent)")));
+    let _ = std::fs::remove_dir_all(&s.engines);
+
+    // Port pris par un autre programme.
+    let s = setup("port", true, &[MODEL]);
+    s.world.occupy_port(llama::PORT);
+    for _ in 0..3 {
+        assert!(s.server.ensure_running(MODEL).is_err());
+    }
+    assert_eq!((current(&s).as_deref(), returns(&s)), (Some("b2-cpu"), 0));
+    assert!(s.world.log.lines().iter().any(|l| l.contains("port pris")));
+    let _ = std::fs::remove_dir_all(&s.engines);
+
+    // La version précédente ne passe pas l'essai.
+    let s = setup("precedente", false, &[MODEL]);
+    assert!(s.server.ensure_running(MODEL).is_err());
+    assert!(s.server.ensure_running(MODEL).is_err());
+    assert_eq!((current(&s).as_deref(), returns(&s)), (Some("b2-cpu"), 0));
+    assert!(s.world.log.lines().iter().any(|l| l.contains("ne passe pas l'essai")));
+    let _ = std::fs::remove_dir_all(&s.engines);
+}
+
+#[test]
+fn a_successful_start_reports_started() {
+    let world = FakeWorld::new();
+    let server = llama::new_server(llama_launcher(llama::PORT, "/e/l", &[MODEL]), world.runtime());
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = seen.clone();
+    server.set_start_hook(Arc::new(move |r| sink.lock().unwrap().push(r)));
+    server.ensure_running(MODEL).unwrap();
+    assert_eq!(*seen.lock().unwrap(), [StartReport::Started]);
+}

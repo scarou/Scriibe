@@ -99,11 +99,29 @@ struct State {
     idle_limit: Option<Duration>,
 }
 
+/// Ce qu'a donné un démarrage (pour le retour automatique d'un moteur, § 4.3 : seuls les échecs propres au moteur comptent, R27).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartReport {
+    Started,
+    /// Pas de programme : rien à reprocher à une version.
+    MissingProgram,
+    /// Le modèle choisi n'existe pas : la vraie cause, pas le moteur.
+    MissingModel,
+    /// Un autre programme tient le port.
+    PortTaken,
+    /// Le programme et le modèle sont là, le port est libre, et le serveur n'a pas atteint « prêt » : l'échec est propre au moteur.
+    EngineFailed,
+}
+
+/// Appelé à la fin de chaque démarrage (réussi ou raté, jamais annulé), hors de tout verrou.
+pub type StartHook = Arc<dyn Fn(StartReport) + Send + Sync>;
+
 pub struct EngineServer<L: Launcher> {
     launcher: L,
     rt: Runtime,
     state: Mutex<State>,
     changed: Condvar,
+    on_start: Mutex<Option<StartHook>>,
 }
 
 /// Tant que ce témoin vit, le serveur est « occupé » : il ne se relance ni ne se libère. Le repos se compte à partir de sa fin.
@@ -121,7 +139,24 @@ impl<L: Launcher> Drop for UseGuard<'_, L> {
 
 impl<L: Launcher> EngineServer<L> {
     pub fn new(launcher: L, rt: Runtime) -> Self {
-        Self { launcher, rt, state: Mutex::new(State::default()), changed: Condvar::new() }
+        Self { launcher, rt, state: Mutex::new(State::default()), changed: Condvar::new(), on_start: Mutex::new(None) }
+    }
+
+    /// Le crochet appelé après chaque démarrage (retour automatique d'un moteur).
+    pub fn set_start_hook(&self, hook: StartHook) {
+        *self.on_start.lock().unwrap_or_else(|p| p.into_inner()) = Some(hook);
+    }
+
+    /// Classe un démarrage terminé : seul un échec avec programme, modèle et port libre est propre au moteur.
+    fn report(&self, model: &str, outcome: &Result<(), StartError>) -> Option<StartReport> {
+        match outcome {
+            Ok(()) => Some(StartReport::Started),
+            Err(StartError::Cancelled) => None,
+            Err(StartError::Failed(_)) if self.launcher.binary().is_none() => Some(StartReport::MissingProgram),
+            Err(StartError::Failed(_)) if model.is_empty() || !self.launcher.model_exists(model) => Some(StartReport::MissingModel),
+            Err(StartError::Failed(_)) if !self.rt.spawner.port_free(self.launcher.config().port) => Some(StartReport::PortTaken),
+            Err(StartError::Failed(_)) => Some(StartReport::EngineFailed),
+        }
     }
 
     pub fn launcher(&self) -> &L {
@@ -251,6 +286,10 @@ impl<L: Launcher> EngineServer<L> {
             st.last_outcome = Some((id, outcome.clone()));
             drop(st);
             self.changed.notify_all();
+            let hook = self.on_start.lock().unwrap_or_else(|p| p.into_inner()).clone();
+            if let (Some(hook), Some(report)) = (hook, self.report(model, &outcome)) {
+                hook(report);
+            }
             return match outcome {
                 Ok(()) => Ok(()),
                 Err(StartError::Failed(e)) => Err(e),

@@ -3,7 +3,7 @@
 
 use crate::fs::FileSystem;
 use crate::http::ServiceError;
-use crate::managed::{search, Origin, Places};
+use crate::managed::{search, Binary, Origin, Places};
 use crate::server::{EngineServer, Launcher, ServerConfig};
 use crate::{file_name, APP_NAME};
 use fancy_regex::Regex;
@@ -205,8 +205,7 @@ pub fn resolved_model(fs: &dyn FileSystem, chosen: &str, detected: &[String]) ->
 pub struct LlamaLauncher {
     config: ServerConfig,
     fs: Arc<dyn FileSystem>,
-    binary: Option<PathBuf>,
-    origin: Option<Origin>,
+    binary: Arc<Binary>,
     /// Appareil imposé à `llama-server` (`--device Vulkan1`, ou `none` pour le processeur seul) ; vide : il choisit lui-même.
     device: std::sync::Mutex<String>,
     /// Les modèles qui n'ont pas démarré avec le choix automatique de l'appareil et tournent sur le processeur seul (`--device none`).
@@ -228,7 +227,11 @@ impl LlamaLauncher {
         prefer_system: bool,
     ) -> Self {
         let found = search(fs.as_ref(), "llama-server", &places(), path_var, prefer_system);
-        let (binary, origin) = (found.as_ref().map(|(p, _)| p.clone()), found.map(|(_, o)| o));
+        Self::with_binary(fs, port, log_file, Binary::new(found))
+    }
+
+    /// Avec un programme donné : l'essai d'un moteur avant bascule (sur un port de réserve), ou un programme partagé.
+    pub fn with_binary(fs: Arc<dyn FileSystem>, port: u16, log_file: Option<PathBuf>, binary: Arc<Binary>) -> Self {
         Self {
             config: ServerConfig {
                 name: "llama.cpp",
@@ -243,7 +246,6 @@ impl LlamaLauncher {
             },
             fs,
             binary,
-            origin,
             device: std::sync::Mutex::new(String::new()),
             cpu_fallback: std::sync::Mutex::new(std::collections::HashSet::new()),
         }
@@ -251,7 +253,12 @@ impl LlamaLauncher {
 
     /// D'où vient le programme trouvé (géré, rangé par Scriibe avant le lot 3, système).
     pub fn origin(&self) -> Option<Origin> {
-        self.origin
+        self.binary.origin()
+    }
+
+    /// Le programme (retour automatique d'un moteur).
+    pub fn shared_binary(&self) -> Arc<Binary> {
+        self.binary.clone()
     }
 
     fn cpu_fallback(&self) -> std::sync::MutexGuard<'_, std::collections::HashSet<String>> {
@@ -276,7 +283,7 @@ impl Launcher for LlamaLauncher {
     }
 
     fn binary(&self) -> Option<PathBuf> {
-        self.binary.clone()
+        self.binary.path()
     }
 
     fn model_exists(&self, model: &str) -> bool {
