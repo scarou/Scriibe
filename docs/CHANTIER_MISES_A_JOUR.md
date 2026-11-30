@@ -456,3 +456,26 @@ Fin : rien poussé ; chaque commit ne contient que ses fichiers. Non vérifié :
 1. Archivage : l'app refuse d'archiver une session ouverte à l'écran ou épinglée ; ne pas l'ouvrir pendant l'orchestration, ou garder « propose-moi d'archiver » en repli.
 2. Tâche d'interface : dire dans la vérification ce qui tient lieu de « vue à l'écran » (capture Playwright, `docs/TESTS.md`) ou la reporter explicitement à l'essai du lot.
 3. Critère partagé avec une tâche précédente (utilisateurs intacts, tâche 6) : préciser qu'un test existant sur le même chemin de code suffit.
+
+### Tâches 14 à 17
+
+Troisième essai, le 30/11/2026 : une session Opus · Élevé (« Orch · tâches 14 à 17 ») lance G (Opus), G2 (relais de G, Opus) et H (Sonnet), vérifie chaque tâche en lecture seule et enchaîne ; journal tenu hors de la note pendant que les sessions codaient. Tâche 13 vérifiée avant le lancement : étiquette `v0.15.0` sur `813ae05`, Release « Latest » avec manifeste et signature.
+
+| Tâche | Session | Modèle · effort | Vérification | Retours envoyés | Contexte en fin de tâche |
+|---|---|---|---|---|---|
+| 14 | G | Opus · Élevé | juste du premier coup (`a809905` ; workspace 1039, Vitest 204 ; critère par `managed.rs` : `an_unknown_engine_or_lifecycle_is_ignored_without_error`, `search_order_takes_the_managed_engine_first_unless_the_setting_prefers_the_system`) ; case « moteurs du système » et version affichée : à voir à l'essai du lot 3 (tâche 18) | — | 24 % |
+| 15 | G | Opus · Élevé | juste du premier coup (`c04b404`, `5cb332e` ; workspace 1056 ; `managed_engines.rs` : chaque échec sans bascule, deux échecs propres → un seul retour, `PerCall` et `Helper` factices) | relais (35 % ≥ 25 %) écrit par G d'elle-même (`24bf459`) | 35 % |
+| 16 | G2 (relais de G) | Opus · Moyen | juste du premier coup (`64351fb` ; workspace 1063 ; chaque cas du § 4 (Tests) couvert : doublon, plafond, nettoyage au-delà de deux, `ditto` ; « moteur en service arrêté avant l'essai » par l'assertion de `prepare_with` (tâche 15) ; le cas CI est la tâche 17) | — | 20 % |
+| 17 | H | Sonnet · Élevé | juste du premier coup (`0de4583` à `9aa1e0e` ; workspace 1068 ; Release d'essai `v0.15.90` vérifiée par `gh release view` : 7 zips de moteurs (Windows whisper, llama CPU et Vulkan ; Linux et Mac whisper et llama), manifeste avec `engines` pour les 3 systèmes, tailles égales aux fichiers ; workflows Windows, Linux et moteurs verts) | — | 29 % |
+
+Fin : rien poussé vers `origin` (`origin/main` toujours `304cbd3`) ; push et Release sur `scarou/scriibe-essai` seulement (autorisés). Non vérifié : lancement réel des moteurs, Gatekeeper et `@rpath` du zip Mac, Vulkan, boutons de la page : tâche 18.
+
+**Bilan**
+- Tâches justes sans retour : 4 / 4.
+- Interventions de l'auteur : 3 (« continue » pendant la tâche 15 ; lancer G2 et H par leur carte : l'app refuse qu'un orchestrateur réveillé par une fin de tour ou une tâche de fond démarre une session). Aucune question ni autorisation demandée par une session ; aucune signature (manifeste d'essai signé par la clé d'essai).
+- Relais : un (G à 35 % après la tâche 15, la session l'a fait d'elle-même). Pause volontaire de 19 min avant G2 : quota de 5 heures à 94 %. Archivage de G, G2 et H par l'orchestrateur, sans refus. Orchestrateur : 15 % de contexte après la tâche 15.
+
+**À changer à la consigne**
+1. Lancement d'une session après une autre : l'app ne laisse démarrer une session que sur un message de l'auteur ; un orchestrateur réveillé ne peut que proposer une carte. Prévoir que l'auteur clique la carte (G2, H), ou lancer toutes les sessions dès le premier message quand elles n'ont pas d'ordre imposé.
+2. Relais d'une session Opus : une tâche Opus · Élevé de conception consomme ≈ 11 points de contexte par tâche ; avec 24 % après la première, la deuxième dépasse le seuil : prévoir le relais après deux tâches Opus, pas trois.
+3. Quota : lire le quota de 5 heures avant d'envoyer une tâche Opus ; au-delà de 85 %, attendre la remise plutôt que de risquer une coupure en pleine tâche.
