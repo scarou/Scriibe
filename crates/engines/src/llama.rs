@@ -319,8 +319,9 @@ impl Launcher for LlamaLauncher {
         "Modèle llama.cpp introuvable — voir Réglages".into()
     }
 
-    fn start_failed(&self) -> String {
-        "llama.cpp n'a pas pu démarrer (modèle illisible ? voir llama-server.log)".into()
+    fn start_failed(&self, model: &str) -> String {
+        // Le fichier où la sortie du serveur est gardée : celui de ce lanceur (le serveur normal, ou l'essai d'un moteur), pas un nom figé.
+        crate::server::start_failed_message("llama.cpp", self.fs.readable(Path::new(model)), self.config.log_file.as_deref())
     }
 
     /// Écart avec Scribe : avec l'appareil automatique, une carte graphique trop juste en mémoire (2 Go pour un modèle de 2 Go) fait

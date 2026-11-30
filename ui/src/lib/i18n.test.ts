@@ -45,6 +45,13 @@ describe('langue de l’interface', () => {
     expect(translate('Aucun son capté — vérifie le micro (X)', 'fr')).toBe('Aucun son capté — vérifie le micro (X)');
   });
 
+  it('traduit le retour automatique d’un moteur et les échecs de démarrage (tâche 2 du lot 4)', () => {
+    expect(translate('llama.cpp b8123 n\'a pas démarré, retour à b8001', 'en')).toBe('llama.cpp b8123 did not start, back to b8001');
+    expect(translate('fichier plus gros qu\'annoncé (plus de 150 Mo) : téléchargement arrêté', 'en')).toBe('file bigger than announced (more than 150 MB): download stopped');
+    expect(translate('Whisper s\'est arrêté au démarrage alors que le modèle est lisible : c\'est le moteur qui ne démarre pas', 'en')).toContain('the engine itself does not start');
+    expect(translate('llama.cpp n\'a pas pu démarrer (modèle illisible ? voir essai-llama.log)', 'en')).toBe('llama.cpp could not start (unreadable model? see essai-llama.log)');
+  });
+
   it('tient l’Aide anglaise à la structure de l’Aide française', () => {
     const shape = (name: string) => {
       const text = Object.entries(files).find(([file]) => file.endsWith('/tabs/' + name))?.[1] ?? '';

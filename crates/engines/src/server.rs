@@ -8,7 +8,7 @@ use crate::file_name;
 use crate::http::{Http, HttpRequest, ServiceError};
 use crate::runtime::{Child, Clock, Log, LogTarget, Spawner};
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -44,7 +44,9 @@ pub trait Launcher: Send + Sync {
     }
     fn missing_binary(&self) -> String;
     fn missing_model(&self) -> String;
-    fn start_failed(&self) -> String;
+    /// Le message d'un démarrage raté (le processus s'est arrêté ou n'a jamais répondu) pour ce modèle : il distingue un modèle illisible
+    /// d'un moteur qui s'arrête alors que le modèle se lit.
+    fn start_failed(&self, model: &str) -> String;
     /// Après un démarrage raté (le processus s'est arrêté), un seul autre essai avec un réglage de repli (llama.cpp : sans carte
     /// graphique). Dit lequel, pour le journal ; `None` : pas de repli, ou déjà en cours pour ce modèle.
     fn begin_fallback(&self, _model: &str) -> Option<&'static str> {
@@ -56,6 +58,25 @@ pub trait Launcher: Send + Sync {
     }
     /// Le repli n'a pas aidé : on l'oublie, le choix de départ reste le bon pour la suite.
     fn cancel_fallback(&self, _model: &str) {}
+}
+
+/// Le message d'un démarrage raté : un modèle qui ne se lit pas est dit ; un modèle qui se lit met le moteur en cause (il s'arrête, ou ne
+/// répond jamais). `log_file` : où la sortie du serveur est gardée, nommé pour qu'on aille la lire.
+pub fn start_failed_message(engine: &str, model_readable: bool, log_file: Option<&Path>) -> String {
+    let file = log_file.and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
+    if model_readable {
+        match file {
+            Some(file) => format!(
+                "{engine} s'est arrêté au démarrage alors que le modèle est lisible : c'est le moteur qui ne démarre pas (voir {file})"
+            ),
+            None => format!("{engine} s'est arrêté au démarrage alors que le modèle est lisible : c'est le moteur qui ne démarre pas"),
+        }
+    } else {
+        match file {
+            Some(file) => format!("{engine} n'a pas pu démarrer (modèle illisible ? voir {file})"),
+            None => format!("{engine} n'a pas pu démarrer (modèle illisible ?)"),
+        }
+    }
 }
 
 /// Ce que les moteurs demandent au système.
@@ -406,7 +427,7 @@ impl<L: Launcher> EngineServer<L> {
                 return retry;
             }
         }
-        Err(StartError::Failed(ServiceError::new(self.launcher.start_failed())))
+        Err(StartError::Failed(ServiceError::new(self.launcher.start_failed(model))))
     }
 
     fn terminate_process(&self) {

@@ -639,3 +639,176 @@ fn a_chosen_engine_is_tried_even_if_a_return_left_it_but_a_plain_update_still_sk
     assert_eq!(managed::current_folder(actuels(&engines).as_deref(), "llama").as_deref(), Some("b2-cpu"));
     let _ = std::fs::remove_dir_all(engines);
 }
+
+// --- Mineurs de la relecture du lot 3 (lot 4, tâche 2) ---
+
+/// M3 : un port de réserve pris par un autre programme n'est pas utilisé.
+#[test]
+fn a_reserve_port_taken_by_another_program_is_replaced_by_a_free_one() {
+    let taken = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let busy = taken.local_addr().unwrap().port();
+    let chosen = trial::free_port(busy);
+    assert_ne!(chosen, busy, "le port occupé n'est pas rendu");
+    assert!(std::net::TcpListener::bind(("127.0.0.1", chosen)).is_ok(), "le port rendu est libre");
+    drop(taken);
+    // Libre : c'est lui qu'on garde.
+    let free = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port();
+    assert_eq!(trial::free_port(free), free);
+    // Le choix (sans réseau) : libre → préféré ; pris → un autre ; aucun autre → le préféré (l'essai dira le vrai échec).
+    assert_eq!(trial::pick_port(8278, &|_| true, &|| Some(5)), 8278);
+    assert_eq!(trial::pick_port(8278, &|_| false, &|| Some(5)), 5);
+    assert_eq!(trial::pick_port(8278, &|_| false, &|| None), 8278);
+}
+
+/// M4 : un essai raté garde au journal ce que le moteur a dit ; le message du démarrage raté nomme le fichier de l'essai.
+#[test]
+fn a_failed_trial_keeps_what_the_engine_said_in_the_journal() {
+    let dir = temp("sortie-essai");
+    let output = dir.join("essai-llama.log");
+    std::fs::write(&output, "llama_model_load: error loading model architecture: unknown model architecture: 'gemma9'\n").unwrap();
+    let world = FakeWorld::new();
+    world.set_runner(help_with(&["--jinja"]));
+    world.set_script(|_| Script { exit_with: Some(1), ..Script::default() });
+    let fs = Arc::new(FakeFs(vec![PathBuf::from(MODEL)]));
+    let launcher = LlamaLauncher::with_binary(fs, RESERVE_LLAMA_PORT, Some(output.clone()), binary("/e/l"));
+    let rt = world.runtime();
+    let err = trial::server_trial(&rt, launcher, MODEL, &options(&["--jinja"]), trial::llama_request).unwrap_err();
+    assert_eq!(err.step, Step::Start);
+    assert!(err.reason.contains("essai-llama.log") && !err.reason.contains("llama-server.log"), "le bon fichier : {}", err.reason);
+    let journal = world.log.lines().join("\n");
+    assert!(journal.contains("unknown model architecture") && journal.contains("démarrage"), "sortie du moteur au journal : {journal}");
+    // Un essai qui réussit n'écrit rien de plus.
+    let ok = FakeWorld::new();
+    ok.set_runner(help_with(&["--jinja"]));
+    ok.route_fixed("/v1/chat/completions", 200, r#"{"choices": [{"message": {"content": "oui"}}]}"#);
+    let launcher =
+        LlamaLauncher::with_binary(Arc::new(FakeFs(vec![PathBuf::from(MODEL)])), RESERVE_LLAMA_PORT, Some(output), binary("/e/l"));
+    assert_eq!(trial::server_trial(&ok.runtime(), launcher, MODEL, &options(&["--jinja"]), trial::llama_request), Ok(()));
+    assert!(!ok.log.lines().join("\n").contains("sortie du moteur"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// M5 : le nettoyage ne supprime que les dossiers que Scriibe a rangés (version et variante connues) et ses dossiers d'essai.
+#[test]
+fn the_cleaning_removes_only_folders_scriibe_made() {
+    let engines = temp("nettoyage-limite");
+    for folder in [
+        "llama/b1-cpu",
+        "llama/b2-cpu",
+        "llama/v1.2.3-vulkan",
+        "llama/.essai-b4-cpu",
+        // À l'utilisateur ou à un autre outil : jamais touchés.
+        "llama/modeles-fr",
+        "llama/mes-modeles",
+        "llama/b9-autre",
+        "llama/v1-gpu",
+        "llama/.essai-perso",
+        "llama/.essai-b4",
+        "llama/b7",
+    ] {
+        std::fs::create_dir_all(engines.join(folder)).unwrap();
+    }
+    managed::write_current(&engines, "llama", "b2-cpu").unwrap();
+    let removed = engine_update::clean(&engines, &MemoryLog::default());
+    let mut names: Vec<String> = removed.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
+    names.sort();
+    assert_eq!(names, [".essai-b4-cpu", "b1-cpu", "v1.2.3-vulkan"]);
+    for kept in ["b2-cpu", "modeles-fr", "mes-modeles", "b9-autre", "v1-gpu", ".essai-perso", ".essai-b4", "b7"] {
+        assert!(engines.join("llama").join(kept).exists(), "{kept} intact");
+    }
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+/// M6 : les écritures d'`actuels.json` et d'`etat.json` se font sous un verrou ; deux fils qui écrivent en même temps ne perdent rien.
+#[test]
+fn concurrent_writes_of_the_state_files_lose_nothing() {
+    let engines = temp("verrou");
+    let workers: Vec<_> = ["whisper", "llama"]
+        .into_iter()
+        .map(|id| {
+            let engines = engines.clone();
+            std::thread::spawn(move || {
+                for n in 0..60 {
+                    managed::write_current(&engines, id, &format!("b{n}-cpu")).unwrap();
+                    rollback::record_switch(&engines, id, Some(&format!("b{}-cpu", n.max(1) - 1))).unwrap();
+                }
+            })
+        })
+        .collect();
+    for worker in workers {
+        worker.join().unwrap();
+    }
+    let text = actuels(&engines);
+    for id in ["whisper", "llama"] {
+        assert_eq!(managed::current_folder(text.as_deref(), id).as_deref(), Some("b59-cpu"), "{id} : dernière écriture gardée");
+        assert_eq!(rollback::read_state(&engines, id).previous.as_deref(), Some("b58-cpu"), "{id} : état gardé");
+    }
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+#[test]
+fn a_write_waits_while_the_state_files_lock_is_held() {
+    let engines = temp("verrou-tenu");
+    managed::write_current(&engines, "llama", "b1-cpu").unwrap();
+    let guard = managed::files_lock();
+    let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let writer = {
+        let (engines, done) = (engines.clone(), done.clone());
+        std::thread::spawn(move || {
+            managed::write_current(&engines, "llama", "b2-cpu").unwrap();
+            done.store(true, std::sync::atomic::Ordering::SeqCst);
+        })
+    };
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!done.load(std::sync::atomic::Ordering::SeqCst), "l'écriture attend le verrou");
+    assert_eq!(managed::current_folder(actuels(&engines).as_deref(), "llama").as_deref(), Some("b1-cpu"));
+    drop(guard);
+    writer.join().unwrap();
+    assert_eq!(managed::current_folder(actuels(&engines).as_deref(), "llama").as_deref(), Some("b2-cpu"));
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+/// M7 : le renommage du dossier d'essai est réessayé (sous Windows, un antivirus peut le tenir ouvert) ; l'attente double, 4 s au plus.
+#[test]
+fn a_rename_held_by_an_antivirus_is_retried_with_growing_pauses() {
+    let slept = std::cell::RefCell::new(Vec::new());
+    let tries = std::cell::Cell::new(0);
+    let result = managed::retry(8, Duration::from_millis(250), &|d| slept.borrow_mut().push(d), || {
+        tries.set(tries.get() + 1);
+        if tries.get() < 4 {
+            Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "tenu ouvert"))
+        } else {
+            Ok(())
+        }
+    });
+    assert!(result.is_ok());
+    assert_eq!(tries.get(), 4);
+    assert_eq!(*slept.borrow(), [Duration::from_millis(250), Duration::from_millis(500), Duration::from_secs(1)]);
+    // Jamais libéré : abandon après le nombre d'essais, avec l'erreur du dernier ; le délai plafonne à 4 s.
+    let slept = std::cell::RefCell::new(Vec::new());
+    let err = managed::retry::<()>(8, Duration::from_millis(250), &|d| slept.borrow_mut().push(d), || {
+        Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "toujours tenu"))
+    })
+    .unwrap_err();
+    assert_eq!(err.to_string(), "toujours tenu");
+    assert_eq!(slept.borrow().len(), 7);
+    assert_eq!(slept.borrow().iter().max(), Some(&Duration::from_secs(4)));
+    // Un seul essai (hors Windows) : pas d'attente.
+    let slept = std::cell::RefCell::new(Vec::new());
+    assert!(managed::retry::<()>(1, Duration::from_secs(1), &|d| slept.borrow_mut().push(d), || Err(std::io::Error::other("x"))).is_err());
+    assert!(slept.borrow().is_empty());
+    // Le vrai renommage d'un dossier passe.
+    let dir = temp("renommage");
+    std::fs::create_dir_all(dir.join("a")).unwrap();
+    managed::rename_dir_retried(&dir.join("a"), &dir.join("b")).unwrap();
+    assert!(dir.join("b").exists() && !dir.join("a").exists());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// M10 : le message d'un retour automatique est un modèle avec valeurs, traduit par la page (`locales/en-server.ts`, même texte).
+#[test]
+fn the_return_notice_is_a_template_the_page_can_translate() {
+    assert_eq!(rollback::return_notice("llama.cpp", "b2", "b1"), "llama.cpp b2 n'a pas démarré, retour à b1");
+    let table = include_str!("../../../ui/src/lib/locales/en-server.ts");
+    assert!(table.contains(&format!("'{}'", rollback::RETURN_NOTICE.replace('\'', "\\'"))), "modèle absent de en-server.ts");
+}

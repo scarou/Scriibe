@@ -9,6 +9,17 @@
 use crate::fs::{FileSystem, CURRENT_ENGINES_FILE};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
+
+/// Verrou des fichiers d'état des moteurs (`actuels.json`, `etat.json`) : chaque écriture relit le fichier puis le réécrit en gardant les
+/// autres moteurs ; deux écritures en même temps (deux boutons, la mise à jour et le veilleur du retour automatique) se perdraient l'une
+/// l'autre. Un seul verrou pour les deux fichiers : les écritures sont courtes et rares. Un fil qui plante ne le bloque pas.
+static FILES: Mutex<()> = Mutex::new(());
+
+pub fn files_lock() -> MutexGuard<'static, ()> {
+    FILES.lock().unwrap_or_else(|p| p.into_inner())
+}
 
 /// Comment un moteur vit : de là dépend son essai avant bascule (tâche 15).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -231,6 +242,12 @@ pub fn with_current(text: Option<&str>, id: &str, folder: &str) -> String {
 /// Réécrit `engines/actuels.json` de façon atomique : fichier temporaire du même dossier, `fsync`, renommage, puis `fsync` du dossier
 /// (Unix). Une coupure laisse l'ancien fichier ou le nouveau, jamais un fichier à moitié écrit.
 pub fn write_current(engines: &Path, id: &str, folder: &str) -> std::io::Result<()> {
+    let _files = files_lock();
+    write_current_locked(engines, id, folder)
+}
+
+/// `write_current` pour qui tient déjà `files_lock` (le verrou ne se prend pas deux fois).
+pub fn write_current_locked(engines: &Path, id: &str, folder: &str) -> std::io::Result<()> {
     if !KNOWN_ENGINES.iter().any(|(k, _)| *k == id) || current_folder(Some(&with_current(None, id, folder)), id).is_none() {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("moteur ou dossier refusé ({id}, {folder})")));
     }
@@ -262,6 +279,37 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         let _ = dir.sync_all();
     }
     Ok(())
+}
+
+/// Réessaie une opération qui échoue (`attempts` essais en tout), avec un délai qui double (4 s au plus) ; `sleep` rend le temps
+/// simulable dans les essais.
+pub fn retry<T>(
+    attempts: u32,
+    first_delay: Duration,
+    sleep: &dyn Fn(Duration),
+    mut operation: impl FnMut() -> std::io::Result<T>,
+) -> std::io::Result<T> {
+    let mut delay = first_delay;
+    let mut attempt = 1;
+    loop {
+        match operation() {
+            Ok(value) => return Ok(value),
+            Err(e) if attempt >= attempts => return Err(e),
+            Err(_) => {
+                sleep(delay);
+                delay = (delay * 2).min(Duration::from_secs(4));
+                attempt += 1;
+            }
+        }
+    }
+}
+
+/// Renomme un dossier (le dossier d'essai d'un moteur devient son dossier versionné). Sous Windows, un antivirus qui analyse les
+/// programmes qu'on vient de décompresser tient le dossier ouvert : huit essais, de 250 ms à 4 s, quelques secondes en tout. Ailleurs, un
+/// seul essai (un échec y est une vraie erreur).
+pub fn rename_dir_retried(from: &Path, to: &Path) -> std::io::Result<()> {
+    let attempts = if cfg!(windows) { 8 } else { 1 };
+    retry(attempts, Duration::from_millis(250), &std::thread::sleep, || std::fs::rename(from, to))
 }
 
 /// Windows : un antivirus ou l'indexation peut tenir le fichier un instant ; quelques essais rapprochés.

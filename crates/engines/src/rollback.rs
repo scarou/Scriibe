@@ -15,6 +15,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 pub const STATE_FILE: &str = "etat.json";
+
+/// Le message d'un retour automatique, **avec ses valeurs** : la page le reconnaît par ce modèle (`locales/en-server.ts`, même texte) et le
+/// traduit sans que Rust connaisse la langue.
+pub const RETURN_NOTICE: &str = "{engine} {failed} n'a pas démarré, retour à {previous}";
+
+/// `RETURN_NOTICE` rempli (« llama.cpp b8123 n'a pas démarré, retour à b8001 »).
+pub fn return_notice(engine: &str, failed: &str, previous: &str) -> String {
+    RETURN_NOTICE.replace("{engine}", engine).replace("{failed}", failed).replace("{previous}", previous)
+}
 /// Échecs propres au moteur, de suite, avant le retour.
 pub const FAILURES_BEFORE_RETURN: u32 = 2;
 
@@ -69,8 +78,14 @@ pub fn read_state(engines: &Path, id: &str) -> EngineState {
     EngineState::from_json(&value[id])
 }
 
-/// Réécrit l'état d'un moteur, de façon atomique, en gardant celui des autres moteurs.
+/// Réécrit l'état d'un moteur, de façon atomique, en gardant celui des autres moteurs (sous le verrou des fichiers d'état).
 pub fn write_state(engines: &Path, id: &str, state: &EngineState) -> std::io::Result<()> {
+    let _files = managed::files_lock();
+    write_state_locked(engines, id, state)
+}
+
+/// `write_state` pour qui tient déjà `managed::files_lock`.
+pub fn write_state_locked(engines: &Path, id: &str, state: &EngineState) -> std::io::Result<()> {
     let path = engines.join(STATE_FILE);
     let mut all = std::fs::read_to_string(&path)
         .ok()
@@ -87,11 +102,17 @@ pub fn write_state(engines: &Path, id: &str, state: &EngineState) -> std::io::Re
 /// Après une bascule réussie vers un nouveau dossier : l'ancien devient le précédent, le compte repart de zéro, un nouveau retour redevient
 /// possible.
 pub fn record_switch(engines: &Path, id: &str, previous: Option<&str>) -> std::io::Result<()> {
+    let _files = managed::files_lock();
+    record_switch_locked(engines, id, previous)
+}
+
+/// `record_switch` pour qui tient déjà `managed::files_lock`.
+pub fn record_switch_locked(engines: &Path, id: &str, previous: Option<&str>) -> std::io::Result<()> {
     let mut state = read_state(engines, id);
     state.previous = previous.map(str::to_string);
     state.failures = 0;
     state.rolled_back = None;
-    write_state(engines, id, &state)
+    write_state_locked(engines, id, &state)
 }
 
 /// Ce qu'il faut faire après un démarrage.
@@ -245,7 +266,7 @@ impl Watch {
         if !state.is_refused(current, &self.scriibe_version) {
             state.refused.push((current.to_string(), self.scriibe_version.clone()));
         }
-        let message = format!("{} {failed_version} n'a pas démarré, retour à {previous_version}", self.label);
+        let message = return_notice(self.label, &failed_version, &previous_version);
         self.log.write(&format!("{}: {message}", self.label));
         *self.notice.lock().unwrap_or_else(|p| p.into_inner()) = Some(message);
     }

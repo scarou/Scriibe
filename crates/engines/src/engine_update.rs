@@ -176,7 +176,7 @@ fn prepare_inner(
     }
     if !kept {
         let _ = std::fs::remove_dir_all(&target);
-        std::fs::rename(&stage, &target).map_err(|e| {
+        managed::rename_dir_retried(&stage, &target).map_err(|e| {
             let _ = std::fs::remove_dir_all(&stage);
             fail(format!("rangement du dossier impossible ({e})"))
         })?;
@@ -198,22 +198,28 @@ impl Undo {
 
 /// Bascule les moteurs prêts (juste avant l'échange de l'application) : `actuels.json` réécrit, état du retour automatique remis à zéro.
 pub fn switch(engines: &Path, prepared: &[Prepared]) -> Result<Undo, String> {
+    let _files = managed::files_lock();
     let before = current_text(engines);
     let state = std::fs::read_to_string(engines.join(rollback::STATE_FILE)).ok();
     for p in prepared {
-        if let Err(e) = managed::write_current(engines, &p.id, &p.folder) {
-            undo(engines, Undo(before, state));
+        if let Err(e) = managed::write_current_locked(engines, &p.id, &p.folder) {
+            undo_locked(engines, Undo(before, state));
             return Err(format!("bascule de {} impossible ({e})", p.id));
         }
     }
     for p in prepared {
-        let _ = rollback::record_switch(engines, &p.id, p.previous.as_deref());
+        let _ = rollback::record_switch_locked(engines, &p.id, p.previous.as_deref());
     }
     Ok(Undo(before, state))
 }
 
 /// Annule une bascule (l'échange de l'application a échoué) : `actuels.json` redevient ce qu'il était.
 pub fn undo(engines: &Path, undo: Undo) {
+    let _files = managed::files_lock();
+    undo_locked(engines, undo);
+}
+
+fn undo_locked(engines: &Path, undo: Undo) {
     for (name, text) in [(crate::fs::CURRENT_ENGINES_FILE, undo.0), (rollback::STATE_FILE, undo.1)] {
         let path = engines.join(name);
         match text {
@@ -275,10 +281,36 @@ pub fn kept_folders(engines: &Path, id: &str) -> Vec<String> {
     kept
 }
 
-/// Nettoyage après une bascule réussie (D5, au premier démarrage de la nouvelle version) : dans chaque `engines/<id>/`, supprime les
-/// dossiers versionnés qui ne sont pas à garder (`kept_folders`) et les dossiers d'essai restés. Ne touche ni aux fichiers (moteur rangé
-/// avant les moteurs gérés), ni à un dossier dont le nom n'est pas celui d'un dossier versionné, ni à un moteur sans dossier en service.
-/// Rend ce qui a été supprimé.
+/// Les variantes que Scriibe sait ranger (celles du manifeste) : un dossier d'une autre variante n'est pas de Scriibe.
+const VARIANTS: [&str; 4] = ["cpu", "vulkan", "metal", "cuda"];
+
+/// `b12859` (llama.cpp, whisper.cpp) ou `v1.9.5` : la version d'un moteur de Scriibe.
+fn is_engine_version(text: &str) -> bool {
+    let digits = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
+    match text.strip_prefix('b') {
+        Some(build) => digits(build),
+        None => text.strip_prefix('v').is_some_and(|v| v.split('.').all(digits)),
+    }
+}
+
+/// Un dossier versionné **tel que Scriibe le range** (`b12859-vulkan`, `v1.9.5-cpu`) : version et variante connues, pas seulement
+/// « un mot, un tiret, des minuscules » (un dossier de l'utilisateur comme `modeles-fr` n'en est pas un).
+pub fn is_engine_folder(name: &str) -> bool {
+    match name.rsplit_once('-') {
+        Some((version, variant)) => is_engine_version(version) && VARIANTS.contains(&variant),
+        None => false,
+    }
+}
+
+/// Un dossier d'essai de Scriibe (`.essai-b12859-vulkan`) : le préfixe seul ne suffit pas.
+fn is_trial_folder(name: &str) -> bool {
+    name.strip_prefix(".essai-").is_some_and(is_engine_folder)
+}
+
+/// Nettoyage après une bascule réussie (D5, au premier démarrage de la nouvelle version) : dans chaque `engines/<id>/` **des moteurs
+/// connus**, supprime les dossiers versionnés de Scriibe qui ne sont pas à garder (`kept_folders`) et ses dossiers d'essai restés
+/// (`.essai-<dossier versionné>`). Ne touche ni aux fichiers (moteur rangé avant les moteurs gérés), ni à un dossier dont le nom n'est pas
+/// exactement celui d'un dossier de Scriibe, ni à un moteur sans dossier en service. Rend ce qui a été supprimé.
 pub fn clean(engines: &Path, log: &dyn Log) -> Vec<PathBuf> {
     let mut removed = Vec::new();
     for (id, _) in managed::KNOWN_ENGINES {
@@ -295,9 +327,7 @@ pub fn clean(engines: &Path, log: &dyn Log) -> Vec<PathBuf> {
                 continue;
             }
             let name = entry.file_name().to_string_lossy().into_owned();
-            let trial = name.starts_with(".essai-");
-            let versioned = managed::describe_folder(&name).1.is_some();
-            if (trial || versioned) && !kept.contains(&name) {
+            if (is_trial_folder(&name) || is_engine_folder(&name)) && !kept.contains(&name) {
                 match std::fs::remove_dir_all(&path) {
                     Ok(()) => removed.push(path),
                     Err(e) => log.write(&format!("nettoyage: {} non supprimé ({e})", path.display())),
