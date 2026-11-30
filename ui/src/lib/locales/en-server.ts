@@ -127,6 +127,12 @@ export const enServer: Record<string, string> = {
   'llama-server (Linux, processeur)': 'llama-server (Linux, CPU)',
   'Le programme de mise au propre (llama.cpp), version processeur pour Linux x86-64 (fichier officiel de llama.cpp, remballé en zip par la CI de Scriibe) et vérifié par le manifeste signé.':
     'The cleanup program (llama.cpp), CPU version for Linux x86-64 (official llama.cpp file, repacked as a zip by Scriibe’s CI) and checked by the signed manifest.',
+  'whisper-server (Mac)': 'whisper-server (Mac)',
+  'Le programme de transcription (whisper.cpp), compilé pour Mac à puce Apple par la CI de Scriibe (carte graphique Metal intégrée au programme) et vérifié par le manifeste signé.':
+    'The transcription program (whisper.cpp), built for Apple-silicon Macs by Scriibe’s CI (Metal graphics built into the program) and checked by the signed manifest.',
+  'llama-server (Mac, Metal)': 'llama-server (Mac, Metal)',
+  'Le programme de mise au propre (llama.cpp), version Metal pour Mac à puce Apple (fichier officiel de llama.cpp, remballé en zip par la CI de Scriibe) et vérifié par le manifeste signé.':
+    'The cleanup program (llama.cpp), Metal version for Apple-silicon Macs (official llama.cpp file, repacked as a zip by Scriibe’s CI) and checked by the signed manifest.',
   'Modèle Whisper « base »': 'Whisper “base” model',
   'Le plus rapide ; quelques erreurs sur les mots courts.': 'The fastest; a few mistakes on short words.',
   'Modèle Whisper « small »': 'Whisper “small” model',

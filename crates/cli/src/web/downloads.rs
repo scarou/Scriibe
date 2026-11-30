@@ -19,7 +19,7 @@ pub struct Item {
     pub kind: &'static str,
 }
 
-pub const ITEMS: [Item; 10] = [
+pub const ITEMS: [Item; 12] = [
     Item {
         id: "whisper-server",
         label: "whisper-server",
@@ -42,6 +42,18 @@ pub const ITEMS: [Item; 10] = [
         id: "llama-server-linux",
         label: "llama-server (Linux, processeur)",
         detail: "Le programme de mise au propre (llama.cpp), version processeur pour Linux x86-64 (fichier officiel de llama.cpp, remballé en zip par la CI de Scriibe) et vérifié par le manifeste signé.",
+        kind: "program",
+    },
+    Item {
+        id: "whisper-server-mac",
+        label: "whisper-server (Mac)",
+        detail: "Le programme de transcription (whisper.cpp), compilé pour Mac à puce Apple par la CI de Scriibe (carte graphique Metal intégrée au programme) et vérifié par le manifeste signé.",
+        kind: "program",
+    },
+    Item {
+        id: "llama-server-mac",
+        label: "llama-server (Mac, Metal)",
+        detail: "Le programme de mise au propre (llama.cpp), version Metal pour Mac à puce Apple (fichier officiel de llama.cpp, remballé en zip par la CI de Scriibe) et vérifié par le manifeste signé.",
         kind: "program",
     },
     Item { id: "whisper-small", label: "Modèle Whisper « small »", detail: "Plus précis, plus lent.", kind: "whisper" },
@@ -85,15 +97,18 @@ fn engine_of(id: &str) -> Option<(&'static str, &'static str)> {
         "whisper-server" | "whisper-server-linux" => Some(("whisper", "cpu")),
         "llama-server" | "llama-server-linux" => Some(("llama", "cpu")),
         "llama-vulkan" => Some(("llama", "vulkan")),
+        "whisper-server-mac" => Some(("whisper", "metal")),
+        "llama-server-mac" => Some(("llama", "metal")),
         _ => None,
     }
 }
 
-/// La page ne montre que les programmes de son système : ceux de Windows seulement sous Windows, ceux de Linux seulement sous Linux. Sur Mac, aucun : les moteurs viennent de Homebrew (la page l'explique).
+/// La page ne montre que les programmes de son système : ceux de Windows seulement sous Windows, ceux de Linux seulement sous Linux, ceux du Mac seulement sur Mac (Homebrew reste possible : la page l'explique).
 pub fn offered(id: &str) -> bool {
     let linux_only = matches!(id, "whisper-server-linux" | "llama-server-linux");
     let windows_only = matches!(id, "whisper-server" | "llama-server" | "llama-vulkan");
-    (!linux_only || cfg!(target_os = "linux")) && (!windows_only || cfg!(windows))
+    let mac_only = matches!(id, "whisper-server-mac" | "llama-server-mac");
+    (!linux_only || cfg!(target_os = "linux")) && (!windows_only || cfg!(windows)) && (!mac_only || cfg!(target_os = "macos"))
 }
 
 #[derive(Debug, Clone)]
@@ -732,6 +747,8 @@ mod tests {
     fn each_system_is_offered_its_own_engines_only() {
         assert_eq!(offered("whisper-server-linux"), cfg!(target_os = "linux"));
         assert_eq!(offered("llama-vulkan"), cfg!(windows));
+        assert_eq!(offered("whisper-server-mac"), cfg!(target_os = "macos"));
+        assert_eq!(offered("llama-server-mac"), cfg!(target_os = "macos"));
         assert!(offered("whisper-base"));
     }
 
