@@ -1,0 +1,2 @@
+# Les données de test signées du manifeste se lisent octet pour octet : aucune conversion de fin de ligne (Windows).
+crates/cli/src/web/testdata/* -text

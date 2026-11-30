@@ -1436,6 +1436,23 @@ mod tests {
         latest
     }
 
+    /// Comme `checked`, pour le système qui fait tourner le test, avec le zip de ce système dans la Release (`release_9` n'a que ceux de
+    /// Windows et du Mac : le test du futur compte sur l'absence du zip Linux).
+    fn checked_here(json_file: &str, tag: &str, installed: Option<&str>) -> Latest {
+        let platform = Platform::this();
+        let mut release = release_9(tag);
+        if platform == Platform::Linux {
+            release["assets"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"name": LINUX_ASSET, "size": 17, "browser_download_url": "https://x/l.zip"}));
+        }
+        let mut latest = parse_release_for(&release, platform).unwrap();
+        let (bytes, sig) = (data(json_file), data(&format!("{json_file}.a.sig")));
+        verify_release(&mut latest, Some((&bytes, &sig)), &release, platform, &[KEY_A], installed);
+        latest
+    }
+
     #[test]
     fn a_release_with_a_valid_manifest_is_installable_with_the_file_it_announces() {
         let latest = checked("good.json", "v9.0.0", Platform::Windows, None);
@@ -1495,7 +1512,7 @@ mod tests {
         verify_release(&mut missing, None, &release, Platform::this(), &[KEY_A], Some(SIGNER));
         assert!(updater.start(missing, log.clone(), |_| {}).unwrap_err().contains("pas encore vérifiable"));
         // Manifeste valide, mais d'une autre version que celle qui tourne : refusé (seule la version installée se réinstalle).
-        let mut other = checked("good.json", "v9.0.0", Platform::this(), Some(SIGNER));
+        let mut other = checked_here("good.json", "v9.0.0", Some(SIGNER));
         other.purpose = Purpose::Reinstall;
         assert!(updater.start(other, log, |_| {}).unwrap_err().contains("n'est pas la version installée"));
         assert_eq!(updater.state(), State::Idle);
@@ -1508,7 +1525,7 @@ mod tests {
     fn an_unverified_or_older_release_is_refused_before_any_download() {
         let updater = Arc::new(Updater::default());
         let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
-        let mut latest = checked("good.json", "v9.0.0", Platform::this(), Some(SIGNER));
+        let mut latest = checked_here("good.json", "v9.0.0", Some(SIGNER));
         latest.verification = Verification::Unverifiable("absent".into());
         assert!(updater.start(latest.clone(), log.clone(), |_| {}).unwrap_err().contains("pas encore vérifiable"));
         latest.verification = Verification::Manual;
