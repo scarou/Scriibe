@@ -1,0 +1,153 @@
+{
+  "format": 1,
+  "engines": {
+    "whisper": {
+      "lifecycle": "Server",
+      "version": "b5907",
+      "upstream": "ggml-org/whisper.cpp",
+      "commit": "5eaee0cc9024eb9e9a99469199920c8b7f5cb9ec",
+      "files": {
+        "windows-x64": {
+          "cpu": {
+            "name": "whisper-bin-x64.zip",
+            "from": "ggml-org",
+            "size": 9168428,
+            "sha256": "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b",
+            "root": "Release",
+            "requiredOptions": [
+              "--model",
+              "--host",
+              "--port",
+              "--language",
+              "--threads",
+              "--audio-ctx"
+            ]
+          }
+        },
+        "linux-x64": {
+          "cpu": {
+            "name": "whisper-server-linux-x64.zip",
+            "from": "ci",
+            "workflow": "release-moteurs.yml",
+            "requiredOptions": [
+              "--model",
+              "--host",
+              "--port",
+              "--language",
+              "--threads",
+              "--audio-ctx"
+            ]
+          }
+        },
+        "macos-arm64": {
+          "metal": {
+            "name": "whisper-server-macos-arm64.zip",
+            "from": "ci",
+            "workflow": "release-moteurs.yml",
+            "requiredOptions": [
+              "--model",
+              "--host",
+              "--port",
+              "--language",
+              "--threads",
+              "--audio-ctx"
+            ]
+          }
+        }
+      }
+    },
+    "llama": {
+      "lifecycle": "Server",
+      "version": "b12859",
+      "upstream": "ggml-org/llama.cpp",
+      "files": {
+        "windows-x64": {
+          "cpu": {
+            "name": "llama-b12859-bin-win-cpu-x64.zip",
+            "from": "ggml-org",
+            "size": 25420861,
+            "sha256": "d62318c961794b46b690470490a856397d242f65d1a9122ace0a1dcbc82b8cc4",
+            "requiredOptions": [
+              "--spec-type",
+              "draft-mtp",
+              "--spec-draft-model",
+              "--spec-draft-n-max",
+              "--kv-unified",
+              "--flash-attn",
+              "--parallel",
+              "--jinja",
+              "--gpu-layers",
+              "--ctx-size"
+            ]
+          },
+          "vulkan": {
+            "name": "llama-b12859-bin-win-vulkan-x64.zip",
+            "from": "ggml-org",
+            "size": 39436629,
+            "sha256": "e62e0150c1ff7120edc891e47b496b1df34d10fc351d81b811ef7ef02c82d3a0",
+            "requiredOptions": [
+              "--spec-type",
+              "draft-mtp",
+              "--spec-draft-model",
+              "--spec-draft-n-max",
+              "--kv-unified",
+              "--flash-attn",
+              "--parallel",
+              "--jinja",
+              "--gpu-layers",
+              "--ctx-size"
+            ]
+          }
+        },
+        "linux-x64": {
+          "cpu": {
+            "name": "llama-server-linux-x64.zip",
+            "from": "ci",
+            "workflow": "release-moteurs.yml",
+            "source": {
+              "name": "llama-b12859-bin-ubuntu-x64.tar.gz",
+              "size": 23597407,
+              "sha256": "a004673e64cf0a3233051fecad49189ae41d4448f47d80058aed58a675e63e84"
+            },
+            "requiredOptions": [
+              "--spec-type",
+              "draft-mtp",
+              "--spec-draft-model",
+              "--spec-draft-n-max",
+              "--kv-unified",
+              "--flash-attn",
+              "--parallel",
+              "--jinja",
+              "--gpu-layers",
+              "--ctx-size"
+            ]
+          }
+        },
+        "macos-arm64": {
+          "metal": {
+            "name": "llama-server-macos-arm64.zip",
+            "from": "ci",
+            "workflow": "release-moteurs.yml",
+            "source": {
+              "name": "llama-b12859-bin-macos-arm64.tar.gz",
+              "size": 16968100,
+              "sha256": "9b707737264d11dc6dac579734dc69549a893783a478f0e18f799dc79a4be6c4"
+            },
+            "requiredOptions": [
+              "--spec-type",
+              "draft-mtp",
+              "--spec-draft-model",
+              "--spec-draft-n-max",
+              "--kv-unified",
+              "--flash-attn",
+              "--parallel",
+              "--jinja",
+              "--gpu-layers",
+              "--ctx-size"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

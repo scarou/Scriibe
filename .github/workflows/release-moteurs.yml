@@ -1,0 +1,62 @@
+name: Release moteurs
+
+# Les moteurs (whisper-server, llama-server) des trois systèmes, décrits par engines.lock.json (docs/CADRAGE_MISES_A_JOUR.md § 4, lot 3) :
+# à chaque étiquette de version, chaque système prépare ses zips avec tools/moteurs_ci.sh (zips de ggml-org recopiés **après contrôle de
+# leur taille et de leur SHA-256 contre le verrou**, whisper-server compilé pour Linux et pour Mac, llama.cpp remballé en zip pour Linux et
+# pour Mac), vérifie chacun par `--help` contre les options obligatoires, produit une attestation de provenance et dépose le tout dans le
+# brouillon de la Release de Scriibe. **Fichier à part des workflows de l'application** : l'attestation du zip de Scriibe porte l'identité de
+# release-windows.yml / release-linux.yml (épinglée par tools/signer_manifeste.sh) ; un moteur compromis ne peut donc pas faire attester un
+# faux zip de Scriibe, ni l'inverse (relecture du lot 1, I2). parakeet-cli n'est pas compilé (lot C, D4). Lancement à la main possible avec
+# l'étiquette ; sans étiquette, essai à blanc (tout est préparé et vérifié, rien n'est envoyé).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Étiquette de la Release (par exemple v0.16.0) ; vide : essai à blanc, on prépare et on vérifie sans rien envoyer"
+        required: false
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+env:
+  TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  moteurs:
+    name: moteurs ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: windows-x64
+            runner: windows-latest
+          - system: linux-x64
+            runner: ubuntu-22.04
+          - system: macos-arm64
+            runner: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Paquets Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake zip unzip
+      - name: Préparation et vérification des zips
+        shell: bash
+        run: tools/moteurs_ci.sh "${{ matrix.system }}"
+      - name: Attestation de provenance
+        if: env.TAG != ''
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: out/*.zip
+      - name: Envoi dans le brouillon
+        if: env.TAG != ''
+        shell: bash
+        run: gh release upload "$TAG" out/*.zip --clobber --repo "$GITHUB_REPOSITORY"

@@ -1,0 +1,133 @@
+#!/bin/bash
+# Prépare, pour un système, les zips des moteurs que décrit engines.lock.json, dans out/ (lancé par .github/workflows/release-moteurs.yml,
+# utilisable à la main pour comprendre une erreur). docs/CADRAGE_MISES_A_JOUR.md § 4.1, § 4.2, § 4.5 ; docs/CHANTIER_MISES_A_JOUR.md § Tâches 14 et 17.
+#   tools/moteurs_ci.sh windows-x64 | linux-x64 | macos-arm64
+# Pour chaque fichier du verrou pour ce système :
+#   from = ggml-org : le zip de la Release `version` du dépôt `upstream` est téléchargé, sa taille et son SHA-256 doivent être **ceux du
+#                     verrou** (sinon refus avant tout), puis il est recopié tel quel sous son nom ;
+#   from = ci       : fabriqué ici (whisper-server compilé depuis le commit épinglé ; llama.cpp remballé en zip depuis l'archive épinglée
+#                     `source`, dont la taille et le SHA-256 sont contrôlés aussi).
+# Ensuite chaque zip est décompressé comme le fera Scriibe et `--help` du programme doit citer toutes les `requiredOptions` du verrou.
+# Aucune somme n'est lue sur GitHub : ce qui compte est le verrou, relu et signé par l'auteur (tools/signer_manifeste.sh).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+system="${1:-}"
+case "$system" in windows-x64|linux-x64|macos-arm64) ;; *) echo "Usage : tools/moteurs_ci.sh windows-x64|linux-x64|macos-arm64"; exit 1 ;; esac
+lock="${LOCK:-engines.lock.json}"
+command -v jq >/dev/null || { echo "jq est nécessaire"; exit 1; }
+[ "$(jq -r .format "$lock")" = "1" ] || { echo "::error::$lock : format inconnu"; exit 1; }
+root_dir="$PWD"
+out="$root_dir/out"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+rm -rf "$out" && mkdir -p "$out"
+exe=""; [ "$system" = "windows-x64" ] && exe=".exe"
+
+sha_of() { if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
+size_of() { wc -c < "$1" | tr -d ' '; }
+fail() { echo "::error::$*"; exit 1; }
+
+# Un fichier de GitHub doit avoir la taille et la somme du verrou.
+pinned() { # fichier taille somme étiquette
+  [ "$(size_of "$1")" = "$2" ] || fail "$4 : taille $(size_of "$1") au lieu de $2 (verrou) : refusé"
+  [ "$(sha_of "$1")" = "$3" ] || fail "$4 : SHA-256 $(sha_of "$1") au lieu de $3 (verrou) : refusé"
+  echo "Conforme au verrou : $4"
+}
+
+extract() { # zip dossier
+  mkdir -p "$2"
+  case "$system" in
+    windows-x64) 7z x -y -o"$2" "$1" >/dev/null ;;
+    macos-arm64) ditto -x -k "$1" "$2" ;; # comme Scriibe (§ 4.5) : liens symboliques et @rpath gardés
+    *) unzip -q "$1" -d "$2" ;;
+  esac
+}
+
+# Le zip tel que Scriibe le décompressera : `--help` du programme cite chaque option obligatoire.
+check_zip() { # zip root moteur options(json)
+  local zip="$1" root="$2" id="$3" options="$4" dir program help missing=""
+  dir="$work/check-$(basename "$zip")"
+  rm -rf "$dir"; extract "$zip" "$dir"
+  [ -n "$root" ] && dir="$dir/$root"
+  case "$id" in whisper) program="$dir/whisper-server$exe" ;; *) program="$dir/llama-server$exe" ;; esac
+  [ -f "$program" ] || { ls -R "$dir" | head -40; fail "$(basename "$zip") : $(basename "$program") absent à la racine du dossier versionné"; }
+  chmod +x "$program" 2>/dev/null || true
+  help="$(cd "$dir" && LD_LIBRARY_PATH=. DYLD_LIBRARY_PATH=. "$program" --help 2>&1 < /dev/null || true)"
+  echo "── $(basename "$zip") : --help (début) ──"; printf '%s\n' "$help" | head -12
+  while IFS= read -r option; do
+    printf '%s\n' "$help" | grep -F -q -e "$option" || missing="$missing $option"
+  done < <(jq -r '.[]' <<<"$options")
+  [ -z "$missing" ] || fail "$(basename "$zip") : options absentes de --help :$missing (verrou : requiredOptions)"
+  echo "Options obligatoires présentes : $(basename "$zip")"
+}
+
+rows="$(jq -c --arg s "$system" '.engines | to_entries[] | .key as $id | .value as $e | ($e.files[$s] // {}) | to_entries[]
+  | {id: $id, version: $e.version, upstream: $e.upstream, commit: $e.commit, variant: .key} + .value' "$lock")"
+[ -n "$rows" ] || fail "$lock ne décrit aucun moteur pour $system"
+
+while IFS= read -r row <&3; do
+  f() { jq -r "$1 // empty" <<<"$row"; }
+  id="$(f .id)"; version="$(f .version)"; upstream="$(f .upstream)"; name="$(f .name)"; from="$(f .from)"; root="$(f .root)"
+  options="$(jq -c '.requiredOptions // []' <<<"$row")"
+  echo; echo "══ $id $version ($system, $(f .variant)) → $name ══"
+  case "$from" in
+    ggml-org)
+      dl="$work/dl-$name"; mkdir -p "$dl"
+      gh release download "$version" --repo "$upstream" --pattern "$name" --dir "$dl"
+      pinned "$dl/$name" "$(f .size)" "$(f .sha256)" "$name"
+      cp "$dl/$name" "$out/$name"
+      ;;
+    ci)
+      case "$id" in
+        whisper)
+          # whisper.cpp ne publie pas de whisper-server pour Linux ni pour Mac : compilé ici depuis le commit épinglé.
+          src="$work/whisper.cpp"
+          git clone --depth 1 --branch "$version" "https://github.com/$upstream" "$src"
+          [ "$(git -C "$src" rev-parse HEAD)" = "$(f .commit)" ] || fail "whisper.cpp $version : le commit n'est plus celui du verrou ($(f .commit)) : refusé"
+          if [ "$system" = "macos-arm64" ]; then
+            # Bibliothèque Metal embarquée dans le programme : un seul fichier, sans .metallib à côté.
+            cmake -S "$src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_METAL=ON \
+              -DGGML_METAL_EMBED_LIBRARY=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DWHISPER_BUILD_TESTS=OFF
+          else
+            # AVX2 / FMA comme plancher (tout PC depuis 2015 environ), bibliothèques liées, sans OpenMP.
+            cmake -S "$src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+              -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_AVX512=OFF -DWHISPER_BUILD_TESTS=OFF
+          fi
+          cmake --build "$src/build" -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)" --config Release --target whisper-server
+          pack="$work/pack-$name"; mkdir -p "$pack"
+          cp "$src/build/bin/whisper-server" "$pack/"
+          chmod +x "$pack/whisper-server"
+          if [ "$system" = "macos-arm64" ]; then otool -L "$pack/whisper-server"; else ldd "$pack/whisper-server"; fi
+          (cd "$pack" && zip -qry "$out/$name" whisper-server)
+          ;;
+        llama)
+          # llama.cpp publie une archive .tar.gz pour Linux et pour Mac ; Scriibe ne lit que des zip : remballée (§ 4.1, § 4.5).
+          sname="$(jq -r .source.name <<<"$row")"
+          dl="$work/dl-$sname"; mkdir -p "$dl"
+          gh release download "$version" --repo "$upstream" --pattern "$sname" --dir "$dl"
+          pinned "$dl/$sname" "$(jq -r .source.size <<<"$row")" "$(jq -r .source.sha256 <<<"$row")" "$sname"
+          src="$work/src-$name"; mkdir -p "$src" && tar -xzf "$dl/$sname" -C "$src"
+          server="$(find "$src" -type f -name llama-server | head -1)"
+          [ -n "$server" ] || fail "llama-server absent de $sname"
+          pack="$work/pack-$name"; mkdir -p "$pack"
+          if [ "$system" = "macos-arm64" ]; then
+            # Tout le dossier du programme, liens symboliques compris (libllama.dylib → libllama.0.dylib…).
+            cp -a "$(dirname "$server")/." "$pack/"
+          else
+            cp "$server" "$pack/"
+            find "$src" \( -type f -o -type l \) \( -name '*.so' -o -name '*.so.*' \) -exec cp -L {} "$pack/" \;
+          fi
+          chmod +x "$pack/llama-server"
+          ls -l "$pack"
+          (cd "$pack" && zip -qry "$out/$name" .)
+          ;;
+        *) fail "moteur « $id » : pas de recette de fabrication pour from = ci" ;;
+      esac
+      ;;
+    *) fail "$id : « from » inconnu : « $from »" ;;
+  esac
+  check_zip "$out/$name" "$root" "$id" "$options"
+  echo "Prêt : $name ($(size_of "$out/$name") octets, SHA-256 $(sha_of "$out/$name"))"
+done 3<<<"$rows"
+
+echo; echo "══ out/ ══"; ls -l "$out"
