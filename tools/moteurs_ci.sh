@@ -8,6 +8,9 @@
 #   from = ci       : fabriqué ici (whisper-server compilé depuis le commit épinglé ; llama.cpp remballé en zip depuis l'archive épinglée
 #                     `source`, dont la taille et le SHA-256 sont contrôlés aussi).
 # Ensuite chaque zip est décompressé comme le fera Scriibe et `--help` du programme doit citer toutes les `requiredOptions` du verrou.
+# Essai seulement : `SCRIIBE_MOTEUR_CASSE` non vide (variable du dépôt d'essai, refusée sur scarou/Scriibe) remplace le whisper-server de chaque système par
+# un programme factice qui annonce les bonnes options à `--help` mais s'arrête aussitôt sinon (tools/moteur_casse.c) : l'essai de démarrage de la mise à
+# jour le refuse. Le verrou de l'essai décrit alors le zip Windows de whisper comme `from = ci`.
 # Aucune somme n'est lue sur GitHub : ce qui compte est le verrou, relu et signé par l'auteur (tools/signer_manifeste.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -67,11 +70,29 @@ rows="$(jq -c --arg s "$system" '.engines | to_entries[] | .key as $id | .value 
   | {id: $id, version: $e.version, upstream: $e.upstream, commit: $e.commit, variant: .key} + .value' "$lock")"
 [ -n "$rows" ] || fail "$lock ne décrit aucun moteur pour $system"
 
+# Moteur factice (essai seulement) : zip du nom du verrou, programme compilé par le compilateur C du poste.
+stub_whisper() { # nom root options(json)
+  local name="$1" root="$2" options="$3" pack cc_bin
+  [ "${GITHUB_REPOSITORY:-}" != "scarou/Scriibe" ] || fail "SCRIIBE_MOTEUR_CASSE est refusée sur scarou/Scriibe"
+  pack="$work/stub-$name"; mkdir -p "$pack/${root:-.}"
+  for cc_bin in cc gcc clang; do command -v "$cc_bin" >/dev/null && break; done
+  command -v "$cc_bin" >/dev/null || fail "aucun compilateur C pour le moteur factice"
+  "$cc_bin" -O1 -DOPTIONS="\"$(jq -r 'join(" ")' <<<"$options")\"" -o "$pack/${root:-.}/whisper-server$exe" tools/moteur_casse.c
+  (cd "$pack" && zip -qry "$out/$name" .)
+  echo "Moteur factice (SCRIIBE_MOTEUR_CASSE) : $name"
+}
+
 while IFS= read -r row <&3; do
   f() { jq -r "$1 // empty" <<<"$row"; }
   id="$(f .id)"; version="$(f .version)"; upstream="$(f .upstream)"; name="$(f .name)"; from="$(f .from)"; root="$(f .root)"
   options="$(jq -c '.requiredOptions // []' <<<"$row")"
   echo; echo "══ $id $version ($system, $(f .variant)) → $name ══"
+  if [ -n "${SCRIIBE_MOTEUR_CASSE:-}" ] && [ "$id" = "whisper" ]; then
+    stub_whisper "$name" "$root" "$options"
+    check_zip "$out/$name" "$root" "$id" "$options"
+    echo "Prêt : $name ($(size_of "$out/$name") octets, SHA-256 $(sha_of "$out/$name"))"
+    continue
+  fi
   case "$from" in
     ggml-org)
       dl="$work/dl-$name"; mkdir -p "$dl"
