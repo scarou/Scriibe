@@ -779,14 +779,22 @@ fn watched_or_plain(
     }
 }
 
-/// Un retour à une version plus ancienne (choisie dans la liste) quitte la version qui tournait, comme « Revenir » : elle est notée refusée,
-/// sinon la vérification automatique la reproposerait au lancement suivant.
+/// Le veilleur (et « Revenir ») remet l'état d'avant l'échange quand ce drapeau est vrai. Le schéma est comparé à celui que cette version
+/// écrit ; un manifeste sans numéro de schéma est traité comme « a changé ». Une restauration d'instantané choisie le rend vrai aussi, même
+/// à schéma égal : la 0.14.0 (plancher des retours) efface `restaurationProgrammee` à son premier démarrage, mais garde `schemaChange`
+/// (relecture du lot 2, I2 et M1).
+fn settings_change(manifest_schema: Option<u64>, restoring: bool) -> bool {
+    restoring || manifest_schema.is_none_or(|schema| schema != scriibe_core::settings::SETTINGS_SCHEMA)
+}
+
+/// Un retour à une version plus ancienne (choisie dans la liste) quitte la version qui tournait, comme « Revenir » : elle est notée quittée
+/// (et non refusée : elle n'a pas échoué), sinon la vérification automatique la reproposerait au lancement suivant.
 fn refuse_version_left(swap: &Swap, log: &Arc<dyn Log>) {
     if swap.purpose != Purpose::GoBack {
         return;
     }
-    if let Err(e) = scriibe_platform::pending_update::refuse(swap.data, current_version()) {
-        log.write(&format!("retour: version {} non notée comme refusée ({e})", current_version()));
+    if let Err(e) = scriibe_platform::pending_update::leave(swap.data, current_version()) {
+        log.write(&format!("retour: version {} non notée comme quittée ({e})", current_version()));
     }
 }
 
@@ -989,8 +997,8 @@ fn revert_with(
             }
         }
     }
-    if let Err(e) = scriibe_platform::pending_update::refuse(data, running) {
-        log.write(&format!("retour: version {running} non notée comme refusée ({e})"));
+    if let Err(e) = scriibe_platform::pending_update::leave(data, running) {
+        log.write(&format!("retour: version {running} non notée comme quittée ({e})"));
     }
     let _ = std::fs::remove_file(data.join(PREVIOUS_VERSION_FILE));
     log.write(&format!("retour: la version {} est remise en place, la version {running} est mise de côté", info.version));
@@ -1126,7 +1134,7 @@ impl Updater {
         std::thread::spawn(move || {
             let data = scriibe_platform::storage::data_folder();
             // Le schéma est comparé à celui que cette version écrit ; un manifeste sans numéro de schéma est traité comme « a changé ».
-            let schema_change = latest.settings_schema.is_none_or(|schema| schema != scriibe_core::settings::SETTINGS_SCHEMA);
+            let schema_change = settings_change(latest.settings_schema, latest.restore_snapshot.is_some());
             let swap = Swap { data: &data, to: &latest.version, purpose, schema_change, restore: latest.restore_snapshot.as_deref() };
             let outcome = download(&latest.download_url, file.size, file.size, &|done, total| me.set(State::Running { done, total }))
                 .and_then(|zip| install_checked(&current, &zip, &file, Platform::this(), signer_changed, &log, &swap));
@@ -1787,9 +1795,24 @@ mod tests {
         );
         let waiting = scriibe_platform::pending_update::read(&data).unwrap();
         assert_eq!(waiting.phase, scriibe_platform::pending_update::Phase::Attente, "la surveillance est bien en place");
-        assert_eq!(waiting.refusees, vec![current_version().to_string()]);
+        assert_eq!(
+            waiting.quittees,
+            vec![current_version().to_string()],
+            "quittée, pas refusée : le veilleur garde son retour automatique si on la réessaie"
+        );
+        assert!(waiting.refusees.is_empty());
         assert!(waiting.schema_change && waiting.snapshot.is_some(), "l'état courant est sauvegardé avant l'échange (instantané)");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_chosen_restoration_counts_as_a_settings_change_even_when_the_schema_is_equal() {
+        // Relecture du lot 2, I2 et M1.
+        let current = scriibe_core::settings::SETTINGS_SCHEMA;
+        assert!(!settings_change(Some(current), false), "même schéma, rien à reprendre : pas de changement");
+        assert!(settings_change(Some(current), true), "même schéma mais « reprendre » choisi : le retour doit tout remettre");
+        assert!(settings_change(Some(current + 1), false));
+        assert!(settings_change(None, false), "manifeste sans schéma : traité comme changé");
     }
 
     // --- Réglages au retour (tâche 11, D4).

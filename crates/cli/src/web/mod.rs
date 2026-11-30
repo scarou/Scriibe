@@ -1477,7 +1477,7 @@ fn found_json(ctx: &Context, latest: update::Latest, newer: bool) -> Value {
         "ok": true,
         "up_to_date": !newer,
         // Cette version (ou une plus récente) a été refusée au démarrage : la page propose de la « réessayer ».
-        "refused": newer && scriibe_platform::pending_update::auto_check_skips(ctx.app.config.folder(), &latest.version),
+        "refused": newer && scriibe_platform::pending_update::was_refused(ctx.app.config.folder(), &latest.version),
         "reinstall": latest.purpose == manifest::Purpose::Reinstall,
         // Version plus ancienne que l'installée, choisie dans la liste : « Revenir à » (seule action qui descend).
         "goBack": latest.purpose == manifest::Purpose::GoBack,
