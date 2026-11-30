@@ -652,7 +652,7 @@ fn bundle_of(exe: &Path) -> Option<PathBuf> {
 }
 
 /// Lance un outil du système et renvoie sa sortie d'erreur s'il échoue.
-fn run_tool(program: &str, args: &[&Path]) -> Result<(), String> {
+pub(crate) fn run_tool(program: &str, args: &[&Path]) -> Result<(), String> {
     run_tool_args(program, &args.iter().map(|a| a.as_os_str()).collect::<Vec<_>>())
 }
 
@@ -962,7 +962,13 @@ fn is_bundle(target: &Path) -> bool {
 pub fn revert(data: &Path, log: &dyn Log) -> Result<Relaunch, String> {
     let target = revert_target()
         .ok_or("Scriibe ne tourne pas depuis son emplacement d'installation (ou depuis la version mise de côté) : rien à remettre")?;
-    revert_with(data, &target, current_version(), log, &verify_kept_app)
+    let version = previous_at(data, &target).map(|p| p.version);
+    let relaunch = revert_with(data, &target, current_version(), log, &verify_kept_app)?;
+    // Ses moteurs aussi (lot 3) : la version remise ne tourne pas avec ceux de la version quittée.
+    if let (Some(engines), Some(version)) = (scriibe_engines::engines_folder(), version) {
+        engine_update::restore_for(&engines, &version, log);
+    }
+    Ok(relaunch)
 }
 
 /// Mac : la somme SHA-256 ne porte que sur l'exécutable ; l'application mise de côté est aussi contrôlée en entier (signature, ressources)
@@ -1112,21 +1118,30 @@ fn run_update(
         None => None,
     };
     let zip = download_app()?;
-    let switched = match &ready {
+    // Les moteurs d'avant la bascule (ou tels quels sans bascule) : ceux de la version qui s'en va.
+    let before = match &ready {
         Some((engines, prepared)) if !prepared.is_empty() => {
             let undo = engine_update::switch(engines, prepared)?;
             let names: Vec<String> = prepared.iter().map(|p| format!("{} {}", p.id, p.folder)).collect();
             log.write(&format!("mise à jour: moteurs basculés ({})", names.join(", ")));
-            Some((engines.clone(), undo))
+            Some((engines.clone(), undo, true))
         }
-        _ => None,
+        Some((engines, _)) => Some((engines.clone(), engine_update::Undo::capture(engines), false)),
+        None => None,
     };
-    install(&zip).inspect_err(|_| {
-        if let Some((engines, undo)) = switched {
-            engine_update::undo(&engines, undo);
+    let relaunch = install(&zip).inspect_err(|_| {
+        if let Some((engines, undo, true)) = &before {
+            engine_update::undo(engines, undo.clone());
             log.write("mise à jour: échange raté, moteurs remis comme avant");
         }
-    })
+    })?;
+    // « Revenir » et le veilleur remettront ces moteurs avec la version mise de côté. Une réinstallation ne met rien de côté.
+    if let Some((engines, undo, _)) = before.filter(|_| latest.purpose != Purpose::Reinstall) {
+        if let Err(e) = engine_update::remember(&engines, current_version(), &undo) {
+            log.write(&format!("mise à jour: moteurs de la version {} non notés ({e})", current_version()));
+        }
+    }
+    Ok(relaunch)
 }
 
 impl Updater {
@@ -1588,6 +1603,24 @@ mod tests {
         assert_eq!(std::fs::read_to_string(engines.join("actuels.json")).unwrap(), before, "bascule annulée");
         assert_eq!(run_update(Some(&step), &latest, &log, || Ok(b"zip".to_vec()), |_| Ok(Relaunch::Plain)), Ok(Relaunch::Plain));
         assert!(std::fs::read_to_string(engines.join("actuels.json")).unwrap().contains("b2-cpu"));
+        // Retour de Scriibe (« Revenir » ou veilleur) à la version qui s'en va : ses moteurs reviennent avec elle ; pas pour une autre.
+        assert!(!engine_update::restore_for(&engines, "0.0.1-autre", &log));
+        assert!(engine_update::restore_for(&engines, current_version(), &log));
+        assert_eq!(std::fs::read_to_string(engines.join("actuels.json")).unwrap(), before, "moteurs de la version d'avant remis");
+        assert!(!engines.join(engine_update::BEFORE_FILE).exists(), "remis une seule fois");
+        // Une réinstallation ne met rien de côté : rien n'est noté.
+        let mut again = latest.clone();
+        again.purpose = Purpose::Reinstall;
+        let empty: EngineStep = {
+            let root = engines.clone();
+            Arc::new(move |_: &Latest| Ok((root.clone(), Vec::new())))
+        };
+        run_update(Some(&empty), &again, &log, || Ok(b"zip".to_vec()), |_| Ok(Relaunch::Plain)).unwrap();
+        assert!(!engines.join(engine_update::BEFORE_FILE).exists());
+        // Mise à jour sans bascule : les moteurs actuels sont notés tels quels pour la version qui s'en va.
+        run_update(Some(&empty), &latest, &log, || Ok(b"zip".to_vec()), |_| Ok(Relaunch::Plain)).unwrap();
+        assert!(engine_update::restore_for(&engines, current_version(), &log));
+        assert_eq!(std::fs::read_to_string(engines.join("actuels.json")).unwrap(), before);
         let _ = std::fs::remove_dir_all(engines);
     }
 

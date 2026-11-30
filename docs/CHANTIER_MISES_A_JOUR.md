@@ -364,9 +364,18 @@ Clés publiques aussi dans le même dossier (`*.pub`).
 
 ## Tâche 16
 
-- Fait :
+- Fait (session G2, 30/11/2026) :
+  - **Retour de Scriibe qui rétablit les moteurs** : « revenir à » (liste, lot 2) passait déjà par l'étape des moteurs du manifeste visé (dossier gardé essayé sans téléchargement, sinon retéléchargé et vérifié ; version visée sans `engines` → moteurs actuels gardés). Ajouté pour **« Revenir »** et le **veilleur** : `engines/avant-mise-a-jour.json` (`engine_update::remember`, écrit par `run_update` après un échange réussi, sauf réinstallation : version de Scriibe qui s'en va + contenu d'`actuels.json` et d'`etat.json` d'avant la bascule, ou tels quels sans bascule) ; `engine_update::restore_for(version)` les remet si la note est pour cette version (`update::revert` ; veilleur par `Ports::restore_engines`, avant la relance de l'ancienne version).
+  - **Décompression** (`web/downloads.rs`) : `unpack_engine` remplace `unzip_flat_bytes` dans l'étape. Partout : refus de deux entrées de même nom (sans la casse), plafond de 2 Gio décompressés (`MAX_UNPACKED`, taille annoncée **et** octets réellement écrits), contenu de `root` seul. Mac : `check_tree` (chemins enfermés, doublons, plafond, liens symboliques relatifs sans `..`), puis `ditto -x -k` dans un dossier brut et contenu de `root` remonté par renommages (liens et sous-dossiers gardés, R16).
+  - **Nettoyage (D5)** : `engine_update::clean`, lancé sur un fil à part quand la nouvelle version écrit « démarrée » (`commands::announce_started`, seulement après une mise à jour) : par moteur, garde le dossier en service, `previous` d'`etat.json` et celui d'`avant-mise-a-jour.json` ; supprime les autres dossiers versionnés et les `.essai-*`. Ne touche ni aux fichiers (ancien rangement), ni aux dossiers d'un autre nom, ni à un moteur sans dossier en service.
+  - Tests (7) : `downloads.rs` (doublon refusé à plat et sans aplatir ; trop gros refusé, juste au plafond accepté ; `root` seul ; lien hors du dossier refusé ; **Mac** : zip `ditto` à sous-dossier, lien symbolique et droits gardés), `managed_engines.rs` (retour : dossier gardé réutilisé sans téléchargement, sinon retéléchargé, somme fausse refusée ; nettoyage au-delà de deux), `update.rs` (moteurs notés à l'échange, remis pour la bonne version seulement, rien noté à une réinstallation, notés tels quels sans bascule), veilleur (moteurs remis avant la relance, pas sans retour). `cargo test --workspace` : 1063 passés ; clippy (aussi `depot-essai`) et fmt propres. Interface non touchée.
+- Choix faits ici (et pourquoi) : une note à part dans le dossier des moteurs plutôt que dans `version-precedente.json` (écrite par le code des moteurs, lisible par le veilleur sans dépendre du format du lot 2) ; nettoyage au premier démarrage réussi et non à la bascule (un retour du veilleur a encore besoin des anciens dossiers) ; plafond 2 Gio (≈ 13 fois un llama Vulkan, laisse de la marge à une variante plus lourde) ; noms comparés sans la casse (disques du Mac et de Windows).
 - Pièges :
-- Relais :
+  - `restore_for` est appelé avec la version de `version-precedente.json` (« Revenir ») ou `pending.from` (veilleur) : ces deux versions doivent être écrites comme `current_version()` (sans `v`), c'est le cas aujourd'hui.
+  - Le dossier brut et le zip de `ditto` sont dans le dossier d'essai (`.scriibe-brut`, `.scriibe-moteur.zip`), supprimés à la fin ; un nom identique dans `root` serait écrasé (improbable).
+  - Plafond sur Mac vérifié sur la taille **annoncée** seulement (`ditto` écrit lui-même) ; le zip est déjà vérifié par sa somme signée avant.
+  - Non essayé pour de vrai : vrai zip `macos-arm64` de llama.cpp (`@rpath`, Gatekeeper), « Revenir » et veilleur avec moteurs : à l'essai du lot 3 (tâche 18). Clippy Windows non lancé (pas de mingw sur le Mac).
+- Relais : rien en cours ; tâche 17 en session H (Sonnet).
 
 ## Tâche 17
 

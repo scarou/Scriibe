@@ -41,6 +41,8 @@ struct Inner {
     /// Renommages qui échouent encore (fichier tenu ouvert), par fichier d'origine.
     rename_failures: HashMap<PathBuf, u32>,
     restores: Vec<String>,
+    /// Moteurs remis : (version de Scriibe, nombre de lancements à ce moment).
+    engines_restored: Vec<(String, usize)>,
     old_instance_ends_at: Duration,
     launch_fails: bool,
     saved: Vec<Phase>,
@@ -89,6 +91,7 @@ impl Machine {
                 renames: Vec::new(),
                 rename_failures: HashMap::new(),
                 restores: Vec::new(),
+                engines_restored: Vec::new(),
                 old_instance_ends_at: Duration::ZERO,
                 launch_fails: false,
                 saved: Vec::new(),
@@ -212,6 +215,12 @@ impl Ports for Machine {
         Ok(())
     }
 
+    fn restore_engines(&self, version: &str) {
+        let mut inner = self.inner.lock().unwrap();
+        let launched = inner.launches.len();
+        inner.engines_restored.push((version.to_string(), launched));
+    }
+
     fn log(&self, message: &str) {
         self.world.log.write(message);
     }
@@ -270,6 +279,7 @@ fn a_pid_never_written_brings_the_old_version_back_after_the_long_wait() {
     assert_eq!(inner.launches.len(), 2);
     assert_eq!(inner.launches[1].2, "old", "l'ancienne version est relancée");
     assert!(inner.restores.is_empty(), "même schéma : pas de restauration des réglages");
+    assert_eq!(inner.engines_restored, vec![("0.14.0".to_string(), 1)], "moteurs de l'ancienne version remis avant sa relance");
 }
 
 #[test]
@@ -344,6 +354,7 @@ fn only_one_automatic_return_per_version_then_the_user_is_told() {
     assert!(p.message.unwrap().contains("scriibe revenir"), "l'utilisateur sait comment revenir");
     assert_eq!(p.reason, Some(Reason::AlreadyReturned));
     assert_eq!(m.inner.lock().unwrap().launches.len(), 1);
+    assert!(m.inner.lock().unwrap().engines_restored.is_empty(), "pas de retour : moteurs inchangés");
 }
 
 #[test]

@@ -117,7 +117,15 @@ pub fn prepare(
 }
 
 /// Le contenu d'`actuels.json` et d'`etat.json` avant une bascule, pour l'annuler (`None` : pas de fichier).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Undo(Option<String>, Option<String>);
+
+impl Undo {
+    /// L'état des moteurs tel qu'il est (mise à jour sans bascule : la version qui s'en va garde ces moteurs-là).
+    pub fn capture(engines: &Path) -> Undo {
+        Undo(current_text(engines), std::fs::read_to_string(engines.join(rollback::STATE_FILE)).ok())
+    }
+}
 
 /// Bascule les moteurs prêts (juste avant l'échange de l'application) : `actuels.json` réécrit, état du retour automatique remis à zéro.
 pub fn switch(engines: &Path, prepared: &[Prepared]) -> Result<Undo, String> {
@@ -148,4 +156,89 @@ pub fn undo(engines: &Path, undo: Undo) {
             }
         }
     }
+}
+
+/// `avant-mise-a-jour.json` : les moteurs de la version de Scriibe qui vient d'être mise de côté (contenu d'`actuels.json` et d'`etat.json`
+/// d'avant la bascule). « Revenir » et le veilleur, qui remettent cette version, remettent aussi ses moteurs : sinon elle tournerait avec
+/// ceux de la version quittée (R15).
+pub const BEFORE_FILE: &str = "avant-mise-a-jour.json";
+
+/// Note les moteurs de la version `scriibe` qui s'en va (après un échange réussi, sauf réinstallation).
+pub fn remember(engines: &Path, scriibe: &str, before: &Undo) -> std::io::Result<()> {
+    let value = serde_json::json!({"version": scriibe, "actuels": before.0, "etat": before.1});
+    std::fs::create_dir_all(engines)?;
+    let mut text = serde_json::to_string_pretty(&value).unwrap_or_default();
+    text.push('\n');
+    managed::write_atomic(&engines.join(BEFORE_FILE), text.as_bytes())
+}
+
+fn read_before(engines: &Path) -> Option<(String, Undo)> {
+    let value: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(engines.join(BEFORE_FILE)).ok()?).ok()?;
+    let text = |key: &str| value[key].as_str().map(str::to_string);
+    Some((text("version")?, Undo(text("actuels"), text("etat"))))
+}
+
+/// Retour de Scriibe à la version `scriibe` (« Revenir », veilleur) : remet ses moteurs s'ils ont été notés pour elle. Rend vrai s'il l'a
+/// fait. Une version notée pour une autre version de Scriibe n'est pas touchée : les moteurs actuels restent (mise à jour sans bascule).
+pub fn restore_for(engines: &Path, scriibe: &str, log: &dyn Log) -> bool {
+    match read_before(engines) {
+        Some((version, before)) if version == scriibe => {
+            undo(engines, before);
+            let _ = std::fs::remove_file(engines.join(BEFORE_FILE));
+            log.write(&format!("retour: moteurs de la version {scriibe} remis"));
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Les dossiers versionnés d'un moteur à garder (D5) : celui en service, le précédent (retour automatique) et celui de la version de
+/// Scriibe mise de côté (« Revenir »). En pratique deux : la version actuelle et la précédente.
+pub fn kept_folders(engines: &Path, id: &str) -> Vec<String> {
+    let mut kept = Vec::new();
+    let before = read_before(engines).and_then(|(_, b)| managed::current_folder(b.0.as_deref(), id));
+    let candidates = [managed::current_folder(current_text(engines).as_deref(), id), rollback::read_state(engines, id).previous, before];
+    for folder in candidates.into_iter().flatten() {
+        if !kept.contains(&folder) {
+            kept.push(folder);
+        }
+    }
+    kept
+}
+
+/// Nettoyage après une bascule réussie (D5, au premier démarrage de la nouvelle version) : dans chaque `engines/<id>/`, supprime les
+/// dossiers versionnés qui ne sont pas à garder (`kept_folders`) et les dossiers d'essai restés. Ne touche ni aux fichiers (moteur rangé
+/// avant les moteurs gérés), ni à un dossier dont le nom n'est pas celui d'un dossier versionné, ni à un moteur sans dossier en service.
+/// Rend ce qui a été supprimé.
+pub fn clean(engines: &Path, log: &dyn Log) -> Vec<PathBuf> {
+    let mut removed = Vec::new();
+    for (id, _) in managed::KNOWN_ENGINES {
+        let Ok(entries) = std::fs::read_dir(engines.join(id)) else { continue };
+        // Aucun dossier en service pour ce moteur : rien n'est sûr, rien n'est supprimé.
+        if managed::current_folder(current_text(engines).as_deref(), id).is_none() {
+            continue;
+        }
+        let kept = kept_folders(engines, id);
+        for entry in entries.flatten() {
+            let path = entry.path();
+            // Lien symbolique ou fichier : jamais suivi ni supprimé.
+            if !entry.file_type().is_ok_and(|t| t.is_dir()) {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let trial = name.starts_with(".essai-");
+            let versioned = managed::describe_folder(&name).1.is_some();
+            if (trial || versioned) && !kept.contains(&name) {
+                match std::fs::remove_dir_all(&path) {
+                    Ok(()) => removed.push(path),
+                    Err(e) => log.write(&format!("nettoyage: {} non supprimé ({e})", path.display())),
+                }
+            }
+        }
+    }
+    if !removed.is_empty() {
+        let names: Vec<String> = removed.iter().map(|p| p.display().to_string()).collect();
+        log.write(&format!("nettoyage: anciennes versions des moteurs supprimées ({})", names.join(", ")));
+    }
+    removed
 }

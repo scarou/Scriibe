@@ -169,6 +169,13 @@ pub fn watch_update(args: &[String]) -> Result<(), String> {
 fn announce_started(folder: &std::path::Path, log: &Arc<dyn Log>) {
     if scriibe_platform::pending_update::mark_started(folder, crate::web::app_version()) {
         log.write("mise à jour: cette version a démarré (serveur, réglages, fenêtre, icône, crochet clavier)");
+        // Bascule réussie : les anciennes versions des moteurs partent (D5 : deux par moteur), hors du fil du démarrage.
+        if let Some(engines) = scriibe_engines::engines_folder() {
+            let log = log.clone();
+            let _ = std::thread::Builder::new().name("scriibe-nettoyage-moteurs".into()).spawn(move || {
+                scriibe_engines::engine_update::clean(&engines, log.as_ref());
+            });
+        }
     }
 }
 

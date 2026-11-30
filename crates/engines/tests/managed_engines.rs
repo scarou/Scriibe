@@ -429,3 +429,63 @@ fn a_successful_start_reports_started() {
     server.ensure_running(MODEL).unwrap();
     assert_eq!(*seen.lock().unwrap(), [StartReport::Started]);
 }
+
+/// Retour de Scriibe à une version plus ancienne (« revenir à », lot 2) : l'étape des moteurs reprend son dossier gardé sans le
+/// retélécharger (tâche 16) ; supprimé entre-temps, il est retéléchargé et vérifié.
+#[test]
+fn going_back_reuses_the_kept_engine_folder_or_downloads_it_again() {
+    let engines = std::env::temp_dir().join(format!("scriibe-t16-revenir-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&engines);
+    std::fs::create_dir_all(engines.join("llama/b1-cpu")).unwrap();
+    std::fs::write(engines.join("llama/b1-cpu/llama-server"), b"ancien").unwrap();
+    managed::write_current(&engines, "llama", "b2-cpu").unwrap();
+    let (c, log) = (calls(), MemoryLog::default());
+    let ready = prepare_with(&engines, &llama_entry("b1"), &c, Ok(ZIP.to_vec()), Ok(()), &log).unwrap().unwrap();
+    assert_eq!((ready.folder.as_str(), ready.previous.as_deref()), ("b1-cpu", Some("b2-cpu")));
+    assert_eq!(*c.fetched.borrow(), 0, "dossier gardé : pas de téléchargement");
+    assert!(c.tried.borrow()[0].ends_with("llama/b1-cpu/llama-server"), "mais essayé quand même");
+    std::fs::remove_dir_all(engines.join("llama/b1-cpu")).unwrap();
+    let c = calls();
+    assert!(prepare_with(&engines, &llama_entry("b1"), &c, Ok(ZIP.to_vec()), Ok(()), &log).unwrap().is_some());
+    assert_eq!(*c.fetched.borrow(), 1, "plus là : retéléchargé et vérifié");
+    // Somme fausse : refusé avant décompression.
+    std::fs::remove_dir_all(engines.join("llama/b1-cpu")).unwrap();
+    let c = calls();
+    assert!(prepare_with(&engines, &llama_entry("b1"), &c, Ok(b"autre zip".to_vec()), Ok(()), &log).is_err());
+    assert_eq!(*c.extracted.borrow(), 0);
+    let _ = std::fs::remove_dir_all(engines);
+}
+
+/// D5 : après une bascule réussie, deux versions par moteur (en service et précédente), plus celle de la version de Scriibe mise de côté
+/// si elle diffère ; les autres et les dossiers d'essai restés partent ; fichiers, dossiers d'un autre nom et moteur sans dossier en service
+/// restent.
+#[test]
+fn versions_beyond_two_are_cleaned_after_a_successful_switch() {
+    let engines = std::env::temp_dir().join(format!("scriibe-t16-nettoyage-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&engines);
+    for folder in
+        ["llama/b1-cpu", "llama/b2-cpu", "llama/b3-vulkan", "llama/b3-cpu", "llama/.essai-b4-cpu", "llama/modeles", "whisper/v1-cpu"]
+    {
+        std::fs::create_dir_all(engines.join(folder)).unwrap();
+    }
+    std::fs::write(engines.join("llama/llama-server"), b"ancien rangement").unwrap();
+    managed::write_current(&engines, "llama", "b2-cpu").unwrap();
+    // Bascule b2 → b3-vulkan (prépare l'état « précédent » et note les moteurs de la version qui s'en va).
+    let before = engine_update::Undo::capture(&engines);
+    let ready = Prepared { id: "llama".into(), folder: "b3-vulkan".into(), previous: Some("b2-cpu".into()) };
+    engine_update::switch(&engines, &[ready]).unwrap();
+    engine_update::remember(&engines, "0.16.0", &before).unwrap();
+    let log = MemoryLog::default();
+    let removed = engine_update::clean(&engines, &log);
+    let names: Vec<String> = removed.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
+    assert_eq!(names.len(), 3, "{names:?}");
+    for gone in ["b1-cpu", "b3-cpu", ".essai-b4-cpu"] {
+        assert!(names.contains(&gone.to_string()) && !engines.join("llama").join(gone).exists(), "{gone}");
+    }
+    for kept in ["llama/b2-cpu", "llama/b3-vulkan", "llama/modeles", "llama/llama-server", "whisper/v1-cpu"] {
+        assert!(engines.join(kept).exists(), "{kept} gardé");
+    }
+    assert!(log.lines().iter().any(|l| l.contains("nettoyage")));
+    // whisper n'a pas de dossier en service : rien n'est sûr, son dossier reste (vérifié plus haut).
+    let _ = std::fs::remove_dir_all(engines);
+}

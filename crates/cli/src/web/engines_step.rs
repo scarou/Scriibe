@@ -115,7 +115,7 @@ pub fn step(app: Arc<App>) -> update::EngineStep {
             let url = latest.asset_url(&file.name).ok_or_else(|| format!("{} absent de la Release", file.name))?;
             update::download(url, file.size, file.size, &|_, _| {})
         };
-        let extract = |bytes: &[u8], dest: &Path, _root: Option<&str>| downloads::unzip_flat_bytes(bytes, dest).map(|_| ());
+        let extract = |bytes: &[u8], dest: &Path, root: Option<&str>| downloads::unpack_engine(bytes, dest, root);
         let stop_running = |id: &str| match id {
             "whisper" => app.whisper.stop(),
             _ => app.llama.stop(),
