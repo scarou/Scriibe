@@ -1,8 +1,9 @@
 //! Mise au propre sur cet ordinateur sans autre appli : l'appli lance `llama-server` (llama.cpp) avec le modèle GGUF choisi et son
 //! assistant MTP (décodage spéculatif), comme pour `whisper-server`. Port de la partie pure de `LlamaServer.swift` (Scribe).
 
-use crate::fs::{find_binary, FileSystem};
+use crate::fs::FileSystem;
 use crate::http::ServiceError;
+use crate::managed::{search, Origin, Places};
 use crate::server::{EngineServer, Launcher, ServerConfig};
 use crate::{file_name, APP_NAME};
 use fancy_regex::Regex;
@@ -159,26 +160,27 @@ fn binary_name() -> &'static str {
     }
 }
 
-/// Emplacements habituels de `llama-server`.
-pub fn binary_candidates() -> Vec<PathBuf> {
-    let mut list: Vec<PathBuf> =
-        ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].iter().map(|d| Path::new(d).join(binary_name())).collect();
-    // Le moteur rangé par version que désigne `engines/actuels.json` passe avant tout le reste (R1).
-    if let Some(managed) = crate::fs::managed_candidate_on_disk("llama", binary_name()) {
-        list.insert(0, managed);
-    }
+/// Emplacements de `llama-server`, par origine (ordre de recherche : `managed::search`).
+pub fn places() -> Places {
+    let mut places = Places {
+        // Le moteur rangé par version que désigne `engines/actuels.json` (R1).
+        managed: crate::fs::managed_candidate_on_disk("llama", binary_name()),
+        app: Vec::new(),
+        system: ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].iter().map(|d| Path::new(d).join(binary_name())).collect(),
+    };
+    // Rangé par Scriibe avant le lot 3 : à côté de l'appli, et dans le dossier des moteurs de l'appli (Windows : %LOCALAPPDATA%\Scriibe\engines).
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            list.push(dir.join(binary_name()));
-            list.push(dir.join("llama").join(binary_name()));
+            places.app.push(dir.join(binary_name()));
+            places.app.push(dir.join("llama").join(binary_name()));
         }
     }
     // Un dossier par moteur : whisper.cpp et llama.cpp livrent des DLL `ggml*.dll` de même nom mais de versions différentes.
     if let Some(dir) = crate::engines_folder() {
-        list.push(dir.join("llama").join(binary_name()));
-        list.push(dir.join(binary_name()));
+        places.app.push(dir.join("llama").join(binary_name()));
+        places.app.push(dir.join(binary_name()));
     }
-    list
+    places
 }
 
 /// La commande qui installe `llama-server` sur ce système.
@@ -204,6 +206,7 @@ pub struct LlamaLauncher {
     config: ServerConfig,
     fs: Arc<dyn FileSystem>,
     binary: Option<PathBuf>,
+    origin: Option<Origin>,
     /// Appareil imposé à `llama-server` (`--device Vulkan1`, ou `none` pour le processeur seul) ; vide : il choisit lui-même.
     device: std::sync::Mutex<String>,
     /// Les modèles qui n'ont pas démarré avec le choix automatique de l'appareil et tournent sur le processeur seul (`--device none`).
@@ -213,7 +216,19 @@ pub struct LlamaLauncher {
 impl LlamaLauncher {
     /// `log_file` : où garder la sortie d'erreur du serveur (`llama-server.log` dans le dossier de données).
     pub fn new(fs: Arc<dyn FileSystem>, port: u16, log_file: Option<PathBuf>, path_var: Option<&std::ffi::OsStr>) -> Self {
-        let binary = find_binary(fs.as_ref(), "llama-server", &binary_candidates(), path_var);
+        Self::searched(fs, port, log_file, path_var, false)
+    }
+
+    /// `prefer_system` : réglage avancé « moteurs du système » (le moteur du système avant le moteur géré).
+    pub fn searched(
+        fs: Arc<dyn FileSystem>,
+        port: u16,
+        log_file: Option<PathBuf>,
+        path_var: Option<&std::ffi::OsStr>,
+        prefer_system: bool,
+    ) -> Self {
+        let found = search(fs.as_ref(), "llama-server", &places(), path_var, prefer_system);
+        let (binary, origin) = (found.as_ref().map(|(p, _)| p.clone()), found.map(|(_, o)| o));
         Self {
             config: ServerConfig {
                 name: "llama.cpp",
@@ -228,9 +243,15 @@ impl LlamaLauncher {
             },
             fs,
             binary,
+            origin,
             device: std::sync::Mutex::new(String::new()),
             cpu_fallback: std::sync::Mutex::new(std::collections::HashSet::new()),
         }
+    }
+
+    /// D'où vient le programme trouvé (géré, rangé par Scriibe avant le lot 3, système).
+    pub fn origin(&self) -> Option<Origin> {
+        self.origin
     }
 
     fn cpu_fallback(&self) -> std::sync::MutexGuard<'_, std::collections::HashSet<String>> {

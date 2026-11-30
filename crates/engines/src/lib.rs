@@ -7,6 +7,7 @@
 pub mod fs;
 pub mod http;
 pub mod llama;
+pub mod managed;
 pub mod runtime;
 pub mod server;
 pub mod services;

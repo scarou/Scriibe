@@ -1179,4 +1179,9 @@ export const en: Record<string, string> = {
   '{n} élément(s) ajouté(s)': '{n} item(s) added',
   'Remplacer le dictionnaire': 'Replace the dictionary',
   'Dictionnaire remplacé : {words} mot(s) et {corrections} correction(s).': 'Dictionary replaced: {words} word(s) and {corrections} correction(s).',
+  '{version}, géré par Scriibe — {path}': '{version}, managed by Scriibe — {path}',
+  'moteur du système, version non suivie par Scriibe — {path}': 'system engine, version not tracked by Scriibe — {path}',
+  'rangé par Scriibe avant les moteurs gérés, version inconnue — {path}': 'stored by Scriibe before managed engines, unknown version — {path}',
+  'Utiliser d’abord les moteurs du système (réglage avancé)': 'Use the system engines first (advanced setting)',
+  'Pour qui installe ou compile whisper.cpp et llama.cpp lui-même (Homebrew, /usr/bin, PATH) : ils passent alors avant les moteurs gérés et vérifiés par Scriibe. Pris en compte au prochain lancement de Scriibe.': 'For those who install or build whisper.cpp and llama.cpp themselves (Homebrew, /usr/bin, PATH): they then come before the engines managed and verified by Scriibe. Takes effect the next time Scriibe starts.',
 };

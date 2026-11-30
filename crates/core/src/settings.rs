@@ -436,6 +436,12 @@ pub struct AppSettings {
     /// Chercher toutes les 6 heures s'il existe une nouvelle version (S12) ; faux (par défaut, décision de l'auteur en S13) : seulement le bouton de l'onglet « Mise à jour ». Propre à Scriibe.
     #[serde(rename = "checkUpdates")]
     pub check_updates: bool,
+    /// Réglage avancé « moteurs du système » (lot 3 des mises à jour, docs/CADRAGE_MISES_A_JOUR.md § 4.4) : `whisper-server` et
+    /// `llama-server` installés hors de Scriibe (Homebrew, `/usr/bin`, `PATH`) passent avant les moteurs gérés, pour qui les installe ou
+    /// les compile lui-même. Faux (par défaut) : le moteur géré d'abord. Pris en compte au lancement de Scriibe. Propre à Scriibe, à
+    /// l'ordinateur.
+    #[serde(rename = "useSystemEngines")]
+    pub use_system_engines: bool,
     /// Logo de la barre latérale : le curseur clignote lentement (vrai, par défaut) ou reste fixe (chantier 8). Propre à Scriibe.
     #[serde(rename = "animatedLogo")]
     pub animated_logo: bool,
@@ -517,6 +523,7 @@ impl Default for AppSettings {
             ui_language: UiLanguage::default(),
             theme: Theme::default(),
             check_updates: false,
+            use_system_engines: false,
             animated_logo: true,
             animated_wave: true,
             active_profile: None,
@@ -602,6 +609,7 @@ pub const COMPUTER_KEYS: &[&str] = &[
     "trialCandidates",
     "trialText",
     "checkUpdates",
+    "useSystemEngines",
     "setupDone",
     "activeProfile",
     "voiceApps",
@@ -770,6 +778,7 @@ impl AppSettings {
                 ui_language: get(o, "uiLanguage").unwrap_or(d.ui_language),
                 theme: get(o, "theme").unwrap_or(d.theme),
                 check_updates: get(o, "checkUpdates").unwrap_or(d.check_updates),
+                use_system_engines: get(o, "useSystemEngines").unwrap_or(d.use_system_engines),
                 animated_logo: get(o, "animatedLogo").unwrap_or(d.animated_logo),
                 animated_wave: get(o, "animatedWave").unwrap_or(d.animated_wave),
                 active_profile: get::<String>(o, "activeProfile").filter(|id| is_profile_id(id)),

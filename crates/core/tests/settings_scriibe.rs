@@ -1,8 +1,8 @@
 //! Les réglages propres à Scriibe (absents de Scribe) : appareil et durée de conservation de llama.cpp.
 
 use scriibe_core::settings::{
-    is_device_name, is_profile_id, AppSettings, CaptureColor, Theme, UiLanguage, IDLE_CHOICES, LEGACY_SCHEMA, LLAMA_IDLE_DEFAULT,
-    SETTINGS_SCHEMA,
+    is_device_name, is_profile_id, owner_of, AppSettings, CaptureColor, Owner, Theme, UiLanguage, IDLE_CHOICES, LEGACY_SCHEMA,
+    LLAMA_IDLE_DEFAULT, SETTINGS_SCHEMA,
 };
 
 #[test]
@@ -78,6 +78,17 @@ fn the_update_check_is_off_by_default_and_can_be_turned_on() {
     let back = AppSettings::from_json(&serde_json::to_string(&on).unwrap()).unwrap();
     assert!(back.check_updates);
     assert!(!AppSettings::from_json("{}").unwrap().check_updates);
+}
+
+#[test]
+fn the_system_engines_setting_is_off_by_default_and_kept() {
+    assert!(!AppSettings::default().use_system_engines);
+    assert!(!AppSettings::from_json("{}").unwrap().use_system_engines);
+    let on = AppSettings::from_json(r#"{"useSystemEngines": true}"#).unwrap();
+    assert!(on.use_system_engines);
+    let back = AppSettings::from_json(&serde_json::to_string(&on).unwrap()).unwrap();
+    assert!(back.use_system_engines);
+    assert_eq!(owner_of("useSystemEngines"), Some(Owner::Computer), "propre à l'ordinateur");
 }
 
 #[test]

@@ -705,9 +705,14 @@ pub fn check() -> Result<(), String> {
     println!("{}\n", describe_engines(&settings));
 
     let path_var = std::env::var_os("PATH");
-    let whisper_launcher =
-        scriibe_engines::whisper::WhisperLauncher::new(Arc::new(RealFs), scriibe_engines::whisper::PORT, path_var.as_deref());
-    let llama_launcher = llama::LlamaLauncher::new(Arc::new(RealFs), llama::PORT, None, path_var.as_deref());
+    let system_first = settings.use_system_engines;
+    let whisper_launcher = scriibe_engines::whisper::WhisperLauncher::searched(
+        Arc::new(RealFs),
+        scriibe_engines::whisper::PORT,
+        path_var.as_deref(),
+        system_first,
+    );
+    let llama_launcher = llama::LlamaLauncher::searched(Arc::new(RealFs), llama::PORT, None, path_var.as_deref(), system_first);
 
     let wants_whisper = settings.transcription_engine == TranscriptionEngine::Whisper;
     let whisper_binary = whisper_launcher.binary();
