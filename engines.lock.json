@@ -58,15 +58,15 @@
     },
     "llama": {
       "lifecycle": "Server",
-      "version": "b12859",
+      "version": "b12864",
       "upstream": "ggml-org/llama.cpp",
       "files": {
         "windows-x64": {
           "cpu": {
-            "name": "llama-b12859-bin-win-cpu-x64.zip",
+            "name": "llama-b12864-bin-win-cpu-x64.zip",
             "from": "ggml-org",
-            "size": 25420861,
-            "sha256": "d62318c961794b46b690470490a856397d242f65d1a9122ace0a1dcbc82b8cc4",
+            "size": 25421270,
+            "sha256": "758fc7c4e1d1e80e5657367c4327673045972b1d92687c6293889577c01261f0",
             "requiredOptions": [
               "--spec-type",
               "draft-mtp",
@@ -81,10 +81,10 @@
             ]
           },
           "vulkan": {
-            "name": "llama-b12859-bin-win-vulkan-x64.zip",
+            "name": "llama-b12864-bin-win-vulkan-x64.zip",
             "from": "ggml-org",
-            "size": 39436629,
-            "sha256": "e62e0150c1ff7120edc891e47b496b1df34d10fc351d81b811ef7ef02c82d3a0",
+            "size": 39437467,
+            "sha256": "9d2ceff2e3c27cea02e6ccdacce21519e18487dd72c973d0737c386df7188e85",
             "requiredOptions": [
               "--spec-type",
               "draft-mtp",
@@ -105,9 +105,9 @@
             "from": "ci",
             "workflow": "release-moteurs.yml",
             "source": {
-              "name": "llama-b12859-bin-ubuntu-x64.tar.gz",
-              "size": 23597407,
-              "sha256": "a004673e64cf0a3233051fecad49189ae41d4448f47d80058aed58a675e63e84"
+              "name": "llama-b12864-bin-ubuntu-x64.tar.gz",
+              "size": 23596552,
+              "sha256": "adc3beb07284b42ebbaa836c3e894801d21e47a7a7e9497b34fc51f07fe1db03"
             },
             "requiredOptions": [
               "--spec-type",
@@ -129,9 +129,9 @@
             "from": "ci",
             "workflow": "release-moteurs.yml",
             "source": {
-              "name": "llama-b12859-bin-macos-arm64.tar.gz",
-              "size": 16968100,
-              "sha256": "9b707737264d11dc6dac579734dc69549a893783a478f0e18f799dc79a4be6c4"
+              "name": "llama-b12864-bin-macos-arm64.tar.gz",
+              "size": 16968261,
+              "sha256": "09bbd6bfbfc0566d7d53aaf29a6cf814f6147eeecd93e430c1cc7f617daf5769"
             },
             "requiredOptions": [
               "--spec-type",
