@@ -623,4 +623,15 @@ mod tests {
     fn system_sounds_are_not_a_media_to_pause() {
         assert!(CoreAudioSource.ignored().contains(&"systemsoundserverd"));
     }
+
+    /// Essai à la main : `cargo test -p scriibe-platform real_music -- --ignored`. Lance vraiment Musique (en arrière-plan) puis la fait refermer.
+    #[test]
+    #[ignore = "lance et ferme vraiment Musique"]
+    fn real_music_launched_without_playing_is_closed() {
+        assert!(!music_running(), "ferme Musique avant l'essai");
+        Command::new("open").args(["-g", "-a", "Music"]).status().expect("open");
+        quit_music_if_launched();
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(!music_running(), "Musique devait être refermée");
+    }
 }
