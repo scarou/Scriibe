@@ -155,3 +155,14 @@ fn ordinary_words_never_become_signs() {
         }
     }
 }
+
+// « Ouvrir » et « fermer » à l'infinitif (carnet du 28/11 : « Ouvrir la parenthèse » ne marchait jamais).
+sign_test!(ouvrir_la_parenthese_fr, Active::FR, "Le colis ouvrir la parenthèse le gros fermer la parenthèse est arrivé" => "Le colis (le gros) est arrivé",
+    keeps: ["Il faut ouvrir la parenthèse.", "Pour fermer la parenthèse, appuie.", "Vous pouvez ouvrir la parenthèse.", "Ne pas fermer la parenthèse.",
+            "Je veux ouvrir une parenthèse.", "Une parenthèse à ouvrir."]);
+sign_test!(ouvrir_les_guillemets_fr, Active::FR, "Il dit ouvrir les guillemets oui fermer les guillemets" => "Il dit «\u{a0}oui\u{a0}»",
+    keeps: ["Il faut fermer les guillemets.", "Pour ouvrir les guillemets, tape."]);
+sign_test!(ouvrir_le_crochet_fr, Active::FR, "Tableau ouvrir le crochet zéro fermer le crochet" => "Tableau [zéro]",
+    keeps: ["Il faut ouvrir le crochet.", "Pour fermer le crochet, clique."]);
+sign_test!(ouvrir_l_accolade_fr, Active::FR, "fonction ouvrir l'accolade corps fermer l'accolade" => "fonction {corps}",
+    keeps: ["Il faut ouvrir l'accolade.", "Pour fermer l'accolade, clique."]);

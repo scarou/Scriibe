@@ -2,9 +2,10 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
-## Non publié — 2026-12-01 · Mac : la touche Lecture/Pause ne laisse plus Musique ouverte
+## Non publié — 2026-12-01 · Mac : la touche Lecture/Pause ne laisse plus Musique ouverte ; « Ouvrir la parenthèse »
 
 - **Cause trouvée au journal** (28 et 30/11) : la pause était demandée pour des processus qui ne sont pas des lecteurs (aides d'applis Electron, `systemsoundserverd`) ; macOS donne alors la touche à Musique et la lance, d'où la fenêtre de sélection de la bibliothèque. **Correctif** : `systemsoundserverd` ignoré ; si la touche lance Musique sans rien jouer, elle est refermée (journal : « a lancé Musique sans rien jouer »). Essai à la main non fait.
+- **Commandes vocales : « Ouvrir la parenthèse »** (et les guillemets, le crochet, l'accolade, avec « fermer ») : l'infinitif vaut maintenant l'impératif. « Il faut ouvrir la parenthèse », « pour fermer les guillemets », « ne pas fermer… » restent du texte. Pas encore essayé à la voix.
 
 ## 0.16.1 — 2026-11-30 · Revenir à la version précédente d'un moteur (lot 4)
 

@@ -71,11 +71,12 @@ impl Active {
     }
 }
 
-// Impératifs seulement : « fermer la parenthèse des vacances » parle d'une parenthèse, ce n'est pas une commande.
+// Impératif ou infinitif (« ouvrir la parenthèse » : Whisper entend « ouvre » ou « ouvrez » selon la dictée, la forme de l'auteur est l'infinitif) ;
+// « il faut fermer la parenthèse » ou « pour ouvrir la parenthèse » parlent du signe : `DESCRIBING_WORDS` les écarte.
 pub const ALL: &[Sign] = &[
     Sign {
         said: "ouvrez la parenthèse",
-        pattern: r"(?:ouvre|ouvrez)(?:\s+la)?\s+parenth[eè]ses?",
+        pattern: r"(?:ouvre|ouvrez|ouvrir)(?:\s+la)?\s+parenth[eè]ses?",
         written: "(",
         kind: Kind::Opening,
         isolated: false,
@@ -83,7 +84,7 @@ pub const ALL: &[Sign] = &[
     },
     Sign {
         said: "fermez la parenthèse",
-        pattern: r"(?:ferme|fermez)(?:\s+la)?\s+parenth[eè]ses?",
+        pattern: r"(?:ferme|fermez|fermer)(?:\s+la)?\s+parenth[eè]ses?",
         written: ")",
         kind: Kind::Closing,
         isolated: false,
@@ -91,7 +92,7 @@ pub const ALL: &[Sign] = &[
     },
     Sign {
         said: "ouvrez les guillemets",
-        pattern: r"(?:ouvre|ouvrez)(?:\s+les)?\s+guillemets?",
+        pattern: r"(?:ouvre|ouvrez|ouvrir)(?:\s+les)?\s+guillemets?",
         written: "«\u{00A0}",
         kind: Kind::Opening,
         isolated: false,
@@ -99,7 +100,7 @@ pub const ALL: &[Sign] = &[
     },
     Sign {
         said: "fermez les guillemets",
-        pattern: r"(?:ferme|fermez)(?:\s+les)?\s+guillemets?",
+        pattern: r"(?:ferme|fermez|fermer)(?:\s+les)?\s+guillemets?",
         written: "\u{00A0}»",
         kind: Kind::Closing,
         isolated: false,
@@ -107,7 +108,7 @@ pub const ALL: &[Sign] = &[
     },
     Sign {
         said: "ouvrez le crochet",
-        pattern: r"(?:ouvre|ouvrez)(?:\s+le)?\s+crochets?",
+        pattern: r"(?:ouvre|ouvrez|ouvrir)(?:\s+le)?\s+crochets?",
         written: "[",
         kind: Kind::Opening,
         isolated: false,
@@ -115,7 +116,7 @@ pub const ALL: &[Sign] = &[
     },
     Sign {
         said: "fermez le crochet",
-        pattern: r"(?:ferme|fermez)(?:\s+le)?\s+crochets?",
+        pattern: r"(?:ferme|fermez|fermer)(?:\s+le)?\s+crochets?",
         written: "]",
         kind: Kind::Closing,
         isolated: false,
@@ -255,7 +256,7 @@ pub const ALL: &[Sign] = &[
     },
     Sign {
         said: "ouvrez l'accolade",
-        pattern: r"(?:ouvre|ouvrez)(?:\s+l['’]|\s+la\s+|\s+les\s+|\s+)accolades?",
+        pattern: r"(?:ouvre|ouvrez|ouvrir)(?:\s+l['’]|\s+la\s+|\s+les\s+|\s+)accolades?",
         written: "{",
         kind: Kind::Opening,
         isolated: false,
@@ -263,7 +264,7 @@ pub const ALL: &[Sign] = &[
     },
     Sign {
         said: "fermez l'accolade",
-        pattern: r"(?:ferme|fermez)(?:\s+l['’]|\s+la\s+|\s+les\s+|\s+)accolades?",
+        pattern: r"(?:ferme|fermez|fermer)(?:\s+l['’]|\s+la\s+|\s+les\s+|\s+)accolades?",
         written: "}",
         kind: Kind::Closing,
         isolated: false,
@@ -592,10 +593,12 @@ pub fn kind_of(written: &str) -> Option<Kind> {
 
 /// Mots qui, juste avant la commande, montrent qu'on parle d'un signe au lieu de le dicter :
 /// « je ferme la parenthèse », « un nouveau paragraphe », « il faut passer… ».
-const DESCRIBING_WORDS: [&str; 72] = [
+const DESCRIBING_WORDS: [&str; 82] = [
     "je", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "un", "une", "le", "la", "les", "ce", "cet", "cette", "du", "de",
     "des", "au", "aux", "à", "mon", "ton", "son", "notre", "votre", "leur", "pour", "sans", "quel", "quelle", "tel", "telle", "faut",
     "dois", "doit", "peux", "peut", "veux", "veut", "vais", "vas", "va",
+    // Devant un infinitif (« vous pouvez ouvrir la parenthèse », « ne pas fermer les guillemets »).
+    "pouvez", "devez", "voulez", "allez", "faudra", "faudrait", "pourrait", "voudrais", "pas", "jamais",
     // Anglais (S18) : « the colon is part of… », « I open a bracket ».
     "i", "you", "he", "she", "we", "they", "the", "a", "an", "my", "your", "his", "her", "our", "their", "to", "will", "can", "must",
     "should", "need", "want", "have", "has", "this", "that", "of",
