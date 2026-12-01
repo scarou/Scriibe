@@ -2,6 +2,10 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## Non publié — 2026-12-01 · Mac : la touche Lecture/Pause ne laisse plus Musique ouverte
+
+- **Cause trouvée au journal** (28 et 30/11) : la pause était demandée pour des processus qui ne sont pas des lecteurs (aides d'applis Electron, `systemsoundserverd`) ; macOS donne alors la touche à Musique et la lance, d'où la fenêtre de sélection de la bibliothèque. **Correctif** : `systemsoundserverd` ignoré ; si la touche lance Musique sans rien jouer, elle est refermée (journal : « a lancé Musique sans rien jouer »). Essai à la main non fait.
+
 ## 0.16.1 — 2026-11-30 · Revenir à la version précédente d'un moteur (lot 4)
 
 - **Ce que tu vois** : sur la page Installation, chaque moteur géré (whisper, llama) qui a une version précédente gardée propose **« Revenir à la version précédente »** : Scriibe essaie d'abord cette version avec tes modèles, et ne change rien si elle ne démarre pas ou ne lit pas le modèle choisi (la page dit pourquoi). Les boutons d'installation des programmes font maintenant le même essai avant de basculer.
