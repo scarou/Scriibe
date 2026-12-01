@@ -8,11 +8,12 @@ use objc2::encode::{Encode, Encoding};
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 use scriibe_core::media_pause::AudioProcess;
+use scriibe_engines::runtime::Log;
 use std::collections::HashMap;
 use std::ffi::{c_char, c_void};
 use std::io::Read;
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Une valeur de CoreAudio écrite en quatre caractères (`'prs#'`).
@@ -392,6 +393,70 @@ fn post_play_pause() {
     }
 }
 
+/// Musique : quand aucune appli n'est « en cours de lecture », macOS donne la touche Lecture/Pause à Musique et la **lance** ; sans
+/// bibliothèque, elle ouvre « Sélection de la bibliothèque musicale », prend le focus et la dictée est collée au mauvais endroit
+/// (carnet du 28/11). Un processus audio qui n'est pas un lecteur (aide d'une appli, son système) suffit à envoyer la touche pour rien.
+const MUSIC_APP: &str = "com.apple.Music";
+
+/// Où écrire ce que fait le garde-fou (le même journal que la pause).
+static GUARD_LOG: Mutex<Option<Arc<dyn Log>>> = Mutex::new(None);
+
+fn guard_log(line: &str) {
+    if let Some(log) = GUARD_LOG.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        log.write(line);
+    }
+}
+
+/// Musique tourne-t-elle ? (`pgrep -x` : le nom exact du processus, jamais le texte d'une ligne de commande.)
+fn music_running() -> bool {
+    Command::new("pgrep")
+        .args(["-x", "Music"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// Faut-il fermer Musique ? Seulement si la touche vient de la lancer (elle ne tournait pas avant) et qu'elle ne joue pas : si elle joue,
+/// c'est « la touche a lancé autre chose », que la vérification de la pause annule déjà.
+fn should_quit_music(running_before: bool, running_now: bool, playing: Option<bool>) -> bool {
+    !running_before && running_now && playing != Some(true)
+}
+
+/// Surveille Musique quelques secondes après la touche et la ferme si la touche l'a lancée sans rien jouer.
+fn quit_music_if_launched() {
+    for _ in 0..16 {
+        std::thread::sleep(Duration::from_millis(250));
+        if !music_running() {
+            continue;
+        }
+        // Laisse démarrer : une bibliothèque peut lancer la lecture, une fenêtre de sélection n'en lance pas.
+        std::thread::sleep(Duration::from_millis(1000));
+        let playing = ask_player(&format!("tell application id \"{MUSIC_APP}\" to return (player state is playing)"), ASK_TIMEOUT);
+        if !should_quit_music(false, music_running(), playing) {
+            return;
+        }
+        let _ = run_script(&format!("tell application id \"{MUSIC_APP}\" to quit"), Duration::from_millis(2000));
+        std::thread::sleep(Duration::from_millis(500));
+        if music_running() {
+            // Une fenêtre modale (choix de la bibliothèque) peut refuser « quit » : on termine le processus.
+            let _ = Command::new("pkill").args(["-x", "Music"]).status();
+        }
+        guard_log("médias: la touche Lecture/Pause a lancé Musique sans rien jouer, Musique refermée");
+        return;
+    }
+}
+
+/// La touche Lecture/Pause, suivie du garde-fou de Musique si elle ne tournait pas.
+fn press_play_pause() {
+    let running_before = music_running();
+    post_play_pause();
+    if !running_before {
+        std::thread::spawn(quit_music_if_launched);
+    }
+}
+
 /// Les navigateurs que ces processus audio représentent (chacun une fois).
 fn browsers_of(players: &[AudioProcess]) -> Vec<&'static str> {
     let mut apps: Vec<&'static str> = Vec::new();
@@ -431,7 +496,7 @@ impl AudioSource for CoreAudioSource {
     }
 
     fn play_pause(&self) {
-        post_play_pause();
+        press_play_pause();
     }
 
     /// Un navigateur est mis en pause par ses pages (JavaScript) : la touche du clavier n'arrête pas toujours une vidéo de Chrome. Les autres
@@ -446,7 +511,7 @@ impl AudioSource for CoreAudioSource {
         let key = needs_key(players, &by_page);
         *JS_PAUSED.lock().unwrap_or_else(|e| e.into_inner()) = by_page.clone();
         if key {
-            post_play_pause();
+            press_play_pause();
         }
         describe_how(players, &by_page)
     }
@@ -457,14 +522,20 @@ impl AudioSource for CoreAudioSource {
             browser_resume(app);
         }
         if needs_key(players, &by_page) {
-            post_play_pause();
+            press_play_pause();
         }
         describe_how(players, &by_page)
     }
 
     /// Processus système qui produisent des sons de leur propre chef (alertes, assistant) : ils ne sont pas un média à interrompre.
+    fn set_log(&self, log: Arc<dyn Log>) {
+        *GUARD_LOG.lock().unwrap_or_else(|e| e.into_inner()) = Some(log);
+    }
+
     fn ignored(&self) -> &'static [&'static str] {
         &[
+            // Sons du système (alertes, bips) : pas un média, et la touche irait lancer Musique (vu au journal du 30/11).
+            "systemsoundserverd",
             "com.apple.audiomxd",
             "com.apple.controlcenter",
             "com.apple.CoreSpeech",
@@ -537,5 +608,19 @@ mod tests {
         assert!(needs_key(std::slice::from_ref(&chrome), &[]), "Chrome ne répond pas : la touche du clavier");
         assert!(needs_key(&[chrome, vlc.clone()], &["com.google.Chrome"]), "VLC reçoit toujours la touche");
         assert!(needs_key(&[vlc], &["com.google.Chrome"]));
+    }
+
+    #[test]
+    fn music_is_closed_only_when_the_key_launched_it_and_nothing_plays() {
+        assert!(should_quit_music(false, true, Some(false)), "lancée par la touche, ne joue pas : refermée");
+        assert!(should_quit_music(false, true, None), "sans réponse (fenêtre de sélection) : refermée");
+        assert!(!should_quit_music(false, true, Some(true)), "elle joue : la vérification de la pause s'en charge");
+        assert!(!should_quit_music(true, true, Some(false)), "elle tournait déjà : jamais touchée");
+        assert!(!should_quit_music(false, false, None), "elle ne tourne pas : rien à fermer");
+    }
+
+    #[test]
+    fn system_sounds_are_not_a_media_to_pause() {
+        assert!(CoreAudioSource.ignored().contains(&"systemsoundserverd"));
     }
 }

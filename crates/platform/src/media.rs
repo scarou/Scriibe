@@ -44,6 +44,8 @@ pub trait AudioSource: Send + Sync + 'static {
     }
     /// Processus système qui produisent des sons de leur propre chef : ils ne sont pas un média à interrompre.
     fn ignored(&self) -> &'static [&'static str];
+    /// Où écrire ce que fait la source elle-même (garde-fous propres au système). Facultatif.
+    fn set_log(&self, _log: Arc<dyn Log>) {}
     /// Ce que le système voit, en une ligne, pour le journal quand rien n'est mis en pause (comprendre pourquoi).
     fn describe(&self) -> String {
         String::new()
@@ -284,6 +286,7 @@ impl<S: AudioSource> MediaControl for MediaPauser<S> {
     }
 
     fn set_log(&self, log: Arc<dyn Log>) {
+        self.shared.source.set_log(Arc::clone(&log));
         *lock(&self.shared.log) = Some(log);
     }
 }
