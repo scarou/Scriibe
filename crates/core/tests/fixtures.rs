@@ -5,6 +5,7 @@
 
 use chrono::{NaiveDateTime, Utc};
 use scriibe_core::cleaner::PromptLanguage;
+use scriibe_core::commands::{self, Context, Lang};
 use scriibe_core::dictionary::{self, Correction, UserDictionary};
 use scriibe_core::history::{self, retention_calc, Calendar, DayTotal, Dictation};
 use scriibe_core::hotkey::{HotkeyMonitor, Key};
@@ -14,7 +15,7 @@ use scriibe_core::microphone::{self, MicLevel, Microphone};
 use scriibe_core::modes::{Gender, RewriteMode};
 use scriibe_core::settings::Hotkey;
 use scriibe_core::settings::{AppSettings, DictationLanguage};
-use scriibe_core::spoken_signs::{self, ListBullet};
+use scriibe_core::spoken_signs::{self, Active, ListBullet};
 use scriibe_core::translation::TranslationLanguage;
 use scriibe_core::{cleaner, text, typography};
 use serde_json::Value;
@@ -115,6 +116,12 @@ fn run_step(name: &str, args: &Value, input: &str) -> Option<Out> {
         "french_typography" => Out::Text(typography::french_typography(input)),
         "known_hallucination" => Out::Flag(text::known_hallucination(input).is_some()),
         "spoken_signs_apply" => Out::Text(spoken_signs::apply(input, bullet_arg(args), true)),
+        // Espagnol (tâche 15) : les signes de la langue de dictée `args.language` (listes françaises coupées en `en` et `es`).
+        "spoken_signs_apply_lang" => {
+            let language = dictation_language_arg(args);
+            let lists = !matches!(language, DictationLanguage::En | DictationLanguage::Es);
+            Out::Text(spoken_signs::apply_for(input, bullet_arg(args), lists, Active::of(language)))
+        }
         "apply_dictionary" => {
             let lists = args.get("lists").and_then(Value::as_bool).unwrap_or(true);
             Out::Text(dictionary::apply(&dictionary_arg(args), input, bullet_arg(args), lists).text)
@@ -296,6 +303,27 @@ fn run_special(case: &Value) -> Option<Result<(), String>> {
             flag(cleaner::accepts_for_mode_in(args["input"].as_str()?, args["output"].as_str()?, mode, dictation_language_arg(args)))
         }
         "looks_clean_lang" => flag(text::looks_clean_in(args["text"].as_str()?, dictation_language_arg(args))),
+        // Commandes vocales espagnoles (tâche 15) : la commande reconnue dans `args.text` pour la langue `args.language` (`null` : du texte),
+        // sans la touche ou, avec `args.under_key`, sous la touche de commande. `subject` : l'objet que « nouveau correo » préremplirait.
+        "recognize_command" => {
+            let settings = AppSettings { language: dictation_language_arg(args), ..AppSettings::default() };
+            let context = if args["under_key"].as_bool() == Some(true) { Context::UnderKey } else { Context::NoKey };
+            match commands::recognize_for(args["text"].as_str()?, &settings, context) {
+                None => check_fields(&serde_json::json!({ "recognized": false }), expected),
+                Some(found) => {
+                    let lang = match found.lang {
+                        Lang::Fr => "fr",
+                        Lang::En => "en",
+                        Lang::Es => "es",
+                    };
+                    let subject =
+                        scriibe_core::mail::is_mail(&found.id).then(|| scriibe_core::mail::clean_subject(found.argument.as_deref()));
+                    let view =
+                        serde_json::json!({ "id": found.id, "lang": lang, "argument": found.argument, "subject": subject.flatten() });
+                    check_fields(&view, expected)
+                }
+            }
+        }
         "hotkey_sequence" => hotkey_sequence(args, expected, case.get("comparison").and_then(Value::as_str)),
         "command_held" => flag(hotkey_of(args).command_held(&keys_of(&args["held"]))),
         "media_decision" => media_decision(args, expected),

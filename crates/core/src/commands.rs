@@ -78,6 +78,8 @@ pub struct CommandDef {
     pub argument: Argument,
     pub phrases_fr: Vec<String>,
     pub phrases_en: Vec<String>,
+    /// Phrases espagnoles (tâche 15, propre à Scriibe) ; vide : la commande n'a pas de phrase espagnole par défaut.
+    pub phrases_es: Vec<String>,
 }
 
 /// Phrases choisies par la personne, par langue puis par identifiant de commande ; elles **remplacent** celles par défaut.
@@ -87,6 +89,9 @@ pub struct VoicePhrases {
     pub fr: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     pub en: BTreeMap<String, Vec<String>>,
+    /// Espagnol (propre à Scriibe, Scribe ignore cette clé) : lue avec tolérance, comme les deux autres.
+    #[serde(default)]
+    pub es: BTreeMap<String, Vec<String>>,
 }
 
 impl VoicePhrases {
@@ -109,13 +114,14 @@ impl VoicePhrases {
                 })
                 .collect()
         }
-        Self { fr: clean(self.fr), en: clean(self.en) }
+        Self { fr: clean(self.fr), en: clean(self.en), es: clean(self.es) }
     }
 
     fn for_language(&self, lang: Lang) -> &BTreeMap<String, Vec<String>> {
         match lang {
             Lang::Fr => &self.fr,
             Lang::En => &self.en,
+            Lang::Es => &self.es,
         }
     }
 }
@@ -125,6 +131,8 @@ impl VoicePhrases {
 pub enum Lang {
     Fr,
     En,
+    /// Espagnol (propre à Scriibe) : guillemets « » collés (D15).
+    Es,
 }
 
 /// La commande reconnue.
@@ -264,6 +272,7 @@ impl CustomCommand {
             argument: Argument::None,
             phrases_fr: self.phrases.clone(),
             phrases_en: self.phrases.clone(),
+            phrases_es: self.phrases.clone(),
         }
     }
 }
@@ -343,7 +352,7 @@ pub(crate) fn program_phrases() -> Vec<String> {
     let mut taken = crate::web_search::builtin_phrases();
     taken.extend(crate::mail::phrases());
     for def in builtin() {
-        taken.extend(def.phrases_fr.iter().chain(&def.phrases_en).map(|p| normalize(p)));
+        taken.extend(def.phrases_fr.iter().chain(&def.phrases_en).chain(&def.phrases_es).map(|p| normalize(p)));
     }
     taken
 }
@@ -361,6 +370,8 @@ fn pair(id: &str, lang: Lang) -> Option<(&'static str, &'static str)> {
         ("accolades", _) => Some(("{", "}")),
         ("guillemets", Lang::Fr) => Some(("«\u{00A0}", "\u{00A0}»")),
         ("guillemets", Lang::En) => Some(("\"", "\"")),
+        // Espagnol : « » collés, sans espace insécable (usage de la RAE, docs/CADRAGE_ESPAGNOL.md D15).
+        ("guillemets", Lang::Es) => Some(("«", "»")),
         _ => None,
     }
 }
@@ -395,27 +406,30 @@ pub fn replace_selected(selected: &str, written: &str) -> Option<String> {
 pub fn builtin() -> Vec<CommandDef> {
     let v = |l: &[&str]| l.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
     // « Entre parenthèses », « mets entre parenthèses »… : une commande sur sélection, sans complément.
-    let around = |id: &str, fr: &[&str], en: &[&str]| CommandDef {
+    let around = |id: &str, fr: &[&str], en: &[&str], es: &[&str]| CommandDef {
         scope: Scope::Always,
         id: format!("{SURROUND_PREFIX}{id}"),
         needs: Needs::Selection,
         argument: Argument::None,
         phrases_fr: v(fr),
         phrases_en: v(en),
+        phrases_es: v(es),
     };
-    let format = |id: &str, fr: &[&str], en: &[&str]| CommandDef {
+    let format = |id: &str, fr: &[&str], en: &[&str], es: &[&str]| CommandDef {
         scope: Scope::Always,
         id: format!("{FORMAT_PREFIX}{id}"),
         needs: Needs::Selection,
         argument: Argument::None,
         phrases_fr: v(fr),
         phrases_en: v(en),
+        phrases_es: v(es),
     };
     vec![
         format(
             "gras",
             &["mettre en gras", "mets en gras", "met en gras", "mais en gras", "mettez en gras", "passe en gras", "en gras"],
             &["make it bold", "make bold", "put in bold", "in bold"],
+            &["poner en negrita", "pon en negrita", "ponlo en negrita", "en negrita"],
         ),
         format(
             "italique",
@@ -429,6 +443,7 @@ pub fn builtin() -> Vec<CommandDef> {
                 "en italique",
             ],
             &["make it italic", "make italic", "put in italics", "in italics"],
+            &["poner en cursiva", "pon en cursiva", "ponlo en cursiva", "en cursiva"],
         ),
         format(
             "souligne",
@@ -445,6 +460,7 @@ pub fn builtin() -> Vec<CommandDef> {
                 "souligne ça",
             ],
             &["make it underlined", "underline it", "underline this", "put in underline"],
+            &["subrayar el texto", "subraya el texto", "subrayar esto", "subraya esto", "ponlo subrayado"],
         ),
         around(
             "parentheses",
@@ -457,6 +473,7 @@ pub fn builtin() -> Vec<CommandDef> {
                 "entourer de parenthèses",
             ],
             &["in parentheses", "put in parentheses", "put it in parentheses", "wrap in parentheses", "put between parentheses"],
+            &["entre paréntesis", "poner entre paréntesis", "pon entre paréntesis", "ponlo entre paréntesis"],
         ),
         around(
             "guillemets",
@@ -469,6 +486,7 @@ pub fn builtin() -> Vec<CommandDef> {
                 "entourer de guillemets",
             ],
             &["in quotes", "put in quotes", "put it in quotes", "wrap in quotes", "in quotation marks", "put in quotation marks"],
+            &["entre comillas", "poner entre comillas", "pon entre comillas", "ponlo entre comillas"],
         ),
         around(
             "crochets",
@@ -481,6 +499,7 @@ pub fn builtin() -> Vec<CommandDef> {
                 "entourer de crochets",
             ],
             &["in brackets", "put in brackets", "put it in brackets", "in square brackets", "put in square brackets", "wrap in brackets"],
+            &["entre corchetes", "poner entre corchetes", "pon entre corchetes", "ponlo entre corchetes"],
         ),
         around(
             "accolades",
@@ -493,6 +512,7 @@ pub fn builtin() -> Vec<CommandDef> {
                 "entourer d'accolades",
             ],
             &["in curly brackets", "put in curly brackets", "put it in curly brackets", "in braces", "put in braces", "wrap in braces"],
+            &["entre llaves", "poner entre llaves", "pon entre llaves", "ponlo entre llaves"],
         ),
         CommandDef {
             scope: Scope::Always,
@@ -515,6 +535,15 @@ pub fn builtin() -> Vec<CommandDef> {
                 "add this to the dictionary",
                 "add that to the dictionary",
                 "add this word to the dictionary",
+            ]),
+            phrases_es: v(&[
+                "añadir al diccionario",
+                "añade al diccionario",
+                "agregar al diccionario",
+                "agrega al diccionario",
+                "añade esto al diccionario",
+                "añadir esta palabra al diccionario",
+                "agrega esta palabra al diccionario",
             ]),
         },
     ]
@@ -575,6 +604,7 @@ pub fn effective_phrases(def: &CommandDef, custom: &VoicePhrases, lang: Lang) ->
         _ => match lang {
             Lang::Fr => def.phrases_fr.clone(),
             Lang::En => def.phrases_en.clone(),
+            Lang::Es => def.phrases_es.clone(),
         },
     }
 }
@@ -584,9 +614,8 @@ fn catalogues(language: DictationLanguage) -> &'static [Lang] {
     match language {
         DictationLanguage::Fr => &[Lang::Fr],
         DictationLanguage::En => &[Lang::En],
-        // Espagnol : les phrases de commande espagnoles viennent à la tâche 15 (docs/CADRAGE_ESPAGNOL.md, § 5) ; aucune d'ici là.
-        DictationLanguage::Es => &[],
-        DictationLanguage::Multi => &[Lang::Fr, Lang::En],
+        DictationLanguage::Es => &[Lang::Es],
+        DictationLanguage::Multi => &[Lang::Fr, Lang::En, Lang::Es],
     }
 }
 
@@ -727,6 +756,20 @@ fn pivot_words(lang: Lang) -> &'static [&'static str] {
             "braces",
             "dictionary",
         ],
+        Lang::Es => &[
+            "negrita",
+            "cursiva",
+            "subrayar",
+            "subraya",
+            "subrayado",
+            "parentesis",
+            "comillas",
+            "corchete",
+            "corchetes",
+            "llave",
+            "llaves",
+            "diccionario",
+        ],
     }
 }
 
@@ -777,8 +820,12 @@ fn search_without_target(raw: &str, settings: &AppSettings) -> Option<Route> {
     if let Some(def) = alone {
         return Some(if is_disabled(settings, &def.id) { Route::Disabled } else { Route::EmptySearch });
     }
-    let leads =
-        crate::web_search::SEARCH_LEADS.iter().any(|lead| spoken == *lead || spoken.strip_prefix(lead).is_some_and(|r| r.starts_with(' ')));
+    let spanish = langs.contains(&Lang::Es).then_some(crate::web_search::SEARCH_LEAD_ES);
+    let leads = crate::web_search::SEARCH_LEADS
+        .iter()
+        .copied()
+        .chain(spanish)
+        .any(|lead| spoken == lead || spoken.strip_prefix(lead).is_some_and(|r| r.starts_with(' ')));
     leads.then_some(Route::UnknownSearch)
 }
 
@@ -889,6 +936,7 @@ mod tests {
             argument: Argument::None,
             phrases_fr: vec!["insérer mon adresse".into()],
             phrases_en: vec![],
+            phrases_es: vec![],
         };
         let r = recognize("Insérer mon adresse.", &[free], &VoicePhrases::default(), DictationLanguage::Fr, Context::NoKey).unwrap();
         assert_eq!((r.id.as_str(), r.needs), ("extrait.insérer", Needs::Nothing));
@@ -928,6 +976,7 @@ mod tests {
             argument: Argument::None,
             phrases_fr: vec!["mets en gras".into()],
             phrases_en: vec![],
+            phrases_es: vec![],
         };
         let both = vec![builtin().into_iter().find(|d| d.id == ADD).unwrap(), other];
         assert_eq!(validate_phrase("Mets en GRAS.", ADD, Lang::Fr, &both, &custom), Err(PhraseError::Taken("autre.chose".into())));
@@ -952,6 +1001,7 @@ mod tests {
             argument: Argument::Rest,
             phrases_fr: vec!["recherche YouTube".into()],
             phrases_en: vec![],
+            phrases_es: vec![],
         };
         let defs = [search];
         let none = VoicePhrases::default();
@@ -970,6 +1020,7 @@ mod tests {
             argument: Argument::Rest,
             phrases_fr: vec!["recherche sur le web".into()],
             phrases_en: vec![],
+            phrases_es: vec![],
         };
         let b = CommandDef {
             scope: Scope::Always,
@@ -978,6 +1029,7 @@ mod tests {
             argument: Argument::Rest,
             phrases_fr: vec!["recherche sur le web images".into()],
             phrases_en: vec![],
+            phrases_es: vec![],
         };
         let r = recognize("recherche sur le web images chats", &[a, b], &VoicePhrases::default(), DictationLanguage::Fr, Context::NoKey)
             .unwrap();
@@ -993,6 +1045,7 @@ mod tests {
             argument: Argument::Rest,
             phrases_fr: vec!["nouvelle recherche youtube".into()],
             phrases_en: vec!["new search youtube".into()],
+            phrases_es: vec![],
         }
     }
 
@@ -1018,6 +1071,7 @@ mod tests {
             argument: Argument::None,
             phrases_fr: vec!["signature".into()],
             phrases_en: vec!["signature".into()],
+            phrases_es: vec![],
         };
         let none = VoicePhrases::default();
         assert!(recognize("Signature.", std::slice::from_ref(&one), &none, DictationLanguage::Fr, Context::UnderKey).is_some());

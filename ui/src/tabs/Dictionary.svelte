@@ -20,9 +20,11 @@
   let writtenInput = $state<HTMLInputElement>();
   let saved = $state('');
   let loaded = $state(false);
-  let allSigns = $state<{ said: string; written: string; langs: 'fr' | 'en' | 'both' }[]>([]);
+  let allSigns = $state<{ said: string; written: string; langs: 'fr' | 'en' | 'es' | 'both' }[]>([]);
   /** Seuls les signes de la langue de l'interface (et les symboles communs) s'affichent ; les autres restent actifs en dictée dans leur langue. */
   let signs = $derived(allSigns.filter((s) => s.langs === 'both' || s.langs === i18n.lang));
+  /** Les signes espagnols : montrés quand la dictée peut être en espagnol (langue « Espagnol » ou « Plusieurs langues »). */
+  let esSigns = $derived(settings.value?.language === 'es' || settings.value?.language === 'multi' ? allSigns.filter((s) => s.langs === 'es') : []);
   let weekCorrections = $state(0);
   /** Filtres de recherche des deux listes (ne touchent pas au dictionnaire enregistré). */
   let filterWords = $state('');
@@ -385,7 +387,7 @@
   onMount(() => {
     void settings.load();
     void api<Stats>('stats').then((r) => (weekCorrections = r.corrections_this_week));
-    void api<{ signs: { said: string; written: string; langs: 'fr' | 'en' | 'both' }[] }>('signs').then((out) => (allSigns = out.signs));
+    void api<{ signs: { said: string; written: string; langs: 'fr' | 'en' | 'es' | 'both' }[] }>('signs').then((out) => (allSigns = out.signs));
     void api<Dictionary>('dictionary').then((d) => {
       apply(d);
       loaded = true;
@@ -641,6 +643,15 @@
       <span class="sign">{sign.said} → <b>{shown(sign.written)}</b></span>
     {/each}
   </div>
+  {#if esSigns.length > 0}
+    <h3>{t('Signes dictés en espagnol')}</h3>
+    <p class="muted">{t('« guion » en début de ligne met une puce ; entre deux mots, c’est un trait d’union (« franco guion alemán » → franco-alemán). « el guion de la película » reste du texte.')}</p>
+    <div class="chips">
+      {#each esSigns as sign (sign.said)}
+        <span class="sign">{sign.said} → <b>{shown(sign.written)}</b></span>
+      {/each}
+    </div>
+  {/if}
   <h3>{t('Listes')}</h3>
   <p class="muted">{t('Pour dicter une liste : dis « retour à la ligne », puis « tiret » ou « puce » devant chaque élément, ou « point un », « numéro suivant »… Reconnus seulement en début de ligne : « un tiret entre les deux mots » reste du texte.')}</p>
   <div class="chips">

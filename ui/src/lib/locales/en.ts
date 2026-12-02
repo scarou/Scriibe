@@ -589,6 +589,10 @@ export const en: Record<string, string> = {
   'Plusieurs langues': 'Several languages',
   'Anglais': 'English',
   'Espagnol': 'Spanish',
+  'Phrases en espagnol': 'Spanish phrases',
+  'Signes dictés en espagnol': 'Dictated signs in Spanish',
+  '« guion » en début de ligne met une puce ; entre deux mots, c’est un trait d’union (« franco guion alemán » → franco-alemán). « el guion de la película » reste du texte.':
+    'At the start of a line, “guion” makes a bullet; between two words it is a hyphen (“franco guion alemán” → franco-alemán). “el guion de la película” stays text.',
   'Allemand': 'German',
   'Italien': 'Italian',
   'Portugais (Brésil)': 'Portuguese (Brazil)',

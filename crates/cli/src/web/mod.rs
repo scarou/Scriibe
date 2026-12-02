@@ -301,7 +301,7 @@ fn handle(ctx: &Context, mut request: Request) {
                 "langs": match s.langs {
                     scriibe_core::spoken_signs::Langs::Fr => "fr",
                     scriibe_core::spoken_signs::Langs::En => "en",
-                    scriibe_core::spoken_signs::Langs::Es => "es",
+                    scriibe_core::spoken_signs::Langs::Es | scriibe_core::spoken_signs::Langs::EsBare => "es",
                     scriibe_core::spoken_signs::Langs::Both => "both",
                 },
             })).collect::<Vec<_>>()}),
@@ -1787,8 +1787,10 @@ fn commands_view(settings: &scriibe_core::settings::AppSettings) -> Value {
                 "id": def.id,
                 "fr_default": def.phrases_fr,
                 "en_default": def.phrases_en,
+                "es_default": def.phrases_es,
                 "fr": effective_phrases(def, &settings.voice_commands, Lang::Fr),
                 "en": effective_phrases(def, &settings.voice_commands, Lang::En),
+                "es": effective_phrases(def, &settings.voice_commands, Lang::Es),
             })
         })
         .collect();
@@ -1798,7 +1800,11 @@ fn commands_view(settings: &scriibe_core::settings::AppSettings) -> Value {
 /// Contrôle d'une phrase que la personne veut donner à une commande : au moins deux mots, pas déjà prise par une autre commande.
 fn validate_command_phrase(settings: &scriibe_core::settings::AppSettings, input: &Value) -> Value {
     use scriibe_core::commands::{all_defs, validate_phrase, Lang, PhraseError, CUSTOM_PREFIX};
-    let lang = if input["lang"].as_str() == Some("en") { Lang::En } else { Lang::Fr };
+    let lang = match input["lang"].as_str() {
+        Some("en") => Lang::En,
+        Some("es") => Lang::Es,
+        _ => Lang::Fr,
+    };
     let phrase = input["phrase"].as_str().unwrap_or("");
     let id = input["id"].as_str().unwrap_or("");
     let defs = all_defs(settings);
@@ -1815,6 +1821,7 @@ fn validate_command_phrase(settings: &scriibe_core::settings::AppSettings, input
     let result = if own {
         validate_phrase(phrase, id, Lang::Fr, &defs, &settings.voice_commands)
             .and_then(|_| validate_phrase(phrase, id, Lang::En, &defs, &settings.voice_commands))
+            .and_then(|_| validate_phrase(phrase, id, Lang::Es, &defs, &settings.voice_commands))
     } else {
         validate_phrase(phrase, id, lang, &defs, &settings.voice_commands)
     };

@@ -9,8 +9,8 @@
   import { groups, isOff, labelOf, type Check } from './shared';
   import CommandSwitch from './CommandSwitch.svelte';
 
-  type Lang = 'fr' | 'en';
-  type Command = { id: string; fr_default: string[]; en_default: string[]; fr: string[]; en: string[] };
+  type Lang = 'fr' | 'en' | 'es';
+  type Command = { id: string; fr_default: string[]; en_default: string[]; es_default: string[]; fr: string[]; en: string[]; es: string[] };
 
   let commands = $state<Command[]>([]);
   let drafts = $state<Record<string, string>>({});
@@ -22,7 +22,10 @@
   const defaults: Record<string, string> = { bold: 'Mod+B', italic: 'Mod+I', underline: 'Mod+U' };
 
   const byId = (id: string) => commands.find((c) => c.id === id);
-  const customized = (c: Command) => c.fr.join('\n') !== c.fr_default.join('\n') || c.en.join('\n') !== c.en_default.join('\n');
+  const customized = (c: Command) =>
+    c.fr.join('\n') !== c.fr_default.join('\n') || c.en.join('\n') !== c.en_default.join('\n') || c.es.join('\n') !== c.es_default.join('\n');
+  /** Les phrases de la langue de l'interface, puis les espagnoles quand la dictée peut être en espagnol (langue « Espagnol » ou « Plusieurs langues »). */
+  let shownLangs = $derived<Lang[]>([i18n.lang, ...(v?.language === 'es' || v?.language === 'multi' ? (['es'] as const) : [])].filter((l, i, all) => all.indexOf(l) === i));
 
   async function reload() {
     commands = (await api<{ commands: Command[] }>('commands')).commands;
@@ -32,11 +35,13 @@
   async function save(next: Command[]) {
     const fr: Record<string, string[]> = {};
     const en: Record<string, string[]> = {};
+    const es: Record<string, string[]> = {};
     for (const c of next) {
       if (c.fr.join('\n') !== c.fr_default.join('\n')) fr[c.id] = c.fr;
       if (c.en.join('\n') !== c.en_default.join('\n')) en[c.id] = c.en;
+      if (c.es.join('\n') !== c.es_default.join('\n')) es[c.id] = c.es;
     }
-    await settings.change({ voiceCommands: { fr, en } });
+    await settings.change({ voiceCommands: { fr, en, es } });
     await reload();
   }
 
@@ -64,8 +69,8 @@
   }
 
   async function restore(c: Command) {
-    errors[c.id + ':fr'] = errors[c.id + ':en'] = '';
-    await save(commands.map((x) => (x.id === c.id ? { ...x, fr: x.fr_default, en: x.en_default } : x)));
+    errors[c.id + ':fr'] = errors[c.id + ':en'] = errors[c.id + ':es'] = '';
+    await save(commands.map((x) => (x.id === c.id ? { ...x, fr: x.fr_default, en: x.en_default, es: x.es_default } : x)));
   }
 
   async function setEnabled(on: boolean) {
@@ -116,9 +121,9 @@
               {#if customized(c)}<button class="link" onclick={() => restore(c)}>{t('Rétablir')}</button>{/if}
               <CommandSwitch id={def.id} />
             </div>
-            {#each [i18n.lang] as lang (lang)}
+            {#each shownLangs as lang (lang)}
               <div class="langrow">
-                <span class="lang muted">{t('Phrases')}</span>
+                <span class="lang muted">{lang === i18n.lang ? t('Phrases') : t('Phrases en espagnol')}</span>
                 <div class="chips">
                   {#each c[lang] as phrase, i (phrase)}
                     <span class="chip">{phrase}<button class="x" title={c[lang].length < 2 ? t('Une commande garde au moins une phrase') : t('Retirer')} disabled={c[lang].length < 2} onclick={() => remove(c, lang, i)}>×</button></span>

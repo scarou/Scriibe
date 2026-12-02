@@ -82,6 +82,7 @@ pub fn defs(settings: &AppSettings) -> Vec<CommandDef> {
             argument: Argument::None,
             phrases_fr: a.phrases.clone(),
             phrases_en: a.phrases.clone(),
+            phrases_es: a.phrases.clone(),
         })
         .collect()
 }
