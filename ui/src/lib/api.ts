@@ -128,7 +128,7 @@ export interface EngineFound {
 
 /** Les réglages, avec les clés du fichier de réglages (le format de Scribe). */
 export interface Settings {
-  language: 'fr' | 'en' | 'multi';
+  language: 'fr' | 'en' | 'es' | 'multi';
   speakerGender: 'unspecified' | 'masculine' | 'feminine';
   /** Prénom de la salutation ; vide : celui du compte de l'ordinateur. */
   firstName: string;

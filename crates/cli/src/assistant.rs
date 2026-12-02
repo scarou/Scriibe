@@ -149,12 +149,14 @@ pub fn chain_json(chain: &Chain, machine: &MachineInfo) -> Value {
     })
 }
 
-/// La langue de dictée d'un premier lancement : « multi » quand la langue du système n'est ni le français ni l'anglais (Windows en
-/// espagnol : « fr » donnait des transcriptions en français d'une voix espagnole). `None` : on ne change rien (langue inconnue, « C »).
+/// La langue de dictée d'un premier lancement : « es » quand la langue du système est l'espagnol (Windows en espagnol : « fr »
+/// donnait des transcriptions en français d'une voix espagnole ; consignes et signes espagnols sans rien régler), « multi » quand elle
+/// n'est ni le français, ni l'anglais, ni l'espagnol. `None` : on ne change rien (langue inconnue, « C »).
 pub fn first_launch_language(system: &str) -> Option<DictationLanguage> {
     let code: String = system.trim().to_lowercase().chars().take_while(|c| c.is_ascii_alphabetic()).collect();
     match code.as_str() {
         "" | "c" | "posix" | "fr" | "en" => None,
+        "es" => Some(DictationLanguage::Es),
         _ => Some(DictationLanguage::Multi),
     }
 }
@@ -273,8 +275,14 @@ mod tests {
     }
 
     #[test]
-    fn a_system_in_spanish_gets_the_multi_language_at_first_launch_only() {
-        for system in ["es-ES", "es_ES.UTF-8", "es", "pt-BR", "de_DE"] {
+    fn a_system_in_spanish_gets_the_spanish_language_at_first_launch_only() {
+        // espagnol-009 : `es-ES`, `es_MX.UTF-8` → `es` ; `de-DE` → `multi` ; `fr` → rien.
+        for system in ["es-ES", "es_ES.UTF-8", "es_MX.UTF-8", "es"] {
+            let mut settings = AppSettings::default();
+            apply(chain("local-raw").unwrap(), &mut settings, system);
+            assert_eq!(settings.language, DictationLanguage::Es, "{system}");
+        }
+        for system in ["pt-BR", "de_DE", "de-DE"] {
             let mut settings = AppSettings::default();
             apply(chain("local-raw").unwrap(), &mut settings, system);
             assert_eq!(settings.language, DictationLanguage::Multi, "{system}");

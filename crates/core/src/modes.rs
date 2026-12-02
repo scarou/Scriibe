@@ -78,6 +78,17 @@ impl Gender {
     }
 }
 
+impl Gender {
+    /// Ligne du genre dans la consigne espagnole (`docs/CADRAGE_ESPAGNOL.md` § 2).
+    pub fn prompt_line_es(self) -> Option<&'static str> {
+        match self {
+            Self::Unspecified => None,
+            Self::Masculine => Some(crate::prompt_text_es::GENDER_MASCULINE_ES),
+            Self::Feminine => Some(crate::prompt_text_es::GENDER_FEMININE_ES),
+        }
+    }
+}
+
 /// Le ton de la mise au propre. Littéral : aucun modèle, seulement signes dictés, dictionnaire et typographie.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -187,6 +198,20 @@ impl RewriteMode {
             Self::Tech => Some("Écris en professionnel de l'informatique et de l'IA : ton précis et concis ; garde en anglais les termes techniques d'usage (prompt, build, merge, commit, pipeline, API)."),
             Self::Letter => Some("Écris en style de courrier administratif : ton neutre, poli et clair, phrases complètes ; vouvoie le destinataire."),
             Self::Sales => Some("Écris en style commercial : ton engageant, positif et clair, orienté vers le client, phrases courtes."),
+        }
+    }
+
+    /// Phrase de style de la consigne espagnole ; `None` comme [`style`](Self::style).
+    pub fn style_es(self) -> Option<&'static str> {
+        use crate::prompt_text_es::*;
+        match self {
+            Self::Literal | Self::Simple | Self::Playful => None,
+            Self::Calm => Some(STYLE_CALM_ES),
+            Self::Formal => Some(STYLE_FORMAL_ES),
+            Self::Wellness => Some(STYLE_WELLNESS_ES),
+            Self::Tech => Some(STYLE_TECH_ES),
+            Self::Letter => Some(STYLE_LETTER_ES),
+            Self::Sales => Some(STYLE_SALES_ES),
         }
     }
 

@@ -1,6 +1,7 @@
 //! Petites fonctions de texte partagées : comptage de mots, filtre des phrases inventées par Whisper.
 
 use crate::re::{is_match, regex};
+use crate::settings::DictationLanguage;
 use std::collections::HashSet;
 
 /// Nombre de mots, séparés par des blancs.
@@ -16,7 +17,7 @@ regex!(TRIM_EDGES, r"^[\s\p{P}]+|[\s\p{P}]+$");
 pub fn known_hallucination(text: &str) -> Option<String> {
     let lower = text.to_lowercase();
     let t = TRIM_EDGES.replace_all(&lower, "").into_owned();
-    const EXACT: [&str; 8] = [
+    const EXACT: [&str; 14] = [
         "www.sign.org",
         "sign.org",
         "merci d'avoir regardé",
@@ -25,6 +26,13 @@ pub fn known_hallucination(text: &str) -> Option<String> {
         "thanks for watching",
         "sous-titrage st' 501",
         "musique",
+        // Mêmes inventions en espagnol (propres à Scriibe, `docs/CADRAGE_ESPAGNOL.md` D12) ; « Gracias. » seul reste une dictée.
+        "gracias por ver",
+        "gracias por ver el video",
+        "gracias por ver el vídeo",
+        "música",
+        "suscríbete",
+        "suscríbete al canal",
     ];
     if EXACT.contains(&t.as_str()) {
         return Some(t);
@@ -32,7 +40,13 @@ pub fn known_hallucination(text: &str) -> Option<String> {
     if word_count(&t) > 8 {
         return None;
     }
-    const FRAGMENTS: [&str; 3] = ["amara.org", "sous-titres réalisés par", "sous-titrage société radio-canada"];
+    const FRAGMENTS: [&str; 5] = [
+        "amara.org",
+        "sous-titres réalisés par",
+        "sous-titrage société radio-canada",
+        "subtítulos realizados por",
+        "subtítulos por la comunidad",
+    ];
     FRAGMENTS.iter().find(|f| t.contains(**f)).map(|f| f.to_string())
 }
 
@@ -53,25 +67,49 @@ regex!(
 );
 regex!(WHITESPACE_RUN, r"\s+");
 regex!(HESITATION, r"^(e+u+h+|h+e+u+|h+m+|m+h+|hum+|bah|ben|hein|pff+)$");
+// Espagnol (D11 de `docs/CADRAGE_ESPAGNOL.md`) : hésitations, début de phrase mal découpé, question finie par un point.
+regex!(HESITATION_ES, r"^(e+h+|e+m+|m{2,}|h+m+)$");
+regex!(BADLY_SPLIT_ES, r"([.?!][ \x{00A0}]+|\n[ \x{00A0}]*)[a-záéíóúñü]");
+regex!(ASKS_WITH_PERIOD_ES, r"(^|[.!?…]\s+)(qué|cómo|cuándo|dónde|por qué|cuál|puedes|podrías|me puedes)[^.?!…]*\.");
 
 /// Whisper a déjà ponctué et découpé, et rien ne demande le modèle : ni hésitation, ni reprise (« non pardon », « lundi, enfin mardi »,
 /// « à 10 h, non, à 11 h »), ni répétition d'un ou deux mots, ni question finie par un point, ni texte assez long pour être découpé
 /// en paragraphes. Dans le doute, le modèle est appelé : on perd du temps, pas du sens.
 pub fn looks_clean(text: &str) -> bool {
+    looks_clean_in(text, DictationLanguage::Fr)
+}
+
+/// Comme [`looks_clean`], pour la langue de dictée. Seul l'espagnol change quelque chose : « ¿ » et « ¡ » ouvrent légitimement une
+/// phrase, et sont exigés avec « ? » et « ! » ; hésitations et mots de question espagnols ; les reprises et « enfin » français ne
+/// servent à rien dans une dictée espagnole.
+pub fn looks_clean_in(text: &str, language: DictationLanguage) -> bool {
+    let spanish = language == DictationLanguage::Es;
     let trimmed = text.trim();
-    let Some(first) = trimmed.chars().find(|c| !"«(\"“ ".contains(*c)) else { return false };
+    let skipped_at_start = if spanish { "«(\"“ ¿¡" } else { "«(\"“ " };
+    let Some(first) = trimmed.chars().find(|c| !skipped_at_start.contains(*c)) else { return false };
     let Some(last) = trimmed.chars().last() else { return false };
     if !(first.is_uppercase() || first.is_numeric()) || !".?!…»)\"”".contains(last) || word_count(trimmed) > 60 {
         return false;
     }
     let lower = trimmed.to_lowercase().replace('’', "'");
-    // Phrase mal découpée : minuscule après une fin de phrase ou un retour à la ligne (« … » peut être suivi d'une minuscule).
-    if is_match(&BADLY_SPLIT, trimmed) {
-        return false;
-    }
-    // Question finie par un point.
-    if is_match(&ASKS_WITH_PERIOD, &lower) {
-        return false;
+    if spanish {
+        let count = |c: char| trimmed.chars().filter(|x| *x == c).count();
+        // « ? » sans « ¿ » (ou « ! » sans « ¡ ») : Whisper n'a pas ouvert la phrase, le modèle doit le faire.
+        if count('?') > count('¿') || count('!') > count('¡') {
+            return false;
+        }
+        if is_match(&BADLY_SPLIT_ES, trimmed) || is_match(&BADLY_SPLIT, trimmed) || is_match(&ASKS_WITH_PERIOD_ES, &lower) {
+            return false;
+        }
+    } else {
+        // Phrase mal découpée : minuscule après une fin de phrase ou un retour à la ligne (« … » peut être suivi d'une minuscule).
+        if is_match(&BADLY_SPLIT, trimmed) {
+            return false;
+        }
+        // Question finie par un point.
+        if is_match(&ASKS_WITH_PERIOD, &lower) {
+            return false;
+        }
     }
     // Reprises : ces tournures s'entourent de virgules quand on se corrige.
     const REPRISES: [&str; 16] = [
@@ -93,18 +131,24 @@ pub fn looks_clean(text: &str) -> bool {
         ", tu vois",
     ];
     let spaced = WHITESPACE_RUN.replace_all(&lower, " ");
-    if REPRISES.iter().any(|r| spaced.contains(r)) {
+    if !spanish && REPRISES.iter().any(|r| spaced.contains(r)) {
         return false;
     }
     // Hésitations, y compris allongées (« euuh », « hmm »), et mots répétés, phrase par phrase.
     const DOUBLED: [&str; 6] = ["oui", "non", "si", "très", "nous", "vous"];
+    const DOUBLED_ES: [&str; 4] = ["sí", "no", "muy", "nos"];
     for sentence in lower.split(|c| ".?!…\n".contains(c)).filter(|s| !s.is_empty()) {
         let words: Vec<&str> = sentence.split(|c: char| !c.is_alphanumeric() && c != '\'' && c != '-').filter(|w| !w.is_empty()).collect();
         // « enfin » corrige souvent ce qui précède (« lundi enfin mardi »), même sans virgule : dans le doute, le modèle.
-        if words.iter().any(|w| is_match(&HESITATION, w) || *w == "enfin") {
+        let hesitates = if spanish {
+            words.iter().any(|w| is_match(&HESITATION_ES, w))
+        } else {
+            words.iter().any(|w| is_match(&HESITATION, w) || *w == "enfin")
+        };
+        if hesitates {
             return false;
         }
-        if words.windows(2).any(|p| p[0] == p[1] && !DOUBLED.contains(&p[0])) {
+        if words.windows(2).any(|p| p[0] == p[1] && !(if spanish { DOUBLED_ES.contains(&p[0]) } else { DOUBLED.contains(&p[0]) })) {
             return false;
         }
         if words.len() >= 4 && (0..words.len() - 3).any(|i| words[i] == words[i + 2] && words[i + 1] == words[i + 3]) {

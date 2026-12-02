@@ -1031,3 +1031,80 @@ fn a_run_of_dictionary_words_echoed_from_the_prompt_is_removed() {
     assert_eq!(strip("Timon, commité, Vault"), "Timon, commité, Vault");
     assert_eq!(strip("Rien à retirer ici."), "Rien à retirer ici.");
 }
+
+// MARK: Espagnol (propre à Scriibe, `docs/CADRAGE_ESPAGNOL.md`)
+
+/// espagnol-008 : Whisper reçoit `language=es`, Deepgram `language=es` dans l'adresse.
+#[test]
+fn espagnol_008_whisper_and_deepgram_are_asked_for_spanish() {
+    let body = whisper::multipart_body("B", b"x", DictationLanguage::Es, &["Claude Code".to_string()], None);
+    let text = String::from_utf8(body).unwrap();
+    assert!(text.contains("name=\"language\"\r\n\r\nes"), "{text}");
+    assert!(!text.contains("name=\"language\"\r\n\r\nauto"));
+    for model in ["nova-3", "nova-2"] {
+        let url = deepgram::url(model, DictationLanguage::Es, &[]);
+        assert!(url.contains("language=es&"), "{url}");
+    }
+}
+
+fn spanish() -> AppSettings {
+    AppSettings { language: DictationLanguage::Es, ..lm_studio() }
+}
+
+/// espagnol-004 (côté moteur) : en `es` le modèle reçoit la consigne et la dictée encadrée en espagnol ; fr garde la française.
+#[test]
+fn a_spanish_dictation_sends_the_spanish_prompt_and_a_french_one_the_french_prompt() {
+    let world = FakeWorld::new();
+    world.route_fixed("/v1/chat/completions", 200, &reply("¿Puedes venir mañana?"));
+    let c = cleaner(&world, no_keys());
+    assert_eq!(c.cleanup("eh puedes venir mañana", &spanish(), &[]).unwrap(), "¿Puedes venir mañana?");
+    let sent = body(&world.requests()[0]);
+    let messages = sent["messages"].as_array().unwrap();
+    let system = messages[0]["content"].as_str().unwrap();
+    assert!(system.starts_with("Eres un corrector de dictado por voz"), "{system}");
+    assert!(messages.last().unwrap()["content"].as_str().unwrap().starts_with("<dictado>\neh puedes venir mañana\n</dictado>"));
+    // Les exemples sont espagnols aussi : aucun « Tu peux » français dans ce que reçoit le modèle.
+    assert!(messages.iter().all(|m| !m["content"].as_str().unwrap().contains("<dictée>")));
+
+    let world = FakeWorld::new();
+    world.route_fixed("/v1/chat/completions", 200, &reply("Tu peux venir demain ?"));
+    let c = cleaner(&world, no_keys());
+    let french = AppSettings { language: DictationLanguage::Multi, ..lm_studio() };
+    c.cleanup("euh tu peux venir demain", &french, &[]).unwrap();
+    let system = body(&world.requests()[0])["messages"][0]["content"].as_str().unwrap().to_string();
+    assert!(system.starts_with("Tu es un correcteur de dictée vocale"), "multi garde la consigne française : {system}");
+}
+
+/// espagnol-021 : en `es` la sortie du modèle est gardée telle quelle (pas de contrôle mot à mot) ; en `fr`, le contrôle s'applique.
+#[test]
+fn espagnol_021_the_word_by_word_check_is_off_in_spanish_and_on_in_french() {
+    let dictated = "eh los archivos estan listos para mañana";
+    let model = "Los archivos están listos para mañana.";
+    let restored = scriibe_core::word_guard::restore_dictated_words(dictated, model, &[]);
+    assert_ne!(restored, model, "le cas de test doit être de ceux que le contrôle mot à mot corrige");
+    let world = FakeWorld::new();
+    world.route_fixed("/v1/chat/completions", 200, &reply(model));
+    let c = cleaner(&world, no_keys());
+    assert_eq!(c.cleanup(dictated, &spanish(), &[]).unwrap(), model);
+    let french = AppSettings { language: DictationLanguage::Fr, ..lm_studio() };
+    assert_eq!(c.cleanup(dictated, &french, &[]).unwrap(), restored);
+}
+
+/// espagnol-012 (côté moteur) : « ¡Claro! Aquí tienes… » est écarté comme une réponse.
+#[test]
+fn a_spanish_answer_is_rejected_by_the_guard() {
+    let world = FakeWorld::new();
+    world.route_fixed("/v1/chat/completions", 200, &reply("¡Claro! Aquí tienes el informe."));
+    let c = cleaner(&world, no_keys());
+    let error = c.cleanup("puedes ayudarme con el informe", &spanish(), &[]).unwrap_err();
+    assert_eq!(error.message, "Reformulation écartée");
+}
+
+/// Préchauffage : il envoie la consigne de la langue dictée.
+#[test]
+fn warm_up_messages_follow_the_dictation_language() {
+    let es = scriibe_core::cleaner::warm_up_messages(&spanish(), &[], None);
+    assert!(es[0].content.starts_with("Eres un corrector"));
+    let fr = scriibe_core::cleaner::warm_up_messages(&AppSettings::default(), &[], None);
+    assert!(fr[0].content.starts_with("Tu es un correcteur"));
+}

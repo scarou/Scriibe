@@ -4,15 +4,16 @@
 //! si un cas utilise une fonction qui n'est ni implémentée ni déclarée en attente, pour qu'aucun cas ne soit ignoré en silence.
 
 use chrono::{NaiveDateTime, Utc};
+use scriibe_core::cleaner::PromptLanguage;
 use scriibe_core::dictionary::{self, Correction, UserDictionary};
 use scriibe_core::history::{self, retention_calc, Calendar, DayTotal, Dictation};
 use scriibe_core::hotkey::{HotkeyMonitor, Key};
 use scriibe_core::lang::LinguaGuesser;
 use scriibe_core::media_pause::{self, AudioProcess, Decision};
 use scriibe_core::microphone::{self, MicLevel, Microphone};
-use scriibe_core::modes::RewriteMode;
-use scriibe_core::settings::AppSettings;
+use scriibe_core::modes::{Gender, RewriteMode};
 use scriibe_core::settings::Hotkey;
+use scriibe_core::settings::{AppSettings, DictationLanguage};
 use scriibe_core::spoken_signs::{self, ListBullet};
 use scriibe_core::translation::TranslationLanguage;
 use scriibe_core::{cleaner, text, typography};
@@ -184,6 +185,49 @@ fn language_arg(args: &Value) -> TranslationLanguage {
     serde_json::from_value(args["language"].clone()).unwrap_or_default()
 }
 
+fn dictation_language_arg(args: &Value) -> DictationLanguage {
+    serde_json::from_value(args["language"].clone()).unwrap_or_default()
+}
+
+/// La consigne de mise au propre en espagnol d'un mode (genre et vocabulaire facultatifs), puis ses vérifications :
+/// `starts_with`, `ends_with`, `contains` (liste de textes), `adjacent_lines` (deux lignes qui se suivent).
+fn system_prompt_es(args: &Value, expected: &Value) -> Result<(), String> {
+    let mode = args["mode"].as_str().and_then(RewriteMode::from_raw).ok_or("mode")?;
+    let mut profile = mode.profile();
+    profile.speaker = match args["gender"].as_str() {
+        Some("feminine") => Gender::Feminine,
+        Some("masculine") => Gender::Masculine,
+        _ => Gender::Unspecified,
+    };
+    let vocabulary: Vec<String> =
+        args["vocabulary"].as_array().map(|a| a.iter().filter_map(|w| w.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    let prompt = cleaner::system_prompt_in(&vocabulary, &profile, PromptLanguage::Es);
+    if let Some(head) = expected["starts_with"].as_str() {
+        if !prompt.starts_with(head) {
+            return Err(format!("ne commence pas par {head:?} : {prompt}"));
+        }
+    }
+    if let Some(tail) = expected["ends_with"].as_str() {
+        if !prompt.ends_with(tail) {
+            return Err(format!("ne finit pas par {tail:?} : {prompt}"));
+        }
+    }
+    for part in expected["contains"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        if !prompt.contains(part) {
+            return Err(format!("ne contient pas {part:?} : {prompt}"));
+        }
+    }
+    if let Some(pair) = expected["adjacent_lines"].as_array() {
+        let (a, b) = (pair[0].as_str().ok_or("ligne")?, pair[1].as_str().ok_or("ligne")?);
+        let lines: Vec<&str> = prompt.lines().collect();
+        let at = lines.iter().position(|l| *l == a).ok_or(format!("ligne absente : {a:?}"))?;
+        if lines.get(at + 1) != Some(&b) {
+            return Err(format!("{a:?} n'est pas suivie de {b:?}"));
+        }
+    }
+    Ok(())
+}
+
 /// Les cas qui ne sont pas « du texte entrant, du texte sortant ». `None` : ce n'est pas un cas de cette sorte.
 fn run_special(case: &Value) -> Option<Result<(), String>> {
     let name = case["fn"].as_str()?;
@@ -244,6 +288,14 @@ fn run_special(case: &Value) -> Option<Result<(), String>> {
             flag(phrase.failures(text).is_empty())
         }
         "prompt_fingerprint" => text_is(cleaner::built_in_prompts_fingerprint()),
+        // Espagnol (propre à Scriibe, `docs/CADRAGE_ESPAGNOL.md` § 9) : empreinte des huit modes de Scribe dans la consigne espagnole.
+        "prompt_fingerprint_es" => text_is(cleaner::built_in_prompts_fingerprint_es()),
+        "system_prompt_es" => system_prompt_es(args, expected),
+        "cleaner_accepts_lang" => {
+            let mode = args["mode"].as_str().and_then(RewriteMode::from_raw).unwrap_or(RewriteMode::Simple);
+            flag(cleaner::accepts_for_mode_in(args["input"].as_str()?, args["output"].as_str()?, mode, dictation_language_arg(args)))
+        }
+        "looks_clean_lang" => flag(text::looks_clean_in(args["text"].as_str()?, dictation_language_arg(args))),
         "hotkey_sequence" => hotkey_sequence(args, expected, case.get("comparison").and_then(Value::as_str)),
         "command_held" => flag(hotkey_of(args).command_held(&keys_of(&args["held"]))),
         "media_decision" => media_decision(args, expected),

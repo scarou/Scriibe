@@ -60,15 +60,18 @@ pub enum DictationLanguage {
     #[default]
     Fr,
     En,
+    /// Espagnol (propre à Scriibe : Scribe n'a pas cette langue, `docs/CADRAGE_ESPAGNOL.md`).
+    Es,
     Multi,
 }
 
 impl DictationLanguage {
-    /// Valeur écrite dans les réglages et envoyée aux services (« fr », « en », « multi »).
+    /// Valeur écrite dans les réglages et envoyée aux services (« fr », « en », « es », « multi »).
     pub fn raw(self) -> &'static str {
         match self {
             Self::Fr => "fr",
             Self::En => "en",
+            Self::Es => "es",
             Self::Multi => "multi",
         }
     }
@@ -864,9 +867,9 @@ impl AppSettings {
         }
     }
 
-    /// Les listes dictées (« tiret », « point 2 »…) sont du français : pas en dictée anglaise (« Point 2 is… »).
+    /// Les listes dictées (« tiret », « point 2 »…) sont du français : pas en dictée anglaise (« Point 2 is… ») ni espagnole.
     pub fn lists_on(&self) -> bool {
-        self.language != DictationLanguage::En
+        !matches!(self.language, DictationLanguage::En | DictationLanguage::Es)
     }
 
     /// Un moteur de mise au propre est choisi (sinon : transcription littérale, modes et traduction indisponibles).

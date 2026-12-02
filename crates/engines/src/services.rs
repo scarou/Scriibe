@@ -397,7 +397,7 @@ impl Cleaner {
 
     /// Réponse du modèle, sans garde-fou (utilisée telle quelle pour mesurer).
     pub fn rewrite(&self, text: &str, settings: &AppSettings, vocabulary: &[String]) -> Result<String, ServiceError> {
-        let messages = cleaner::messages(text, vocabulary, &settings.active_profile());
+        let messages = cleaner::messages_in(text, vocabulary, &settings.active_profile(), cleaner::PromptLanguage::of(settings.language));
         self.complete(&messages, text.chars().count(), settings)
     }
 
@@ -416,10 +416,12 @@ impl Cleaner {
         let cleaned = self.rewrite(text, &settings, vocabulary)?;
         let profile = settings.active_profile();
         let rewrites = profile.rewrites;
-        if cleaner::accepts(text, &cleaned, profile.fidelity) {
+        if cleaner::accepts_in(text, &cleaned, profile.fidelity, settings.language) {
             // Simple tel quel : le modèle ne change que ce qui est permis (ponctuation, accords, nombres…), les mots dictés reviennent
             // sinon (banc du 25/11/2026, `docs/BANC_MISE_AU_PROPRE.md`). Un mode à consigne en plus ou qui reformule garde sa sortie.
-            if profile.is_plain_simple() {
+            // Espagnol : pas de contrôle mot à mot, ses listes (hésitations, accords, nombres) sont françaises (D9 de
+            // `docs/CADRAGE_ESPAGNOL.md`) ; la sortie du modèle est gardée après le garde-fou.
+            if profile.is_plain_simple() && settings.language != DictationLanguage::Es {
                 return Ok(scriibe_core::word_guard::restore_dictated_words(text, &cleaned, vocabulary));
             }
             return Ok(cleaned);
@@ -429,7 +431,7 @@ impl Cleaner {
             simple.rewrite_mode = RewriteMode::Simple;
             simple.custom_mode_id = None;
             let retry = self.rewrite(text, &simple, vocabulary)?;
-            if cleaner::accepts_for_mode(text, &retry, RewriteMode::Simple) {
+            if cleaner::accepts_for_mode_in(text, &retry, RewriteMode::Simple, settings.language) {
                 return Ok(retry);
             }
         }
@@ -458,7 +460,7 @@ impl Cleaner {
         vocabulary: &[String],
     ) -> Result<String, ServiceError> {
         let out = self.translation(text, language, settings, vocabulary)?;
-        if cleaner::accepts_translation(text, &out, language, self.guesser.as_ref()) {
+        if cleaner::accepts_translation_from(text, &out, language, settings.language, self.guesser.as_ref()) {
             Ok(out)
         } else {
             Err(ServiceError::new(cleaner::TRANSLATION_REJECTED))
