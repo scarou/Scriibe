@@ -20,7 +20,7 @@ pub struct Item {
     pub kind: &'static str,
 }
 
-pub const ITEMS: [Item; 12] = [
+pub const ITEMS: [Item; 13] = [
     Item {
         id: "whisper-server",
         label: "whisper-server",
@@ -58,6 +58,12 @@ pub const ITEMS: [Item; 12] = [
         kind: "program",
     },
     Item { id: "whisper-small", label: "Modèle Whisper « small »", detail: "Plus précis, plus lent.", kind: "whisper" },
+    Item {
+        id: "whisper-turbo",
+        label: "Modèle Whisper « large-v3-turbo » (quantifié)",
+        detail: "Le plus précis ; pour une machine puissante (carte graphique, 12 Go de mémoire ou plus). Plus lourd et plus lent sur le processeur seul.",
+        kind: "whisper",
+    },
     Item {
         id: "llama-server",
         label: "llama-server (processeur)",
@@ -265,6 +271,7 @@ pub fn resolve(id: &str, data: &Path) -> Result<Resolved, String> {
     let found = match id {
         "whisper-base" => hub_file("ggerganov/whisper.cpp", "ggml-base.bin")?,
         "whisper-small" => hub_file("ggerganov/whisper.cpp", "ggml-small.bin")?,
+        "whisper-turbo" => hub_file("ggerganov/whisper.cpp", "ggml-large-v3-turbo-q5_0.bin")?,
         "qwen-0.5b" => hub_file("Qwen/Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q4_k_m.gguf")?,
         "qwen-1.5b" => hub_file("Qwen/Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q4_k_m.gguf")?,
         "qwen-3b" => hub_file("Qwen/Qwen2.5-3B-Instruct-GGUF", "qwen2.5-3b-instruct-q4_k_m.gguf")?,

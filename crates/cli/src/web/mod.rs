@@ -464,9 +464,9 @@ fn handle(ctx: &Context, mut request: Request) {
             Ok(()) => ok(request, json!({"ok": true})),
             Err(e) => fail(request, 400, &e),
         },
-        (Method::Post, "api/assistant/skip") => match assistant_done(ctx) {
+        (Method::Post, "api/assistant/skip") | (Method::Post, "api/assistant/finish") => match assistant_done(ctx) {
             Ok(()) => ok(request, json!({"ok": true})),
-            Err(e) => fail(request, 500, &e),
+            Err(e) => fail(request, 400, &e),
         },
         (Method::Get, "api/modes") => ok(request, data::modes(&ctx.app.config.settings())),
         (Method::Post, "api/modes/choose") => {
@@ -1151,7 +1151,7 @@ fn assistant_view(ctx: &Context) -> Value {
     json!({
         "done": ctx.app.config.settings().setup_done,
         "machine": assistant::machine_json(&machine),
-        "chains": assistant::offered(&machine).into_iter().map(assistant::chain_json).collect::<Vec<_>>(),
+        "chains": assistant::offered(&machine).into_iter().map(|c| assistant::chain_json(c, &machine)).collect::<Vec<_>>(),
         "recommended": assistant::recommended(&machine),
         "has_openrouter_key": has_key,
     })
@@ -1161,16 +1161,37 @@ fn assistant_apply(ctx: &Context, id: &str) -> Result<(), String> {
     let chain = assistant::chain(id).ok_or("chaîne inconnue")?;
     let _guard = ctx.app.config.lock_edit();
     let mut settings = ctx.app.config.settings();
-    assistant::apply(chain, &mut settings);
+    assistant::apply(chain, &mut settings, &scriibe_platform::locale::system_language());
+    // L'assistant ne se termine que si la transcription est utilisable ; sinon il reste ouvert avec ce qu'il manque.
+    settings.setup_done = assistant::unfinished(&settings, assistant_installed(ctx)).is_none();
     ctx.app.config.save_settings(&settings).map_err(|e| e.to_string())?;
     ctx.app.log.write(&format!("assistant: chaîne « {} » appliquée", chain.id));
     Ok(())
 }
 
-/// « Garder mes réglages » : l'assistant ne se représente plus.
+/// Ce que l'ordinateur a déjà pour transcrire (programme et modèle Whisper, clé Deepgram).
+fn assistant_installed(ctx: &Context) -> assistant::Installed {
+    let settings = ctx.app.config.settings();
+    let models = models_folder(ctx.app.config.folder());
+    let fs = Arc::new(RealFs);
+    let path_var = std::env::var_os("PATH");
+    let launcher = WhisperLauncher::searched(fs.clone(), whisper::PORT, path_var.as_deref(), settings.use_system_engines);
+    let chosen = !settings.whisper_model_path.is_empty() && std::path::Path::new(&settings.whisper_model_path).exists();
+    assistant::Installed {
+        whisper_binary: launcher.binary().is_some(),
+        whisper_model: chosen || !detect_whisper_models(fs.as_ref(), &models).is_empty(),
+        deepgram_key: ctx.app.platform.secrets.get(KeyKind::Deepgram).is_some(),
+    }
+}
+
+/// « Garder mes réglages » ou « Terminer » : l'assistant ne se représente plus, mais seulement si la transcription est utilisable
+/// (moteur et modèle Whisper installés, ou moteur en ligne avec sa clé) ; sinon on dit ce qui manque.
 fn assistant_done(ctx: &Context) -> Result<(), String> {
     let _guard = ctx.app.config.lock_edit();
     let mut settings = ctx.app.config.settings();
+    if let Some(missing) = assistant::unfinished(&settings, assistant_installed(ctx)) {
+        return Err(missing.into());
+    }
     settings.setup_done = true;
     ctx.app.config.save_settings(&settings).map_err(|e| e.to_string())
 }

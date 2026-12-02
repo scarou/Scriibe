@@ -2,7 +2,7 @@
 //! faut installer. Les temps annoncés sont ceux **mesurés** sur le portable de test (S03, petits échantillons) ; ce qui n'a pas été
 //! mesuré est dit tel quel.
 
-use scriibe_core::settings::{AppSettings, CleanupEngine, TranscriptionEngine};
+use scriibe_core::settings::{AppSettings, CleanupEngine, DictationLanguage, TranscriptionEngine};
 use scriibe_platform::machine::MachineInfo;
 use serde_json::{json, Value};
 
@@ -116,12 +116,72 @@ fn texts(chain: &Chain, linux: bool) -> (&'static str, &'static str) {
 const LINUX_GPU_TITLE: &str = "Tout sur cet ordinateur, avec un modèle de mise au propre plus gros";
 const LINUX_GPU_DETAIL: &str = "Whisper « small » + Qwen 2.5 3 B sur le processeur (llama.cpp : sous Linux, la carte graphique n'est pas utilisée). Sans doute plus juste que le petit modèle, mais plus lent.";
 
-pub fn chain_json(chain: &Chain) -> Value {
+/// Le modèle Whisper à installer selon le niveau de la machine (les chaînes disent « base » ou « small » ; ce niveau les remplace) :
+/// « turbo » quand la machine suit (vraie carte graphique, 12 Go de mémoire, 6 cœurs physiques : le cas du bêta-testeur, i7 à 8 cœurs,
+/// 16 Go, GTX 1650 4 Go), « small » pour la chaîne à carte graphique sur une machine plus juste, « base » sinon (mesures de S03).
+pub fn whisper_model_need(machine: &MachineInfo, chain: &Chain) -> &'static str {
+    if machine.has_capable_gpu() && machine.ram_gb() >= TURBO_MIN_RAM_GB && machine.physical_cores >= TURBO_MIN_CORES {
+        "whisper-turbo"
+    } else if chain.id == "gpu" {
+        "whisper-small"
+    } else {
+        "whisper-base"
+    }
+}
+
+const TURBO_MIN_RAM_GB: f64 = 12.0;
+const TURBO_MIN_CORES: usize = 6;
+
+/// Les éléments à installer pour cette chaîne sur cette machine (le modèle Whisper suit le niveau de la machine).
+pub fn needs_for(machine: &MachineInfo, chain: &Chain) -> Vec<&'static str> {
+    chain
+        .needs
+        .iter()
+        .map(|n| if n.starts_with("whisper-") && !n.starts_with("whisper-server") { whisper_model_need(machine, chain) } else { n })
+        .collect()
+}
+
+pub fn chain_json(chain: &Chain, machine: &MachineInfo) -> Value {
     let (title, detail) = texts(chain, cfg!(target_os = "linux"));
     json!({
         "id": chain.id, "title": title, "detail": detail, "timing": chain.timing, "measured": chain.measured,
-        "needs": chain.needs.iter().map(|n| for_this_system(n)).collect::<Vec<_>>(), "needs_key": chain.needs_key,
+        "needs": needs_for(machine, chain).into_iter().map(for_this_system).collect::<Vec<_>>(), "needs_key": chain.needs_key,
     })
+}
+
+/// La langue de dictée d'un premier lancement : « multi » quand la langue du système n'est ni le français ni l'anglais (Windows en
+/// espagnol : « fr » donnait des transcriptions en français d'une voix espagnole). `None` : on ne change rien (langue inconnue, « C »).
+pub fn first_launch_language(system: &str) -> Option<DictationLanguage> {
+    let code: String = system.trim().to_lowercase().chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+    match code.as_str() {
+        "" | "c" | "posix" | "fr" | "en" => None,
+        _ => Some(DictationLanguage::Multi),
+    }
+}
+
+/// Ce que l'ordinateur a déjà pour transcrire.
+#[derive(Debug, Clone, Copy)]
+pub struct Installed {
+    pub whisper_binary: bool,
+    pub whisper_model: bool,
+    pub deepgram_key: bool,
+}
+
+/// Ce qui empêche de terminer l'assistant : pas de moteur de transcription utilisable (décision de l'auteur du 02/12). Un moteur en ligne
+/// avec sa clé suffit ; sinon Whisper doit avoir son programme et un modèle.
+pub fn unfinished(settings: &AppSettings, have: Installed) -> Option<&'static str> {
+    match settings.transcription_engine {
+        TranscriptionEngine::Deepgram if have.deepgram_key => None,
+        TranscriptionEngine::Deepgram => Some(
+            "Il manque la clé du moteur en ligne (Deepgram) : enregistre-la dans Profil, ou choisis une chaîne Whisper sur cet ordinateur.",
+        ),
+        TranscriptionEngine::Whisper => match (have.whisper_binary, have.whisper_model) {
+            (true, true) => None,
+            (false, true) => Some("Il manque le moteur de transcription (whisper-server) : installe-le dans Moteurs et modèles."),
+            (true, false) => Some("Il manque un modèle de transcription : installe-en un dans Moteurs et modèles."),
+            (false, false) => Some("Il manque le moteur et un modèle de transcription : installe-les dans Moteurs et modèles."),
+        },
+    }
 }
 
 /// Les programmes des chaînes sont nommés comme sous Windows ; sous Linux, la page propose les siens (`downloads::offered`). Pas de
@@ -141,11 +201,16 @@ fn for_this_system(need: &'static str) -> &'static str {
     }
 }
 
-/// Applique la chaîne aux réglages (les moteurs ; les modèles gardent « automatique ») et marque l'assistant comme passé.
-pub fn apply(chain: &Chain, settings: &mut AppSettings) {
+/// Applique la chaîne aux réglages (les moteurs ; les modèles gardent « automatique ») et, au premier lancement, la langue de dictée
+/// d'après celle du système. L'assistant n'est marqué comme passé que par `unfinished` (voir `web::assistant_apply`).
+pub fn apply(chain: &Chain, settings: &mut AppSettings, system_language: &str) {
     settings.transcription_engine = chain.transcription;
     settings.cleanup_engine = chain.cleanup;
-    settings.setup_done = true;
+    if !settings.setup_done {
+        if let Some(language) = first_launch_language(system_language) {
+            settings.language = language;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -194,17 +259,75 @@ mod tests {
     }
 
     #[test]
-    fn applying_a_chain_sets_the_engines_and_marks_the_assistant_done() {
+    fn applying_a_chain_sets_the_engines_but_leaves_the_assistant_open() {
         let mut settings = AppSettings::default();
         assert!(!settings.setup_done);
-        apply(chain("local-raw").unwrap(), &mut settings);
+        apply(chain("local-raw").unwrap(), &mut settings, "fr-FR");
         assert_eq!(
             (settings.transcription_engine, settings.cleanup_engine, settings.setup_done),
-            (TranscriptionEngine::Whisper, CleanupEngine::None, true)
+            (TranscriptionEngine::Whisper, CleanupEngine::None, false)
         );
-        apply(chain("cloud-cleanup").unwrap(), &mut settings);
+        apply(chain("cloud-cleanup").unwrap(), &mut settings, "fr-FR");
         assert_eq!(settings.cleanup_engine, CleanupEngine::OpenRouter);
         assert!(chain("inconnue").is_none());
+    }
+
+    #[test]
+    fn a_system_in_spanish_gets_the_multi_language_at_first_launch_only() {
+        for system in ["es-ES", "es_ES.UTF-8", "es", "pt-BR", "de_DE"] {
+            let mut settings = AppSettings::default();
+            apply(chain("local-raw").unwrap(), &mut settings, system);
+            assert_eq!(settings.language, DictationLanguage::Multi, "{system}");
+        }
+        for system in ["fr-FR", "fr_FR.UTF-8", "en-US", "en_GB.UTF-8", "", "C", "POSIX"] {
+            let mut settings = AppSettings::default();
+            apply(chain("local-raw").unwrap(), &mut settings, system);
+            assert_eq!(settings.language, DictationLanguage::Fr, "{system} : rien ne change");
+        }
+        let mut chosen = AppSettings { language: DictationLanguage::En, setup_done: true, ..AppSettings::default() };
+        apply(chain("local-raw").unwrap(), &mut chosen, "es-ES");
+        assert_eq!(chosen.language, DictationLanguage::En, "le choix de la personne n'est jamais écrasé après le premier lancement");
+    }
+
+    #[test]
+    fn the_testers_machine_gets_the_turbo_model() {
+        // i7-11700F (8 cœurs physiques), 16 Go, GTX 1650 4 Go.
+        let tester = MachineInfo {
+            physical_cores: 8,
+            logical_cores: 16,
+            ram_bytes: 16 * GIB,
+            gpus: vec![gpu("NVIDIA GeForce GTX 1650", 4)],
+            gpus_known: true,
+        };
+        for id in ["gpu", "local-raw", "local-small-model", "cloud-cleanup"] {
+            assert!(needs_for(&tester, chain(id).unwrap()).contains(&"whisper-turbo"), "{id}");
+            assert!(!needs_for(&tester, chain(id).unwrap()).iter().any(|n| ["whisper-base", "whisper-small"].contains(n)), "{id}");
+        }
+        assert_eq!(recommended(&tester), "gpu");
+        // Une carte annoncée à 4095 Mo (4 Go moins un peu) reste une vraie carte.
+        let slightly_under = MachineInfo {
+            gpus: vec![Gpu { name: "NVIDIA GeForce GTX 1650".into(), vram_bytes: Some(4095 * 1024 * 1024) }],
+            ..tester.clone()
+        };
+        assert!(slightly_under.has_capable_gpu());
+        // Peu de mémoire : on ne promet pas turbo.
+        let little_ram = MachineInfo { ram_bytes: 8 * GIB, ..tester.clone() };
+        assert!(needs_for(&little_ram, chain("gpu").unwrap()).contains(&"whisper-small"));
+        let laptop = machine(vec![gpu("Intel(R) UHD Graphics 620", 1)]);
+        assert!(needs_for(&laptop, chain("local-raw").unwrap()).contains(&"whisper-base"), "le portable mesuré garde base");
+    }
+
+    #[test]
+    fn finishing_is_refused_without_an_engine_and_a_model_unless_an_online_engine_has_its_key() {
+        let whisper = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
+        let have = |whisper_binary, whisper_model, deepgram_key| Installed { whisper_binary, whisper_model, deepgram_key };
+        assert!(unfinished(&whisper, have(false, false, false)).unwrap().contains("moteur et un modèle"));
+        assert!(unfinished(&whisper, have(false, true, false)).unwrap().contains("whisper-server"));
+        assert!(unfinished(&whisper, have(true, false, false)).unwrap().contains("modèle"));
+        assert_eq!(unfinished(&whisper, have(true, true, false)), None);
+        let online = AppSettings { transcription_engine: TranscriptionEngine::Deepgram, ..AppSettings::default() };
+        assert!(unfinished(&online, have(false, false, false)).unwrap().contains("clé"));
+        assert_eq!(unfinished(&online, have(false, false, true)), None, "moteur en ligne avec clé : accepté sans moteur local");
     }
 
     #[test]
