@@ -20,7 +20,7 @@ pub struct Item {
     pub kind: &'static str,
 }
 
-pub const ITEMS: [Item; 13] = [
+pub const ITEMS: [Item; 14] = [
     Item {
         id: "whisper-server",
         label: "whisper-server",
@@ -65,6 +65,12 @@ pub const ITEMS: [Item; 13] = [
         kind: "whisper",
     },
     Item {
+        id: "whisper-cuda",
+        label: "whisper-server (carte NVIDIA, CUDA — bêta)",
+        detail: "Bêta, pour une carte NVIDIA : la transcription tourne sur la carte graphique (3,5 s de dictée en 1,7 s chez un testeur, contre 7 à 13 s sur le processeur). Téléchargement de ≈ 735 Mo, ≈ 1,3 Go sur le disque. Remplace la version processeur ; pour revenir en arrière, retélécharger la version processeur.",
+        kind: "program",
+    },
+    Item {
         id: "llama-server",
         label: "llama-server (processeur)",
         detail: "Le programme de mise au propre (llama.cpp), version processeur.",
@@ -104,6 +110,7 @@ fn engine_of(id: &str) -> Option<(&'static str, &'static str)> {
         "whisper-server" | "whisper-server-linux" => Some(("whisper", "cpu")),
         "llama-server" | "llama-server-linux" => Some(("llama", "cpu")),
         "llama-vulkan" => Some(("llama", "vulkan")),
+        "whisper-cuda" => Some(("whisper", "cuda")),
         "whisper-server-mac" => Some(("whisper", "metal")),
         "llama-server-mac" => Some(("llama", "metal")),
         _ => None,
@@ -113,7 +120,7 @@ fn engine_of(id: &str) -> Option<(&'static str, &'static str)> {
 /// La page ne montre que les programmes de son système : ceux de Windows seulement sous Windows, ceux de Linux seulement sous Linux, ceux du Mac seulement sur Mac (Homebrew reste possible : la page l'explique).
 pub fn offered(id: &str) -> bool {
     let linux_only = matches!(id, "whisper-server-linux" | "llama-server-linux");
-    let windows_only = matches!(id, "whisper-server" | "llama-server" | "llama-vulkan");
+    let windows_only = matches!(id, "whisper-server" | "whisper-cuda" | "llama-server" | "llama-vulkan");
     let mac_only = matches!(id, "whisper-server-mac" | "llama-server-mac");
     (!linux_only || cfg!(target_os = "linux")) && (!windows_only || cfg!(windows)) && (!mac_only || cfg!(target_os = "macos"))
 }
@@ -790,6 +797,7 @@ mod tests {
     fn each_system_is_offered_its_own_engines_only() {
         assert_eq!(offered("whisper-server-linux"), cfg!(target_os = "linux"));
         assert_eq!(offered("llama-vulkan"), cfg!(windows));
+        assert_eq!(offered("whisper-cuda"), cfg!(windows));
         assert_eq!(offered("whisper-server-mac"), cfg!(target_os = "macos"));
         assert_eq!(offered("llama-server-mac"), cfg!(target_os = "macos"));
         assert!(offered("whisper-base"));
@@ -801,6 +809,7 @@ mod tests {
         assert_eq!(engine_of("whisper-server-linux"), Some(("whisper", "cpu")));
         assert_eq!(engine_of("llama-server-linux"), Some(("llama", "cpu")));
         assert_eq!(engine_of("llama-vulkan"), Some(("llama", "vulkan")));
+        assert_eq!(engine_of("whisper-cuda"), Some(("whisper", "cuda")));
         assert_eq!(engine_of("whisper-base"), None, "un modèle n'est pas un moteur");
         for item in ITEMS.iter().filter(|i| i.kind == "program") {
             assert!(engine_of(item.id).is_some(), "{} : programme sans moteur", item.id);

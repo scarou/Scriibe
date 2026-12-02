@@ -55,6 +55,13 @@ pub fn capable_gpu() -> bool {
     *GPU.get_or_init(|| scriibe_platform::machine::probe().has_capable_gpu())
 }
 
+/// Une carte NVIDIA est-elle détectée ? Seule condition pour **proposer** la variante CUDA (bêta) de whisper.cpp ; elle n'est jamais
+/// choisie d'elle-même (`variant_for` ne la prend que si elle est déjà en service).
+pub fn nvidia_gpu() -> bool {
+    static GPU: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *GPU.get_or_init(|| scriibe_platform::machine::probe().has_nvidia_gpu())
+}
+
 /// La variante à prendre : celle du moteur géré en service si le manifeste l'a encore (une installation existante n'est **jamais**
 /// basculée d'office) ; sinon Vulkan pour llama.cpp si le manifeste l'offre et que le moteur rangé avant les moteurs gérés l'était
 /// (`ggml-vulkan.dll`) ou qu'une carte graphique compatible est détectée (`gpu`) ; sinon la première du manifeste pour ce système
@@ -421,6 +428,27 @@ mod tests {
 
     /// Tâche 4 : installation neuve, Vulkan quand une carte compatible est détectée (NVIDIA ou Radeon : la détection ne distingue pas
     /// les marques, `Gpu::is_capable`), processeur sinon.
+    /// Tâche 5 : whisper.cpp CUDA est une bêta que le testeur doit valider : jamais choisie par défaut, ni sur installation neuve, ni sur
+    /// carte NVIDIA (le drapeau carte ne concerne que llama.cpp) ; gardée seulement si elle est déjà en service.
+    #[test]
+    fn whisper_cuda_is_never_chosen_by_default() {
+        let mut whisper = engine(&["cpu", "cuda"]);
+        whisper.id = "whisper".into();
+        assert_eq!(variant_for(&whisper, "windows-x64", None, false, false).as_deref(), Some("cpu"));
+        assert_eq!(
+            variant_for(&whisper, "windows-x64", Some("b5907-cpu"), false, false).as_deref(),
+            Some("cpu"),
+            "pas de bascule d'office"
+        );
+        assert_eq!(
+            variant_for(&whisper, "windows-x64", Some("b5907-cuda"), false, false).as_deref(),
+            Some("cuda"),
+            "gardée une fois choisie"
+        );
+        let cuda_only = engine(&["cuda"]);
+        assert_eq!(variant_for(&cuda_only, "windows-x64", None, false, false).as_deref(), Some("cuda"), "seul fichier du manifeste");
+    }
+
     #[test]
     fn a_fresh_install_takes_vulkan_with_a_capable_card() {
         let both = engine(&["cpu", "vulkan"]);

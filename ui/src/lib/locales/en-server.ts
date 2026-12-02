@@ -158,6 +158,9 @@ export const enServer: Record<string, string> = {
   'llama-server (carte graphique Vulkan)': 'llama-server (Vulkan graphics card)',
   'Remplace la version processeur : la mise au propre tourne sur la carte graphique (à comparer aux temps du processeur). Pour revenir en arrière, retélécharger la version processeur.':
     'Replaces the CPU version: cleanup runs on the graphics card (compare with the CPU times). To go back, download the CPU version again.',
+  'whisper-server (carte NVIDIA, CUDA — bêta)': 'whisper-server (NVIDIA card, CUDA — beta)',
+  'Bêta, pour une carte NVIDIA : la transcription tourne sur la carte graphique (3,5 s de dictée en 1,7 s chez un testeur, contre 7 à 13 s sur le processeur). Téléchargement de ≈ 735 Mo, ≈ 1,3 Go sur le disque. Remplace la version processeur ; pour revenir en arrière, retélécharger la version processeur.':
+    'Beta, for an NVIDIA card: transcription runs on the graphics card (3.5 s of dictation in 1.7 s for one tester, against 7 to 13 s on the CPU). ≈ 735 MB download, ≈ 1.3 GB on disk. Replaces the CPU version; to go back, download the CPU version again.',
   'Modèle de mise au propre « Qwen 2.5 0,5 B »': 'Cleanup model “Qwen 2.5 0.5 B”',
   'Très petit (≈ 400 Mo) : le plus rapide sur processeur, à essayer avant de juger sa qualité (Apache 2.0).':
     'Very small (≈ 400 MB): the fastest on CPU, try it before judging its quality (Apache 2.0).',
