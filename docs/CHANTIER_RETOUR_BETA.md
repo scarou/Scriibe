@@ -85,9 +85,9 @@ Note de chantier des tâches 0 à 18 du découpage (chemin dans `CLAUDE.md`). Un
 
 ## Tâche 13 — Conception de l'espagnol
 
-- **Fait** : 
-- **Pièges** :
-- **Relais** :
+- **Fait** : `docs/CADRAGE_ESPAGNOL.md` (pas de code). Constat : aujourd'hui `en` et `multi` reçoivent la consigne **française**. Décisions D1 à D15 : réglage `es` (Whisper et Deepgram `es`) ; assistant : système espagnol → `es` ; **consigne de mise au propre entièrement en espagnol** (§ 2 : lignes, styles des modes, genre, exemples Simple, style et Apaisé), choisie par le réglage seul ; `multi` garde la consigne française, signes et commandes fr + en + es ; traduction inchangée, garde-fou « resté en espagnol » ; contrôle mot à mot coupé en `es` ; garde-fous et « déjà propre » complétés pour l'espagnol ; banc et phrases types inchangés. 26 signes espagnols, 36 formes dites (dont les 6 du testeur, garde-fous pour « dos puntos », « guion », « punto es », « abre llave ») ; phrases espagnoles des commandes (format, entourer, dictionnaire, mail, recherches). 59 cas à créer dans `fixtures/espagnol.json` (§ 9). Ligne ajoutée à `docs/ECARTS.md`. Empreinte française vérifiée : test vert.
+- **Pièges** : (1) ne pas mettre la langue dans `ModeProfile` (son `Debug` sert d'empreinte de mode au banc) ; (2) `strip` doit retirer `<dictado>` ; (3) `tools/verifier_litteraux.py` doit sauter `espagnol.json` (pas de `Checks.swift`) ; (4) le test de la tâche 2 « système espagnol → multi » devient « → es » ; (5) `leading_words` ne coupe pas sur `¿` `¡` : les retirer en `es` ; (6) l'empreinte espagnole (`espagnol-001`) se calcule une fois des textes du § 2, recopiés sans retouche.
+- **Relais** : tâches 14 et 15 dans une nouvelle session (⚙ Sonnet · Élevé), entrée : `docs/CADRAGE_ESPAGNOL.md`.
 
 ## Tâche 14 — Langue « es »
 
