@@ -268,7 +268,7 @@
       <p class="muted">{s.gnome_translate_shortcut ? t('Pour dicter et traduire : {shortcut}. Pour le changer : Paramètres de GNOME → Applications → Scriibe → Raccourcis clavier (une fenêtre « Raccourcis globaux » s’ouvre), puis relance Scriibe.', { shortcut: keyName(s.gnome_translate_shortcut) }) : t('Pas encore de raccourci de traduction : relance Scriibe, GNOME t’en fera choisir un.')}</p>
     {:else}
       <KeyPicker kinds={['dictation', 'translate']} />
-      <div class="setting">
+      <div class="setting stack">
         <label><input type="checkbox" checked={v.handsFree} onchange={(e) => settings.change({ handsFree: e.currentTarget.checked })} />
           {t('Mains libres : un appui court lance la dictée, un second appui l’arrête')}</label>
         <p class="muted">{t('L’appui maintenu marche comme avant. Échap annule la dictée en cours. Ne s’applique pas à une combinaison de touches de modification seules (Maj gauche, Ctrl + Alt…).')}</p>
@@ -423,6 +423,8 @@
   .setting { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
   .setting label { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .setting label:has(input[type='checkbox']) { justify-content: flex-start; }
+  .setting.stack { flex-direction: column; align-items: stretch; gap: 4px; }
+  .setting.stack p { margin: 0; }
   .settings-group { display: contents; }
   .summary { margin: 4px 0 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 </style>
