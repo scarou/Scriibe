@@ -58,9 +58,9 @@ Note de chantier des tâches 0 à 18 du découpage (chemin dans `CLAUDE.md`). Un
 
 ## Tâche 9 — Cadrage dictées longues
 
-- **Fait** : 
-- **Pièges** :
-- **Relais** :
+- **Fait** : `docs/CADRAGE_DICTEES_LONGUES.md`. Scribe lu : un seul `whisper-server` sans `-ac`, démarré à l'appui sans inférence à blanc, aucun saut de mise au propre par durée, ni conseil, ni morceaux. Source de `whisper-server` b5907 lue : le champ `audio_ctx` se règle à chaque requête. Mesuré sur le Mac (processeur, `small`) : champ `audio_ctx=512` = serveur `-ac 512` (même texte, même temps), aucun reste après une longue. Décisions : **D1** un seul serveur, `audio_ctx=512` pour les prises de 9 s ou moins ; **D2** inférence à blanc d'1 s de silence quand le préchauffage vient de démarrer Whisper ; **D3** réglage `cleanupMaxSeconds` (Jamais par défaut, 20 à 60 s), jamais pour la traduction, issue `long` ; **D4** conseil à la pastille une fois par lancement après une mise au propre de 8 s ou plus, rubrique « Dictées longues » de l'Aide ; **D5** morceaux en « Plus tard » (ROADMAP). Quatre écarts ajoutés à `docs/ECARTS.md` (marqués « codé en tâche 10 ») ; ROADMAP n°42 renvoie au cadrage.
+- **Pièges** : (1) la ligne d'ECARTS du 2026-10-31 (« deux serveurs ») reste telle quelle tant que D1 n'est pas codé : la marquer « remplacée » en tâche 10, et retirer « décidé en tâche 9, codé en tâche 10 » des quatre lignes du 02/12 ; (2) la mesure de D1 est faite sur processeur Mac, pas sur CUDA : le gain de D2 n'est pas mesuré, à demander au testeur (journal) ; (3) le défaut « Jamais » de D3 est un choix d'usage, révisable par l'auteur.
+- **Relais** : tâche 10 dans une nouvelle session (⚙ Sonnet · Élevé), entrée : `docs/CADRAGE_DICTEES_LONGUES.md`.
 
 ## Tâche 10 — Dictées longues
 
