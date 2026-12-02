@@ -301,6 +301,7 @@ fn handle(ctx: &Context, mut request: Request) {
                 "langs": match s.langs {
                     scriibe_core::spoken_signs::Langs::Fr => "fr",
                     scriibe_core::spoken_signs::Langs::En => "en",
+                    scriibe_core::spoken_signs::Langs::Es => "es",
                     scriibe_core::spoken_signs::Langs::Both => "both",
                 },
             })).collect::<Vec<_>>()}),

@@ -29,6 +29,7 @@
   const languages = [
     { id: 'fr', label: tx('Français') },
     { id: 'en', label: tx('Anglais') },
+    { id: 'es', label: tx('Espagnol') },
     { id: 'multi', label: tx('Plusieurs langues') },
   ];
   const translations = [

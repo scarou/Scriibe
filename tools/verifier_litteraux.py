@@ -56,6 +56,9 @@ def check(case, label, value):
 
 for path in sorted(glob.glob(os.path.join(fixtures_dir, "*.json"))):
     doc = json.load(open(path, encoding="utf-8"))
+    # Cas propres à Scriibe (ex. l'espagnol) : Scribe ne les a pas, il n'y a rien à comparer à Checks.swift.
+    if doc.get("source", {}).get("repo") != "scarou/scribe":
+        continue
     for case in doc["cases"]:
         a = case["args"]
         for k in ("text", "input", "output", "json"):

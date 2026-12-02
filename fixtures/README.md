@@ -22,6 +22,7 @@ Cas de test tirés des vérifications automatiques de **Scribe** (`Sources/Scrib
 | `prompts.json` | empreinte des prompts et invariants (énoncés) | 19 |
 | `ui_logic.json` | petites logiques d'interface | 18 |
 | `bench_checks.json` | contrôles du banc de dictée (`BenchCheck`, 17 phrases de `ReadingBench`) | 34 |
+| `espagnol.json` | langue de dictée espagnole : consigne, garde-fous, réglage (**propre à Scriibe**, hors Scribe ; `tools/verifier_litteraux.py` le saute) | 24 |
 | `playful_schtroumpf.json` | mode Amusant — **abandonné** en S05 (`status: deferred`, jamais rejoués) | 9 |
 
 Ce qui n'est pas encore repris est listé dans [`A_FAIRE.md`](A_FAIRE.md).
@@ -72,6 +73,8 @@ Chaque fichier : `{ schema: 1, suite, description, source, notes?, cases: [...] 
 | `cleanup_engine_display` | `CleanupEngine` (nom, local, modèle affiché) |
 | `retention_cutoff` / `retention_cutoff_equals` / `history_scenario` | `HistoryRetention`, `Store` (scénarios décrits en étapes) |
 | `prompt_fingerprint` | empreinte FNV-1a des prompts des 8 modes (voir le cas) |
+| `prompt_fingerprint_es` / `system_prompt_es` | empreinte de la consigne espagnole (même méthode), consigne d'un mode (`starts_with`, `ends_with`, `contains`, `adjacent_lines`) — propres à Scriibe |
+| `cleaner_accepts_lang` / `looks_clean_lang` | `accepts` et `looksClean` avec `args.language` (`es`) — propres à Scriibe |
 | `overlay_origin_x` / `folded_cards_toggle` / `folded_cards_contains` / `dictation_zone_clears` | logiques d'interface |
 | `invariant` | énoncé à vérifier par un test écrit à la main (`expected: true`) |
 | `bench_contains` / `bench_checks_pass` | `BenchCheck.contains` ; contrôles d'une phrase du banc (`phrase` : indice dans `crates/core/data/bench_phrases.json`, extrait de `ReadingBench.swift` par `tools/extraire_banc.py`) |

@@ -2994,3 +2994,24 @@ fn commands_508_the_selection_and_the_written_word_leave_no_trace() {
     }
     assert!(r.history.items().is_empty());
 }
+
+/// espagnol-023 : en `es`, aucune retouche de typographie après le modèle (pas d'espace insécable avant « ? » ni « h »).
+#[test]
+fn espagnol_023_no_french_typography_in_spanish() {
+    let settings = AppSettings { language: scriibe_core::settings::DictationLanguage::Es, ..local_settings() };
+    let r = rig_with(settings, "eh vienes a las diez de la mañana", "¿Vienes a las 10:00 de la mañana?", true);
+    r.dictate();
+    assert_eq!(r.paster.pasted()[0].0, "¿Vienes a las 10:00 de la mañana? ");
+    // Le modèle a reçu la consigne espagnole.
+    let sent = r.cleanup_requests();
+    assert!(sent[0]["messages"][0]["content"].as_str().unwrap().starts_with("Eres un corrector"));
+}
+
+/// espagnol-024 : en `es`, « tiret » n'ouvre pas une liste (les listes dictées sont françaises).
+#[test]
+fn espagnol_024_french_lists_are_off_in_spanish() {
+    let settings = AppSettings { language: scriibe_core::settings::DictationLanguage::Es, ..local_settings() };
+    let r = rig_with(settings, "tiret du lait et du pain", "Tiret du lait y del pan.", true);
+    r.dictate();
+    assert_eq!(r.paster.pasted()[0].0, "Tiret du lait y del pan. ");
+}

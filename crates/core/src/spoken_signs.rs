@@ -37,6 +37,9 @@ pub struct Sign {
 pub enum Langs {
     Fr,
     En,
+    /// Espagnol (propre à Scriibe) : aucun signe n'en dépend encore, ils viennent à la tâche 15.
+    Es,
+    /// Français et anglais (comportement de Scribe) : jamais actif en dictée espagnole seule.
     Both,
 }
 
@@ -45,28 +48,35 @@ pub enum Langs {
 pub struct Active {
     pub fr: bool,
     pub en: bool,
+    pub es: bool,
 }
 
 impl Active {
-    pub const NEUTRAL: Active = Active { fr: false, en: false };
-    pub const FR: Active = Active { fr: true, en: false };
-    pub const EN: Active = Active { fr: false, en: true };
-    pub const BOTH: Active = Active { fr: true, en: true };
+    pub const NEUTRAL: Active = Active { fr: false, en: false, es: false };
+    pub const FR: Active = Active { fr: true, en: false, es: false };
+    pub const EN: Active = Active { fr: false, en: true, es: false };
+    pub const ES: Active = Active { fr: false, en: false, es: true };
+    pub const BOTH: Active = Active { fr: true, en: true, es: true };
 
     pub fn of(language: crate::settings::DictationLanguage) -> Active {
         use crate::settings::DictationLanguage as D;
         match language {
             D::Fr => Active::FR,
             D::En => Active::EN,
+            // Espagnol : les signes espagnols viennent à la tâche 15 (docs/CADRAGE_ESPAGNOL.md, § 3) ; aucun signe d'ici là,
+            // et surtout pas les signes français ou anglais.
+            D::Es => Active::ES,
             D::Multi => Active::BOTH,
         }
     }
 
     fn allows(self, langs: Langs) -> bool {
         match langs {
-            Langs::Both => true,
+            // `NEUTRAL` (texte traduit, langue inconnue) garde les signes communs ; l'espagnol seul les écarte.
+            Langs::Both => !self.es || self.fr || self.en,
             Langs::Fr => self.fr,
             Langs::En => self.en,
+            Langs::Es => self.es,
         }
     }
 }

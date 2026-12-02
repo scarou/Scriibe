@@ -91,9 +91,10 @@ Note de chantier des tâches 0 à 18 du découpage (chemin dans `CLAUDE.md`). Un
 
 ## Tâche 14 — Langue « es »
 
-- **Fait** : 
-- **Pièges** :
-- **Relais** :
+- **Fait** (commit local, rien poussé) : `DictationLanguage::Es` (`"es"`, menu Réglages, Whisper et Deepgram `language=es`, assistant : système espagnol → `es`). Consigne de mise au propre espagnole telle qu'écrite au cadrage § 2 (`crates/core/src/prompt_text_es.rs`), choisie par `PromptLanguage::of(langue)` (`cleaner::messages_in`, `system_prompt_in`) ; `fr`, `en`, `multi` gardent la consigne française : empreinte `4ed86f0c1c154918` inchangée, empreinte espagnole `803836907f9c19e9` (`built_in_prompts_fingerprint_es`, figée par `espagnol-001`). Garde-fous en `es` : mots d'ouverture, `¿ ¡` ignorés, mots de signes espagnols, hésitations (`accepts_in`) ; « déjà propre » (`looks_clean_in`) ; phrases inventées par Whisper (toutes langues) ; contrôle mot à mot coupé ; traduction : « resté tel quel » se mesure en espagnol (`accepts_translation_from`) ; `strip` retire `<dictado>` ; listes françaises coupées. Interface et Aide FR/EN (menu, Banc, assistant). 24 cas dans `fixtures/espagnol.json` (`espagnol-001` à `-024`), tests à la main `crates/core/tests/espagnol.rs`, `engines/tests/services.rs`, `pipeline/tests/dictation.rs`, `cli/src/assistant.rs`. `cargo test --workspace`, clippy `-D warnings`, `npm run check`, Vitest : verts.
+- **Écarts au cadrage** : (1) le chemin de signes `es` écarte déjà les signes français/anglais (`spoken_signs::Active` a un champ `es`, `Langs::Es` existe, aucun signe espagnol encore : tâche 15) ; (2) commandes vocales : `es` n'a **aucun catalogue** (`commands::catalogues`) jusqu'à la tâche 15 ; (3) en `es`, `looks_clean` ignore aussi les reprises françaises (« non pardon »…) et laisse passer « sí sí », « no no » ; (4) `tools/verifier_litteraux.py` saute les fichiers dont `source.repo` n'est pas Scribe.
+- **Pièges** : la phrase de style est remplacée par sa version espagnole en comparant au texte français du mode livré (un mode personnel ou une phrase modifiée reste tel qu'écrit) ; les exemples d'Apaisé sont reconnus par leur contenu. `ModeProfile` n'a pas la langue (son `Debug` sert d'empreinte au banc). Banc d'essai et phrases du banc : toujours français en `es` (D13).
+- **Relais** : tâche 15 (signes et commandes) dans la même session ; elle doit remplacer `Active::ES` par les signes du § 4, ajouter `Lang::Es` aux commandes (`catalogues`), puis faire passer `espagnol-101` à `-135` et compléter l'Aide (liste des signes) et `docs/COMMANDES.md`.
 
 ## Tâche 15 — Signes et commandes en espagnol
 

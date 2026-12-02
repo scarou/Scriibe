@@ -25,6 +25,7 @@ pub mod microphone;
 pub mod modes;
 pub mod profile_file;
 mod prompt_text;
+mod prompt_text_es;
 pub mod retention;
 pub mod rewrite;
 pub mod settings;

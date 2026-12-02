@@ -584,6 +584,8 @@ fn catalogues(language: DictationLanguage) -> &'static [Lang] {
     match language {
         DictationLanguage::Fr => &[Lang::Fr],
         DictationLanguage::En => &[Lang::En],
+        // Espagnol : les phrases de commande espagnoles viennent à la tâche 15 (docs/CADRAGE_ESPAGNOL.md, § 5) ; aucune d'ici là.
+        DictationLanguage::Es => &[],
         DictationLanguage::Multi => &[Lang::Fr, Lang::En],
     }
 }

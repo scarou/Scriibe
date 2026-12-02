@@ -1,0 +1,289 @@
+{
+  "schema": 1,
+  "suite": "espagnol",
+  "description": "Langue de dictée espagnole (tâche 14 du chantier retour du bêta-testeur) : consigne de mise au propre, garde-fous, phrases inventées par Whisper, réglage. Cas propres à Scriibe, sans équivalent dans Scribe.",
+  "source": {
+    "repo": "scarou/scriibe",
+    "file": "docs/CADRAGE_ESPAGNOL.md"
+  },
+  "notes": [
+    "Propre à Scriibe, Scribe n'a pas l'espagnol (docs/ECARTS.md, ligne du 2026-12-02). `line` : ligne du cas dans docs/CADRAGE_ESPAGNOL.md § 9. Les cas 101 à 135 (signes et commandes) viennent à la tâche 15."
+  ],
+  "cases": [
+    {
+      "id": "espagnol-001",
+      "name": "empreinte des huit modes de Scribe dans la consigne espagnole",
+      "line": 205,
+      "fn": "prompt_fingerprint_es",
+      "args": {
+        "dictation": "dictado de prueba",
+        "vocabulary": [
+          "Claude Code"
+        ],
+        "modes": "les huit modes de Scribe (Apaisé exclu), comme l'empreinte française"
+      },
+      "expected": "803836907f9c19e9"
+    },
+    {
+      "id": "espagnol-002",
+      "name": "l'empreinte française ne bouge pas avec la langue sur es",
+      "line": 206,
+      "fn": "invariant",
+      "args": {
+        "statement": "`built_in_prompts_fingerprint()` = `4ed86f0c1c154918` avec la langue sur `es` dans les réglages."
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-003",
+      "name": "deux dictées es : tous les messages sauf le dernier identiques",
+      "line": 207,
+      "fn": "invariant",
+      "args": {
+        "statement": "Deux dictées `es` différentes : tous les messages sauf le dernier sont identiques (mémoire du serveur)."
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-004",
+      "name": "consigne espagnole de Simple",
+      "line": 208,
+      "fn": "system_prompt_es",
+      "args": {
+        "mode": "simple"
+      },
+      "expected": {
+        "starts_with": "Eres un corrector de dictado por voz, no un asistente.",
+        "contains": [
+          "- En español, abre las preguntas con «¿» y las exclamaciones con «¡», y no pongas espacio antes de «?», «!», «:» ni «;»."
+        ],
+        "ends_with": "\nResponde únicamente con el texto reescrito, sin etiquetas, sin comillas, sin título y sin comentarios."
+      }
+    },
+    {
+      "id": "espagnol-005",
+      "name": "Courrier : personnes sans tuteo et « trata de usted »",
+      "line": 209,
+      "fn": "system_prompt_es",
+      "args": {
+        "mode": "letter"
+      },
+      "expected": {
+        "adjacent_lines": [
+          "- Conserva las personas del dictado: lo que está en primera persona («yo», «mi», «nosotros») sigue así.",
+          "- Conserva toda la información (nombres, fechas, cifras, peticiones, preguntas): nunca resumas, no inventes nada."
+        ],
+        "contains": [
+          "trata de usted al destinatario"
+        ]
+      }
+    },
+    {
+      "id": "espagnol-006",
+      "name": "Soutenu, genre féminin : la ligne juste avant la langue",
+      "line": 210,
+      "fn": "system_prompt_es",
+      "args": {
+        "mode": "formal",
+        "gender": "feminine"
+      },
+      "expected": {
+        "adjacent_lines": [
+          "- La persona que dicta es una mujer: concuerda en femenino lo que se refiere a ella («estoy encantada», «me siento abandonada»).",
+          "- Conserva el idioma del dictado: nunca traduzcas."
+        ]
+      }
+    },
+    {
+      "id": "espagnol-007",
+      "name": "multi : consigne française",
+      "line": 211,
+      "fn": "invariant",
+      "args": {
+        "statement": "`multi` : la consigne de mise au propre est la consigne française (même texte qu'en `fr`)."
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-008",
+      "name": "Whisper et Deepgram reçoivent es",
+      "line": 212,
+      "fn": "invariant",
+      "args": {
+        "statement": "Whisper : champ `language` = `es` ; Deepgram : `language=es` dans l'adresse."
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-009",
+      "name": "assistant : langue du système",
+      "line": 213,
+      "fn": "invariant",
+      "args": {
+        "statement": "Assistant : `es-ES` et `es_MX.UTF-8` donnent `es` ; `de-DE` donne `multi` ; `fr` ne change rien."
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-010",
+      "name": "lecture du réglage « es »",
+      "line": 214,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"language\":\"es\"}"
+      },
+      "expected": {
+        "language": "es"
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "espagnol-011",
+      "name": "balises <dictado> retirées",
+      "line": 215,
+      "fn": "cleaner_strip",
+      "args": {
+        "text": "<dictado>\nHola.\n</dictado>"
+      },
+      "expected": "Hola."
+    },
+    {
+      "id": "espagnol-012",
+      "name": "« ¡Claro! Aquí tienes… » est une réponse",
+      "line": 216,
+      "fn": "cleaner_accepts_lang",
+      "args": {
+        "input": "puedes ayudarme con el informe",
+        "output": "¡Claro! Aquí tienes el informe.",
+        "language": "es"
+      },
+      "expected": false
+    },
+    {
+      "id": "espagnol-013",
+      "name": "« claro » dicté en tête : gardé",
+      "line": 217,
+      "fn": "cleaner_accepts_lang",
+      "args": {
+        "input": "claro que sí lo hago mañana",
+        "output": "Claro que sí, lo hago mañana.",
+        "language": "es"
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-014",
+      "name": "hésitation « eh » : pas propre",
+      "line": 218,
+      "fn": "looks_clean_lang",
+      "args": {
+        "text": "Eh, mañana voy.",
+        "language": "es"
+      },
+      "expected": false
+    },
+    {
+      "id": "espagnol-015",
+      "name": "« ? » sans « ¿ » : pas propre",
+      "line": 219,
+      "fn": "looks_clean_lang",
+      "args": {
+        "text": "Puedes venir mañana?",
+        "language": "es"
+      },
+      "expected": false
+    },
+    {
+      "id": "espagnol-016",
+      "name": "question finie par un point : pas propre",
+      "line": 220,
+      "fn": "looks_clean_lang",
+      "args": {
+        "text": "Cómo estás.",
+        "language": "es"
+      },
+      "expected": false
+    },
+    {
+      "id": "espagnol-017",
+      "name": "phrase bien ponctuée : propre",
+      "line": 221,
+      "fn": "looks_clean_lang",
+      "args": {
+        "text": "¿Vienes mañana a la reunión del equipo?",
+        "language": "es"
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-018",
+      "name": "« Gracias por ver el video » inventé par Whisper",
+      "line": 222,
+      "fn": "known_hallucination",
+      "args": {
+        "text": "¡Gracias por ver el video!"
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-019",
+      "name": "sous-titres Amara inventés par Whisper",
+      "line": 223,
+      "fn": "known_hallucination",
+      "args": {
+        "text": "Subtítulos realizados por la comunidad de Amara.org"
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-020",
+      "name": "« Gracias. » seul reste une dictée",
+      "line": 224,
+      "fn": "known_hallucination",
+      "args": {
+        "text": "Gracias."
+      },
+      "expected": false
+    },
+    {
+      "id": "espagnol-021",
+      "name": "pas de contrôle mot à mot en es",
+      "line": 225,
+      "fn": "invariant",
+      "args": {
+        "statement": "Contrôle mot à mot : la sortie du modèle est gardée en `es` (Simple tel quel) ; il s'applique en `fr`."
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-022",
+      "name": "garde-fou de traduction : langue d'origine",
+      "line": 226,
+      "fn": "invariant",
+      "args": {
+        "statement": "Garde-fou de traduction, dictée `es` vers l'anglais : une sortie restée en espagnol est refusée ; dictée `fr` : les cas `translation_guard-*` ne changent pas."
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-023",
+      "name": "aucune espace insécable ajoutée en es",
+      "line": 227,
+      "fn": "invariant",
+      "args": {
+        "statement": "Typographie : aucune espace insécable ajoutée en `es` (« ¿Vienes? » reste tel quel)."
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-024",
+      "name": "listes françaises coupées en es",
+      "line": 228,
+      "fn": "invariant",
+      "args": {
+        "statement": "Listes : en `es`, « tiret du lait » reste du texte (`lists_on` faux)."
+      },
+      "expected": true
+    }
+  ]
+}
