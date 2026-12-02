@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heardKey, saveError, storedDictionary, withCorrection } from './dictionary';
+import { heardKey, MAX_TOTAL_WORDS, MAX_WORD, parseWordList, saveError, storedDictionary, withCorrection } from './dictionary';
 
 describe('heardKey', () => {
   it('ignore la casse, les espaces multiples et la forme de l’apostrophe', () => {
@@ -38,5 +38,39 @@ describe('réponse à un enregistrement', () => {
     expect(storedDictionary(refused)).toBeNull();
     expect(saveError(refused)).toBe('Le fichier dictionary.json est illisible');
     expect(storedDictionary({ ok: false })).toBeNull();
+  });
+});
+
+describe('parseWordList', () => {
+  it('lit une ligne par mot et ignore les doublons (avec le dictionnaire et entre eux), casse et espaces ignorés', () => {
+    const out = parseWordList('Guennec\n  claude   code \nCLAUDE CODE\nTauri\nguennec', ['Claude Code']);
+    expect(out.added).toEqual(['Guennec', 'Tauri']);
+    expect(out.duplicates).toBe(3);
+  });
+
+  it('retire les puces et les numéros de tête, saute les lignes vides', () => {
+    const out = parseWordList('- Dupont\n• Martin\n\n1. Durand\n2) Petit\n* Roux', []);
+    expect(out.added).toEqual(['Dupont', 'Martin', 'Durand', 'Petit', 'Roux']);
+  });
+
+  it('coupe une liste sur une seule ligne aux virgules, mais garde les virgules dès qu’il y a plusieurs lignes ou un point-virgule', () => {
+    expect(parseWordList('Dupont, Martin,Durand', []).added).toEqual(['Dupont', 'Martin', 'Durand']);
+    expect(parseWordList('Paris, Texas\nLyon', []).added).toEqual(['Paris, Texas', 'Lyon']);
+    expect(parseWordList('Paris, Texas; Lyon', []).added).toEqual(['Paris, Texas', 'Lyon']);
+  });
+
+  it('écarte les expressions trop longues et compte ce qui dépasse la limite du dictionnaire', () => {
+    const long = 'a'.repeat(MAX_WORD + 1);
+    const out = parseWordList(`${long}\nok\n${'b'.repeat(MAX_WORD)}`, []);
+    expect(out.tooLong).toBe(1);
+    expect(out.added).toHaveLength(2);
+    const full = Array.from({ length: MAX_TOTAL_WORDS - 1 }, (_, i) => `mot ${i}`);
+    const over = parseWordList('un\ndeux\ntrois', full);
+    expect(over.added).toEqual(['un']);
+    expect(over.overLimit).toBe(2);
+  });
+
+  it('ne garde rien d’un texte vide', () => {
+    expect(parseWordList('  \n ; , ', [])).toEqual({ added: [], duplicates: 0, tooLong: 0, overLimit: 0 });
   });
 });

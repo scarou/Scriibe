@@ -148,6 +148,9 @@ pub struct FakePaster {
     copied_transient: Mutex<Vec<String>>,
     copy_fails: std::sync::atomic::AtomicBool,
     reads_selection: std::sync::atomic::AtomicBool,
+    origin: Mutex<Option<crate::paste::Origin>>,
+    focus_error: Mutex<Option<&'static str>>,
+    focused: Mutex<Vec<crate::paste::Origin>>,
 }
 
 impl Default for FakePaster {
@@ -169,6 +172,9 @@ impl Default for FakePaster {
             copied_transient: Mutex::new(Vec::new()),
             copy_fails: std::sync::atomic::AtomicBool::new(false),
             reads_selection: std::sync::atomic::AtomicBool::new(true),
+            origin: Mutex::new(None),
+            focus_error: Mutex::new(None),
+            focused: Mutex::new(Vec::new()),
         }
     }
 }
@@ -247,6 +253,21 @@ impl FakePaster {
         self.reads_selection.store(reads, std::sync::atomic::Ordering::SeqCst);
     }
 
+    /// L'appli que `capture_origin` rendra (aucune par défaut : le système ne sait pas).
+    pub fn set_origin(&self, origin: Option<crate::paste::Origin>) {
+        *lock(&self.origin) = origin;
+    }
+
+    /// Fait échouer les prochains retours à l'appli d'origine avec cette raison.
+    pub fn set_focus_error(&self, error: Option<&'static str>) {
+        *lock(&self.focus_error) = error;
+    }
+
+    /// Les applis ramenées au premier plan par `focus_origin`.
+    pub fn focused(&self) -> Vec<crate::paste::Origin> {
+        lock(&self.focused).clone()
+    }
+
     /// Combien de fois la lecture du texte sélectionné a été demandée (une dictée ordinaire ne doit jamais la demander).
     pub fn selected_reads(&self) -> usize {
         self.reads.load(std::sync::atomic::Ordering::SeqCst)
@@ -264,6 +285,18 @@ impl Paster for FakePaster {
 
     fn reads_selection(&self) -> bool {
         self.reads_selection.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    fn capture_origin(&self) -> Option<crate::paste::Origin> {
+        lock(&self.origin).clone()
+    }
+
+    fn focus_origin(&self, origin: &crate::paste::Origin) -> Result<(), &'static str> {
+        if let Some(error) = *lock(&self.focus_error) {
+            return Err(error);
+        }
+        lock(&self.focused).push(origin.clone());
+        Ok(())
     }
 
     fn copy(&self, text: &str) -> bool {

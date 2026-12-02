@@ -126,6 +126,23 @@ impl Paster for SwitchPaster {
         }
     }
 
+    // Pendant une capture d'essai, on ne retient pas d'appli et on n'en ramène aucune au premier plan.
+    fn capture_origin(&self) -> Option<scriibe_platform::paste::Origin> {
+        if self.0.capturing() {
+            None
+        } else {
+            self.0.paster.capture_origin()
+        }
+    }
+
+    fn focus_origin(&self, origin: &scriibe_platform::paste::Origin) -> Result<(), &'static str> {
+        if self.0.capturing() {
+            Err(scriibe_platform::paste::FOCUS_UNSUPPORTED)
+        } else {
+            self.0.paster.focus_origin(origin)
+        }
+    }
+
     fn press_return(&self) -> bool {
         !self.0.capturing() && self.0.paster.press_return()
     }

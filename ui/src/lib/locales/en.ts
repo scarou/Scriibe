@@ -1200,4 +1200,18 @@ export const en: Record<string, string> = {
   'Revenir': 'Go back',
   '{engine} est revenu à la version {version} ; elle sert à la prochaine dictée.': '{engine} went back to version {version}; it serves the next dictation.',
   'retour impossible': 'cannot go back',
+  // Dictionnaire : liste d'un coup et correction du mot d'origine (tâche 12)
+  'Corriger aussi le mot dans le texte d’origine (annulable par {undo})': 'Also fix the word in the original text (undo with {undo})',
+  'Texte d’origine corrigé. Pour annuler : {undo}.': 'Original text fixed. To undo: {undo}.',
+  '{n} mot(s) ajouté(s).': '{n} word(s) added.',
+  'Ajouter une liste de noms ou de termes…': 'Add a list of names or terms…',
+  'Liste de noms ou de termes': 'List of names or terms',
+  'Un nom ou un terme par ligne': 'One name or term per line',
+  'Une ligne par mot ou expression, ou séparés par des points-virgules ; une liste sur une seule ligne peut aussi être séparée par des virgules. Les doublons sont ignorés.':
+    'One line per word or expression, or separated by semicolons; a list on a single line can also be separated by commas. Duplicates are ignored.',
+  '{n} à ajouter': '{n} to add',
+  '{n} déjà présent(s), ignoré(s)': '{n} already there, ignored',
+  '{n} trop long(s) (100 signes au plus), ignoré(s)': '{n} too long (100 characters at most), ignored',
+  '{n} non ajouté(s) : le dictionnaire est plein (1 000 mots au plus)': '{n} not added: the dictionary is full (1,000 words at most)',
+  'Ajouter la liste': 'Add the list',
 };

@@ -17,7 +17,7 @@ use scriibe_pipeline::{CommandSink, Controller, Deps, Executor, InlineExecutor};
 use scriibe_platform::apps::AppInfo;
 use scriibe_platform::indicator::{Failure, FailureKind, IndicatorState};
 use scriibe_platform::keys::KeyEvent;
-use scriibe_platform::paste::{PasteOutcome, SelectedText, Unreadable};
+use scriibe_platform::paste::{Origin, PasteOutcome, SelectedText, Unreadable};
 use scriibe_platform::testing::{
     FakeApps, FakeConfig, FakeIndicator, FakeMedia, FakePaster, FakeRecorder, FakeSelected, FakeSounds, MemoryHistory, StaticSecrets,
 };
@@ -100,14 +100,16 @@ fn bin(name: &str) -> PathBuf {
 #[derive(Default)]
 struct FakeCommands {
     heard: Mutex<Vec<String>>,
+    origins: Mutex<Vec<Option<Origin>>>,
     fail_with: Mutex<Option<&'static str>>,
 }
 
 impl CommandSink for FakeCommands {
-    fn add_to_dictionary(&self, heard: SelectedText) -> Result<(), &'static str> {
+    fn add_to_dictionary(&self, heard: SelectedText, origin: Option<Origin>) -> Result<(), &'static str> {
         if let Some(why) = *self.fail_with.lock().unwrap() {
             return Err(why);
         }
+        self.origins.lock().unwrap().push(origin);
         self.heard.lock().unwrap().push(heard.expose().to_string());
         Ok(())
     }
@@ -2868,4 +2870,127 @@ fn the_history_names_the_model_only_when_it_was_called() {
     let d = &r.history.items()[0];
     assert_eq!(d.timing.as_ref().unwrap().outcome, Cleanup::Short);
     assert_eq!(d.model, None);
+}
+
+// ---- Tâche 12 : corriger aussi le mot dans le texte d'origine (docs/COMMANDES.md, « Tâche 12 ») ----
+
+fn text_edit() -> Origin {
+    Origin { app: "TextEdit".into(), handle: 42, id: Some("com.apple.TextEdit".into()) }
+}
+
+/// Un Rig prêt pour `correct_origin` : l'appli d'origine est connue de l'essai, la sélection y est « cri be ».
+fn correction_rig() -> Rig {
+    let r = rig("bonjour", "Bonjour.");
+    r.paster.set_origin(Some(text_edit()));
+    r.paster.set_selected(FakeSelected::Text("cri be".into()));
+    r
+}
+
+#[test]
+fn commands_501_the_command_keeps_the_app_it_read_the_selection_in() {
+    let r = rig("Ajoute au Dictionnaire", "ne doit pas servir");
+    r.paster.set_origin(Some(text_edit()));
+    r.paster.set_selected(FakeSelected::Text("cri be".into()));
+    r.dictate();
+    assert_eq!(*r.commands.origins.lock().unwrap(), vec![Some(text_edit())]);
+    // Un système qui ne sait pas dire l'appli (Linux) : la commande marche, sans correction possible.
+    let r = rig("Ajoute au Dictionnaire", "ne doit pas servir");
+    r.paster.set_selected(FakeSelected::Text("cri be".into()));
+    r.dictate();
+    assert_eq!(*r.commands.origins.lock().unwrap(), vec![None]);
+    assert_eq!(*r.commands.heard.lock().unwrap(), vec!["cri be".to_string()]);
+}
+
+/// Cas nominal : retour à l'appli d'origine, même sélection → un seul collage du mot écrit, rien d'autre.
+#[test]
+fn commands_502_the_written_word_replaces_the_selection_in_the_origin_app() {
+    let r = correction_rig();
+    let original = SelectedText::new("cri be");
+    assert_eq!(r.controller.correct_origin(&text_edit(), &original, "Scriibe"), Ok(()));
+    assert_eq!(r.paster.focused(), vec![text_edit()]);
+    assert_eq!(r.paster.pasted(), vec![("Scriibe".to_string(), true)], "un seul collage : un seul ⌘Z");
+    assert!(r.history.items().is_empty(), "une correction n'entre pas dans l'historique");
+    assert!(r.indicator.states().contains(&IndicatorState::Done));
+    assert!(r.indicator.failures().is_empty());
+    assert!(r.world.log.lines().iter().any(|l| l.contains("correction du texte d'origine: faite (sélection : 6 signes)")));
+}
+
+/// Les blancs de bord de la sélection restent dehors (une sélection au double-clic prend souvent l'espace qui suit).
+#[test]
+fn commands_503_the_blanks_around_the_selection_are_kept() {
+    let r = rig("bonjour", "Bonjour.");
+    r.paster.set_origin(Some(text_edit()));
+    r.paster.set_selected(FakeSelected::Text("cri be ".into()));
+    assert_eq!(r.controller.correct_origin(&text_edit(), &SelectedText::new("cri be"), "Scriibe"), Ok(()));
+    assert_eq!(r.paster.pasted(), vec![("Scriibe ".to_string(), true)]);
+}
+
+/// La personne a changé la sélection, cliqué ailleurs dans l'appli ou tapé entre-temps : rien n'est collé, la raison est dite.
+#[test]
+fn commands_504_a_changed_selection_is_never_overwritten() {
+    let r = correction_rig();
+    r.paster.set_selected(FakeSelected::Text("autre chose".into()));
+    let out = r.controller.correct_origin(&text_edit(), &SelectedText::new("cri be"), "Scriibe");
+    assert_eq!(out, Err("la sélection a changé"));
+    assert!(r.paster.pasted().is_empty(), "rien n'est collé");
+    assert!(r.indicator.states().contains(&message("Texte d'origine non corrigé — la sélection a changé")), "{:?}", r.indicator.states());
+
+    r.paster.set_selected(FakeSelected::NoSelection);
+    assert_eq!(r.controller.correct_origin(&text_edit(), &SelectedText::new("cri be"), "Scriibe"), Err("la sélection n'est plus là"));
+    r.paster.set_selected(FakeSelected::Unreadable(Unreadable::Failed));
+    assert_eq!(r.controller.correct_origin(&text_edit(), &SelectedText::new("cri be"), "Scriibe"), Err("sélection illisible"));
+    assert!(r.paster.pasted().is_empty());
+}
+
+/// L'appli d'origine est fermée, ou refuse le premier plan : la sélection n'est même pas lue.
+#[test]
+fn commands_505_without_focus_back_nothing_is_read_or_pasted() {
+    let r = correction_rig();
+    r.paster.set_focus_error(Some("l'application d'origine n'a pas pu revenir au premier plan"));
+    let out = r.controller.correct_origin(&text_edit(), &SelectedText::new("cri be"), "Scriibe");
+    assert_eq!(out, Err("retour à l'application d'origine impossible"));
+    assert_eq!(r.paster.selected_reads(), 0);
+    assert!(r.paster.pasted().is_empty());
+}
+
+/// Pendant une dictée, ou avec un mot vide ou sur plusieurs lignes : refus avant tout changement de fenêtre.
+#[test]
+fn commands_506_no_correction_during_a_dictation_or_with_nothing_to_write() {
+    let r = correction_rig();
+    r.key_down();
+    assert_eq!(r.controller.correct_origin(&text_edit(), &SelectedText::new("cri be"), "Scriibe"), Err("une dictée est en cours"));
+    r.key_up();
+    for bad in ["", "   ", "deux\nlignes"] {
+        let r = correction_rig();
+        assert_eq!(r.controller.correct_origin(&text_edit(), &SelectedText::new("cri be"), bad), Err("rien à écrire à la place du mot"));
+        assert!(r.paster.focused().is_empty() && r.paster.pasted().is_empty());
+    }
+}
+
+/// Collage impossible : le mot reste dans le presse-papiers (comme une dictée), la raison est dite.
+#[test]
+fn commands_507_a_paste_that_fails_is_reported() {
+    let r = correction_rig();
+    r.paster.set_outcome(PasteOutcome::CopiedOnly("autorisation refusée".into()));
+    let out = r.controller.correct_origin(&text_edit(), &SelectedText::new("cri be"), "Scriibe");
+    assert_eq!(out, Err("le collage a échoué, le mot corrigé est dans le presse-papiers"));
+    assert!(r.world.log.lines().iter().any(|l| l.contains("copiée seulement")));
+}
+
+/// Aucune trace : ni la sélection ni le mot écrit dans le journal ou les messages de la pastille (le collage les contient forcément).
+#[test]
+fn commands_508_the_selection_and_the_written_word_leave_no_trace() {
+    let r = rig("bonjour", "Bonjour.");
+    r.paster.set_origin(Some(text_edit()));
+    r.paster.set_selected(FakeSelected::Text(SECRET.into()));
+    let original = SelectedText::new(SECRET);
+    assert_eq!(r.controller.correct_origin(&text_edit(), &original, "ÉCRIT-456"), Ok(()));
+    r.paster.set_selected(FakeSelected::Text("autre".into()));
+    assert!(r.controller.correct_origin(&text_edit(), &original, "ÉCRIT-456").is_err());
+    let log = r.world.log.lines().join("\n");
+    let shown = format!("{:?}", r.indicator.states());
+    for secret in ["SECRET-123", "ÉCRIT-456"] {
+        assert!(!log.contains(secret) && !shown.contains(secret), "{secret} dans la trace");
+    }
+    assert!(r.history.items().is_empty());
 }

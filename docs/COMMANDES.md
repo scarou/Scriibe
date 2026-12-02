@@ -233,3 +233,8 @@ Essai du 07/11/2026 sur le Mac Studio de l'auteur, `Scriibe.app` compilée le jo
 **Non résolu :** l'échec du 1er essai dans Notes. Cause probable : Whisper a transcrit la phrase un peu autrement (la reconnaissance exige que la phrase soit toute la dictée), mais le journal ne garde pas la transcription (choix de vie privée) donc non vérifié. Un 1er essai dans TextEdit (3,5 s de parole, 39 signes collés) était probablement une phrase trop longue. À surveiller : si l'échec revient, ajouter des variantes de phrase ou un journal du seul nombre de mots de la dictée.
 
 **Non distingué :** le journal ne dit pas si Chrome a répondu par l'accessibilité ou par le ⌘C d'essai ; le presse-papiers est dans les deux cas resté intact.
+
+## Tâche 12 — corriger aussi le mot d'origine (02/12/2026)
+
+« Ajouter au dictionnaire » retient désormais l'appli où la sélection a été lue (`Paster::capture_origin`, sans texte). Quand « Écrit » est validé dans la carte, la page appelle `POST api/prefill/correct` ; `Controller::correct_origin` ramène l'appli au premier plan (`focus_origin` : Mac `open -b`, Windows `SetForegroundWindow`), **relit la sélection** et ne colle le mot que si le texte est identique à celui d'origine (blancs de bord près) ; un seul collage, donc un seul ⌘Z / Ctrl+Z. Refus à texte fixe : dictée en cours, mot vide ou multiligne, retour impossible, sélection changée ou disparue, illisible, collage échoué. Aucune trace : le journal ne garde que « faite (sélection : N signes) » ou la raison. Linux : non disponible. Détails, décisions et pièges : `docs/CHANTIER_RETOUR_BETA.md`, § Tâche 12.
+

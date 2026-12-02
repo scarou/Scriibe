@@ -275,7 +275,22 @@ fn handle(ctx: &Context, mut request: Request) {
             ok(request, json!({"ok": true}));
         }
         // La page prend le texte d'« Ajouter au dictionnaire » par la voix (une seule fois ; jamais écrit ailleurs qu'en mémoire).
-        (Method::Post, "api/prefill") => ok(request, json!({"heard": ctx.app.prefill.take().map(|t| t.expose().to_string())})),
+        (Method::Post, "api/prefill") => ok(
+            request,
+            json!({"heard": ctx.app.prefill.take().map(|t| t.expose().to_string()), "can_correct": ctx.app.prefill.can_correct()}),
+        ),
+        // La page a validé le mot dans le dictionnaire : le corriger aussi dans l'appli d'origine (une seule fois ; rien n'est collé si la
+        // sélection n'y est plus). Seul le mot écrit arrive ici ; les raisons du refus sont des textes fixes.
+        (Method::Post, "api/prefill/correct") => {
+            let written = input["written"].as_str().unwrap_or("");
+            match ctx.app.prefill.take_correction() {
+                None => ok(request, json!({"ok": false, "error": "la demande a expiré"})),
+                Some((origin, original)) => match ctx.app.controller.correct_origin(&origin, &original, written) {
+                    Ok(()) => ok(request, json!({"ok": true})),
+                    Err(why) => ok(request, json!({"ok": false, "error": why})),
+                },
+            }
+        }
         (Method::Get, "api/phrases") => ok(request, phrases(ctx.app.config.settings().language)),
         (Method::Get, "api/signs") => ok(
             request,
