@@ -206,6 +206,7 @@ export const enServer: Record<string, string> = {
   'portugais': 'Portuguese',
 
   // Messages de la pastille (controller.rs)
+  'Cliquez d\'abord dans une autre application — texte copié': 'Click in another application first — text copied',
   'Moteur de transcription non installé → Moteurs et modèles': 'Transcription engine not installed → Engines and models',
   'Modèle de transcription absent → Moteurs et modèles': 'Transcription model missing → Engines and models',
   'Moteur et modèle de transcription non installés → Moteurs et modèles': 'Transcription engine and model not installed → Engines and models',

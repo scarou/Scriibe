@@ -42,7 +42,9 @@
 
   // Le crochet clavier du système ne reçoit rien quand cette fenêtre a le focus : la page relaie ses touches (dicter dans le Dictionnaire…).
   const relay = createKeyRelay((body) => api('keys/page', body));
-  const onKeyDown = (e: KeyboardEvent) => relay.down(e);
+  const isEditable = (el: Element | null) =>
+    !!el && (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['button', 'checkbox', 'radio', 'range', 'submit', 'reset', 'file', 'color'].includes(el.type)) || (el as HTMLElement).isContentEditable);
+  const onKeyDown = (e: KeyboardEvent) => relay.down({ code: e.code, repeat: e.repeat, editable: isEditable(document.activeElement) });
   const onKeyUp = (e: KeyboardEvent) => relay.up(e);
   const onBlur = () => relay.blur();
 

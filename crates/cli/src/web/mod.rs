@@ -433,6 +433,9 @@ fn handle(ctx: &Context, mut request: Request) {
             ok(request, json!({"ok": true, "wayland": true}))
         }
         (Method::Post, "api/keys/page") => {
+            if let Some(editable) = input["editable"].as_bool() {
+                ctx.app.controller.set_page_text_field(editable);
+            }
             if input["release"].as_bool() == Some(true) {
                 ctx.app.controller.release_page_keys();
             } else if let Some(key) = input["code"].as_str().and_then(scriibe_platform::keys::key_of_web_code) {
