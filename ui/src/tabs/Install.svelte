@@ -133,7 +133,7 @@
       ? [
           { label: 'whisper-server', ok: !!s.whisper.binary, detail: engineDetail(s.whisper, t('à installer ci-dessous')) },
           { label: t('Modèle Whisper'), ok: s.whisper.models.length > 0, detail: s.whisper.models.map(base).join(', ') || t('à installer ci-dessous') },
-          { label: 'llama-server', ok: !!s.llama.binary, detail: engineDetail(s.llama, t('à installer ci-dessous — seulement si la mise au propre est activée')) },
+          { label: 'llama-server', ok: !!s.llama.binary, detail: engineDetail(s.llama, t('à installer ci-dessous — seulement si la mise au propre est activée')) + (s.llama.vulkan_proposed ? ' — ' + t('carte graphique détectée : « llama-server (carte graphique Vulkan) » ci-dessous peut accélérer la mise au propre') : '') },
           { label: t('Modèle de mise au propre (GGUF)'), ok: s.llama.models.length > 0, detail: s.llama.models.map(base).join(', ') || t('à installer ci-dessous') },
           { label: t('Micro'), ok: s.microphones.length > 0, detail: s.microphones.join(' | ') || t('aucun micro détecté') },
           { label: t('Touche globale'), ok: !s.keys_error, detail: s.keys_error ?? (s.translate_label ? t('{key} ({translate} : traduire)', { key: keyName(s.dictation_label), translate: keyName(s.translate_label) }) : keyName(s.dictation_label)) },

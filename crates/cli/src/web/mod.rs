@@ -973,7 +973,7 @@ fn status(ctx: &Context) -> Value {
         "pause_media": settings.pause_media,
         "whisper": {"binary": whisper_binary.map(|p| p.display().to_string()), "engine": whisper_engine, "previous": whisper_previous, "models": whisper_models, "chosen": settings.whisper_model_path},
         "engine_notices": engines_step::notices(&ctx.engine_watches),
-        "llama": {"binary": llama_binary.map(|p| p.display().to_string()), "engine": llama_engine, "previous": llama_previous, "models": llama_models, "chosen": settings.llama_cpp_model},
+        "llama": {"binary": llama_binary.map(|p| p.display().to_string()), "vulkan_proposed": engines_step::vulkan_proposed(cfg!(windows), llama_engine["variant"].as_str(), engines_step::capable_gpu()), "engine": llama_engine, "previous": llama_previous, "models": llama_models, "chosen": settings.llama_cpp_model},
         // Reformulation de la sélection : la case « Autoriser l'envoi de la sélection à ce moteur » n'apparaît que pour un moteur hors de
         // cet ordinateur ; `given` dit si l'accord rangé vaut pour le moteur, le modèle et l'adresse choisis.
         "rewrite": {
