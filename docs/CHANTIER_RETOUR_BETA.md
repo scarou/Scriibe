@@ -70,9 +70,10 @@ Note de chantier des tâches 0 à 18 du découpage (chemin dans `CLAUDE.md`). Un
 
 ## Tâche 11 — Mode mains libres
 
-- **Fait** : 
-- **Pièges** :
-- **Relais** :
+- **Fait** : réglage `handsFree` (`settings.rs`, clé de l'ordinateur, faux par défaut) ; case « Mains libres » dans Dicter (hors GNOME Wayland, où la touche est un raccourci GNOME) ; contrôleur (`controller.rs`) : `State.locked` et `pressed_at`, `lock_if_tap` au relâchement (appui < `HANDS_FREE_TAP` = 400 ms et écoute en cours : l'écoute est verrouillée, rien ne s'arrête), `stop_locked` au second appui (appelle `release`), `cancel_locked` sur Échap (`Key::Vk(0x1B)`, lu avant la machine à états ; `cancel` prend maintenant la raison pour le journal). Machine à états de `hotkey.rs` **inchangée** : les cas `hotkey-*` de Scribe se rejouent tels quels. Scribe vérifié : pas de mode semblable (écart noté dans `docs/ECARTS.md`). Tests : 8 de `crates/pipeline/tests/dictation.rs` (`hands_free_*`, `escape_does_nothing_…`), Aide FR/EN, i18n verts.
+- **Décisions** : seuil 400 ms sans question à l'auteur (un appui maintenu < 0,3 s est déjà ignoré, donc l'appui court ne coûte rien à la dictée tenue ; 0,1 s de marge pour l'ouverture du micro, comptée dans l'appui) ; combinaison à `hold_ms` > 0 exclue (un appui court n'y ouvre jamais le micro, par construction) ; traduction ou commande : la touche s'ajoute au premier appui (l'ajouter au second ne fait rien) ; taper ailleurs pendant l'écoute mains libres ne l'annule pas.
+- **Pièges** : (1) Échap n'est pas avalé : l'appli au premier plan le reçoit aussi (fermeture d'une boîte de dialogue…) ; (2) une écoute mains libres n'a pas de fin toute seule (pas de plafond de durée) : à décider si le testeur en oublie une ; (3) **non essayé à l'écran** : ni sur le Mac ni sur Windows (le crochet clavier ne s'exécute pas dans les tests) ; sous GNOME Wayland, le raccourci n'envoie peut-être pas de relâchement distinct : la case n'y est pas montrée ; (4) la durée de l'appui inclut le temps de `press()` (ouverture du micro), le relâchement n'étant lu qu'après.
+- **Relais** : tâche 11 faite dans la session E (suite de la tâche 10). La tâche 16 attend aussi les tâches 12 à 15. Rien de poussé.
 
 ## Tâche 12 — Dictionnaire
 

@@ -142,6 +142,7 @@ export interface Settings {
   llamaDevice: string;
   llamaIdleMinutes: number;
   pauseMedia: boolean;
+  handsFree: boolean;
   listBullet: 'dash' | 'dot' | 'star';
   /** Commandes vocales sur du texte sélectionné : interrupteur, phrases choisies (par langue puis par commande) et raccourcis de gras, italique, souligné. */
   voiceCommandsEnabled: boolean;

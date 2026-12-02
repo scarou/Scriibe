@@ -656,6 +656,8 @@ export const en: Record<string, string> = {
   'Micro :': 'Microphone:',
   'Celui du système': 'The system one',
   'Mettre en pause la musique ou la vidéo pendant la dictée': 'Pause music or video during dictation',
+  'Mains libres : un appui court lance la dictée, un second appui l’arrête': 'Hands-free: a short press starts dictation, a second press stops it',
+  'L’appui maintenu marche comme avant. Échap annule la dictée en cours. Ne s’applique pas à une combinaison de touches de modification seules (Maj gauche, Ctrl + Alt…).': 'Holding the key works as before. Esc cancels the dictation in progress. Does not apply to a combination of modifier keys only (left Shift, Ctrl + Alt…).',
   'Remettre le presse-papiers d’avant après le collage': 'Restore the previous clipboard after pasting',
   'Sauter la mise au propre quand Whisper rend déjà un texte propre (mode Simple)':
     'Skip cleanup when Whisper already returns clean text (Simple mode)',
