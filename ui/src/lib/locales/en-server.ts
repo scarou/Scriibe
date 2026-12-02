@@ -200,6 +200,12 @@ export const enServer: Record<string, string> = {
   'portugais': 'Portuguese',
 
   // Messages de la pastille (controller.rs)
+  'Moteur de transcription non installé → Moteurs et modèles': 'Transcription engine not installed → Engines and models',
+  'Modèle de transcription absent → Moteurs et modèles': 'Transcription model missing → Engines and models',
+  'Moteur et modèle de transcription non installés → Moteurs et modèles': 'Transcription engine and model not installed → Engines and models',
+  'Moteur de mise au propre non installé → Moteurs et modèles': 'Cleanup engine not installed → Engines and models',
+  'Modèle de mise au propre absent → Moteurs et modèles': 'Cleanup model missing → Engines and models',
+  'Moteur et modèle de mise au propre non installés → Moteurs et modèles': 'Cleanup engine and model not installed → Engines and models',
   'Aucun son capté — vérifie le micro ({name})': 'No sound captured — check the microphone ({name})',
   'Rien entendu — micro faible : rapproche-toi': 'Nothing heard — weak microphone: move closer',
   'Rien entendu': 'Nothing heard',

@@ -183,15 +183,9 @@ pub fn places() -> Places {
     places
 }
 
-/// La commande qui installe `llama-server` sur ce système.
+/// Où installer `llama-server` : le téléchargement intégré (voir `whisper::install_hint`).
 pub fn install_hint() -> &'static str {
-    if cfg!(target_os = "macos") {
-        "brew install llama.cpp"
-    } else if cfg!(windows) {
-        "winget install llama.cpp"
-    } else {
-        "installe llama.cpp (llama-server) avec ton gestionnaire de paquets"
-    }
+    "onglet Moteurs et modèles"
 }
 
 /// Le modèle llama.cpp choisi ; à défaut (aucun choix, ou fichier déplacé ou supprimé) le premier repéré.
@@ -312,11 +306,15 @@ impl Launcher for LlamaLauncher {
     }
 
     fn missing_binary(&self) -> String {
-        format!("llama-server introuvable ({})", install_hint())
+        "Moteur de mise au propre non installé → Moteurs et modèles".into()
     }
 
     fn missing_model(&self) -> String {
-        "Modèle llama.cpp introuvable — voir Réglages".into()
+        "Modèle de mise au propre absent → Moteurs et modèles".into()
+    }
+
+    fn missing_both(&self) -> String {
+        "Moteur et modèle de mise au propre non installés → Moteurs et modèles".into()
     }
 
     fn start_failed(&self, model: &str) -> String {
