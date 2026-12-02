@@ -2,6 +2,10 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## 0.18.1 — 2026-12-02 · Correctif d'affichage
+
+- **Ce que tu vois** : dans Réglages → Dictée, la case « Mains libres » et son texte d'aide ne sont plus coincés dans une colonne étroite : ils s'affichent l'un sous l'autre sur toute la largeur.
+
 ## 0.18.0 — 2026-12-02 · Dictées longues, mains libres, dictionnaire corrigé sur place, espagnol (retour du bêta-testeur)
 
 - **Ce que tu vois** : **dictées longues plus rapides** (un seul Whisper, préchauffé par une inférence à blanc ; réglage « Sauter la mise au propre au-delà de » ; conseil à la pastille) ; **mode mains libres** (un appui court lance l'écoute, un second l'arrête, Échap annule) ; **« ajouter au dictionnaire » corrige aussi le mot dans le texte d'origine** (Mac et Windows) et une liste de mots s'ajoute d'un coup ; **langue de dictée « Español »** : consigne de mise au propre en espagnol, 26 signes dictés (« abre paréntesis », « punto y aparte »…) et commandes vocales espagnoles, actifs aussi en « multi ».
