@@ -23,6 +23,8 @@ The Scriibe window can be switched between French and English (**Settings → Ap
 
 ## Step 1 — Download Scriibe
 
+**The easy way**: click this link, the download of `scriibe-windows-x64.zip` starts by itself: [**Download Scriibe for Windows**](https://github.com/scarou/Scriibe/releases/latest/download/scriibe-windows-x64.zip). If it does not start, follow the points below. Do not use “Code → Download ZIP” on the project page: that is the source code, not the program.
+
 1. Open your browser (Edge, Chrome…) and go to `https://github.com/scarou/Scriibe/releases`. It is a public page: you do not need an account.
 2. Find the latest version: it is the one **at the very top of the page** (the highest number).
 3. Under that version, look for the **Assets** section (click it if it is collapsed). Click the file **`scriibe-windows-x64.zip`**. Do not click “Source code”.
