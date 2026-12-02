@@ -140,6 +140,11 @@ pub trait Paster: Send + Sync {
     fn focus_origin(&self, _origin: &Origin) -> Result<(), &'static str> {
         Err(FOCUS_UNSUPPORTED)
     }
+    /// Vrai si l'appli retenue par `capture_origin` est encore (ou de nouveau) au premier plan. Vérifié juste avant d'y coller le mot
+    /// corrigé : un collage parti vers une autre fenêtre ne doit pas être annoncé « fait ». Par défaut : on ne sait pas le dire, donc oui.
+    fn origin_is_front(&self, _origin: &Origin) -> bool {
+        true
+    }
     /// Appuie un raccourci de l'appli active (gras, italique, souligné) sur la sélection, qui reste telle quelle. Renvoie la raison, à texte fixe
     /// (elle peut aller dans le journal et la pastille), si le raccourci n'a pas pu être envoyé. Par défaut : le système ne sait pas.
     fn press_shortcut(&self, _shortcut: &scriibe_core::shortcut::Shortcut) -> Result<(), &'static str> {

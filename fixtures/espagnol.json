@@ -689,6 +689,30 @@
         "language": "es"
       },
       "expected": "Añadí un nuevo párrafo al contrato."
+    },
+    {
+      "id": "espagnol-136",
+      "name": "sortie parasite : séquence « \\u00f3 » à la place d'un accent (essai 0.18.0, modèle local)",
+      "line": 236,
+      "fn": "cleaner_accepts_lang",
+      "args": {
+        "input": "es una celebración familiar",
+        "output": "es una celebraci\\u00f3n familiar",
+        "language": "es"
+      },
+      "expected": false
+    },
+    {
+      "id": "espagnol-137",
+      "name": "sortie parasite : « $\\text{nana}$ » à la place d'un « ñ » (essai 0.18.0, modèle local)",
+      "line": 237,
+      "fn": "cleaner_accepts_lang",
+      "args": {
+        "input": "mañana a las nueve",
+        "output": "Ma$\\text{nana}$ a las nueve",
+        "language": "es"
+      },
+      "expected": false
     }
   ]
 }

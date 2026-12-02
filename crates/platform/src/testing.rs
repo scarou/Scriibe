@@ -150,6 +150,7 @@ pub struct FakePaster {
     reads_selection: std::sync::atomic::AtomicBool,
     origin: Mutex<Option<crate::paste::Origin>>,
     focus_error: Mutex<Option<&'static str>>,
+    origin_lost: std::sync::atomic::AtomicBool,
     focused: Mutex<Vec<crate::paste::Origin>>,
 }
 
@@ -174,6 +175,7 @@ impl Default for FakePaster {
             reads_selection: std::sync::atomic::AtomicBool::new(true),
             origin: Mutex::new(None),
             focus_error: Mutex::new(None),
+            origin_lost: std::sync::atomic::AtomicBool::new(false),
             focused: Mutex::new(Vec::new()),
         }
     }
@@ -259,6 +261,10 @@ impl FakePaster {
     }
 
     /// Fait échouer les prochains retours à l'appli d'origine avec cette raison.
+    /// L'appli d'origine n'est plus au premier plan au moment du collage, même après `focus_origin`.
+    pub fn set_origin_lost(&self, lost: bool) {
+        self.origin_lost.store(lost, std::sync::atomic::Ordering::SeqCst);
+    }
     pub fn set_focus_error(&self, error: Option<&'static str>) {
         *lock(&self.focus_error) = error;
     }
@@ -297,6 +303,10 @@ impl Paster for FakePaster {
         }
         lock(&self.focused).push(origin.clone());
         Ok(())
+    }
+
+    fn origin_is_front(&self, _origin: &crate::paste::Origin) -> bool {
+        !self.origin_lost.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     fn copy(&self, text: &str) -> bool {

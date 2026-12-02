@@ -2953,6 +2953,18 @@ fn commands_505_without_focus_back_nothing_is_read_or_pasted() {
     assert!(r.paster.pasted().is_empty());
 }
 
+/// Essai 0.18.0 (Windows) : l'appli d'origine a repris le premier plan puis l'a reperdu avant le collage : rien n'est collé, et la
+/// correction n'est pas annoncée « faite ».
+#[test]
+fn commands_509_origin_lost_before_the_paste_pastes_nothing() {
+    let r = correction_rig();
+    r.paster.set_origin_lost(true);
+    let out = r.controller.correct_origin(&text_edit(), &SelectedText::new("cri be"), "Scriibe");
+    assert_eq!(out, Err("l'application d'origine n'est plus au premier plan"));
+    assert!(r.paster.pasted().is_empty(), "rien n'est collé");
+    assert!(!r.indicator.states().contains(&IndicatorState::Done), "{:?}", r.indicator.states());
+}
+
 /// Pendant une dictée, ou avec un mot vide ou sur plusieurs lignes : refus avant tout changement de fenêtre.
 #[test]
 fn commands_506_no_correction_during_a_dictation_or_with_nothing_to_write() {

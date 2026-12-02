@@ -2,17 +2,24 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
-## Non publié — 2026-12-02 · Dictionnaire : mot d'origine corrigé, liste d'un coup (tâche 12, ROADMAP n°45)
+## 0.18.0 — 2026-12-02 · Dictées longues, mains libres, dictionnaire corrigé sur place, espagnol (retour du bêta-testeur)
+
+- **Ce que tu vois** : **dictées longues plus rapides** (un seul Whisper, préchauffé par une inférence à blanc ; réglage « Sauter la mise au propre au-delà de » ; conseil à la pastille) ; **mode mains libres** (un appui court lance l'écoute, un second l'arrête, Échap annule) ; **« ajouter au dictionnaire » corrige aussi le mot dans le texte d'origine** (Mac et Windows) et une liste de mots s'ajoute d'un coup ; **langue de dictée « Español »** : consigne de mise au propre en espagnol, 26 signes dictés (« abre paréntesis », « punto y aparte »…) et commandes vocales espagnoles, actifs aussi en « multi ».
+- **Essai de la version (02/12, Mac et PC Windows, copies isolées, installations intactes)** : dictée de 36 s (Mac : 8 s puis 3,4 s ; Windows : 49 s puis 30 s sur ce portable, avec le conseil à la pastille), seuil de 30 s (mise au propre sautée), mains libres, correction du mot d'origine (TextEdit, Bloc-notes), dictée « es » et signe espagnol en « multi » à voix (Mac). Windows : dictées « es » et « multi » rejouées sur fichier (`scriibe essai`) ; pas essayées à la voix.
+- **Corrigé pendant l'essai** : (1) en `es`, le modèle local écrivait parfois un accent en séquence d'échappement (« celebraci\u00f3n ») ou en LaTeX (« Ma$\text{nana}$ ») : la mise au propre est écartée dans ce cas et le texte brut (avec ses signes) est collé, cas `espagnol-136` et `-137` ; (2) Windows : une correction du mot d'origine a été annoncée « faite » sans que le Bloc-notes change : juste avant le collage, l'appli d'origine doit être au premier plan (sinon elle est ramenée une fois, puis refus sans rien coller), test `commands_509`. **Non reproduit après le correctif** (la cause exacte reste inconnue) : à regarder si le testeur le signale.
+- **Connu** : Whisper `small` sur le PC de l'auteur reconnaît mal « ajouter au dictionnaire » (2 essais sur 5 collent la phrase à la place de la sélection) ; `multi` reste avec la consigne française, qui change parfois des mots espagnols (« la reunión es » → « Las reuniones en ») ; un modèle local entraîné en français et en anglais abîme l'espagnol (accents) : à valider par le testeur avec son modèle.
+
+## Inclus dans 0.18.0 — 2026-12-02 · Dictionnaire : mot d'origine corrigé, liste d'un coup (tâche 12, ROADMAP n°45)
 
 - **Ce que tu vois** : après « ajouter au dictionnaire » sur un mot sélectionné, une case **« Corriger aussi le mot dans le texte d'origine »** (cochée) remplace le mot là où tu l'avais sélectionné dès que tu valides « Écrit » ; rien n'est collé si le texte a changé entre-temps (la raison s'affiche). Un seul ⌘Z / Ctrl+Z le défait. Carte « Mots » : **« Ajouter une liste de noms ou de termes… »** (une ligne par mot, doublons ignorés). Aide FR/EN mise à jour. Linux : correction non disponible (la sélection n'y est pas lue).
 - **Code** : `Paster::capture_origin` / `focus_origin` (Mac, Windows), `Controller::correct_origin`, `POST api/prefill/correct`, `core::commands::replace_selected`, `parseWordList`. Pas essayé à l'écran (tâche 16).
 
-## Non publié — 2026-12-02 · Mode mains libres (tâche 11, ROADMAP n°44)
+## Inclus dans 0.18.0 — 2026-12-02 · Mode mains libres (tâche 11, ROADMAP n°44)
 
 - **Ce que tu vois** : Dicter → case **« Mains libres »** (décochée au départ). Un appui court (moins de 0,4 s) sur la touche de dictée lance l'écoute et tu peux relâcher ; un second appui l'arrête et la dictée suit son chemin habituel ; **Échap** annule sans rien transcrire ni coller. L'appui maintenu garde son comportement. Ne s'applique pas à une combinaison de touches de modification seules.
 - **Code** : réglage `handsFree` (clé de l'ordinateur) ; le contrôleur garde l'écoute « verrouillée » entre l'appui court et le second appui ; Échap est lu au crochet comme toute autre touche. Aide FR/EN (« Mains libres »), `docs/ECARTS.md`, `docs/CHANTIER_RETOUR_BETA.md` (§ Tâche 11).
 
-## Non publié — 2026-12-02 · Dictées longues plus rapides (tâche 10, ROADMAP n°42)
+## Inclus dans 0.18.0 — 2026-12-02 · Dictées longues plus rapides (tâche 10, ROADMAP n°42)
 
 - **Un seul serveur Whisper** : plus de second modèle en mémoire (≈ 860 Mo gagnés sur une carte de 4 Go) ni de démarrage à froid à la première dictée longue ; une prise de 9 s ou moins garde le contexte réduit (champ `audio_ctx=512` par requête, même vitesse et même texte), une prise plus longue le contexte plein. Une reprise (boucle, suite de chiffres) se fait sur le même serveur.
 - **Inférence à blanc** : quand le préchauffage (lancement ou appui) vient de démarrer Whisper, il envoie une seconde de silence (sortie jetée) pour payer l'initialisation de la carte graphique avant la dictée ; le journal note la durée, jamais un texte.
