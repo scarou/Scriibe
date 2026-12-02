@@ -1125,3 +1125,63 @@ fn two_engine_operations_never_overlap() {
     }
     assert_eq!(worst.load(Ordering::SeqCst), 1);
 }
+
+/// Tâche 5 (whisper.cpp CUDA, bêta) : la variante s'installe dans son propre dossier `whisper/<version>-cuda`, essayée avant la bascule ;
+/// ses `ggml*.dll` (propres à whisper) ne se mélangent ni avec ceux de la version processeur de whisper ni avec ceux de llama.cpp ;
+/// le précédent est gardé pour le retour, llama.cpp n'est pas touché.
+#[test]
+fn whisper_cuda_lives_in_its_own_folder_without_mixing_ggml_dlls_with_llama_or_the_cpu_version() {
+    let engines = temp("whisper-cuda");
+    for (folder, dll) in [("whisper/b5907-cpu", "ggml whisper cpu"), ("llama/b12864-vulkan", "ggml llama vulkan")] {
+        std::fs::create_dir_all(engines.join(folder)).unwrap();
+        std::fs::write(engines.join(folder).join("ggml.dll"), dll).unwrap();
+    }
+    managed::write_current(&engines, "whisper", "b5907-cpu").unwrap();
+    managed::write_current(&engines, "llama", "b12864-vulkan").unwrap();
+    let sha256: [u8; 32] = Sha256::digest(ZIP).into();
+    let file = EngineFile {
+        name: "whisper-bin-win-cuda-12.4.0-x64.zip".into(),
+        size: ZIP.len() as u64,
+        sha256,
+        root: Some("Release".into()),
+        required_options: options(&["--model"]),
+    };
+    let entry = ManagedEngine {
+        id: "whisper".into(),
+        lifecycle: Lifecycle::Server,
+        version: "b5907".into(),
+        files: vec![("windows-x64".into(), "cuda".into(), file)],
+    };
+    let tried = RefCell::new(Vec::new());
+    let fetch_fn = |_: &EngineFile| Ok(ZIP.to_vec());
+    let extract_fn = |_: &[u8], dest: &Path, root: Option<&str>| {
+        assert_eq!(root, Some("Release"), "le contenu de `Release` est mis à plat dans le dossier versionné");
+        for name in ["whisper-server.exe", "ggml.dll", "ggml-base.dll", "ggml-cuda.dll", "cudart64_12.dll"] {
+            std::fs::write(dest.join(name), format!("cuda {name}")).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    };
+    let stop_fn = |_: &str| -> Result<(), String> { Ok(()) };
+    let trial_fn = |id: &str, program: &Path, _: &EngineFile| {
+        tried.borrow_mut().push((id.to_string(), program.to_path_buf()));
+        Ok(())
+    };
+    let log = MemoryLog::default();
+    let io = Io { fetch: &fetch_fn, extract: &extract_fn, stop_running: &stop_fn, trial: &trial_fn, log: &log };
+    let ready =
+        engine_update::install_chosen(&engines, &entry, "windows-x64", "cuda", "whisper-server.exe", "0.17.0", &io).unwrap().unwrap();
+    assert_eq!((ready.folder.as_str(), ready.previous.as_deref()), ("b5907-cuda", Some("b5907-cpu")));
+    assert_eq!(tried.borrow()[0].0, "whisper", "essayé avec le cycle de vie de whisper, avant la bascule");
+    assert!(tried.borrow()[0].1.to_string_lossy().contains(".essai-b5907-cuda"));
+    assert_eq!(managed::current_folder(actuels(&engines).as_deref(), "whisper").as_deref(), Some("b5907-cuda"));
+    assert_eq!(managed::current_folder(actuels(&engines).as_deref(), "llama").as_deref(), Some("b12864-vulkan"), "llama.cpp non touché");
+    let read = |p: &str| std::fs::read_to_string(engines.join(p)).unwrap();
+    assert_eq!(read("whisper/b5907-cuda/ggml.dll"), "cuda ggml.dll");
+    assert_eq!(read("whisper/b5907-cpu/ggml.dll"), "ggml whisper cpu", "la version processeur est gardée telle quelle (retour)");
+    assert_eq!(read("llama/b12864-vulkan/ggml.dll"), "ggml llama vulkan", "les ggml de llama ne sont ni remplacés ni mélangés");
+    for entry in std::fs::read_dir(engines.join("llama/b12864-vulkan")).unwrap() {
+        assert_eq!(entry.unwrap().file_name(), "ggml.dll", "aucun fichier de whisper dans le dossier de llama");
+    }
+    assert!(!engines.join("llama").join("b5907-cuda").exists() && !engines.join("whisper/.essai-b5907-cuda").exists());
+    let _ = std::fs::remove_dir_all(engines);
+}

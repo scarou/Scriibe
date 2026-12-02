@@ -1451,6 +1451,8 @@ fn downloads_state(ctx: &Context) -> Value {
     let items: Vec<Value> = downloads::ITEMS
         .iter()
         .filter(|item| downloads::offered(item.id))
+        // La variante CUDA de whisper.cpp (bêta) n'est proposée qu'avec une carte NVIDIA détectée.
+        .filter(|item| item.id != "whisper-cuda" || engines_step::nvidia_gpu())
         .map(|item| {
             json!({"id": item.id, "label": item.label, "detail": item.detail, "kind": item.kind, "progress": progress_json(progress.get(item.id))})
         })

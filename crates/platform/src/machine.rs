@@ -17,6 +17,11 @@ impl Gpu {
             .any(|word| name.contains(word))
     }
 
+    /// Une carte NVIDIA dédiée (CUDA, bêta de whisper.cpp). Le nom suffit : la mémoire vidéo, mal lue sous Windows, ne compte pas ici.
+    pub fn is_nvidia(&self) -> bool {
+        !self.is_integrated() && self.name.to_lowercase().contains("nvidia")
+    }
+
     /// Une vraie carte : dédiée et assez de mémoire vidéo (4 Go, à 5 % près : une carte de 4 Go se déclare parfois 4095 Mo) pour porter
     /// un petit modèle. Mémoire inconnue : on n'en suppose pas.
     pub fn is_capable(&self) -> bool {
@@ -37,6 +42,10 @@ pub struct MachineInfo {
 impl MachineInfo {
     pub fn has_capable_gpu(&self) -> bool {
         self.gpus.iter().any(Gpu::is_capable)
+    }
+
+    pub fn has_nvidia_gpu(&self) -> bool {
+        self.gpus.iter().any(Gpu::is_nvidia)
     }
 
     pub fn ram_gb(&self) -> f64 {
@@ -172,6 +181,13 @@ mod tests {
         let card = |name: &str, gb: u64| Gpu { name: name.into(), vram_bytes: Some(gb * GIB) };
         assert!(card("NVIDIA GeForce RTX 3060", 12).is_capable());
         assert!(card("AMD Radeon RX 6600", 8).is_capable());
+        assert!(card("NVIDIA GeForce GTX 1650", 4).is_nvidia());
+        assert!(!card("AMD Radeon RX 6600", 8).is_nvidia());
+        assert!(!card("Intel(R) UHD Graphics 620", 8).is_nvidia());
+        assert!(
+            Gpu { name: "NVIDIA GeForce GTX 1650".into(), vram_bytes: None }.is_nvidia(),
+            "mémoire inconnue : la carte compte quand même"
+        );
         assert!(!card("AMD Radeon (TM) 500 Series", 2).is_capable(), "un portable d'essai : 2 Go ne suffisent pas");
         assert!(!card("Intel(R) UHD Graphics 620", 8).is_capable(), "intégrée : elle partage la mémoire de l'ordinateur");
         assert!(!Gpu { name: "NVIDIA GeForce RTX 3060".into(), vram_bytes: None }.is_capable(), "mémoire inconnue : on n'en suppose pas");

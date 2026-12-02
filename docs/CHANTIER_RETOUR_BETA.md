@@ -34,9 +34,9 @@ Note de chantier des tâches 0 à 18 du découpage (chemin dans `CLAUDE.md`). Un
 
 ## Tâche 5 — Whisper CUDA bêta
 
-- **Fait** : 
-- **Pièges** :
-- **Relais** :
+- **Fait** : archive officielle `whisper-bin-win-cuda-12.4.0-x64.zip` de la Release `b5907` de ggml-org (735 571 214 octets, SHA-256 `34f872ce…6039` lu dans l'API GitHub, comme la procédure « Monter un moteur » de `docs/CLOTURE.md`) ajoutée à `engines.lock.json` (whisper, windows-x64, variante `cuda`, `root` « Release », mêmes `requiredOptions` que le processeur). **Rien n'a été téléchargé** : le contenu du zip a été lu par requêtes d'octets (liste des fichiers : `Release/whisper-server.exe`, `ggml*.dll`, `cublas*`, `cudart`, `nvrtc*` ; ≈ 1,3 Go décompressé, sous le plafond de 2 Go). Bouton « whisper-server (carte NVIDIA, CUDA — bêta) » (`whisper-cuda`) sur la page Installation, **montré seulement si une carte NVIDIA est détectée** (`Gpu::is_nvidia`, par le nom : la mémoire vidéo ne compte pas), Windows seulement, traduit. Jamais choisi seul : `variant_for` ne prend `cuda` que s'il est déjà en service (test). Dossier `engines/whisper/b5907-cuda`, essai avant bascule, précédent gardé. Tests : lock (variantes `cpu`, `cuda`, dossier), `variant_for` (jamais par défaut), installation en monde simulé (ggml de whisper CUDA, de whisper CPU et de llama.cpp ne se mélangent pas), `is_nvidia`, boutons.
+- **Pièges** : (1) la somme du verrou vient de GitHub, pas d'un téléchargement : c'est `moteurs_ci.sh` (essai à blanc de `release-moteurs.yml`) qui télécharge les 735 Mo et refuse si taille ou SHA-256 diffèrent : **à lancer avant la publication** ; sur l'exécuteur sans carte NVIDIA, `--help` de `whisper-server.exe` doit encore citer les options (non vérifié). (2) Le zip est lu en mémoire (735 Mo de RAM pendant l'installation, puis décompression) : acceptable pour une machine à 12 Go, annoncé dans le détail du bouton (≈ 735 Mo, ≈ 1,3 Go sur disque). (3) Le zip embarque `cublasLt` de 470 Mo : pas de dépendance au CUDA installé chez l'utilisateur, seulement au pilote NVIDIA. (4) Une carte NVIDIA ancienne ou un pilote trop vieux : l'essai de démarrage avant bascule refuse, le moteur processeur reste en service. (5) Une mise à jour de Scriibe garde `cuda` une fois choisi, et retélécharge donc le zip de 735 Mo à chaque montée de version de whisper.cpp. (6) Rien essayé sur une vraie carte NVIDIA (le PC de l'auteur n'en a pas) : validation par le testeur.
+- **Relais** : tâche 6 (README et guides), même session.
 
 ## Tâche 6 — README et guides
 

@@ -46,6 +46,12 @@ fn the_lock_is_read_by_the_manifest_code_without_ignoring_anything() {
     }
     assert_eq!(parsed.get("llama").unwrap().variants("windows-x64"), ["cpu", "vulkan"], "Vulkan reste proposé sous Windows");
     assert_eq!(parsed.get("whisper").unwrap().file("windows-x64", "cpu").unwrap().root.as_deref(), Some("Release"));
+    // Tâche 5 : whisper.cpp CUDA 12.4 (bêta) à côté du processeur, officiel, épinglé, jamais en tête (la variante par défaut reste `cpu`).
+    let whisper = parsed.get("whisper").unwrap();
+    assert_eq!(whisper.variants("windows-x64"), ["cpu", "cuda"]);
+    let cuda = whisper.file("windows-x64", "cuda").unwrap();
+    assert_eq!((cuda.name.as_str(), cuda.root.as_deref()), ("whisper-bin-win-cuda-12.4.0-x64.zip", Some("Release")));
+    assert_eq!(managed::folder_name(&whisper.version, "cuda").as_deref(), Some("b5907-cuda"), "dossier séparé de celui de llama.cpp");
 }
 
 #[test]

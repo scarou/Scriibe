@@ -22,6 +22,21 @@
               "--threads",
               "--audio-ctx"
             ]
+          },
+          "cuda": {
+            "name": "whisper-bin-win-cuda-12.4.0-x64.zip",
+            "from": "ggml-org",
+            "size": 735571214,
+            "sha256": "34f872ce724ca1ff0a4afca481853e5ee74250f8cb22153e499f953562846039",
+            "root": "Release",
+            "requiredOptions": [
+              "--model",
+              "--host",
+              "--port",
+              "--language",
+              "--threads",
+              "--audio-ctx"
+            ]
           }
         },
         "linux-x64": {
