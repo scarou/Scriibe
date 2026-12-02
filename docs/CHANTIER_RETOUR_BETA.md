@@ -52,8 +52,8 @@ Note de chantier des tâches 0 à 18 du découpage (chemin dans `CLAUDE.md`). Un
 
 ## Tâche 8 — Message 0.17.0 au testeur
 
-- **Fait** : 
-- **Pièges** :
+- **Fait** : `.claude-scratch/message-beta-0.17.0.md` (anglais, ton de la réponse du 01/12) : ce qui change (premier lancement, langue multi et modèle turbo, Vulkan, indice dans la fenêtre, README), CUDA bêta et comment le choisir (page « Engines and models », bouton CUDA, retour à la version précédente), trois essais demandés (CUDA sur la GTX 1650 avec les temps du rapport, un mot remplacé dans Word, « add to dictionary » sur une sélection), contenu de la 0.18.0. L'auteur l'envoie lui-même.
+- **Pièges** : (1) le message promet que la 1650 recevra Vulkan : la carte compte 4 Go, donc OK, mais la **mémoire vidéo n'est lue qu'au registre** (sur le PC de l'auteur, la Radeon de 2 Go est sous le seuil) ; si le testeur ne se voit pas proposer Vulkan, demander son rapport (état + `llama-server --list-devices`). (2) Les noms de pages sont ceux de l'interface anglaise (« Engines and models », « Journal and report »), non revérifiés à l'écran. (3) La 0.18.0 est décrite d'après les tâches 9 à 17 du découpage, pas encore faites.
 - **Relais** :
 
 ## Tâche 9 — Cadrage dictées longues
