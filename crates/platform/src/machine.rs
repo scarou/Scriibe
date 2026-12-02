@@ -17,9 +17,10 @@ impl Gpu {
             .any(|word| name.contains(word))
     }
 
-    /// Une vraie carte : dédiée et assez de mémoire vidéo (4 Go) pour porter un petit modèle. Mémoire inconnue : on n'en suppose pas.
+    /// Une vraie carte : dédiée et assez de mémoire vidéo (4 Go, à 5 % près : une carte de 4 Go se déclare parfois 4095 Mo) pour porter
+    /// un petit modèle. Mémoire inconnue : on n'en suppose pas.
     pub fn is_capable(&self) -> bool {
-        !self.is_integrated() && self.vram_bytes.is_some_and(|v| v >= 4 * 1024 * 1024 * 1024)
+        !self.is_integrated() && self.vram_bytes.is_some_and(|v| v >= 3_900 * 1024 * 1024)
     }
 }
 

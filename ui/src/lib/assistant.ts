@@ -32,6 +32,7 @@ export const needLabels: Record<string, string> = {
   'whisper-server': 'whisper-server',
   'whisper-base': tx('Modèle Whisper « base »'),
   'whisper-small': tx('Modèle Whisper « small »'),
+  'whisper-turbo': tx('Modèle Whisper « turbo »'),
   'llama-server': 'llama-server',
   'llama-vulkan': tx('llama-server (Vulkan)'),
   'qwen-0.5b': tx('Modèle Qwen 2.5 0,5 B'),
@@ -51,6 +52,8 @@ export function isInstalled(id: string, s: Status): boolean {
       return has(s.whisper.models, 'ggml-base');
     case 'whisper-small':
       return has(s.whisper.models, 'ggml-small');
+    case 'whisper-turbo':
+      return has(s.whisper.models, 'large-v3-turbo');
     case 'llama-server':
     case 'llama-server-linux':
     case 'llama-vulkan':

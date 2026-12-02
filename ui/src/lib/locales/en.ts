@@ -802,6 +802,7 @@ export const en: Record<string, string> = {
   'enregistrer ta clé OpenRouter (page Profil)': 'save your OpenRouter key (Profile page)',
   'Aller à l’installation': 'Go to Installation',
   'Fermer': 'Close',
+  'Modèle Whisper « turbo »': 'Whisper “turbo” model',
   'Tout est en place : maintiens {key}, parle, relâche.': 'Everything is in place: hold {key}, speak, release.',
   'Modèle Qwen 2.5 0,5 B': 'Qwen 2.5 0.5 B model',
   'Modèle Qwen 2.5 1,5 B': 'Qwen 2.5 1.5 B model',

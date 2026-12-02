@@ -16,9 +16,9 @@ Note de chantier des tâches 0 à 18 du découpage (chemin dans `CLAUDE.md`). Un
 
 ## Tâche 2 — Assistant : jamais fini sans moteur
 
-- **Fait** : 
-- **Pièges** :
-- **Relais** :
+- **Fait** : (1) `assistant::unfinished` : « Terminer », « Garder mes réglages » et « Appliquer » ne marquent `setup_done` que si Whisper a son programme et un modèle, ou si le moteur en ligne (Deepgram) a sa clé ; sinon l'assistant reste ouvert et dit ce qui manque (route `api/assistant/finish`, `skip` garde la même règle). (2) `first_launch_language` : langue système ni fr ni en → « multi » à l'application d'une chaîne, au premier lancement seulement. (3) Modèle par niveau : `whisper_model_need` → « turbo » (q5_0, 574 Mo, nouvel élément `whisper-turbo` de la page Installation) quand carte capable + 12 Go + 6 cœurs, « small » pour la chaîne GPU sur machine plus juste, « base » sinon (portable mesuré inchangé). Aide FR/EN, traductions. Tests : espagnol → multi ; i7 + GTX 1650 → turbo ; fin refusée sans moteur, acceptée avec moteur en ligne + clé.
+- **Pièges** : cause de « base » **non reproduite** (Mac) : aucune chaîne ne demandait turbo (base ou small seulement) ; de plus `is_capable` exigeait ≥ 4 Go pile (tolérance 3 900 Mo ajoutée) et la VRAM vient de `HardwareInformation.qwMemorySize` du registre, qui peut être un REG_BINARY lu comme tableau d'octets (donc `None` → carte non capable) : **non corrigé, à vérifier sur le PC en tâche 7** (script PowerShell de `machine.rs`). Turbo sur processeur seul est lent (7 à 13 s chez le testeur) : l'accélération vient du CUDA bêta (tâche 5) ; en attendant, la carte du testeur n'est utilisée que par llama (Vulkan, tâche 4). Le télécharger est de 574 Mo, annoncé par la page Installation (pas de téléchargement fait ici).
+- **Relais** : tâche 3 (indice « Cliquez d'abord dans une autre application », micro lent au premier appui).
 
 ## Tâche 3 — Indices et micro
 

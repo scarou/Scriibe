@@ -28,8 +28,13 @@
     await status.refresh();
   }
 
-  async function skip() {
-    await api('assistant/skip', {});
+  /** « Garder mes réglages » et « Terminer » : le serveur refuse tant qu'il manque un moteur ou un modèle de transcription. */
+  async function finish() {
+    const out = await api('assistant/finish', {});
+    if (!out.ok) {
+      await notice(out.error);
+      return;
+    }
     onclose();
   }
 
@@ -64,7 +69,7 @@
       {/each}
       <div class="row">
         <button class="primary" onclick={apply} disabled={!choice}>{t('Appliquer ce choix')}</button>
-        <button onclick={skip}>{t('Garder mes réglages actuels')}</button>
+        <button onclick={finish}>{t('Garder mes réglages actuels')}</button>
       </div>
     {:else if chosen && lacks}
       <p class="ok">{t('✔ Réglages appliqués : « {title} ».', { title: t(chosen.title) })}</p>
@@ -77,7 +82,7 @@
         <div class="row">
           {#if lacks.items.length}<button class="primary" onclick={() => ongoto('engines', 'install-etat-de-linstallation')}>{t('Aller à l’installation')}</button>{/if}
           {#if lacks.key}<button onclick={() => ongoto('profile', 'cles')}>{t('Aller au Profil')}</button>{/if}
-          <button onclick={onclose}>{t('Fermer')}</button>
+          <button onclick={finish}>{t('Terminer')}</button>
         </div>
       {:else}
         <p>{t('Tout est en place : maintiens {key}, parle, relâche.', { key: keyName(status.value?.dictation_label ?? '') })}</p>
