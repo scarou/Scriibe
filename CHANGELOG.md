@@ -2,10 +2,21 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
-## Non publié — 2026-12-01 · Mac : la touche Lecture/Pause ne laisse plus Musique ouverte ; « Ouvrir la parenthèse »
+## 0.17.0 — 2026-12-02 · Premier lancement sans moteur, Vulkan proposé, CUDA bêta (retour du bêta-testeur)
 
-- **Cause trouvée au journal** (28 et 30/11) : la pause était demandée pour des processus qui ne sont pas des lecteurs (aides d'applis Electron, `systemsoundserverd`) ; macOS donne alors la touche à Musique et la lance, d'où la fenêtre de sélection de la bibliothèque. **Correctif** : `systemsoundserverd` ignoré ; si la touche lance Musique sans rien jouer, elle est refermée (journal : « a lancé Musique sans rien jouer »). Essai à la main non fait.
-- **Commandes vocales : « Ouvrir la parenthèse »** (et les guillemets, le crochet, l'accolade, avec « fermer ») : l'infinitif vaut maintenant l'impératif. « Il faut ouvrir la parenthèse », « pour fermer les guillemets », « ne pas fermer… » restent du texte. Pas encore essayé à la voix.
+- **Ce que tu vois** : sans programme ou sans modèle de transcription (ou de mise au propre), la pastille dit « Moteur et modèle de transcription non installés → Moteurs et modèles » au lieu d'un conseil `brew`/`winget`/PATH. L'**assistant de premier lancement ne se termine plus** sans moteur utilisable (Whisper avec programme et modèle, ou moteur en ligne avec sa clé) : il reste ouvert et dit ce qui manque.
+- **Langue** : au premier lancement, une langue système ni française ni anglaise donne la dictée en « multi » (une voix espagnole n'est plus transcrite comme du français). Machine puissante (carte capable, 12 Go, 6 cœurs) : modèle « turbo » ; « small » pour la chaîne GPU sur machine plus juste ; « base » sinon.
+- **Vulkan (llama.cpp)** : choisi d'office sur une installation neuve avec une carte dédiée d'au moins 4 Go ; proposé par une ligne de la page Installation sur une installation existante (jamais changé sans toi).
+- **CUDA, bêta (Windows)** : bouton « whisper-server (carte NVIDIA, CUDA — bêta) » (735 Mo, ≈ 1,3 Go sur disque), montré seulement avec une carte NVIDIA, jamais choisi d'office ; essai de démarrage avant bascule, précédent gardé. whisper.cpp reste à b5907.
+- **Dictée dans la fenêtre de Scriibe sans champ de texte** : le texte est copié et la pastille dit « Cliquez d'abord dans une autre application — texte copié ».
+- **README et guides Windows** : lien « Télécharger pour Windows » ; dictée sur une sélection : macOS et Windows, pas encore Linux.
+- **Essai réel** (02/12) : Mac (Musique reste fermée, « Ouvrir la parenthèse … fermer la parenthèse » à la voix) ; Windows (copie d'essai à données et moteurs neufs : message à l'écran, assistant qui ne se termine pas ; puis dictée collée avec les réglages de l'auteur). La carte de ce PC (Radeon RX 540, 2 Go) est sous le seuil : Vulkan n'y est pas proposé, voulu. Pas d'essai Linux (aucun code Linux changé) ni de langue « multi » à l'écran (testée en unitaire).
+- **Documentation** : `docs/CHANTIER_RETOUR_BETA.md`, `docs/ECARTS.md`, Aide FR/EN.
+
+## Inclus dans 0.17.0 — 2026-12-01 · Mac : la touche Lecture/Pause ne laisse plus Musique ouverte ; « Ouvrir la parenthèse »
+
+- **Cause trouvée au journal** (28 et 30/11) : la pause était demandée pour des processus qui ne sont pas des lecteurs (aides d'applis Electron, `systemsoundserverd`) ; macOS donne alors la touche à Musique et la lance, d'où la fenêtre de sélection de la bibliothèque. **Correctif** : `systemsoundserverd` ignoré ; si la touche lance Musique sans rien jouer, elle est refermée (journal : « a lancé Musique sans rien jouer »). Essayé à la main le 02/12 : Musique reste fermée.
+- **Commandes vocales : « Ouvrir la parenthèse »** (et les guillemets, le crochet, l'accolade, avec « fermer ») : l'infinitif vaut maintenant l'impératif. « Il faut ouvrir la parenthèse », « pour fermer les guillemets », « ne pas fermer… » restent du texte. Essayé à la voix le 02/12.
 
 ## 0.16.1 — 2026-11-30 · Revenir à la version précédente d'un moteur (lot 4)
 
