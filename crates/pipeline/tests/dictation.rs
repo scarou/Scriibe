@@ -939,6 +939,38 @@ fn keys_relayed_by_the_page_dictate_when_the_system_hook_is_silent() {
 }
 
 /// Quand le crochet parle (autre fenêtre, ou page ouverte dans un navigateur), la page ne double pas les événements.
+/// Dictée dans la fenêtre de Scriibe sans champ de texte : rien n'est collé, le texte est copié et l'indice le dit (n°40 f).
+#[test]
+fn a_dictation_in_scriibes_own_window_without_a_text_field_is_copied_with_a_hint() {
+    let r = rig("bonjour", "Bonjour.");
+    r.apps.set(AppInfo { name: "Scriibe".into(), id: Some("scriibe.exe".into()) });
+    r.controller.set_own_app_id(Some("scriibe.exe"));
+    r.controller.set_page_text_field(false);
+    assert!(r.controller.handle_page_key(RIGHT_CONTROL_VK, true));
+    assert!(r.controller.handle_page_key(RIGHT_CONTROL_VK, false));
+    assert!(r.paster.pasted().is_empty(), "rien n'est collé");
+    assert_eq!(r.paster.copied().len(), 1, "le texte est copié, une fois");
+    assert!(r.paster.copied()[0].to_lowercase().starts_with("bonjour"));
+    assert!(
+        r.indicator.states().contains(&message("Cliquez d'abord dans une autre application — texte copié")),
+        "{:?}",
+        r.indicator.states()
+    );
+}
+
+/// Avec un champ de texte au premier plan de la fenêtre de Scriibe (Dictionnaire, mode), la dictée se colle comme avant (S08).
+#[test]
+fn a_dictation_in_scriibes_own_window_with_a_text_field_is_pasted() {
+    let r = rig("bonjour", "Bonjour.");
+    r.apps.set(AppInfo { name: "Scriibe".into(), id: Some("scriibe.exe".into()) });
+    r.controller.set_own_app_id(Some("scriibe.exe"));
+    r.controller.set_page_text_field(true);
+    assert!(r.controller.handle_page_key(RIGHT_CONTROL_VK, true));
+    assert!(r.controller.handle_page_key(RIGHT_CONTROL_VK, false));
+    assert_eq!(r.paster.pasted().len(), 1);
+    assert!(r.paster.copied().is_empty());
+}
+
 #[test]
 fn keys_relayed_by_the_page_are_ignored_while_the_system_hook_speaks() {
     let r = rig("x", "x");

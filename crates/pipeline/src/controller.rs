@@ -175,6 +175,11 @@ struct Inner {
     page_announced: std::sync::atomic::AtomicBool,
     /// Le dernier texte collé par une dictée : « entre guillemets » le reprend quand aucune sélection n'est lisible.
     last_paste: Mutex<Option<LastPaste>>,
+    /// L'identifiant de Scriibe lui-même parmi les applis au premier plan (nom de son exécutable, en minuscules, sous Windows et Linux ;
+    /// sous Mac l'identifiant de bundle diffère et la fenêtre n'a pas ce défaut : rien).
+    own_app_id: Mutex<Option<String>>,
+    /// Vrai quand la page a dit, à la dernière touche relayée, qu'aucun champ de texte n'a le focus (le collage n'irait nulle part).
+    page_without_text_field: std::sync::atomic::AtomicBool,
 }
 
 /// Le dernier collage d'une dictée, gardé en mémoire seulement (jamais au journal) et écrasé quand il est remplacé.
@@ -246,6 +251,13 @@ impl Controller {
                 page_held: Mutex::new(Vec::new()),
                 page_announced: std::sync::atomic::AtomicBool::new(false),
                 last_paste: Mutex::new(None),
+                own_app_id: Mutex::new(
+                    std::env::current_exe()
+                        .ok()
+                        .and_then(|exe| exe.file_name().map(|n| n.to_string_lossy().to_lowercase()))
+                        .filter(|_| !cfg!(target_os = "macos")),
+                ),
+                page_without_text_field: std::sync::atomic::AtomicBool::new(false),
             }),
         }
     }
@@ -263,6 +275,17 @@ impl Controller {
         *lock(&self.inner.last_hook_event) = Some(self.inner.deps.clock.now());
         self.inner.key_events.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.dispatch_key(event);
+    }
+
+    /// La page dit si un champ de texte a le focus dans la fenêtre de Scriibe (relais des touches). Sans champ, une dictée faite dans cette
+    /// fenêtre n'a nulle part où se coller : elle est copiée et un indice le dit (« Cliquez d'abord dans une autre application »).
+    pub fn set_page_text_field(&self, focused: bool) {
+        self.inner.page_without_text_field.store(!focused, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Pour les essais : l'identifiant sous lequel Scriibe se voit au premier plan.
+    pub fn set_own_app_id(&self, id: Option<&str>) {
+        *lock(&self.inner.own_app_id) = id.map(str::to_lowercase);
     }
 
     /// Une touche vue par la page : quand la fenêtre de Scriibe a le focus, le crochet du système ne reçoit rien (S06, cause inconnue),
@@ -1418,7 +1441,16 @@ impl Controller {
         let paste_start = deps.clock.now();
         // L'espace qui suit la dictée n'est ajoutée qu'à ce qui part au collage : l'historique et « copier la dernière » gardent `text`.
         let to_paste = scriibe_core::spacing::for_paste(&text, replaces_selection);
-        let pasted = paste_text(deps.paster.as_ref(), &to_paste, settings.restore_clipboard, focus_at_paste.id.as_deref());
+        let own_window_without_field = focus_at_paste.id.is_some()
+            && focus_at_paste.id.as_deref().map(str::to_lowercase) == *lock(&self.inner.own_app_id)
+            && self.inner.page_without_text_field.load(std::sync::atomic::Ordering::SeqCst);
+        let pasted = if own_window_without_field {
+            // Dictée faite dans la fenêtre de Scriibe sans champ de texte : rien à coller là, le texte est copié et l'historique le garde.
+            deps.paster.copy(&to_paste);
+            PasteOutcome::CopiedOnly(OWN_WINDOW_HINT.into())
+        } else {
+            paste_text(deps.paster.as_ref(), &to_paste, settings.restore_clipboard, focus_at_paste.id.as_deref())
+        };
         *lock(&self.inner.last_paste) = match pasted {
             PasteOutcome::Pasted => {
                 Some(LastPaste { text: SelectedText::new(to_paste.clone()), app_id: focus_at_paste.id.clone(), at: deps.clock.now() })
@@ -1477,7 +1509,12 @@ impl Controller {
 
         if let PasteOutcome::CopiedOnly(reason) = pasted {
             deps.log.write(&format!("collage: {reason}"));
-            deps.indicator.flash(IndicatorState::Message(format!("Copié, à coller avec {PASTE_SHORTCUT} — {reason}")), 4.0);
+            let message = if reason == OWN_WINDOW_HINT {
+                "Cliquez d'abord dans une autre application — texte copié".to_string()
+            } else {
+                format!("Copié, à coller avec {PASTE_SHORTCUT} — {reason}")
+            };
+            deps.indicator.flash(IndicatorState::Message(message), 4.0);
         } else if let Some(note) = note {
             // Une commande reconnue qui n'a pas pu se faire (la phrase est collée comme du texte) : erreur qui reste affichée.
             if command_failure.as_deref() == Some(note.as_str()) {
@@ -1553,6 +1590,9 @@ fn log_line(
         job.input
     )
 }
+
+/// La raison du « copié seulement » quand la dictée a été faite dans la fenêtre de Scriibe, sans champ de texte.
+const OWN_WINDOW_HINT: &str = "fenêtre de Scriibe sans champ de texte";
 
 /// Identifiant de bundle de LibreOffice sur Mac.
 const LIBREOFFICE_MAC_ID: &str = "org.libreoffice.script";

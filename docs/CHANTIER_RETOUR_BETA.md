@@ -22,9 +22,9 @@ Note de chantier des tâches 0 à 18 du découpage (chemin dans `CLAUDE.md`). Un
 
 ## Tâche 3 — Indices et micro
 
-- **Fait** : 
-- **Pièges** :
-- **Relais** :
+- **Fait** : (1) S08 permet de dicter dans la fenêtre de Scriibe (la page relaie les touches, `api/keys/page`), mais seulement utile dans un champ de texte (Dictionnaire, mode) : ailleurs le Ctrl+V ne va nulle part. La page dit maintenant si un champ a le focus (`editable` dans chaque touche relayée) ; si l'appli au premier plan est Scriibe (nom de l'exécutable, Windows et Linux) et qu'aucun champ n'a le focus, le texte est **copié** (pas collé) et la pastille dit « Cliquez d'abord dans une autre application — texte copié » (traduit). Avec un champ, le collage reste celui de S08. Tests : deux dans `tests/dictation.rs`. (2) Micro lent : enquête par lecture du code, **cause non établie**, piste notée au ROADMAP n°40 (g).
+- **Pièges** : l'identifiant de Scriibe au premier plan n'est connu que par le nom de l'exécutable (`current_exe`) : sous Mac il diffère (identifiant de bundle) et l'indice n'agit pas, voulu (la fenêtre n'y a pas ce défaut). Une dictée « copiée » reste dans l'historique. Micro : le délai de 10 s de `recorder.rs` expire, le flux ouvert en retard est refermé, le second appui trouve le pilote chaud ; rien n'est prouvé, à mesurer sur le PC (tâche 7) avec une durée par étape au journal.
+- **Relais** : tâche 4 dans une nouvelle session (⚙ Sonnet · Moyen), entrée : §§ Tâches 1 à 3.
 
 ## Tâche 4 — Vulkan proposé
 
