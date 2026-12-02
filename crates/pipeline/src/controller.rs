@@ -28,6 +28,12 @@ use std::time::Duration;
 const PASTE_SHORTCUT: &str = if cfg!(target_os = "macos") { "⌘V" } else { "Ctrl+V" };
 /// Une dictée plus courte est ignorée (effleurement de la touche).
 const MIN_DURATION: f64 = 0.3;
+/// Mode mains libres : une touche relâchée avant ce délai est un appui court (l'écoute continue jusqu'au second appui). Une dictée tenue
+/// plus de 0,3 s est déjà trop courte pour compter (`MIN_DURATION`) : la marge de 0,1 s absorbe le temps d'ouverture du micro, compté dans
+/// l'appui puisque le relâchement n'est lu qu'après lui.
+const HANDS_FREE_TAP: Duration = Duration::from_millis(400);
+/// Code de la touche Échap (`VK_ESCAPE`, aussi celui que Mac et Linux donnent par `vk_of_web_code`).
+const ESCAPE: Key = Key::Vk(0x1B);
 /// Après l'ajout de la touche de traduction, on attend avant de charger le modèle de traduction : Ctrl+Maj+lettre est un raccourci,
 /// qui annule la dictée avant qu'un modèle soit chargé pour rien.
 const TRANSLATION_WARM_UP_DELAY: Duration = Duration::from_millis(400);
@@ -101,6 +107,11 @@ pub struct Deps {
 struct State {
     monitor: HotkeyMonitor,
     recording: bool,
+    /// Mode mains libres : l'écoute continue sans que la touche soit tenue (un appui court l'a lancée) ; le prochain appui l'arrête, Échap
+    /// l'annule.
+    locked: bool,
+    /// Quand la touche de dictée a été appuyée (pour distinguer un appui court d'un appui maintenu).
+    pressed_at: Duration,
     busy: bool,
     /// Maj tenue pendant cette dictée : le texte est collé traduit dans la langue des réglages.
     translating: bool,
@@ -229,6 +240,8 @@ impl Controller {
         let state = State {
             monitor: HotkeyMonitor::with_binding(binding),
             recording: false,
+            locked: false,
+            pressed_at: Duration::ZERO,
             busy: false,
             translating: false,
             commanding: false,
@@ -365,25 +378,38 @@ impl Controller {
         if self.capture_key(changed, down, &held) {
             return;
         }
-        let (events, hold_ms) = {
+        // Mains libres : Échap annule l'écoute en cours (sans elle, la touche ne sert à rien : elle n'a jamais annulé une dictée tenue).
+        if down && changed == ESCAPE && self.cancel_locked() {
+            return;
+        }
+        let (events, hold_ms, hands_free) = {
             let mut state = lock(&self.inner.state);
             // Les touches choisies se relisent à chaque événement (les réglages sont en cache : un contrôle de date de fichier).
-            let binding = scriibe_platform::keys::binding(&self.inner.deps.config.settings());
+            let settings = self.inner.deps.config.settings();
+            let binding = scriibe_platform::keys::binding(&settings);
             if state.monitor.binding != binding {
                 scriibe_platform::keys::set_hook_rules(scriibe_platform::keys::hook_rules(&binding));
                 state.monitor = HotkeyMonitor::with_binding(binding);
             }
-            (state.monitor.handle_change(changed, down, &held), state.monitor.binding.hold_ms)
+            (state.monitor.handle_change(changed, down, &held), state.monitor.binding.hold_ms, settings.hands_free)
         };
         // La touche de commande déjà tenue à l'appui : le préchauffage de la mise au propre, inutile sous cette touche, n'est pas fait.
         let command_first = events.contains(&HotkeyEvent::Press) && events.contains(&HotkeyEvent::CommandKey);
         for event in events {
             match event {
-                HotkeyEvent::Press if hold_ms == 0 => self.press(command_first),
+                // Mains libres : le second appui arrête l'écoute (son relâchement ne trouve plus rien à arrêter).
+                HotkeyEvent::Press if hold_ms == 0 && self.stop_locked() => {}
+                HotkeyEvent::Press if hold_ms == 0 => {
+                    lock(&self.inner.state).pressed_at = self.inner.deps.clock.now();
+                    self.press(command_first);
+                }
                 HotkeyEvent::Press => self.start_hold(hold_ms),
                 HotkeyEvent::Release => {
                     self.end_hold();
-                    self.release();
+                    // Une combinaison qui attend avant d'écouter (`hold_ms` > 0) n'a pas d'appui court : le mode mains libres ne la concerne pas.
+                    if !(hands_free && hold_ms == 0 && self.lock_if_tap()) {
+                        self.release();
+                    }
                 }
                 HotkeyEvent::Command => {
                     let waiting = {
@@ -411,7 +437,7 @@ impl Controller {
                 }
                 HotkeyEvent::OtherKey => {
                     self.end_hold();
-                    self.cancel();
+                    self.cancel("une autre touche a été tapée");
                 }
             }
         }
@@ -664,6 +690,7 @@ impl Controller {
         {
             let mut state = lock(&self.inner.state);
             state.recording = true;
+            state.locked = false;
             state.translating = false;
             state.commanding = false;
             state.translation_warm_up_due = None;
@@ -789,8 +816,52 @@ impl Controller {
         }
     }
 
-    /// Une autre touche pendant l'appui : c'est un raccourci, pas une dictée.
-    fn cancel(&self) {
+    /// Mains libres : la touche vient d'être relâchée. Si l'appui a duré moins de `HANDS_FREE_TAP`, l'écoute continue sans la touche
+    /// (verrouillée) et rend vrai ; sinon (appui maintenu) rend faux et la dictée s'arrête comme avant.
+    fn lock_if_tap(&self) -> bool {
+        let deps = &self.inner.deps;
+        let held_for = {
+            let mut state = lock(&self.inner.state);
+            let held_for = deps.clock.now().saturating_sub(state.pressed_at);
+            if !state.recording || state.locked || held_for >= HANDS_FREE_TAP {
+                return false;
+            }
+            state.locked = true;
+            held_for
+        };
+        deps.log
+            .write(&format!("dictée: appui court ({:.2} s) — mains libres, un second appui arrête, Échap annule", held_for.as_secs_f32()));
+        true
+    }
+
+    /// Mains libres : second appui sur la touche, l'écoute s'arrête et la transcription part. Faux si aucune écoute n'est verrouillée.
+    fn stop_locked(&self) -> bool {
+        {
+            let mut state = lock(&self.inner.state);
+            if !state.recording || !state.locked {
+                return false;
+            }
+            state.locked = false;
+        }
+        self.inner.deps.log.write("dictée: second appui — fin de l'écoute mains libres");
+        self.release();
+        true
+    }
+
+    /// Mains libres : Échap annule l'écoute verrouillée. Faux (la touche n'est pas prise) si aucune écoute n'est verrouillée.
+    fn cancel_locked(&self) -> bool {
+        {
+            let state = lock(&self.inner.state);
+            if !state.recording || !state.locked {
+                return false;
+            }
+        }
+        self.cancel("Échap");
+        true
+    }
+
+    /// Une autre touche pendant l'appui : c'est un raccourci, pas une dictée (`why` : ce qui annule, pour le journal).
+    fn cancel(&self, why: &str) {
         let deps = &self.inner.deps;
         let started_at;
         {
@@ -799,13 +870,12 @@ impl Controller {
                 return;
             }
             state.recording = false;
+            state.locked = false;
             state.translation_warm_up_due = None;
             started_at = state.started_at;
         }
-        deps.log.write(&format!(
-            "dictée: annulée (une autre touche a été tapée) après {:.1} s d'écoute",
-            deps.clock.now().saturating_sub(started_at).as_secs_f32()
-        ));
+        deps.log
+            .write(&format!("dictée: annulée ({why}) après {:.1} s d'écoute", deps.clock.now().saturating_sub(started_at).as_secs_f32()));
         deps.recorder.stop();
         deps.media.resume_if_paused();
         deps.indicator.show(IndicatorState::Hidden);
@@ -819,6 +889,7 @@ impl Controller {
                 return;
             }
             state.recording = false;
+            state.locked = false;
             state.translation_warm_up_due = None;
             (state.translating, state.commanding, state.target.clone(), state.input_description.clone())
         };

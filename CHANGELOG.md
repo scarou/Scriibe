@@ -2,6 +2,11 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## Non publié — 2026-12-02 · Mode mains libres (tâche 11, ROADMAP n°44)
+
+- **Ce que tu vois** : Dicter → case **« Mains libres »** (décochée au départ). Un appui court (moins de 0,4 s) sur la touche de dictée lance l'écoute et tu peux relâcher ; un second appui l'arrête et la dictée suit son chemin habituel ; **Échap** annule sans rien transcrire ni coller. L'appui maintenu garde son comportement. Ne s'applique pas à une combinaison de touches de modification seules.
+- **Code** : réglage `handsFree` (clé de l'ordinateur) ; le contrôleur garde l'écoute « verrouillée » entre l'appui court et le second appui ; Échap est lu au crochet comme toute autre touche. Aide FR/EN (« Mains libres »), `docs/ECARTS.md`, `docs/CHANTIER_RETOUR_BETA.md` (§ Tâche 11).
+
 ## Non publié — 2026-12-02 · Dictées longues plus rapides (tâche 10, ROADMAP n°42)
 
 - **Un seul serveur Whisper** : plus de second modèle en mémoire (≈ 860 Mo gagnés sur une carte de 4 Go) ni de démarrage à froid à la première dictée longue ; une prise de 9 s ou moins garde le contexte réduit (champ `audio_ctx=512` par requête, même vitesse et même texte), une prise plus longue le contexte plein. Une reprise (boucle, suite de chiffres) se fait sur le même serveur.

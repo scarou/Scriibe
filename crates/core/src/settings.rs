@@ -284,6 +284,10 @@ pub struct AppSettings {
     /// Met en pause le média qui joue (YouTube, Musique…) pendant la dictée et le relance ensuite.
     #[serde(rename = "pauseMedia")]
     pub pause_media: bool,
+    /// Mode mains libres : un appui court sur la touche de dictée lance l'écoute, un second appui l'arrête (Échap l'annule) ; l'appui
+    /// maintenu garde son comportement. Désactivé par défaut. Propre à Scriibe (`docs/ECARTS.md`, 02/12/2026).
+    #[serde(rename = "handsFree")]
+    pub hands_free: bool,
     #[serde(rename = "trialText")]
     pub trial_text: String,
     #[serde(rename = "trialCandidates")]
@@ -472,6 +476,7 @@ impl Default for AppSettings {
             sound_volume: 0.5,
             restore_clipboard: true,
             pause_media: false,
+            hands_free: false,
             trial_text: "euh donc je voulais te dire que euh le rendez-vous avec le client c'est à 5h non pardon à 6h et faudrait que tu prépares le devis".into(),
             trial_candidates: vec![
                 TrialCandidate::new(CleanupEngine::LmStudio, "google/gemma-4-e4b"),
@@ -601,6 +606,7 @@ pub const COMPUTER_KEYS: &[&str] = &[
     "cleanupMaxSeconds",
     "restoreClipboard",
     "pauseMedia",
+    "handsFree",
     "uiLanguage",
     "theme",
     "overlayEnabled",
@@ -710,6 +716,7 @@ impl AppSettings {
                 sound_volume: get(o, "soundVolume").unwrap_or(d.sound_volume),
                 restore_clipboard: get(o, "restoreClipboard").unwrap_or(d.restore_clipboard),
                 pause_media: get(o, "pauseMedia").unwrap_or(d.pause_media),
+                hands_free: get(o, "handsFree").unwrap_or(d.hands_free),
                 trial_text: get(o, "trialText").unwrap_or(d.trial_text),
                 trial_candidates: o
                     .get("trialCandidates")

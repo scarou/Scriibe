@@ -267,6 +267,11 @@
       <p class="muted">{s.gnome_translate_shortcut ? t('Pour dicter et traduire : {shortcut}. Pour le changer : Paramètres de GNOME → Applications → Scriibe → Raccourcis clavier (une fenêtre « Raccourcis globaux » s’ouvre), puis relance Scriibe.', { shortcut: keyName(s.gnome_translate_shortcut) }) : t('Pas encore de raccourci de traduction : relance Scriibe, GNOME t’en fera choisir un.')}</p>
     {:else}
       <KeyPicker kinds={['dictation', 'translate']} />
+      <div class="setting">
+        <label><input type="checkbox" checked={v.handsFree} onchange={(e) => settings.change({ handsFree: e.currentTarget.checked })} />
+          {t('Mains libres : un appui court lance la dictée, un second appui l’arrête')}</label>
+        <p class="muted">{t('L’appui maintenu marche comme avant. Échap annule la dictée en cours. Ne s’applique pas à une combinaison de touches de modification seules (Maj gauche, Ctrl + Alt…).')}</p>
+      </div>
     {/if}
     <div class="setting">
       <label>{t('Langue dictée :')}

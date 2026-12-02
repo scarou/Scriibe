@@ -1267,6 +1267,129 @@ fn a_cancelled_dictation_says_how_long_it_listened() {
     assert!(log.contains("dictée: annulée (une autre touche a été tapée) après 21.5 s d'écoute"), "{log}");
 }
 
+// --- Mode mains libres (tâche 11, docs/CHANTIER_RETOUR_BETA.md) : un appui court lance l'écoute, un second appui l'arrête.
+
+fn hands_free_rig() -> Rig {
+    rig_with(AppSettings { hands_free: true, ..local_settings() }, "bonjour tout le monde", "Bonjour tout le monde.", true)
+}
+
+impl Rig {
+    fn escape(&self) {
+        self.controller.handle_key(KeyEvent::Changed { changed: Key::Vk(0x1B), down: true, held: vec![Key::Vk(0x1B)] });
+    }
+}
+
+#[test]
+fn hands_free_a_short_press_starts_listening_and_keeps_listening_after_the_key_is_released() {
+    let r = hands_free_rig();
+    r.key_down();
+    r.clock.advance(Duration::from_millis(120));
+    r.key_up();
+    assert!(r.controller.is_recording(), "l'écoute continue sans la touche");
+    assert_eq!((r.recorder.starts().len(), r.recorder.stops()), (1, 0));
+    assert_eq!(r.indicator.states(), vec![IndicatorState::Listening]);
+    assert_eq!(r.transcription_requests(), 0);
+    assert!(r.paster.pasted().is_empty());
+    let log = r.world.log.lines().join("\n");
+    assert!(log.contains("appui court (0.12 s) — mains libres"), "{log}");
+}
+
+#[test]
+fn hands_free_a_second_press_stops_listening_and_starts_the_transcription() {
+    let r = hands_free_rig();
+    r.key_down();
+    r.key_up();
+    r.clock.advance(Duration::from_secs(5));
+    r.key_down();
+    assert!(!r.controller.is_recording());
+    assert_eq!(r.recorder.stops(), 1);
+    assert_eq!(r.paster.pasted(), vec![("Bonjour tout le monde. ".to_string(), true)]);
+    assert_eq!(r.indicator.states(), vec![IndicatorState::Listening, IndicatorState::Working, IndicatorState::Done]);
+    // Le relâchement de ce second appui ne relance ni n'annule rien.
+    r.key_up();
+    assert_eq!((r.recorder.starts().len(), r.recorder.stops(), r.paster.pasted().len()), (1, 1, 1));
+    assert_eq!(r.history.items().len(), 1);
+    let log = r.world.log.lines().join("\n");
+    assert!(log.contains("second appui — fin de l'écoute mains libres"), "{log}");
+}
+
+#[test]
+fn hands_free_a_held_press_keeps_the_current_behaviour() {
+    let r = hands_free_rig();
+    r.key_down();
+    r.clock.advance(Duration::from_millis(900));
+    r.key_up();
+    assert!(!r.controller.is_recording());
+    assert_eq!(r.paster.pasted(), vec![("Bonjour tout le monde. ".to_string(), true)]);
+    assert_eq!(r.indicator.states(), vec![IndicatorState::Listening, IndicatorState::Working, IndicatorState::Done]);
+}
+
+#[test]
+fn hands_free_the_press_is_short_up_to_the_threshold_and_held_from_it() {
+    let just_under = hands_free_rig();
+    just_under.key_down();
+    just_under.clock.advance(Duration::from_millis(399));
+    just_under.key_up();
+    assert!(just_under.controller.is_recording());
+    let at_threshold = hands_free_rig();
+    at_threshold.key_down();
+    at_threshold.clock.advance(Duration::from_millis(400));
+    at_threshold.key_up();
+    assert!(!at_threshold.controller.is_recording());
+}
+
+#[test]
+fn hands_free_escape_cancels_the_listening_without_a_trace() {
+    let r = hands_free_rig();
+    r.key_down();
+    r.key_up();
+    r.clock.advance(Duration::from_secs(3));
+    r.escape();
+    assert!(!r.controller.is_recording());
+    assert_eq!(r.recorder.stops(), 1);
+    assert_eq!(r.indicator.states(), vec![IndicatorState::Listening, IndicatorState::Hidden]);
+    assert_eq!(r.media.calls(), vec!["pause(false)", "resume"]);
+    assert_eq!(r.transcription_requests(), 0);
+    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+    let log = r.world.log.lines().join("\n");
+    assert!(log.contains("dictée: annulée (Échap) après 3.0 s d'écoute"), "{log}");
+    // Le prochain appui court recommence normalement.
+    r.key_down();
+    r.key_up();
+    assert!(r.controller.is_recording());
+}
+
+#[test]
+fn hands_free_typing_while_listening_hands_free_does_not_cancel() {
+    let r = hands_free_rig();
+    r.key_down();
+    r.key_up();
+    r.controller.handle_key(KeyEvent::Changed { changed: Key::Vk(0x41), down: true, held: vec![Key::Vk(0x41)] });
+    assert!(r.controller.is_recording(), "on peut écrire ailleurs pendant que Scriibe écoute");
+}
+
+#[test]
+fn escape_does_nothing_without_a_hands_free_listening() {
+    // Sans mains libres, et pendant un appui maintenu, Échap reste une touche ordinaire : l'appui maintenu se comporte comme avant.
+    let r = rig("x", "x");
+    r.escape();
+    assert!(r.indicator.states().is_empty() && r.recorder.starts().is_empty());
+    let on = hands_free_rig();
+    on.escape();
+    assert!(on.indicator.states().is_empty() && on.recorder.starts().is_empty());
+}
+
+#[test]
+fn hands_free_is_off_by_default_so_a_short_press_is_a_brush_of_the_key() {
+    assert!(!AppSettings::default().hands_free);
+    let r = rig("x", "x");
+    r.recorder.set_recording(0.2, 0.05);
+    r.key_down();
+    r.key_up();
+    assert!(!r.controller.is_recording());
+    assert_eq!(r.indicator.states(), vec![IndicatorState::Listening, IndicatorState::Hidden]);
+}
+
 // --- Espace entre deux dictées (docs/ESPACEMENT.md). La règle elle-même est testée dans `scriibe_core::spacing` ;
 // ici, le branchement : espace après le collage, historique intact, sélection, collage manqué, appli inconnue.
 
