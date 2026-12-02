@@ -18,7 +18,7 @@ use scriibe_platform::audio::Recorder;
 use scriibe_platform::indicator::{Failure, FailureKind, Indicator, IndicatorState};
 use scriibe_platform::keys::KeyEvent;
 use scriibe_platform::media::MediaControl;
-use scriibe_platform::paste::{PasteOutcome, Paster, SelectedRead, SelectedText, Unreadable};
+use scriibe_platform::paste::{Origin, PasteOutcome, Paster, SelectedRead, SelectedText, Unreadable};
 use scriibe_platform::sounds::{Sounds, ERROR_SOUND};
 use scriibe_platform::storage::{ConfigSource, HistorySink};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -47,7 +47,9 @@ const LONG_DICTATION_NOTE_AFTER: Duration = Duration::from_secs(15);
 pub trait CommandSink: Send + Sync {
     /// « Ajouter au dictionnaire » : ouvre Scriibe sur l'onglet Dictionnaire, « Entendu » prérempli avec le texte, le curseur dans « Écrit ».
     /// Le texte est tenu en mémoire jusqu'à ce que la page le prenne (une seule fois). L'erreur est un texte fixe, jamais le texte lu.
-    fn add_to_dictionary(&self, heard: SelectedText) -> Result<(), &'static str>;
+    /// `origin` : l'appli qui avait la sélection, pour y corriger aussi le mot une fois validé (`Controller::correct_origin`) ; `None` si le
+    /// système ne sait pas y revenir.
+    fn add_to_dictionary(&self, heard: SelectedText, origin: Option<Origin>) -> Result<(), &'static str>;
 }
 
 /// Une sélection plus longue ne se met pas dans le dictionnaire (un mot ou une expression, sur une ligne).
@@ -1096,6 +1098,54 @@ impl Controller {
         }
     }
 
+    /// « Corriger aussi le mot d'origine » : une fois le mot validé dans le dictionnaire, il remplace la sélection restée dans l'appli où la
+    /// commande vocale l'avait lue. On y revient, on relit la sélection et on ne colle que si c'est **toujours le même texte** : si la personne
+    /// a cliqué ailleurs, tapé ou changé de sélection, rien n'est collé et la raison est dite. Un seul collage, donc un seul ⌘Z / Ctrl+Z.
+    /// Les erreurs sont des textes fixes ; ni la sélection ni le mot écrit n'entrent dans le journal ou la pastille.
+    pub fn correct_origin(&self, origin: &Origin, original: &SelectedText, written: &str) -> Result<(), &'static str> {
+        let deps = &self.inner.deps;
+        let refused = |why: &'static str| {
+            deps.log.write(&format!("correction du texte d'origine: refusée ({why})"));
+            deps.indicator.flash(IndicatorState::Message(format!("Texte d'origine non corrigé — {why}")), 4.0);
+            Err(why)
+        };
+        if self.is_recording() || self.is_busy() {
+            return refused("une dictée est en cours");
+        }
+        let Some(replacement) = scriibe_core::commands::replace_selected(original.expose(), written) else {
+            return refused("rien à écrire à la place du mot");
+        };
+        if deps.paster.focus_origin(origin).is_err() {
+            return refused("retour à l'application d'origine impossible");
+        }
+        let back = match deps.paster.selected_text() {
+            SelectedRead::Text(now) if now.expose().trim() == original.expose().trim() => now,
+            SelectedRead::Text(_) => return refused("la sélection a changé"),
+            SelectedRead::NoSelection => return refused("la sélection n'est plus là"),
+            SelectedRead::Unreadable(_) => return refused("sélection illisible"),
+        };
+        // Les blancs de bord sont ceux de la sélection d'aujourd'hui (la même, à ses blancs près).
+        let replacement = scriibe_core::commands::replace_selected(back.expose(), written).unwrap_or(replacement);
+        let length = back.char_count();
+        drop(back);
+        let settings = deps.config.settings();
+        let replacement = SelectedText::new(replacement);
+        match deps.paster.paste(replacement.expose(), settings.restore_clipboard) {
+            PasteOutcome::Pasted => {
+                // Le collage n'est pas une dictée : la mémoire d'espacement et du dernier collage repart de zéro.
+                *lock(&self.inner.last_paste) = None;
+                deps.log.write(&format!("correction du texte d'origine: faite (sélection : {length} signes)"));
+                deps.indicator.flash(IndicatorState::Done, 0.9);
+                Ok(())
+            }
+            PasteOutcome::CopiedOnly(reason) => {
+                deps.log.write(&format!("correction du texte d'origine: copiée seulement ({reason})"));
+                deps.indicator.flash(IndicatorState::Message(format!("Copié, à coller avec {PASTE_SHORTCUT} — {reason}")), 4.0);
+                Err("le collage a échoué, le mot corrigé est dans le presse-papiers")
+            }
+        }
+    }
+
     /// Le message fixe de la pastille quand une commande ne se fait pas. Rien n'est collé.
     fn refuse(&self, kind: FailureKind, message: &'static str) -> CommandOutcome {
         self.fail_command(kind, message);
@@ -1233,7 +1283,9 @@ impl Controller {
                     );
                     return CommandOutcome::Handled;
                 }
-                match deps.commands.add_to_dictionary(SelectedText::new(shown)) {
+                // L'appli d'origine se retient avant d'ouvrir la fenêtre de Scriibe (qui prendra le premier plan).
+                let origin = deps.paster.capture_origin();
+                match deps.commands.add_to_dictionary(SelectedText::new(shown), origin) {
                     Ok(()) => deps.indicator.flash(IndicatorState::Message("Ajouter au dictionnaire — complète « Écrit »".into()), 3.0),
                     Err(why) => self.fail_command(FailureKind::NotDone, why),
                 }

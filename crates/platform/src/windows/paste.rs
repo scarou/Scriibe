@@ -3,7 +3,7 @@
 //! « coller sans mise en forme ». Bloqué par Windows dans une fenêtre lancée en administrateur (Scriibe ne l'est pas).
 
 use super::wide;
-use crate::paste::{PasteOutcome, Paster, SelectedRead, SelectedText, Selection, Unreadable, SHORTCUT_KEY_UNKNOWN};
+use crate::paste::{Origin, PasteOutcome, Paster, SelectedRead, SelectedText, Selection, Unreadable, FOCUS_FAILED, SHORTCUT_KEY_UNKNOWN};
 use scriibe_core::shortcut::Shortcut;
 use std::time::Duration;
 use windows_sys::Win32::Foundation::{GlobalFree, HANDLE};
@@ -15,7 +15,9 @@ use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, Gl
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    GetClassNameW, GetForegroundWindow, IsIconic, IsWindow, SetForegroundWindow, ShowWindow, SW_RESTORE,
+};
 
 const CF_UNICODETEXT: u32 = 13;
 const VK_CONTROL: u16 = 0x11;
@@ -326,6 +328,52 @@ impl Paster for WindowsPaster {
         wait_for_modifiers_released();
         std::thread::sleep(Duration::from_millis(40));
         send_chord(&modifiers, vk).map_err(|()| SHORTCUT_NOT_SENT)
+    }
+
+    fn capture_origin(&self) -> Option<Origin> {
+        use crate::apps::ForegroundApp;
+        // SAFETY : lecture de la fenêtre active.
+        let window = unsafe { GetForegroundWindow() };
+        if window.is_null() {
+            return None;
+        }
+        let app = super::foreground::WindowsForeground.current();
+        Some(Origin { app: app.name, handle: window as isize as i64, id: app.id })
+    }
+
+    // Windows ne laisse un programme prendre le premier plan que s'il l'a déjà (ou vient de recevoir une touche) : Scriibe l'a, c'est sa
+    // fenêtre qui vient d'être cliquée. Sinon (fenêtre ouverte dans un navigateur) l'astuce de la touche Alt lève ce verrou.
+    fn focus_origin(&self, origin: &Origin) -> Result<(), &'static str> {
+        let window = origin.handle as isize as windows_sys::Win32::Foundation::HWND;
+        // SAFETY : la poignée vient de `capture_origin` ; `IsWindow` vérifie qu'elle existe encore.
+        unsafe {
+            if window.is_null() || IsWindow(window) == 0 {
+                return Err(FOCUS_FAILED);
+            }
+            if IsIconic(window) != 0 {
+                ShowWindow(window, SW_RESTORE);
+            }
+        }
+        let is_front = || {
+            // SAFETY : lecture de la fenêtre active.
+            unsafe { GetForegroundWindow() == window }
+        };
+        for attempt in 0..2 {
+            if attempt == 1 {
+                // Une frappe d'Alt seule, pendant que la fenêtre de Scriibe a le focus : elle ne fait rien d'autre que donner le droit.
+                let _ = send_chord(&[], VK_MENU);
+            }
+            // SAFETY : la poignée a été vérifiée juste avant.
+            unsafe { SetForegroundWindow(window) };
+            for _ in 0..20 {
+                if is_front() {
+                    std::thread::sleep(Duration::from_millis(200));
+                    return Ok(());
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+        Err(FOCUS_FAILED)
     }
 
     fn press_return(&self) -> bool {

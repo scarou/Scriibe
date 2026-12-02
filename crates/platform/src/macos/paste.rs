@@ -9,7 +9,8 @@
 use super::ffi;
 use crate::apple::PASTE_BLOCKING_FLAGS;
 use crate::paste::{
-    PasteOutcome, Paster, SelectedRead, SelectedText, Selection, Unreadable, SHORTCUT_KEY_UNKNOWN, SHORTCUT_NOT_SENT, SHORTCUT_NOT_TRUSTED,
+    Origin, PasteOutcome, Paster, SelectedRead, SelectedText, Selection, Unreadable, FOCUS_FAILED, SHORTCUT_KEY_UNKNOWN, SHORTCUT_NOT_SENT,
+    SHORTCUT_NOT_TRUSTED,
 };
 use arboard::{Clipboard, SetExtApple};
 use scriibe_core::shortcut::Shortcut;
@@ -491,6 +492,37 @@ impl Paster for MacPaster {
         send_shortcut(shortcut)
     }
 
+    fn capture_origin(&self) -> Option<Origin> {
+        use crate::apps::ForegroundApp;
+        let pid = super::foreground::front_pid()?;
+        let app = super::foreground::MacForeground.current();
+        Some(Origin { app: app.name, handle: i64::from(pid), id: app.id })
+    }
+
+    // `open -b` ramène l'appli au premier plan sans autorisation d'automatisation (contrairement à System Events) ; on attend ensuite
+    // qu'elle y soit, puis un court délai pour que sa fenêtre reprenne le focus clavier.
+    fn focus_origin(&self, origin: &Origin) -> Result<(), &'static str> {
+        let id = origin.id.as_deref().filter(|id| is_bundle_id(id)).ok_or(FOCUS_FAILED)?;
+        let launched = std::process::Command::new("open")
+            .args(["-b", id])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success());
+        if !launched {
+            return Err(FOCUS_FAILED);
+        }
+        for _ in 0..30 {
+            if super::foreground::front_pid().is_some_and(|pid| i64::from(pid) == origin.handle) {
+                std::thread::sleep(Duration::from_millis(200));
+                return Ok(());
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        Err(FOCUS_FAILED)
+    }
+
     fn press_return(&self) -> bool {
         // Entrée seule, sans ⌘ : on attend que les touches de la dictée soient relâchées, puis Entrée (code 36).
         wait_for_modifiers_released();
@@ -657,5 +689,28 @@ mod tests {
     fn wipe_accepts_nothing_and_text() {
         wipe(None);
         wipe(Some("secret".into()));
+    }
+}
+
+/// Un identifiant de bundle (« com.apple.TextEdit ») : lettres, chiffres, points et tirets seulement, avant d'être passé à `open -b`.
+fn is_bundle_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 200
+        && !id.starts_with('-')
+        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_')
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use super::is_bundle_id;
+
+    #[test]
+    fn only_plain_bundle_ids_reach_the_open_command() {
+        assert!(is_bundle_id("com.apple.TextEdit"));
+        assert!(is_bundle_id("org.mozilla.firefox"));
+        assert!(!is_bundle_id(""));
+        assert!(!is_bundle_id("-a Terminal"));
+        assert!(!is_bundle_id("com.x; rm -rf /"));
+        assert!(!is_bundle_id("--args"));
     }
 }

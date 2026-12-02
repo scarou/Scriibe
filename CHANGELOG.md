@@ -2,6 +2,11 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## Non publié — 2026-12-02 · Dictionnaire : mot d'origine corrigé, liste d'un coup (tâche 12, ROADMAP n°45)
+
+- **Ce que tu vois** : après « ajouter au dictionnaire » sur un mot sélectionné, une case **« Corriger aussi le mot dans le texte d'origine »** (cochée) remplace le mot là où tu l'avais sélectionné dès que tu valides « Écrit » ; rien n'est collé si le texte a changé entre-temps (la raison s'affiche). Un seul ⌘Z / Ctrl+Z le défait. Carte « Mots » : **« Ajouter une liste de noms ou de termes… »** (une ligne par mot, doublons ignorés). Aide FR/EN mise à jour. Linux : correction non disponible (la sélection n'y est pas lue).
+- **Code** : `Paster::capture_origin` / `focus_origin` (Mac, Windows), `Controller::correct_origin`, `POST api/prefill/correct`, `core::commands::replace_selected`, `parseWordList`. Pas essayé à l'écran (tâche 16).
+
 ## Non publié — 2026-12-02 · Mode mains libres (tâche 11, ROADMAP n°44)
 
 - **Ce que tu vois** : Dicter → case **« Mains libres »** (décochée au départ). Un appui court (moins de 0,4 s) sur la touche de dictée lance l'écoute et tu peux relâcher ; un second appui l'arrête et la dictée suit son chemin habituel ; **Échap** annule sans rien transcrire ni coller. L'appui maintenu garde son comportement. Ne s'applique pas à une combinaison de touches de modification seules.

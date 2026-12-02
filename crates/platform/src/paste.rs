@@ -80,6 +80,20 @@ pub enum SelectedRead {
     Unreadable(Unreadable),
 }
 
+/// L'appli (et la fenêtre) qui avait le focus quand une commande vocale a lu la sélection : sert à y revenir pour corriger le mot d'origine
+/// après sa validation dans le dictionnaire. Ne porte jamais de texte. `handle` : numéro de processus (Mac) ou poignée de fenêtre (Windows) ;
+/// `id` : identifiant de l'appli (bundle sur Mac) quand le système en donne un.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Origin {
+    pub app: String,
+    pub handle: i64,
+    pub id: Option<String>,
+}
+
+/// Raisons à texte fixe d'un retour à l'appli d'origine qui échoue (`Paster::focus_origin`).
+pub const FOCUS_UNSUPPORTED: &str = "non pris en charge sur ce système";
+pub const FOCUS_FAILED: &str = "l'application d'origine n'a pas pu revenir au premier plan";
+
 /// Raisons à texte fixe d'un raccourci non envoyé (`Paster::press_shortcut`).
 pub const SHORTCUT_UNSUPPORTED: &str = "non pris en charge sur ce système";
 pub const SHORTCUT_NOT_TRUSTED: &str = "autorisation Accessibilité manquante";
@@ -116,6 +130,15 @@ pub trait Paster: Send + Sync {
     /// par défaut, donc sous Linux, où la lecture de la sélection n'existe pas encore (ROADMAP n°3) : « Non disponible sous Linux ».
     fn reads_selection(&self) -> bool {
         false
+    }
+    /// L'appli et la fenêtre au premier plan, retenues pour y revenir plus tard (`focus_origin`). Par défaut : le système ne sait pas.
+    fn capture_origin(&self) -> Option<Origin> {
+        None
+    }
+    /// Remet au premier plan l'appli retenue par `capture_origin` et attend qu'elle l'ait pris. Le texte sélectionné y reste tel quel ;
+    /// c'est à l'appelant de le relire avant d'y toucher. L'erreur est un texte fixe. Par défaut : le système ne sait pas.
+    fn focus_origin(&self, _origin: &Origin) -> Result<(), &'static str> {
+        Err(FOCUS_UNSUPPORTED)
     }
     /// Appuie un raccourci de l'appli active (gras, italique, souligné) sur la sélection, qui reste telle quelle. Renvoie la raison, à texte fixe
     /// (elle peut aller dans le journal et la pastille), si le raccourci n'a pas pu être envoyé. Par défaut : le système ne sait pas.

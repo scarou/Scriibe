@@ -9,7 +9,7 @@
   import { nav } from '../lib/nav.svelte';
   import { api, type Dictionary, type Stats } from '../lib/api';
   import { settings } from '../lib/settings.svelte';
-  import { saveError, storedDictionary, withCorrection, type SaveResult } from '../lib/dictionary';
+  import { parseWordList, saveError, storedDictionary, withCorrection, type SaveResult } from '../lib/dictionary';
   import { i18n, t, tx } from '../lib/i18n.svelte';
 
   let words = $state<string[]>([]);
@@ -58,10 +58,22 @@
   let v = $derived(settings.value);
 
   // Commande vocale « ajouter au dictionnaire » : le texte sélectionné arrive dans « Entendu », le curseur va dans « Écrit ».
+  // Si Scriibe a gardé l'appli d'origine, une case propose de corriger aussi le mot là-bas une fois le mot validé.
+  let canCorrect = $state(false);
+  let correctOrigin = $state(true);
+  let prefilled = '';
+  let correctMessage = $state('');
+  let correctOk = $state(false);
+  let undoKey = $derived(status.os === 'macos' ? '⌘Z' : 'Ctrl+Z');
   $effect(() => {
     const prefill = nav.dictionaryPrefill;
     if (prefill === null) return;
     nav.dictionaryPrefill = null;
+    canCorrect = nav.dictionaryCanCorrect;
+    nav.dictionaryCanCorrect = false;
+    correctOrigin = true;
+    correctMessage = '';
+    prefilled = prefill;
     heard = prefill;
     written = '';
     void tick().then(() => writtenInput?.focus());
@@ -335,11 +347,38 @@
     changed();
   }
 
-  function addCorrection() {
+  async function addCorrection() {
     if (!heard.trim() || !written.trim()) return;
-    corrections = withCorrection(corrections, { heard: heard.trim(), written: written.trim() });
+    const word = written.trim();
+    corrections = withCorrection(corrections, { heard: heard.trim(), written: word });
     heard = '';
     written = '';
+    changed();
+    // La commande vocale a gardé l'appli d'origine : le mot validé y remplace la sélection, si elle y est toujours (le programme vérifie).
+    if (canCorrect) {
+      const wanted = correctOrigin && word !== prefilled.trim();
+      canCorrect = false;
+      if (wanted) {
+        const out = await api<{ ok: boolean; error?: string }>('prefill/correct', { written: word });
+        correctOk = out.ok;
+        correctMessage = out.ok
+          ? t('Texte d’origine corrigé. Pour annuler : {undo}.', { undo: undoKey })
+          : t("Texte d'origine non corrigé — {reason}", { reason: t(out.error ?? 'retour à l\'application d\'origine impossible') });
+      }
+    }
+  }
+
+  /** Ajout d'une liste de noms ou de termes d'un coup (doublons ignorés). */
+  let listOpen = $state(false);
+  let listText = $state('');
+  let listDone = $state('');
+  let listPreview = $derived(parseWordList(listText, words));
+  function addList() {
+    const { added } = listPreview;
+    if (added.length === 0) return;
+    words = [...words, ...added];
+    listText = '';
+    listDone = t('{n} mot(s) ajouté(s).', { n: added.length });
     changed();
   }
 
@@ -380,6 +419,21 @@
     <input type="text" class="grow" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Ajouter un mot ou une expression')} bind:value={newWord} disabled={!!importing?.busy} onkeydown={(e) => e.key === 'Enter' && addWord()} />
     <button onclick={addWord} disabled={!newWord.trim() || !!importing?.busy}>{t('Ajouter')}</button>
   </div>
+  <details class="bulk" bind:open={listOpen} ontoggle={() => (listDone = '')}>
+    <summary>{t('Ajouter une liste de noms ou de termes…')}</summary>
+    <textarea rows="5" class="list" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label={t('Liste de noms ou de termes')} placeholder={t('Un nom ou un terme par ligne')} bind:value={listText} oninput={() => (listDone = '')}></textarea>
+    <p class="muted">{t('Une ligne par mot ou expression, ou séparés par des points-virgules ; une liste sur une seule ligne peut aussi être séparée par des virgules. Les doublons sont ignorés.')}</p>
+    {#if listText.trim()}
+      <p class="muted">
+        {t('{n} à ajouter', { n: listPreview.added.length })}
+        {#if listPreview.duplicates > 0} · {t('{n} déjà présent(s), ignoré(s)', { n: listPreview.duplicates })}{/if}
+        {#if listPreview.tooLong > 0} · {t('{n} trop long(s) (100 signes au plus), ignoré(s)', { n: listPreview.tooLong })}{/if}
+        {#if listPreview.overLimit > 0} · {t('{n} non ajouté(s) : le dictionnaire est plein (1 000 mots au plus)', { n: listPreview.overLimit })}{/if}
+      </p>
+    {/if}
+    {#if listDone}<p role="status"><b>{listDone}</b></p>{/if}
+    <div class="row"><button class="primary" onclick={addList} disabled={listPreview.added.length === 0 || !!importing?.busy}>{t('Ajouter la liste')}</button></div>
+  </details>
   {#if words.length > 1}
     <div class="row">
       <input type="search" class="grow" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Filtrer les mots')} bind:value={filterWords} />
@@ -405,6 +459,10 @@
     <input type="text" class="grow" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Écrit')} bind:this={writtenInput} bind:value={written} disabled={!!importing?.busy} onkeydown={(e) => e.key === 'Enter' && addCorrection()} />
     <button onclick={addCorrection} disabled={!heard.trim() || !written.trim() || !!importing?.busy}>{t('Ajouter')}</button>
   </div>
+  {#if canCorrect}
+    <label class="pick"><input type="checkbox" bind:checked={correctOrigin} /> <span>{t('Corriger aussi le mot dans le texte d’origine (annulable par {undo})', { undo: undoKey })}</span></label>
+  {/if}
+  {#if correctMessage}<p role="status" class:warn={!correctOk}><b>{correctMessage}</b></p>{/if}
   {#if corrections.length}
     {#if corrections.length > 1}
       <div class="row">
@@ -621,6 +679,8 @@
   .scroll { max-height: 17rem; overflow-y: auto; padding-right: 6px; }
   .pick { display: flex; gap: 10px; align-items: flex-start; padding: 3px 0; cursor: pointer; }
   details { margin: 2px 0 8px 26px; }
+  details.bulk { margin: 6px 0 8px; }
+  .list { width: 100%; box-sizing: border-box; margin: 6px 0; font: inherit; resize: vertical; }
   .sign { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px; }
   h3 { margin: 14px 0 4px; font-size: 1rem; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }

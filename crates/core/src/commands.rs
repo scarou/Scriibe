@@ -378,6 +378,19 @@ pub fn surround(id: &str, lang: Lang, selected: &str) -> Option<String> {
     Some(format!("{}{open}{core}{close}{}", &selected[..start], &selected[end..]))
 }
 
+/// Le texte d'origine une fois le mot sélectionné remplacé par `written` (correction validée dans le dictionnaire). Les blancs et sauts de
+/// ligne de bord de la sélection restent dehors, comme pour `surround`. `None` : `written` est vide ou sur plusieurs lignes, ou la sélection
+/// ne contient que des blancs.
+pub fn replace_selected(selected: &str, written: &str) -> Option<String> {
+    let written = written.trim();
+    if written.is_empty() || written.contains('\n') || selected.trim().is_empty() {
+        return None;
+    }
+    let start = selected.len() - selected.trim_start().len();
+    let end = selected.trim_end().len();
+    Some(format!("{}{written}{}", &selected[..start], &selected[end..]))
+}
+
 /// Les commandes connues : « ajouter au dictionnaire » (tâche 3), « caractères autour » (tâche 7). Les suivantes (gras…) s'ajoutent ici.
 pub fn builtin() -> Vec<CommandDef> {
     let v = |l: &[&str]| l.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
@@ -1215,6 +1228,17 @@ mod tests {
         assert_eq!(surround("entourer.parentheses", Lang::Fr, ""), None);
         assert_eq!(surround("dictionnaire.ajouter", Lang::Fr, "mot"), None);
         assert_eq!(surround("entourer.inconnu", Lang::Fr, "mot"), None);
+    }
+
+    /// Tâche 12 : le mot écrit prend la place de la sélection, ses blancs de bord restent.
+    #[test]
+    fn commands_420_the_written_word_replaces_the_selection_and_keeps_its_edge_blanks() {
+        assert_eq!(replace_selected("cri be", "Scriibe").as_deref(), Some("Scriibe"));
+        assert_eq!(replace_selected(" cri be \n", "  Scriibe ").as_deref(), Some(" Scriibe \n"));
+        assert_eq!(replace_selected("cri be", ""), None);
+        assert_eq!(replace_selected("cri be", "  "), None);
+        assert_eq!(replace_selected("cri be", "deux\nlignes"), None);
+        assert_eq!(replace_selected(" \t", "Scriibe"), None);
     }
 
     #[test]

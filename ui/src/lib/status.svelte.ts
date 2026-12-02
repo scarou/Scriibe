@@ -29,8 +29,9 @@ class StatusStore {
     if (this.fetchingPrefill) return;
     this.fetchingPrefill = true;
     try {
-      const { heard } = await api<{ heard: string | null }>('prefill', {});
+      const { heard, can_correct } = await api<{ heard: string | null; can_correct?: boolean }>('prefill', {});
       if (heard) {
+        nav.dictionaryCanCorrect = can_correct === true;
         nav.dictionaryPrefill = heard;
         await nav.go('dictionary', 'dictionary-corrections-entendu-ecrit');
       }

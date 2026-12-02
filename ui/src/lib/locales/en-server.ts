@@ -518,4 +518,15 @@ export const enServer: Record<string, string> = {
   'dictée en cours : réessaie quand elle est finie': 'dictation in progress: try again when it is over',
   'Mise au propre lente ({n} s). Pour les longues dictées : Style d’écriture → « Sauter la mise au propre au-delà de », ou le mode Littéral.':
     'Slow cleanup ({n} s). For long dictations: Writing style → “Skip cleanup beyond”, or Literal mode.',
+
+  // Corriger aussi le mot d'origine (controller.rs `correct_origin`, prefill)
+  'Texte d\'origine non corrigé — {reason}': 'Original text not fixed — {reason}',
+  'une dictée est en cours': 'a dictation is in progress',
+  'rien à écrire à la place du mot': 'nothing to write in place of the word',
+  'retour à l\'application d\'origine impossible': 'could not go back to the original application',
+  'la sélection a changé': 'the selection has changed',
+  'la sélection n\'est plus là': 'the selection is gone',
+  'sélection illisible': 'selection unreadable',
+  'le collage a échoué, le mot corrigé est dans le presse-papiers': 'pasting failed, the fixed word is in the clipboard',
+  'la demande a expiré': 'the request has expired',
 };

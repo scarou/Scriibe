@@ -34,6 +34,8 @@ class Nav {
   helpSection = $state<HelpId>(defaultHelpSection);
   /** Texte sélectionné envoyé par la commande vocale « ajouter au dictionnaire » : le Dictionnaire le met dans « Entendu » puis l'oublie. Jamais gardé ailleurs qu'en mémoire. */
   dictionaryPrefill = $state<string | null>(null);
+  /** La commande a gardé l'appli d'origine : le mot validé peut y être corrigé aussi (le Dictionnaire propose la case, puis l'oublie). */
+  dictionaryCanCorrect = $state(false);
 
   /** Ouvre une page du menu ; `anchor` : l'identifiant de la carte à montrer. */
   async go(id: TabId, anchor?: string): Promise<void> {
