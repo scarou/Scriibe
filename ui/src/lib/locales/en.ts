@@ -417,6 +417,7 @@ export const en: Record<string, string> = {
   'à installer ci-dessous': 'to install below',
   'Modèle Whisper': 'Whisper model',
   'à installer ci-dessous — seulement si la mise au propre est activée': 'to install below — only if cleanup is turned on',
+  'carte graphique détectée : « llama-server (carte graphique Vulkan) » ci-dessous peut accélérer la mise au propre': 'graphics card detected: “llama-server (Vulkan graphics card)” below can speed up cleanup',
   'Modèle de mise au propre (GGUF)': 'Cleanup model (GGUF)',
   'Micro': 'Microphone',
   'aucun micro détecté': 'no microphone detected',

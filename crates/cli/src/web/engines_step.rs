@@ -48,20 +48,35 @@ pub fn in_service_with(settings: &AppSettings, system_wins: &dyn Fn(&str) -> boo
     ids
 }
 
-/// La variante à prendre : celle du moteur géré en service si le manifeste l'a encore ; sinon, sous Windows, Vulkan pour llama.cpp si
-/// le moteur rangé avant les moteurs gérés l'était (`ggml-vulkan.dll`) ; sinon la première du manifeste pour ce système (processeur).
-pub fn variant_for(engine: &ManagedEngine, system: &str, current: Option<&str>, legacy_vulkan: bool) -> Option<String> {
+/// Une carte graphique dédiée et assez de mémoire vidéo est-elle détectée ? (Même détection que l'assistant, mesurée une seule fois :
+/// elle passe par le système, c'est lent.)
+pub fn capable_gpu() -> bool {
+    static GPU: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *GPU.get_or_init(|| scriibe_platform::machine::probe().has_capable_gpu())
+}
+
+/// La variante à prendre : celle du moteur géré en service si le manifeste l'a encore (une installation existante n'est **jamais**
+/// basculée d'office) ; sinon Vulkan pour llama.cpp si le manifeste l'offre et que le moteur rangé avant les moteurs gérés l'était
+/// (`ggml-vulkan.dll`) ou qu'une carte graphique compatible est détectée (`gpu`) ; sinon la première du manifeste pour ce système
+/// (processeur). Whisper n'a pas de variante Vulkan : il n'est pas concerné.
+pub fn variant_for(engine: &ManagedEngine, system: &str, current: Option<&str>, legacy_vulkan: bool, gpu: bool) -> Option<String> {
     let offered = engine.variants(system);
     if let Some(variant) = current.and_then(|f| managed::describe_folder(f).1).filter(|v| offered.contains(&v.as_str())) {
         return Some(variant);
     }
-    if legacy_vulkan && offered.contains(&"vulkan") {
+    if (legacy_vulkan || gpu) && offered.contains(&"vulkan") {
         return Some("vulkan".into());
     }
     if offered.contains(&"cpu") {
         return Some("cpu".into());
     }
     offered.first().map(|v| v.to_string())
+}
+
+/// Faut-il **proposer** Vulkan (page Installation) : une carte compatible est détectée, le système a une variante Vulkan et llama.cpp
+/// géré tourne sur processeur. Une proposition, pas une bascule : l'utilisateur clique, l'essai par cycle de vie protège le changement.
+pub fn vulkan_proposed(system_has_vulkan: bool, current_variant: Option<&str>, gpu: bool) -> bool {
+    gpu && system_has_vulkan && current_variant == Some("cpu")
 }
 
 pub fn program_name(id: &str) -> &'static str {
@@ -200,7 +215,7 @@ pub fn step(app: Arc<App>) -> update::EngineStep {
         for engine in wanted {
             let current = managed::current_folder(current_text.as_deref(), &engine.id);
             let legacy_vulkan = engines.join(&engine.id).join("ggml-vulkan.dll").exists();
-            let variant = variant_for(engine, system, current.as_deref(), legacy_vulkan)
+            let variant = variant_for(engine, system, current.as_deref(), legacy_vulkan, engine.id == "llama" && capable_gpu())
                 .ok_or_else(|| format!("{} : aucun fichier pour ce système dans le manifeste", engine.id))?;
             if let Some(ready) = engine_update::prepare(&engines, engine, system, &variant, program_name(&engine.id), &latest.version, &io)?
             {
@@ -243,7 +258,9 @@ pub fn first_start(app: &Arc<App>) -> engine_update::FirstStart {
         let Some(engine) = latest.engines.get(id) else { continue };
         let current = managed::current_folder(current_text.as_deref(), id);
         let legacy_vulkan = engines.join(id).join("ggml-vulkan.dll").exists();
-        let Some(variant) = variant_for(engine, system, current.as_deref(), legacy_vulkan) else { continue };
+        let Some(variant) = variant_for(engine, system, current.as_deref(), legacy_vulkan, engine.id == "llama" && capable_gpu()) else {
+            continue;
+        };
         wanted.push(engine_update::Wanted { engine, variant, program: program_name(id).to_string() });
     }
     let rt = runtime(log.clone());
@@ -393,11 +410,36 @@ mod tests {
     #[test]
     fn the_variant_follows_the_engine_in_service() {
         let both = engine(&["cpu", "vulkan"]);
-        assert_eq!(variant_for(&both, "windows-x64", Some("b1-vulkan"), false).as_deref(), Some("vulkan"));
-        assert_eq!(variant_for(&both, "windows-x64", Some("b1-cpu"), true).as_deref(), Some("cpu"));
-        assert_eq!(variant_for(&both, "windows-x64", None, true).as_deref(), Some("vulkan"), "ancien rangement Vulkan");
-        assert_eq!(variant_for(&both, "windows-x64", None, false).as_deref(), Some("cpu"));
-        assert_eq!(variant_for(&engine(&["metal"]), "windows-x64", Some("b1-cpu"), false).as_deref(), Some("metal"));
-        assert_eq!(variant_for(&both, "linux-x64", None, false), None, "rien pour ce système");
+        let v = |e: &ManagedEngine, cur: Option<&str>, legacy: bool, gpu: bool| variant_for(e, "windows-x64", cur, legacy, gpu);
+        assert_eq!(v(&both, Some("b1-vulkan"), false, false).as_deref(), Some("vulkan"));
+        assert_eq!(v(&both, Some("b1-cpu"), true, false).as_deref(), Some("cpu"));
+        assert_eq!(v(&both, None, true, false).as_deref(), Some("vulkan"), "ancien rangement Vulkan");
+        assert_eq!(v(&both, None, false, false).as_deref(), Some("cpu"), "aucune carte : processeur");
+        assert_eq!(variant_for(&engine(&["metal"]), "windows-x64", Some("b1-cpu"), false, false).as_deref(), Some("metal"));
+        assert_eq!(variant_for(&both, "linux-x64", None, false, false), None, "rien pour ce système");
+    }
+
+    /// Tâche 4 : installation neuve, Vulkan quand une carte compatible est détectée (NVIDIA ou Radeon : la détection ne distingue pas
+    /// les marques, `Gpu::is_capable`), processeur sinon.
+    #[test]
+    fn a_fresh_install_takes_vulkan_with_a_capable_card() {
+        let both = engine(&["cpu", "vulkan"]);
+        for (card, gpu) in [("NVIDIA GeForce GTX 1650", true), ("AMD Radeon RX 6600", true), ("aucune carte", false)] {
+            let want = if gpu { "vulkan" } else { "cpu" };
+            assert_eq!(variant_for(&both, "windows-x64", None, false, gpu).as_deref(), Some(want), "{card}");
+        }
+        assert_eq!(variant_for(&engine(&["cpu"]), "windows-x64", None, false, true).as_deref(), Some("cpu"), "pas de Vulkan au manifeste");
+    }
+
+    /// Tâche 4 : une installation existante sur processeur n'est pas basculée d'office ; Vulkan est seulement proposé.
+    #[test]
+    fn an_existing_cpu_install_is_offered_vulkan_not_switched() {
+        let both = engine(&["cpu", "vulkan"]);
+        assert_eq!(variant_for(&both, "windows-x64", Some("b1-cpu"), false, true).as_deref(), Some("cpu"), "reste sur processeur");
+        assert!(vulkan_proposed(true, Some("cpu"), true), "carte + processeur : proposé");
+        assert!(!vulkan_proposed(true, Some("cpu"), false), "aucune carte : rien à proposer");
+        assert!(!vulkan_proposed(true, Some("vulkan"), true), "déjà Vulkan");
+        assert!(!vulkan_proposed(true, None, true), "pas de moteur géré en service");
+        assert!(!vulkan_proposed(false, Some("cpu"), true), "pas de variante Vulkan pour ce système");
     }
 }

@@ -103,7 +103,7 @@ export interface Status {
   /** Retours automatiques d'un moteur géré faits depuis le lancement (« llama.cpp b8123 n'a pas démarré, retour à b8001 »). */
   engine_notices?: string[];
   whisper: { binary: string | null; engine?: EngineFound | null; previous?: EnginePrevious | null; models: string[]; chosen: string };
-  llama: { binary: string | null; engine?: EngineFound | null; previous?: EnginePrevious | null; models: string[]; chosen: string };
+  llama: { binary: string | null; /** Carte graphique compatible détectée et llama.cpp sur processeur : Vulkan est proposé (jamais imposé). */ vulkan_proposed?: boolean; engine?: EngineFound | null; previous?: EnginePrevious | null; models: string[]; chosen: string };
   /** Reformulation de la sélection : possible sur ce système ; la case d'accord est utile (moteur hors de cet ordinateur) ; accord donné. */
   rewrite: { available: boolean; needsConsent: boolean; given: boolean };
   keys: { deepgram: boolean; openrouter: boolean };

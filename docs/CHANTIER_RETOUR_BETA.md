@@ -28,9 +28,9 @@ Note de chantier des tâches 0 à 18 du découpage (chemin dans `CLAUDE.md`). Un
 
 ## Tâche 4 — Vulkan proposé
 
-- **Fait** : 
-- **Pièges** :
-- **Relais** :
+- **Fait** : `variant_for` (engines_step.rs) prend Vulkan pour llama.cpp sur installation neuve quand une carte compatible est détectée (`capable_gpu()`, même détection que l'assistant, mesurée une fois), processeur sinon ; une variante déjà en service n'est jamais changée. `vulkan_proposed` + champ `llama.vulkan_proposed` du statut : la page Installation ajoute une ligne à « llama-server » (carte détectée, moteur géré sur processeur) vers le bouton Vulkan existant ; traduite. Tests : carte NVIDIA, Radeon, aucune carte, manifeste sans Vulkan, installation existante (pas de bascule, proposition seulement).
+- **Pièges** : la détection ne distingue pas les marques (`Gpu::is_capable`) ; elle porte la limite connue de la VRAM lue au registre (tâche 2, à vérifier sur le PC en tâche 7) : si elle échoue, Vulkan n'est ni choisi ni proposé. Whisper n'est pas concerné (pas de variante Vulkan, CUDA en tâche 5). Une mise à jour garde le processeur d'une installation existante ; seul le bouton bascule.
+- **Relais** : tâche 5 (Whisper CUDA bêta), même session.
 
 ## Tâche 5 — Whisper CUDA bêta
 
