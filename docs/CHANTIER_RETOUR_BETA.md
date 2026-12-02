@@ -40,9 +40,9 @@ Note de chantier des tâches 0 à 18 du découpage (chemin dans `CLAUDE.md`). Un
 
 ## Tâche 6 — README et guides
 
-- **Fait** : 
-- **Pièges** :
-- **Relais** :
+- **Fait** : lien « Télécharger pour Windows » (`releases/latest/download/scriibe-windows-x64.zip`) en tête de la section Installer de `README.md` et `README.en.md` (le README n'a pas de « haut de page » avec la section Installer : placé là, avant les liens des guides) et en tête de l'étape 1 de `docs/INSTALLATION_WINDOWS.md` et `.en.md`, avec la mise en garde « Code → Download ZIP = les sources ». Dictée sur une sélection : `README.en.md` « (macOS) » → « macOS and Windows; not yet on Linux » ; ligne équivalente ajoutée à `README.md`.
+- **Pièges** : Linux **n'a pas** la détection de sélection (`crates/platform/src/linux/paste.rs` n'en a pas ; ROADMAP n°3 : « reste Linux »), d'où « pas encore sous Linux ». Le lien « latest » ne marche qu'une fois une Release publiée avec le zip ; il suit la dernière Release non brouillon (0.17.0 après la tâche 7). Rien de vérifié dans un navigateur.
+- **Relais** : tâche 7 dans une nouvelle session (⚙ Sonnet · Élevé), entrée : §§ Tâches 1 à 6.
 
 ## Tâche 7 — Essai et publication 0.17.0
 

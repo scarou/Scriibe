@@ -22,6 +22,8 @@ Scriibe est la suite multiplateforme de [Scribe](https://github.com/scarou/scrib
 
 ## Installer
 
+<p align="center"><a href="https://github.com/scarou/Scriibe/releases/latest/download/scriibe-windows-x64.zip"><b>⬇️ Télécharger pour Windows</b></a><br><sub>scriibe-windows-x64.zip, dernière version (pas « Code → Download ZIP », qui donne les sources)</sub></p>
+
 Télécharge la dernière version sur les [Releases](https://github.com/scarou/Scriibe/releases), puis suis le guide pas à pas de ton système :
 
 - **Mac** : [guide](docs/INSTALLATION_MACOS.md)
@@ -33,6 +35,8 @@ Tous les guides, pour débutants et pour connaisseurs :
 - **Mac** (puce Apple, macOS 14 ou plus) : [pas à pas pour débutants](docs/INSTALLATION_MACOS.md) ([English](docs/INSTALLATION_MACOS.en.md)) · [guide pour connaisseurs](docs/INSTALLATION_MACOS_EXPERT.md) ([English](docs/INSTALLATION_MACOS_EXPERT.en.md)).
 - **Windows** (10 ou 11, 64 bits) : [pas à pas pour débutants](docs/INSTALLATION_WINDOWS.md) ([English](docs/INSTALLATION_WINDOWS.en.md)) · [guide pour connaisseurs](docs/INSTALLATION_WINDOWS_EXPERT.md) ([English](docs/INSTALLATION_WINDOWS_EXPERT.en.md)).
 - **Linux** (Ubuntu 25.04+ avec GNOME, ou session X11 ; expérimental) : [pas à pas pour débutants](docs/INSTALLATION_LINUX.md) ([English](docs/INSTALLATION_LINUX.en.md)) · [guide pour connaisseurs](docs/INSTALLATION_LINUX_EXPERT.md) ([English](docs/INSTALLATION_LINUX_EXPERT.en.md)) ; l'état de l'essai est dans [docs/ESSAI_LINUX.md](docs/ESSAI_LINUX.md), et on peut aussi compiler soi-même (voir « Pour les développeurs »).
+
+**Dictée sur une sélection** (macOS et Windows ; pas encore sous Linux) : si un mot ou un groupe de mots est sélectionné, le texte dicté le remplace, sans majuscule au début ni point final, pour s'insérer au milieu d'une phrase.
 
 Les moteurs locaux (Whisper, llama.cpp) sont installés ou téléchargés depuis l'application, avec l'accord de l'utilisateur à chaque téléchargement ; les moteurs en ligne (Deepgram, OpenRouter) demandent une clé personnelle.
 

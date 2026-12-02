@@ -21,6 +21,8 @@ Ce guide est écrit pour une personne qui n'a jamais installé ce genre de progr
 
 ## Étape 1 — Télécharger Scriibe
 
+**Le plus simple** : cliquez sur ce lien, le téléchargement de `scriibe-windows-x64.zip` démarre tout seul : [**Télécharger Scriibe pour Windows**](https://github.com/scarou/Scriibe/releases/latest/download/scriibe-windows-x64.zip). Si ça ne démarre pas, suivez les points ci-dessous. N'utilisez pas « Code → Download ZIP » sur la page du projet : ce sont les sources, pas le programme.
+
 1. Ouvrez votre navigateur (Edge, Chrome…) et allez à l'adresse `https://github.com/scarou/Scriibe/releases`. C'est une page publique : vous n'avez besoin d'aucun compte.
 2. Repérez la version la plus récente : c'est celle **tout en haut de la page** (le numéro le plus élevé).
 3. Sous cette version, cherchez la rubrique **Assets** (cliquez dessus si elle est repliée). Cliquez sur le fichier **`scriibe-windows-x64.zip`**. Ne cliquez pas sur « Source code ».
