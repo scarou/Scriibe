@@ -207,6 +207,10 @@
       {@render tip('La consigne d’un mode importé n’est qu’un texte donné au modèle : elle n’exécute rien. Mais si le fichier vient de quelqu’un d’autre, relis la consigne et les exemples avant de t’en servir.')}
       <h3>Choisir les modes du menu de l’icône</h3>
       <p>Dans Style d’écriture, chaque mode a une case « Afficher dans le menu de l’icône ». Au départ, tous sont cochés. Décoche un mode pour le retirer du menu de l’icône, y compris s’il est en cours : il reste alors le mode utilisé, sans coche dans le menu, jusqu’à ce que tu en choisisses un autre. Le mode n’est ni supprimé ni caché ailleurs : tu le retrouves dans cette page et tu peux le choisir ici. Au moins un mode reste toujours affiché (la dernière case ne se décoche pas). Ce choix est gardé quand tu quittes Scriibe.</p>
+      <h3>Dictées longues</h3>
+      <p>Plus tu parles longtemps, plus l’attente après le relâchement s’allonge : la transcription, puis la mise au propre par le modèle. Sur un ordinateur sans carte graphique, avec un petit modèle, une dictée d’une demi-minute peut mettre plus de dix secondes à se mettre au propre.</p>
+      <p>Trois leviers. Le <b>mode Littéral</b> colle ce que Whisper a entendu, sans appeler le modèle (le dictionnaire, les signes dictés et la typographie s’appliquent quand même). Le réglage <b>« Sauter la mise au propre au-delà de »</b> (Style d’écriture, sous « Sauter la mise au propre quand Whisper rend déjà un texte propre ») fait la même chose, mais seulement pour les prises plus longues que 20, 30, 45 ou 60 secondes, et jamais pour une traduction ; « Jamais » est le choix de départ. Enfin les moteurs (Moteurs et modèles) : llama.cpp avec Vulkan accélère la mise au propre, whisper.cpp avec CUDA (bêta) la transcription, quand la carte graphique le permet.</p>
+      {@render tip('Quand une mise au propre dure 8 secondes ou plus, la pastille te le dit une fois par lancement et indique où régler.')}
       <div class="links">{@render go('Les modes', 'style', 'modes-groupe-0')}</div>
     </div>
     {/if}

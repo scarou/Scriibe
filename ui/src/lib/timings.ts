@@ -5,6 +5,7 @@ import { tx } from './i18n';
 export const outcomeLabels: Record<string, string> = {
   model: tx('Modèle'),
   skipped: tx('Sautée (déjà propre)'),
+  long: tx('Sautée (dictée longue)'),
   short: tx('Courte, sans modèle'),
   none: tx('Sans modèle'),
   translated: tx('Traduite'),
@@ -34,7 +35,8 @@ export function summarize(items: HistoryItem[]): TimingsSummary {
   const recent = items.filter((d) => d.timing).slice(0, 50);
   const timings = recent.map((d) => d.timing!);
   const model = timings.filter((t) => t.outcome === 'model');
-  const skipped = timings.filter((t) => t.outcome === 'skipped');
+  // Les dictées longues sautées par le réglage « Sauter la mise au propre au-delà de » comptent avec les sautées.
+  const skipped = timings.filter((t) => t.outcome === 'skipped' || t.outcome === 'long');
   return {
     count: timings.length,
     transcription: average(timings.map((t) => t.transcription)),

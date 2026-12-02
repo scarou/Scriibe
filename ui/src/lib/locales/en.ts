@@ -182,6 +182,7 @@ export const en: Record<string, string> = {
   // Résultat de la mise au propre
   'Modèle': 'Model',
   'Sautée (déjà propre)': 'Skipped (already clean)',
+  'Sautée (dictée longue)': 'Skipped (long dictation)',
   'Courte, sans modèle': 'Short, no model',
   'Sans modèle': 'No model',
   'Traduite': 'Translated',
@@ -658,6 +659,10 @@ export const en: Record<string, string> = {
   'Remettre le presse-papiers d’avant après le collage': 'Restore the previous clipboard after pasting',
   'Sauter la mise au propre quand Whisper rend déjà un texte propre (mode Simple)':
     'Skip cleanup when Whisper already returns clean text (Simple mode)',
+  'Sauter la mise au propre au-delà de': 'Skip cleanup beyond',
+  '{n} s': '{n} s',
+  'Une prise plus longue n’est pas reformulée : le texte est collé comme en mode Littéral (dictionnaire, signes dictés et typographie appliqués). Jamais pour une traduction.':
+    'A longer take is not rewritten: the text is pasted as in Literal mode (dictionary, dictated signs and typography applied). Never for a translation.',
 
   // Réglages : indicateur, clés, emplacements
   'Apparence de l’indicateur': 'Indicator appearance',
@@ -941,7 +946,7 @@ export const en: Record<string, string> = {
   'Total avec modèle': 'Total with model',
   'Total sauté': 'Total skipped',
   'Moyennes des {n} dernières dictées mesurées': 'Averages of the last {n} measured dictations',
-  '{n} sautée(s) car déjà propres': '{n} skipped because already clean',
+  '{n} sautée(s) (déjà propres ou dictées longues)': '{n} skipped (already clean or long dictations)',
   'Date': 'Date',
   'Mots': 'Words',
   'Parole': 'Speech',

@@ -165,6 +165,8 @@ export interface Settings {
   soundVolume: number;
   restoreClipboard: boolean;
   skipWhenClean: boolean;
+  /** Secondes de prise au-delà desquelles la mise au propre est sautée (0 : jamais). */
+  cleanupMaxSeconds: number;
   microphoneUID: string;
   translationLanguage: 'en' | 'es' | 'de' | 'it' | 'pt';
   keepDictationText: boolean;

@@ -2,6 +2,14 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## Non publié — 2026-12-02 · Dictées longues plus rapides (tâche 10, ROADMAP n°42)
+
+- **Un seul serveur Whisper** : plus de second modèle en mémoire (≈ 860 Mo gagnés sur une carte de 4 Go) ni de démarrage à froid à la première dictée longue ; une prise de 9 s ou moins garde le contexte réduit (champ `audio_ctx=512` par requête, même vitesse et même texte), une prise plus longue le contexte plein. Une reprise (boucle, suite de chiffres) se fait sur le même serveur.
+- **Inférence à blanc** : quand le préchauffage (lancement ou appui) vient de démarrer Whisper, il envoie une seconde de silence (sortie jetée) pour payer l'initialisation de la carte graphique avant la dictée ; le journal note la durée, jamais un texte.
+- **« Sauter la mise au propre au-delà de »** (Style d'écriture) : Jamais (par défaut), 20, 30, 45 ou 60 s de prise ; au-delà, le texte est collé comme en mode Littéral (dictionnaire, signes dictés, typographie). Jamais pour une traduction. Historique : « Sautée (dictée longue) ».
+- **Conseil à la pastille** : après une mise au propre de 8 s ou plus (réglage sur Jamais, hors traduction), une fois par lancement.
+- **Documentation** : `docs/ECARTS.md`, Aide FR/EN (« Dictées longues »), `docs/CHANTIER_RETOUR_BETA.md` (§ Tâche 10). Tests : 1131 réussis (`cargo test --workspace`).
+
 ## 0.17.0 — 2026-12-02 · Premier lancement sans moteur, Vulkan proposé, CUDA bêta (retour du bêta-testeur)
 
 - **Ce que tu vois** : sans programme ou sans modèle de transcription (ou de mise au propre), la pastille dit « Moteur et modèle de transcription non installés → Moteurs et modèles » au lieu d'un conseil `brew`/`winget`/PATH. L'**assistant de premier lancement ne se termine plus** sans moteur utilisable (Whisper avec programme et modèle, ou moteur en ligne avec sa clé) : il reste ouvert et dit ce qui manque.

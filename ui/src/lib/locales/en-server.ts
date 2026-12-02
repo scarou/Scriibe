@@ -516,4 +516,6 @@ export const enServer: Record<string, string> = {
   'ligne {n} : la catégorie doit être « mot » ou « correction »': 'line {n}: the category must be “mot” (word) or “correction”',
   'moteurs de la version {version} : {why} ; rien n\'est échangé': 'engines of version {version}: {why}; nothing is swapped',
   'dictée en cours : réessaie quand elle est finie': 'dictation in progress: try again when it is over',
+  'Mise au propre lente ({n} s). Pour les longues dictées : Style d’écriture → « Sauter la mise au propre au-delà de », ou le mode Littéral.':
+    'Slow cleanup ({n} s). For long dictations: Writing style → “Skip cleanup beyond”, or Literal mode.',
 };

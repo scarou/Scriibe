@@ -23,6 +23,9 @@
     trial = { choice, label, key: ++trialKey };
   }
 
+  /** Durées de prise proposées pour sauter la mise au propre (0 : jamais), comme `CLEANUP_MAX_CHOICES` de `settings.rs`. */
+  const cleanupMaxChoices = [0, 20, 30, 45, 60];
+
   const fidelities: { id: CustomMode['fidelity']; label: () => string; help: () => string }[] = [
     { id: 'literal', label: () => t('Littéral'), help: () => t('Garde au moins 90 % de tes mots : seules la ponctuation et de petites corrections sont acceptées.') },
     { id: 'light', label: () => t('Léger'), help: () => t('Garde au moins 75 % de tes mots (dictées de 8 mots ou plus), comme le mode Simple.') },
@@ -228,6 +231,13 @@
         <div class="row">
           <label><input type="checkbox" checked={v?.skipWhenClean} onchange={(e) => settings.change({ skipWhenClean: e.currentTarget.checked })} />
             {t('Sauter la mise au propre quand Whisper rend déjà un texte propre (mode Simple)')}</label>
+        </div>
+        <div class="row">
+          <label class="muted">{t('Sauter la mise au propre au-delà de')}
+            <select value={String(v?.cleanupMaxSeconds ?? 0)} onchange={(e) => settings.change({ cleanupMaxSeconds: Number(e.currentTarget.value) })}>
+              {#each cleanupMaxChoices as s (s)}<option value={String(s)}>{s === 0 ? t('Jamais') : t('{n} s', { n: s })}</option>{/each}
+            </select></label>
+          <span class="muted">{t('Une prise plus longue n’est pas reformulée : le texte est collé comme en mode Littéral (dictionnaire, signes dictés et typographie appliqués). Jamais pour une traduction.')}</span>
         </div>
       {/if}
     </Card>

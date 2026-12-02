@@ -30,7 +30,14 @@ describe('temps des dictées', () => {
     expect(s.rows[0]).toBe(many[0]);
   });
 
-  it('a un libellé pour chaque décision de Scribe', () => {
-    expect(Object.keys(outcomeLabels)).toEqual(['model', 'skipped', 'short', 'none', 'translated', 'fallback', 'rejected', 'failed']);
+  it('a un libellé pour chaque décision de Scribe, plus « long » (propre à Scriibe, tâche 10)', () => {
+    expect(Object.keys(outcomeLabels)).toEqual(['model', 'skipped', 'long', 'short', 'none', 'translated', 'fallback', 'rejected', 'failed']);
+  });
+
+  it('compte les dictées longues sautées avec les sautées', () => {
+    const s = summarize([item(3, 1, 4, 'model'), item(3, 0, 3, 'skipped'), item(8, 0, 9, 'long')]);
+    expect(s.skipped).toBe(2);
+    expect(s.totalSkipped).toBe(6);
+    expect(s.cleanup).toBe(1);
   });
 });

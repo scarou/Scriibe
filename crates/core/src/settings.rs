@@ -317,6 +317,10 @@ pub struct AppSettings {
     /// Simple et Amusant : texte de Whisper déjà propre collé sans modèle.
     #[serde(rename = "skipWhenClean")]
     pub skip_when_clean: bool,
+    /// Secondes de prise au-delà desquelles la mise au propre est sautée (le texte suit le chemin du mode Littéral) ; 0 : jamais.
+    /// Propre à Scriibe (`docs/ECARTS.md`, 02/12/2026). Jamais pour la traduction.
+    #[serde(rename = "cleanupMaxSeconds")]
+    pub cleanup_max_seconds: i64,
     /// Micro choisi (vide : celui du système).
     #[serde(rename = "microphoneUID")]
     pub microphone_uid: String,
@@ -483,6 +487,7 @@ impl Default for AppSettings {
             custom_mode_id: None,
             hidden_modes: Vec::new(),
             skip_when_clean: false,
+            cleanup_max_seconds: 0,
             microphone_uid: String::new(),
             microphone_name: String::new(),
             translation_language: TranslationLanguage::En,
@@ -593,6 +598,7 @@ pub const COMPUTER_KEYS: &[&str] = &[
     "llamaIdleMinutes",
     "cleanupEnabled",
     "skipWhenClean",
+    "cleanupMaxSeconds",
     "restoreClipboard",
     "pauseMedia",
     "uiLanguage",
@@ -656,6 +662,9 @@ pub const IDLE_CHOICES: [i64; 8] = [1, 2, 5, 10, 15, 30, 60, 0];
 /// devient la plus proche d'entre elles.
 pub const SCRIBE_IDLE_CHOICES: [i64; 5] = [0, 5, 10, 30, 60];
 
+/// Durées de prise (secondes) proposées pour « Sauter la mise au propre au-delà de » ; 0 : jamais.
+pub const CLEANUP_MAX_CHOICES: [i64; 5] = [0, 20, 30, 45, 60];
+
 fn get<T: DeserializeOwned>(o: &Map<String, Value>, key: &str) -> Option<T> {
     o.get(key).and_then(|v| serde_json::from_value(v.clone()).ok())
 }
@@ -717,6 +726,10 @@ impl AppSettings {
                 custom_mode_id,
                 hidden_modes,
                 skip_when_clean: get(o, "skipWhenClean").unwrap_or(d.skip_when_clean),
+                // Une valeur hors liste (écrite à la main) devient le choix le plus proche : le menu la connaît toujours.
+                cleanup_max_seconds: get::<i64>(o, "cleanupMaxSeconds")
+                    .map(|v| CLEANUP_MAX_CHOICES.into_iter().min_by_key(|c| (c - v).abs()).unwrap_or(v))
+                    .unwrap_or(d.cleanup_max_seconds),
                 microphone_uid: get(o, "microphoneUID").unwrap_or(d.microphone_uid),
                 microphone_name: get(o, "microphoneName").unwrap_or(d.microphone_name),
                 translation_language: get(o, "translationLanguage").unwrap_or(d.translation_language),

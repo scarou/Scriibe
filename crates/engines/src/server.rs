@@ -259,6 +259,11 @@ impl<L: Launcher> EngineServer<L> {
 
     /// Démarre le serveur avec ce modèle s'il ne tourne pas déjà avec lui. Un démarrage en cours se rejoint.
     pub fn ensure_running(&self, model: &str) -> Result<(), ServiceError> {
+        self.ensure_running_started(model).map(|_| ())
+    }
+
+    /// Comme `ensure_running` ; vrai si **cet appel** a lancé le serveur (faux : il tournait déjà, ou un autre appel le démarrait).
+    pub fn ensure_running_started(&self, model: &str) -> Result<bool, ServiceError> {
         let mut ping_failed_once = false;
         loop {
             let mut st = self.lock();
@@ -270,7 +275,7 @@ impl<L: Launcher> EngineServer<L> {
                         st = self.changed.wait(st).unwrap_or_else(|p| p.into_inner());
                     }
                     match st.last_outcome.clone() {
-                        Some((outcome_id, Ok(()))) if outcome_id == id => return Ok(()),
+                        Some((outcome_id, Ok(()))) if outcome_id == id => return Ok(false),
                         Some((outcome_id, Err(StartError::Failed(e)))) if outcome_id == id => return Err(e),
                         _ => continue,
                     }
@@ -280,11 +285,11 @@ impl<L: Launcher> EngineServer<L> {
             if alive && st.running_model == model && st.ready {
                 // Un serveur qui transcrit peut mettre plus de 0,5 s à répondre au ping : on ne le relance jamais en pleine transcription.
                 if st.in_flight > 0 {
-                    return Ok(());
+                    return Ok(false);
                 }
                 drop(st);
                 if self.ping() {
-                    return Ok(());
+                    return Ok(false);
                 }
                 // Un seul échec ne condamne pas un serveur occupé : on réessaie une fois, et un démarrage lancé entre-temps est rejoint.
                 if !ping_failed_once {
@@ -316,7 +321,7 @@ impl<L: Launcher> EngineServer<L> {
                 hook(report);
             }
             return match outcome {
-                Ok(()) => Ok(()),
+                Ok(()) => Ok(true),
                 Err(StartError::Failed(e)) => Err(e),
                 Err(StartError::Cancelled) => Err(ServiceError::new("Démarrage annulé")),
             };
