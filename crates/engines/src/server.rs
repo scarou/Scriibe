@@ -44,6 +44,10 @@ pub trait Launcher: Send + Sync {
     }
     fn missing_binary(&self) -> String;
     fn missing_model(&self) -> String;
+    /// Ni le programme ni le modèle : un seul message (par défaut, celui du programme).
+    fn missing_both(&self) -> String {
+        self.missing_binary()
+    }
     /// Le message d'un démarrage raté (le processus s'est arrêté ou n'a jamais répondu) pour ce modèle : il distingue un modèle illisible
     /// d'un moteur qui s'arrête alors que le modèle se lit.
     fn start_failed(&self, model: &str) -> String;
@@ -335,7 +339,9 @@ impl<L: Launcher> EngineServer<L> {
         self.terminate_process();
         let cfg = self.launcher.config().clone();
         let Some(binary) = self.launcher.binary() else {
-            return Err(StartError::Failed(ServiceError::new(self.launcher.missing_binary())));
+            let model_missing = model.is_empty() || !self.launcher.model_exists(model);
+            let message = if model_missing { self.launcher.missing_both() } else { self.launcher.missing_binary() };
+            return Err(StartError::Failed(ServiceError::new(message)));
         };
         if model.is_empty() || !self.launcher.model_exists(model) {
             return Err(StartError::Failed(ServiceError::new(self.launcher.missing_model())));

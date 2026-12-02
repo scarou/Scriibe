@@ -10,9 +10,9 @@ Note de chantier des tâches 0 à 18 du découpage (chemin dans `CLAUDE.md`). Un
 
 ## Tâche 1 — Dictée sans moteur : erreur visible
 
-- **Fait** : 
-- **Pièges** :
-- **Relais** :
+- **Fait** : moteur ou modèle absent → message sur la pastille « Moteur de transcription non installé → Moteurs et modèles » (idem modèle absent, et un message unique quand les deux manquent ; mêmes trois cas pour la mise au propre llama). `missing_both` ajouté au trait `Launcher` (`server.rs`). `install_hint()` renvoie « onglet Moteurs et modèles » partout (plus de `brew`/`winget`/PATH/« à côté de l'appli »). Traductions dans `en-server.ts`, écart noté dans `docs/ECARTS.md`. Test `missing_binary_and_model_together_…` + tests existants adaptés.
+- **Pièges** : le texte arrivait déjà à la pastille (`fail_dictation(e.to_string())`) mais illisible pour un débutant ; la pastille n'a pas de lien cliquable, d'où la flèche « → Moteurs et modèles » dans le texte. Aucun encart dans la fenêtre (Accueil) : à voir en tâche 2 avec l'assistant. Le fixture `llama_status` garde son `install_hint` passé en paramètre (cas de Scribe).
+- **Relais** : tâche 2 (assistant jamais fini sans moteur, langue « multi », choix du modèle « base »).
 
 ## Tâche 2 — Assistant : jamais fini sans moteur
 

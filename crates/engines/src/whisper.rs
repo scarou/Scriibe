@@ -128,13 +128,10 @@ fn binary_name() -> &'static str {
     }
 }
 
-/// La commande qui installe `whisper-server` sur ce système.
+/// Où installer `whisper-server` : le téléchargement intégré (jamais « à côté de l'appli » ni dans le PATH : les archives de whisper.cpp
+/// et de llama.cpp livrent des `ggml*.dll` de versions différentes, les poser ensemble casse tout).
 pub fn install_hint() -> &'static str {
-    if cfg!(target_os = "macos") {
-        "brew install whisper-cpp"
-    } else {
-        "télécharge whisper-server (whisper.cpp) et place-le à côté de l'appli ou dans le PATH"
-    }
+    "onglet Moteurs et modèles"
 }
 
 /// Le modèle Whisper choisi, ou à défaut le meilleur repéré.
@@ -245,11 +242,15 @@ impl Launcher for WhisperLauncher {
     }
 
     fn missing_binary(&self) -> String {
-        format!("whisper-server introuvable ({})", install_hint())
+        "Moteur de transcription non installé → Moteurs et modèles".into()
     }
 
     fn missing_model(&self) -> String {
-        "Modèle Whisper introuvable — voir Réglages".into()
+        "Modèle de transcription absent → Moteurs et modèles".into()
+    }
+
+    fn missing_both(&self) -> String {
+        "Moteur et modèle de transcription non installés → Moteurs et modèles".into()
     }
 
     fn start_failed(&self, model: &str) -> String {
