@@ -133,7 +133,7 @@ pub fn server_trial<L: Launcher>(
 /// Requête courte de whisper : la transcription du WAV embarqué ; réponse 200 avec un champ `text` (le silence peut donner un texte vide).
 pub fn whisper_request(rt: &Runtime, port: u16) -> Result<(), String> {
     let boundary = "scriibe-essai";
-    let body = crate::whisper::multipart_body(boundary, &sample_wav(), scriibe_core::settings::DictationLanguage::Fr, &[]);
+    let body = crate::whisper::multipart_body(boundary, &sample_wav(), scriibe_core::settings::DictationLanguage::Fr, &[], None);
     let request = HttpRequest::post(format!("http://127.0.0.1:{port}/inference"), body, Duration::from_secs(60))
         .header("Content-Type", format!("multipart/form-data; boundary={boundary}"));
     let response = rt.http.send(request).map_err(|e| e.0)?;

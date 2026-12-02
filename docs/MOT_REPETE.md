@@ -1,5 +1,7 @@
 # Mot dicté collé plusieurs fois (chantier 4)
 
+> **Depuis la tâche 10 (02/12/2026)** : il n'y a plus qu'un serveur ; « serveur court » désigne ci-dessous une prise de 9 s ou moins transcrite avec le champ `audio_ctx=512`, et « serveur normal » la reprise en plein contexte sur le même serveur.
+
 Ligne du carnet du 13/11/2026 : dicter un seul mot (« fait ») colle plusieurs exemplaires à la suite (« Fé. Fé. Fé. Fé. »). Découpage : `decoupage-2026-11-17-c4-mot-repete.md` (vault, `1 - Projets/scriibe/decoupages/`).
 
 ## Cause

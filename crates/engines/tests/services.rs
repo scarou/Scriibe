@@ -211,81 +211,212 @@ fn wav_of(seconds: f64) -> Vec<u8> {
     out
 }
 
+/// La requête porte-t-elle le champ `audio_ctx` (contexte audio réduit) ?
+fn has_audio_ctx(request: &HttpRequest) -> bool {
+    String::from_utf8_lossy(&request.body).contains("name=\"audio_ctx\"")
+}
+
+/// Les requêtes `/inference` reçues, dans l'ordre.
+fn inferences(world: &FakeWorld) -> Vec<HttpRequest> {
+    world.requests().into_iter().filter(|r| r.url.ends_with("/inference")).collect()
+}
+
+/// Un serveur qui répond `short` quand la requête porte `audio_ctx` et `full` sinon (`Err` : le serveur échoue en plein contexte).
+fn route_by_context(world: &FakeWorld, short: &'static str, full: Option<&'static str>) {
+    world.route("/inference", move |r| {
+        let text = if has_audio_ctx(r) { Some(short) } else { full };
+        Ok(match text {
+            Some(text) => HttpResponse { status: 200, body: json!({"text": text}).to_string().into_bytes() },
+            None => HttpResponse { status: 500, body: Vec::new() },
+        })
+    });
+}
+
 fn whisper_world() -> Arc<FakeWorld> {
     let world = FakeWorld::new();
     world.route("/inference", |_| Ok(HttpResponse { status: 200, body: json!({"text": "Bonjour"}).to_string().into_bytes() }));
     world
 }
 
+/// D1 : une prise de 5 s et une de 20 s vont au **même** port, **un seul** processus ; seule la courte porte `audio_ctx=512`.
 #[test]
-fn a_short_recording_goes_to_the_short_server_with_a_reduced_audio_context() {
+fn a_short_and_a_long_recording_share_one_server_and_only_the_short_one_reduces_the_audio_context() {
     let world = whisper_world();
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
     let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
-    assert_eq!(t.transcribe(&wav_of(4.0), &settings, &[]).unwrap(), "Bonjour");
-    let spawn = &world.spawns()[0];
-    assert!(spawn.args.windows(2).any(|w| w == ["-ac", "512"]), "contexte réduit : {:?}", spawn.args);
-    assert!(spawn.args.windows(2).any(|w| w == ["--port", "8177"]), "port court : {:?}", spawn.args);
-    assert!(world.requests().iter().any(|r| r.url == "http://127.0.0.1:8177/inference"));
+    assert_eq!(t.transcribe(&wav_of(5.0), &settings, &[]).unwrap(), "Bonjour");
+    assert_eq!(t.transcribe(&wav_of(20.0), &settings, &[]).unwrap(), "Bonjour");
+    let spawns = world.spawns();
+    assert_eq!(spawns.len(), 1, "un seul processus lancé");
+    assert!(spawns[0].args.windows(2).any(|w| w == ["--port", "8178"]), "{:?}", spawns[0].args);
+    assert!(!spawns[0].args.iter().any(|a| a == "-ac"), "plus de `-ac` au lancement : {:?}", spawns[0].args);
+    let calls = inferences(&world);
+    assert_eq!(calls.len(), 2);
+    assert!(calls.iter().all(|r| r.url == "http://127.0.0.1:8178/inference"), "même port");
+    let body = String::from_utf8_lossy(&calls[0].body).to_string();
+    assert!(body.contains("name=\"audio_ctx\"\r\n\r\n512\r\n"), "5 s : contexte réduit");
+    assert!(!has_audio_ctx(&calls[1]), "20 s : plein contexte");
 }
 
+/// D1 : la durée à la limite (9 s) est encore courte ; juste au-dessus, non.
 #[test]
-fn a_long_recording_goes_to_the_normal_server_and_both_servers_stop_together() {
+fn the_audio_context_is_reduced_up_to_nine_seconds_only() {
+    let world = whisper_world();
+    let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
+    let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
+    t.transcribe(&wav_of(9.0), &settings, &[]).unwrap();
+    t.transcribe(&wav_of(9.5), &settings, &[]).unwrap();
+    let calls = inferences(&world);
+    assert!(has_audio_ctx(&calls[0]) && !has_audio_ctx(&calls[1]));
+}
+
+/// D1 : la libération au repos et l'arrêt portent sur l'unique serveur.
+#[test]
+fn the_only_server_is_released_when_idle_and_stopped_with_the_engine() {
     let world = whisper_world();
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
     let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
     t.transcribe(&wav_of(12.0), &settings, &[]).unwrap();
-    let spawns = world.spawns();
-    assert_eq!(spawns.len(), 1, "le serveur court ne démarre pas pour une prise longue");
-    assert!(!spawns[0].args.iter().any(|a| a == "-ac"), "30 s de contexte : {:?}", spawns[0].args);
-    assert!(spawns[0].args.windows(2).any(|w| w == ["--port", "8178"]));
     t.transcribe(&wav_of(3.0), &settings, &[]).unwrap();
-    assert_eq!(world.spawns().len(), 2, "la prise courte démarre son propre serveur");
-    assert_eq!(world.live_processes(), 2);
+    assert_eq!(world.spawns().len(), 1);
+    assert_eq!(world.live_processes(), 1);
+    t.whisper.set_idle_limit(Some(std::time::Duration::from_secs(60)));
+    world.advance(std::time::Duration::from_secs(61));
+    assert!(t.whisper.release_if_idle());
+    assert_eq!(world.live_processes(), 0);
+    t.transcribe(&wav_of(3.0), &settings, &[]).unwrap();
+    assert_eq!(world.live_processes(), 1);
     t.whisper.stop();
     assert_eq!(world.live_processes(), 0);
 }
 
+/// D1 : un WAV illisible ne porte pas `audio_ctx`.
 #[test]
-fn a_recording_of_unknown_length_goes_to_the_normal_server() {
+fn a_recording_of_unknown_length_is_transcribed_in_full_context() {
     let world = whisper_world();
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
     let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
     t.transcribe(b"pas un WAV", &settings, &[]).unwrap();
-    assert!(world.requests().iter().any(|r| r.url == "http://127.0.0.1:8178/inference"));
+    let calls = inferences(&world);
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].url, "http://127.0.0.1:8178/inference");
+    assert!(!has_audio_ctx(&calls[0]));
+}
+
+/// D2 : le préchauffage qui vient de démarrer le serveur lui envoie une seconde de silence en contexte réduit, sortie jetée ; le journal ne
+/// note que la durée (Whisper invente souvent une phrase sur du silence : ici « Merci d'avoir regardé »).
+#[test]
+fn warming_up_a_cold_server_sends_one_second_of_silence_and_logs_only_the_duration() {
+    let world = FakeWorld::new();
+    world.route("/inference", |_| {
+        Ok(HttpResponse { status: 200, body: json!({"text": "Merci d'avoir regardé"}).to_string().into_bytes() })
+    });
+    let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
+    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::Fr).unwrap();
+    assert_eq!(world.spawns().len(), 1);
+    let calls = inferences(&world);
+    assert_eq!(calls.len(), 1, "une seule requête à blanc");
+    assert!(has_audio_ctx(&calls[0]));
+    let body = &calls[0].body;
+    let at = body.windows(4).position(|w| w == b"RIFF").expect("un WAV est envoyé");
+    assert_eq!(whisper::wav_seconds(&body[at..]), Some(1.0), "une seconde de silence");
+    assert!(!String::from_utf8_lossy(body).contains("name=\"prompt\""), "sans amorce");
+    let lines = world.log.lines();
+    let blank: Vec<&String> = lines.iter().filter(|l| l.contains("inférence à blanc")).collect();
+    assert_eq!(blank.len(), 1, "{lines:?}");
+    assert!(blank[0].starts_with("préchauffage: Whisper, inférence à blanc ") && blank[0].ends_with(" s"), "{}", blank[0]);
+    assert!(!lines.iter().any(|l| l.contains("Merci")), "le texte rendu n'est jamais écrit : {lines:?}");
+}
+
+/// D2 : appui alors que le serveur tourne déjà : aucune requête à blanc.
+#[test]
+fn warming_up_a_running_server_sends_nothing() {
+    let world = whisper_world();
+    let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
+    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::Fr).unwrap();
+    assert_eq!(inferences(&world).len(), 1);
+    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::Fr).unwrap();
+    assert_eq!(inferences(&world).len(), 1, "le serveur tournait déjà");
+    assert_eq!(world.spawns().len(), 1);
+}
+
+/// D2 : appui après la libération au repos : redémarrage, puis une requête à blanc.
+#[test]
+fn warming_up_after_an_idle_release_restarts_the_server_and_warms_it_again() {
+    let world = whisper_world();
+    let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
+    t.whisper.set_idle_limit(Some(std::time::Duration::from_secs(60)));
+    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::Fr).unwrap();
+    world.advance(std::time::Duration::from_secs(61));
+    assert!(t.whisper.release_if_idle());
+    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::Fr).unwrap();
+    assert_eq!(world.spawns().len(), 2);
+    assert_eq!(inferences(&world).len(), 2, "une requête à blanc après chaque démarrage");
+}
+
+/// D2 : la dictée qui démarre elle-même le serveur ne paie qu'une inférence, la sienne.
+#[test]
+fn a_dictation_that_starts_the_server_itself_makes_a_single_request() {
+    let world = whisper_world();
+    let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
+    let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
+    t.transcribe(&wav_of(4.0), &settings, &[]).unwrap();
+    assert_eq!(inferences(&world).len(), 1);
+    assert!(!world.log.lines().iter().any(|l| l.contains("inférence à blanc")));
+}
+
+/// D2 : inférence à blanc en échec : une ligne au journal, le préchauffage réussit et la dictée suivante marche.
+#[test]
+fn a_failed_warm_up_inference_is_logged_and_the_next_dictation_works() {
+    let world = FakeWorld::new();
+    let calls = Arc::new(Mutex::new(0));
+    let seen = calls.clone();
+    world.route("/inference", move |_| {
+        let mut n = seen.lock().unwrap();
+        *n += 1;
+        Ok(if *n == 1 {
+            HttpResponse { status: 500, body: Vec::new() }
+        } else {
+            HttpResponse { status: 200, body: json!({"text": "Bonjour"}).to_string().into_bytes() }
+        })
+    });
+    let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
+    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::Fr).unwrap();
+    assert!(
+        world.log.lines().iter().any(|l| l.starts_with("préchauffage: Whisper, inférence à blanc en échec")),
+        "{:?}",
+        world.log.lines()
+    );
+    let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
+    assert_eq!(t.transcribe(&wav_of(3.0), &settings, &[]).unwrap(), "Bonjour");
 }
 
 const LOOPED: &str = "Une page en HTML me semble un bon compromis. Une page en HTML me semble un bon compromis. Une page en HTML me semble un bon compromis.";
 
 #[test]
-fn a_looping_answer_from_the_short_server_is_redone_on_the_normal_server() {
+fn a_looping_short_take_is_redone_on_the_same_server_in_full_context() {
     let world = FakeWorld::new();
-    world.route(":8177/inference", |_| Ok(HttpResponse { status: 200, body: json!({"text": LOOPED}).to_string().into_bytes() }));
-    world.route(":8178/inference", |_| {
-        Ok(HttpResponse { status: 200, body: json!({"text": "Une page en HTML me semble un bon compromis."}).to_string().into_bytes() })
-    });
+    route_by_context(&world, LOOPED, Some("Une page en HTML me semble un bon compromis."));
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
     let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
     assert_eq!(t.transcribe(&wav_of(3.4), &settings, &[]).unwrap(), "Une page en HTML me semble un bon compromis.");
-    let urls: Vec<String> = world.requests().into_iter().map(|r| r.url).filter(|u| u.ends_with("/inference")).collect();
-    assert_eq!(urls, ["http://127.0.0.1:8177/inference", "http://127.0.0.1:8178/inference"]);
+    let calls = inferences(&world);
+    assert_eq!(calls.iter().map(|r| r.url.as_str()).collect::<Vec<_>>(), ["http://127.0.0.1:8178/inference"; 2], "même serveur");
+    assert_eq!(calls.iter().map(has_audio_ctx).collect::<Vec<_>>(), [true, false], "la reprise se fait sans `audio_ctx`");
+    assert_eq!(world.spawns().len(), 1, "aucun second serveur");
 }
 
 /// Chantier 4 (mot dicté collé plusieurs fois, `docs/MOT_REPETE.md`) : « fait » dit seul revient « Fé. Fé. Fé. Fé. » dans le texte brut de
 /// Whisper (historique du 13/11, prise de 1,2 s). Avant le correctif, la boucle d'un seul mot échappait à `repeats_itself` (4 mots exigés) : la
 /// réponse du serveur court était collée telle quelle au lieu d'être refaite sur le serveur normal.
 #[test]
-fn a_single_word_looping_on_the_short_server_is_redone_on_the_normal_server() {
+fn a_single_word_looping_on_a_short_take_is_redone_in_full_context() {
     let world = FakeWorld::new();
-    world.route(":8177/inference", |_| {
-        Ok(HttpResponse { status: 200, body: json!({"text": "Fé. Fé. Fé. Fé."}).to_string().into_bytes() })
-    });
-    world.route(":8178/inference", |_| Ok(HttpResponse { status: 200, body: json!({"text": "Fait."}).to_string().into_bytes() }));
+    route_by_context(&world, "Fé. Fé. Fé. Fé.", Some("Fait."));
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
     let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
     assert_eq!(t.transcribe(&wav_of(1.2), &settings, &[]).unwrap(), "Fait.");
-    let urls: Vec<String> = world.requests().into_iter().map(|r| r.url).filter(|u| u.ends_with("/inference")).collect();
-    assert_eq!(urls, ["http://127.0.0.1:8177/inference", "http://127.0.0.1:8178/inference"]);
+    assert_eq!(inferences(&world).iter().map(has_audio_ctx).collect::<Vec<_>>(), [true, false]);
 }
 
 /// Les boucles réellement relevées dans l'historique (13/11 et 04/11) et au banc (18/11, Whisper court sur un mot synthétique).
@@ -299,8 +430,7 @@ fn a_short_phrase_repeated_three_times_or_more_is_a_loop() {
 /// Joue une réponse du serveur court de `said` sur une prise de 1,5 s ; rend le texte final et le nombre de requêtes `/inference`.
 fn transcribe_short(said: &'static str) -> (String, usize, usize) {
     let world = FakeWorld::new();
-    world.route(":8177/inference", move |_| Ok(HttpResponse { status: 200, body: json!({"text": said}).to_string().into_bytes() }));
-    world.route(":8178/inference", |_| Ok(HttpResponse { status: 200, body: json!({"text": "Non."}).to_string().into_bytes() }));
+    route_by_context(&world, said, Some("Non."));
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
     let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
     let got = t.transcribe(&wav_of(1.5), &settings, &[]).unwrap();
@@ -326,16 +456,14 @@ fn a_wanted_short_repetition_is_kept_untouched() {
 /// Trois fois de suite, c'est une boucle même si la personne l'a voulue : seconde transcription (coût assumé, `docs/MOT_REPETE.md`).
 #[test]
 fn a_short_phrase_said_three_times_is_redone() {
-    assert_eq!(transcribe_short("Non non non"), ("Non.".to_string(), 2, 2));
+    assert_eq!(transcribe_short("Non non non"), ("Non.".to_string(), 2, 1), "reprise sur le même serveur");
 }
 
 /// Comme `transcribe_short`, mais le serveur normal confirme ce que le court a dit (la personne l'a bien dit trois fois) : le texte
 /// dicté revient intact, après deux transcriptions.
 fn transcribe_short_and_confirmed(said: &'static str) -> (String, usize) {
     let world = FakeWorld::new();
-    for route in [":8177/inference", ":8178/inference"] {
-        world.route(route, move |_| Ok(HttpResponse { status: 200, body: json!({"text": said}).to_string().into_bytes() }));
-    }
+    route_by_context(&world, said, Some(said));
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
     let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
     let got = t.transcribe(&wav_of(1.5), &settings, &[]).unwrap();
@@ -356,8 +484,7 @@ fn a_wanted_triple_comes_back_intact_when_the_normal_server_confirms_it() {
 fn a_redone_take_leaves_one_log_line_without_the_dictated_text() {
     let run = |said: &'static str, seconds: f64| {
         let world = FakeWorld::new();
-        world.route(":8177/inference", move |_| Ok(HttpResponse { status: 200, body: json!({"text": said}).to_string().into_bytes() }));
-        world.route(":8178/inference", |_| Ok(HttpResponse { status: 200, body: json!({"text": "Bonjour."}).to_string().into_bytes() }));
+        route_by_context(&world, said, Some("Bonjour."));
         let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
         let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
         t.transcribe(&wav_of(seconds), &settings, &[]).unwrap();
@@ -379,8 +506,7 @@ fn a_run_of_numbers_on_a_very_short_take_is_redone_but_not_on_a_longer_one() {
     const NUMBERS: &str = "3, 2, 3, 4, 5, 6, 7, 8 et 10.";
     let on_take = |said: &'static str, seconds: f64| {
         let world = FakeWorld::new();
-        world.route(":8177/inference", move |_| Ok(HttpResponse { status: 200, body: json!({"text": said}).to_string().into_bytes() }));
-        world.route(":8178/inference", |_| Ok(HttpResponse { status: 200, body: json!({"text": "Fait."}).to_string().into_bytes() }));
+        route_by_context(&world, said, Some("Fait."));
         let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
         let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
         let got = t.transcribe(&wav_of(seconds), &settings, &[]).unwrap();
@@ -443,10 +569,9 @@ fn a_clean_answer_from_the_short_server_is_not_redone() {
 }
 
 #[test]
-fn a_looping_answer_is_kept_when_the_normal_server_fails() {
+fn a_looping_answer_is_kept_when_the_full_context_retry_fails() {
     let world = FakeWorld::new();
-    world.route(":8177/inference", |_| Ok(HttpResponse { status: 200, body: json!({"text": LOOPED}).to_string().into_bytes() }));
-    world.route(":8178/inference", |_| Ok(HttpResponse { status: 500, body: Vec::new() }));
+    route_by_context(&world, LOOPED, None);
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
     let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
     assert_eq!(t.transcribe(&wav_of(3.4), &settings, &[]).unwrap(), LOOPED);
@@ -455,7 +580,7 @@ fn a_looping_answer_is_kept_when_the_normal_server_fails() {
 #[test]
 fn a_long_recording_is_never_redone_even_if_it_repeats() {
     let world = FakeWorld::new();
-    world.route(":8178/inference", |_| Ok(HttpResponse { status: 200, body: json!({"text": LOOPED}).to_string().into_bytes() }));
+    world.route("/inference", |_| Ok(HttpResponse { status: 200, body: json!({"text": LOOPED}).to_string().into_bytes() }));
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
     let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
     t.transcribe(&wav_of(12.0), &settings, &[]).unwrap();
@@ -487,7 +612,7 @@ fn the_length_of_a_wav_is_read_from_its_header() {
 
 #[test]
 fn whisper_language_multi_is_sent_as_auto_and_no_prompt_without_words() {
-    let body = whisper::multipart_body("B", b"x", DictationLanguage::Multi, &[]);
+    let body = whisper::multipart_body("B", b"x", DictationLanguage::Multi, &[], None);
     let text = String::from_utf8(body).unwrap();
     assert!(text.contains("name=\"language\"\r\n\r\nauto"));
     assert!(!text.contains("name=\"prompt\""));

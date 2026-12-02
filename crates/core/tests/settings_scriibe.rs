@@ -195,3 +195,40 @@ fn the_indicator_has_its_own_colours_for_command_and_translation() {
     let back = AppSettings::from_json(&serde_json::to_string(&s).unwrap()).unwrap();
     assert_eq!(back.capture_command_color, CaptureColor::Green);
 }
+
+/// Tâche 10, D3 : « Sauter la mise au propre au-delà de » (propre à Scriibe). Un fichier de Scribe n'a pas la clé : « Jamais ».
+#[test]
+fn the_cleanup_limit_defaults_to_never_and_survives_a_round_trip() {
+    use scriibe_core::settings::CLEANUP_MAX_CHOICES;
+    assert_eq!(AppSettings::default().cleanup_max_seconds, 0);
+    assert_eq!(AppSettings::from_json(r#"{"language": "fr"}"#).unwrap().cleanup_max_seconds, 0, "fichier sans la clé : jamais");
+    assert_eq!(CLEANUP_MAX_CHOICES, [0, 20, 30, 45, 60]);
+    for seconds in CLEANUP_MAX_CHOICES {
+        let settings = AppSettings { cleanup_max_seconds: seconds, ..AppSettings::default() };
+        let back = AppSettings::from_json(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(back.cleanup_max_seconds, seconds, "{seconds} s : aller-retour");
+    }
+}
+
+/// Une valeur écrite à la main hors liste devient le choix le plus proche : le menu la connaît toujours.
+#[test]
+fn a_cleanup_limit_outside_the_list_is_snapped_to_the_nearest_choice() {
+    for (written, kept) in [(-5, 0), (3, 0), (10, 0), (11, 20), (26, 30), (40, 45), (100, 60), (100000, 60)] {
+        let s = AppSettings::from_json(&format!(r#"{{"cleanupMaxSeconds": {written}}}"#)).unwrap();
+        assert_eq!(s.cleanup_max_seconds, kept, "{written} s");
+    }
+    let s = AppSettings::from_json(r#"{"cleanupMaxSeconds": "beaucoup"}"#).unwrap();
+    assert_eq!(s.cleanup_max_seconds, 0, "illisible : jamais");
+}
+
+/// D3, règle pure : seuil 30 s → 35 s sautée, 25 s non ; seuil 0 → jamais ; traduction → jamais.
+#[test]
+fn the_cleanup_limit_rule_skips_only_longer_takes_and_never_a_translation() {
+    use scriibe_core::cleaner::skips_long;
+    let at = |seconds: i64| AppSettings { cleanup_max_seconds: seconds, ..AppSettings::default() };
+    assert!(skips_long(35.0, &at(30), false));
+    assert!(!skips_long(25.0, &at(30), false));
+    assert!(!skips_long(30.0, &at(30), false), "à la limite : pas sautée");
+    assert!(!skips_long(3600.0, &at(0), false), "Jamais");
+    assert!(!skips_long(35.0, &at(30), true), "traduction : jamais sautée");
+}

@@ -26,7 +26,7 @@
       <div><span class="muted">{t('Total avec modèle')}</span><b>{sec(summary.totalWithModel)}</b></div>
       <div><span class="muted">{t('Total sauté')}</span><b>{sec(summary.totalSkipped)}</b></div>
     </div>
-    <p class="muted">{t('Moyennes des {n} dernières dictées mesurées', { n: summary.count })}{summary.skipped ? ' · ' + t('{n} sautée(s) car déjà propres', { n: summary.skipped }) : ''}</p>
+    <p class="muted">{t('Moyennes des {n} dernières dictées mesurées', { n: summary.count })}{summary.skipped ? ' · ' + t('{n} sautée(s) (déjà propres ou dictées longues)', { n: summary.skipped }) : ''}</p>
     <table>
       <thead><tr><th>{t('Date')}</th><th>{t('Mots')}</th><th>{t('Parole')}</th><th>{t('Transcription')}</th><th>{t('Mise au propre')}</th><th>{t('Total')}</th><th>{t('Décision')}</th></tr></thead>
       <tbody>

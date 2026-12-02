@@ -11,7 +11,7 @@ Demande de l'auteur (29/11/2026) : pouvoir **choisir le moteur de transcription*
 ### 1. Appel de whisper.cpp
 
 - **Processus, pas bibliothèque** : `crates/engines/src/whisper.rs`, `WhisperLauncher::args` lance `whisper-server -m <modèle> --host 127.0.0.1 --port <p> -l auto -t <fils>` (+ `-ac 512` pour le serveur court). Démarrage, arrêt, repos (« Libérer Whisper au repos ») et attente du port sont communs, dans `server.rs` (`EngineServer<L: Launcher>`).
-- **Deux serveurs** : `Whisper::new` crée le court (`short_variant`, port `SHORT_PORT` 8177, `SHORT_AUDIO_CTX` 512, prises de `SHORT_MAX_SECONDS` 9 s ou moins) et le normal (`PORT` 8178). `Whisper::server_for` choisit d'après `wav_seconds`.
+- **Deux serveurs** (*remplacé le 02/12/2026, tâche 10 : un seul serveur, `audio_ctx=512` par requête pour les prises de 9 s ou moins, voir `docs/CADRAGE_DICTEES_LONGUES.md` D1*) : `Whisper::new` créait le court (`short_variant`, port `SHORT_PORT` 8177, `SHORT_AUDIO_CTX` 512, prises de `SHORT_MAX_SECONDS` 9 s ou moins) et le normal (`PORT` 8178). `Whisper::server_for` choisit d'après `wav_seconds`.
 - **Requête** : `Whisper::transcribe_on` envoie un `POST /inference` multipart (`multipart_body`) : `file` (WAV), `response_format=json`, `temperature=0.0`, `language`, `prompt` (si le dictionnaire n'est pas vide). Réponse `json["text"]`, nettoyée par `clean` (retire `[Musique]`, `[BLANK_AUDIO]`…) puis `strip_prompt_echo`.
 - **Langue** : par requête (`-l auto` n'est qu'un défaut au lancement) : `DictationLanguage::Multi` → `auto`, sinon `language.raw()`.
 - **Prompt initial** : uniquement les mots de « Mes mots » joints par « , » ; aucune phrase d'amorce.

@@ -128,6 +128,8 @@ struct Rig {
     executor: Arc<ManualExecutor>,
     /// Le moteur de mise au propre répond « erreur serveur ».
     cleanup_fails: Arc<AtomicBool>,
+    /// Millisecondes que prend un appel de mise au propre (350 par défaut).
+    cleanup_delay_ms: Arc<AtomicU64>,
     /// L'appli au premier plan (modifiable).
     apps: Arc<FakeApps>,
     /// Si présente, l'appli au premier plan devient celle-ci pendant l'appel au modèle (la personne a changé de fenêtre entre-temps).
@@ -165,6 +167,7 @@ fn rig_full(
 ) -> Rig {
     let world = FakeWorld::new();
     let cleanup_fails = Arc::new(AtomicBool::new(false));
+    let cleanup_delay_ms = Arc::new(AtomicU64::new(350));
     let clock = Arc::new(TestClock::default());
     let apps = Arc::new(FakeApps::new(AppInfo { name: "notepad".into(), id: Some("notepad.exe".into()) }));
     let switch_app_during_transcription: Arc<Mutex<Option<AppInfo>>> = Arc::default();
@@ -179,6 +182,7 @@ fn rig_full(
     });
     let c = clock.clone();
     let fails = cleanup_fails.clone();
+    let delay = cleanup_delay_ms.clone();
     let switch_app_during_model: Arc<Mutex<Option<AppInfo>>> = Arc::default();
     let (switch, switched) = (switch_app_during_model.clone(), apps.clone());
     world.route("/v1/chat/completions", move |request| {
@@ -193,7 +197,7 @@ fn rig_full(
         let body: Value = serde_json::from_slice(&request.body).unwrap();
         // Le préchauffage (un jeton) ne coûte rien à la dictée : seul l'appel de la dictée prend 0,35 s.
         if body["max_tokens"] != 1 {
-            c.advance(Duration::from_millis(350));
+            c.advance(Duration::from_millis(delay.load(Ordering::SeqCst)));
         }
         Ok(completion(cleaned))
     });
@@ -266,6 +270,7 @@ fn rig_full(
         config,
         executor,
         cleanup_fails,
+        cleanup_delay_ms,
         apps,
         switch_app_during_model,
         switch_app_during_transcription,
@@ -468,6 +473,123 @@ fn a_model_that_fails_leaves_the_raw_text_and_says_so() {
     assert!(matches!(&last, IndicatorState::Message(m) if m.starts_with("Collé sans mise au propre")), "{last:?}");
     assert_eq!(r.history.items()[0].timing.as_ref().unwrap().outcome, Cleanup::Failed);
     assert!(!r.controller.is_busy());
+}
+
+/// D3 : prise de 35 s, seuil de 30 s : aucun appel au modèle, issue `long`, texte passé au dictionnaire et aux signes dictés, typographie.
+#[test]
+fn a_take_over_the_cleanup_limit_skips_the_model_and_keeps_the_dictionary_and_signs() {
+    let settings = AppSettings { cleanup_max_seconds: 30, ..local_settings() };
+    let r = rig_with(settings, "Bonjour tout le monde on commence la réunion point d'exclamation", "ne doit pas être utilisé", true);
+    r.recorder.set_recording(35.0, 0.05);
+    r.dictate();
+    assert!(r.cleanup_requests().is_empty(), "aucun appel au modèle");
+    let pasted = r.paster.pasted()[0].0.clone();
+    assert!(!pasted.contains("exclamation"), "signe dictés appliqué : {pasted}");
+    assert!(pasted.trim_end().ends_with('!'), "le signe dicté devient « ! » : {pasted}");
+    assert!(
+        pasted.trim_end().ends_with(" !") || pasted.trim_end().ends_with("\u{a0}!") || pasted.trim_end().ends_with("\u{202f}!"),
+        "typographie française : {pasted}"
+    );
+    let timing = r.history.items()[0].timing.clone().unwrap();
+    assert_eq!(timing.outcome, Cleanup::Long);
+    assert_eq!(timing.cleanup, 0.0);
+    assert!(r.history.items()[0].model.is_none(), "aucun modèle cité");
+    assert!(r.world.log.lines().iter().any(|l| l.contains("sautée (prise de 35 s)")), "{:?}", r.world.log.lines());
+}
+
+/// D3 : sous le seuil (25 s pour 30 s), ou seuil à « Jamais » : le modèle travaille.
+#[test]
+fn a_take_under_the_limit_or_without_a_limit_is_cleaned() {
+    for (limit, seconds) in [(30, 25.0), (0, 600.0)] {
+        let settings = AppSettings { cleanup_max_seconds: limit, ..local_settings() };
+        let r = rig_with(settings, "bonjour tout le monde on commence la réunion", "Bonjour tout le monde, on commence la réunion.", true);
+        r.recorder.set_recording(seconds, 0.05);
+        r.dictate();
+        assert_eq!(r.cleanup_requests().len(), 1, "seuil {limit}, prise de {seconds} s");
+        assert_eq!(r.history.items()[0].timing.as_ref().unwrap().outcome, Cleanup::Model);
+    }
+}
+
+/// D3 : la traduction n'est jamais sautée (le texte resterait en français).
+#[test]
+fn a_long_translation_is_never_skipped() {
+    let settings = AppSettings { cleanup_max_seconds: 30, ..local_settings() };
+    let r = rig_with(settings, "bonjour tout le monde on commence", "Hello everyone, let's begin.", true);
+    r.recorder.set_recording(35.0, 0.05);
+    r.key_down();
+    r.shift_down();
+    r.key_up();
+    assert_eq!(r.cleanup_requests().len(), 1, "le modèle traduit");
+    assert_eq!(r.history.items()[0].timing.as_ref().unwrap().outcome, Cleanup::Translated);
+    assert!(r.paster.pasted()[0].0.starts_with("Hello everyone"));
+}
+
+/// D3 : mode Littéral : rien à sauter, l'issue reste « sans modèle » (pas « sautée »).
+#[test]
+fn a_long_take_in_literal_mode_stays_without_model() {
+    let settings = AppSettings { cleanup_max_seconds: 30, rewrite_mode: scriibe_core::modes::RewriteMode::Literal, ..local_settings() };
+    let r = rig_with(settings, "bonjour tout le monde on commence la réunion", "x", true);
+    r.recorder.set_recording(35.0, 0.05);
+    r.dictate();
+    assert_eq!(r.history.items()[0].timing.as_ref().unwrap().outcome, Cleanup::None);
+}
+
+fn is_slow_cleanup_tip(state: &IndicatorState) -> bool {
+    matches!(state, IndicatorState::Message(m) if m.starts_with("Mise au propre lente ("))
+}
+
+/// D4 : mise au propre de 9 s : conseil à la pastille avec la durée ; une seconde de 9 s : plus de conseil jusqu'au prochain lancement.
+#[test]
+fn a_slow_cleanup_shows_a_tip_once_per_launch() {
+    let r = rig("bonjour tout le monde on commence la réunion", "Bonjour tout le monde, on commence la réunion.");
+    r.cleanup_delay_ms.store(9_000, Ordering::SeqCst);
+    r.dictate();
+    let last = r.indicator.last().unwrap();
+    assert!(is_slow_cleanup_tip(&last), "{last:?}");
+    assert!(
+        matches!(&last, IndicatorState::Message(m) if m.starts_with("Mise au propre lente (9 s).") && m.contains("Littéral")),
+        "{last:?}"
+    );
+    r.dictate();
+    let last = r.indicator.last().unwrap();
+    assert!(!is_slow_cleanup_tip(&last), "une seule fois par lancement : {last:?}");
+    assert_eq!(r.paster.pasted().len(), 2);
+}
+
+/// D4 : 7 s : rien ; seuil D3 déjà réglé : rien ; traduction lente : rien.
+#[test]
+fn a_cleanup_under_eight_seconds_or_with_the_limit_set_or_a_translation_shows_no_tip() {
+    let fast = rig("bonjour tout le monde on commence la réunion", "Bonjour tout le monde, on commence la réunion.");
+    fast.cleanup_delay_ms.store(7_000, Ordering::SeqCst);
+    fast.dictate();
+    assert!(!is_slow_cleanup_tip(&fast.indicator.last().unwrap()));
+
+    let settings = AppSettings { cleanup_max_seconds: 60, ..local_settings() };
+    let set = rig_with(settings, "bonjour tout le monde on commence la réunion", "Bonjour tout le monde, on commence la réunion.", true);
+    set.cleanup_delay_ms.store(9_000, Ordering::SeqCst);
+    set.dictate();
+    assert!(!is_slow_cleanup_tip(&set.indicator.last().unwrap()), "seuil déjà réglé");
+
+    let translating = rig("bonjour tout le monde on commence", "Hello everyone, let's begin.");
+    translating.cleanup_delay_ms.store(9_000, Ordering::SeqCst);
+    translating.key_down();
+    translating.shift_down();
+    translating.key_up();
+    assert!(!is_slow_cleanup_tip(&translating.indicator.last().unwrap()), "traduction");
+}
+
+/// D4 : un autre message de la pastille (échec du modèle) passe devant, et ne consomme pas le conseil.
+#[test]
+fn another_message_comes_before_the_slow_cleanup_tip_and_keeps_it_for_later() {
+    let r = rig("Bonjour tout le monde on commence.", "Bonjour tout le monde, on commence.");
+    r.cleanup_delay_ms.store(9_000, Ordering::SeqCst);
+    r.cleanup_fails.store(true, Ordering::SeqCst);
+    r.dictate();
+    let last = r.indicator.last().unwrap();
+    assert!(matches!(&last, IndicatorState::Message(m) if m.starts_with("Collé sans mise au propre")), "{last:?}");
+    r.cleanup_fails.store(false, Ordering::SeqCst);
+    r.dictate();
+    assert!(is_slow_cleanup_tip(&r.indicator.last().unwrap()), "le conseil n'avait pas été montré");
 }
 
 #[test]

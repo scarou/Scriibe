@@ -22,6 +22,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 pub enum Cleanup {
     Model,
     Skipped,
+    /// Sautée parce que la prise dépasse « Sauter la mise au propre au-delà de » (`cleanupMaxSeconds`, propre à Scriibe).
+    Long,
     Short,
     None,
     Translated,

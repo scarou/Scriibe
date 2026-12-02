@@ -129,6 +129,10 @@ struct State {
     preload_checked: Duration,
 }
 
+/// Une mise au propre par le modèle qui dure autant (secondes) ou plus est anormalement lente (Scribe sur Mac : 0,3 à 0,6 s) : la
+/// pastille le dit une fois par lancement (D4, `docs/CADRAGE_DICTEES_LONGUES.md`).
+const SLOW_CLEANUP_SECONDS: f64 = 8.0;
+
 /// Un changement de moteur, de modèle ou de mode doit rester stable ce temps avant de relancer le préchargement (on parcourt une liste).
 const PRELOAD_SETTLE: Duration = Duration::from_millis(1500);
 const PRELOAD_CHECK_EVERY: Duration = Duration::from_millis(500);
@@ -180,6 +184,8 @@ struct Inner {
     own_app_id: Mutex<Option<String>>,
     /// Vrai quand la page a dit, à la dernière touche relayée, qu'aucun champ de texte n'a le focus (le collage n'irait nulle part).
     page_without_text_field: std::sync::atomic::AtomicBool,
+    /// Le conseil « mise au propre lente » (D4) n'est montré qu'une fois par lancement.
+    slow_cleanup_tip_shown: std::sync::atomic::AtomicBool,
 }
 
 /// Le dernier collage d'une dictée, gardé en mémoire seulement (jamais au journal) et écrasé quand il est remplacé.
@@ -258,6 +264,7 @@ impl Controller {
                         .filter(|_| !cfg!(target_os = "macos")),
                 ),
                 page_without_text_field: std::sync::atomic::AtomicBool::new(false),
+                slow_cleanup_tip_shown: std::sync::atomic::AtomicBool::new(false),
             }),
         }
     }
@@ -730,7 +737,7 @@ impl Controller {
                     let model = whisper::resolved_model(&for_transcription.whisper_model_path, &(transcriber.detected_whisper_models)());
                     let idle = for_transcription.whisper_idle_minutes;
                     transcriber.whisper.set_idle_limit((idle > 0).then(|| Duration::from_secs(idle as u64 * 60)));
-                    if let Err(e) = transcriber.whisper.ensure_running(&model) {
+                    if let Err(e) = transcriber.whisper.warm_up(&model, for_transcription.language) {
                         log.write(&format!("préchauffage: Whisper pas prêt ({e})"));
                     }
                 } else {
@@ -1352,6 +1359,7 @@ impl Controller {
         let mut cleanup_time = "sautée".to_string();
         let mut model_time = Duration::ZERO;
         let mut outcome = if settings.uses_cleanup_model() { Cleanup::Short } else { Cleanup::None };
+        let mut slow_cleanup: Option<Duration> = None;
 
         // Traduction : mise au propre et traduction en un appel, quel que soit le mode ; écartée, on colle le français.
         let mut translated: Option<TranslationLanguage> = None;
@@ -1394,13 +1402,23 @@ impl Controller {
         // En Simple, trois mots ou moins : rien à reformuler, on gagne le temps du modèle (un mode de style, lui, s'applique).
         // Option « sauter si déjà propre » : Whisper a déjà fait le travail.
         let already_clean = cleaner::skips_cleanup(&text, settings, translate_to.is_some());
+        // Réglage « Sauter la mise au propre au-delà de » (D3, propre à Scriibe) : le texte suit le chemin du mode Littéral. Jamais pour
+        // une traduction (le texte resterait dans la langue dictée) ; la touche de commande n'arrive pas jusqu'ici.
+        let too_long =
+            !already_clean && settings.uses_cleanup_model() && cleaner::skips_long(job.duration, settings, translate_to.is_some());
         if already_clean {
             cleanup_time = "sautée (déjà propre)".into();
             outcome = Cleanup::Skipped;
+        } else if too_long {
+            cleanup_time = format!("sautée (prise de {:.0} s)", job.duration);
+            outcome = Cleanup::Long;
         }
         if translated.is_some() || translation_failure == Some("échouée") {
             // Déjà mise au propre par la traduction, ou moteur injoignable.
-        } else if settings.uses_cleanup_model() && !already_clean && (word_count(&text) > 3 || !settings.active_profile().is_plain_simple())
+        } else if settings.uses_cleanup_model()
+            && !already_clean
+            && !too_long
+            && (word_count(&text) > 3 || !settings.active_profile().is_plain_simple())
         {
             let start = deps.clock.now();
             match deps.cleaner.cleanup(&text, settings, &dictionary.words) {
@@ -1424,6 +1442,7 @@ impl Controller {
             let spent = elapsed_since(start);
             cleanup_time = if translate_to.is_none() { seconds(spent) } else { format!("{cleanup_time}, puis {}", seconds(spent)) };
             model_time += spent;
+            slow_cleanup = translate_to.is_none().then_some(spent);
         }
 
         if settings.language == scriibe_core::settings::DictationLanguage::Fr && translated.is_none() {
@@ -1526,9 +1545,28 @@ impl Controller {
             let language = translated.map(|l| format!(" en {}", l.name())).unwrap_or_default();
             deps.indicator
                 .flash(IndicatorState::Message(format!("Collé{language} — micro faible : rapproche-toi ou monte le volume d'entrée")), 3.5);
+        } else if let Some(message) = self.slow_cleanup_tip(settings, slow_cleanup) {
+            deps.indicator.flash(IndicatorState::Message(message), 6.0);
         } else {
             deps.indicator.flash(IndicatorState::Done, 0.9);
         }
+    }
+
+    /// D4 : le conseil de la pastille après une mise au propre lente, une seule fois par lancement. Rien si le réglage « Sauter la mise
+    /// au propre au-delà de » est déjà choisi, ni pour une traduction (`slow` vaut alors `None`) ; un autre message de la pastille
+    /// (échec, garde-fou, micro faible) passe devant sans consommer le conseil.
+    fn slow_cleanup_tip(&self, settings: &AppSettings, slow: Option<Duration>) -> Option<String> {
+        let spent = slow?.as_secs_f64();
+        if spent < SLOW_CLEANUP_SECONDS || settings.cleanup_max_seconds != 0 {
+            return None;
+        }
+        if self.inner.slow_cleanup_tip_shown.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            return None;
+        }
+        Some(format!(
+            "Mise au propre lente ({:.0} s). Pour les longues dictées : Style d’écriture → « Sauter la mise au propre au-delà de », ou le mode Littéral.",
+            spent
+        ))
     }
 }
 

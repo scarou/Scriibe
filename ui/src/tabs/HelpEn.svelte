@@ -224,6 +224,10 @@
       {@render tip('The instruction of an imported mode is only text given to the model: it runs nothing. But if the file comes from someone else, read the instruction and the examples before using it.')}
       <h3>Choosing the modes in the icon menu</h3>
       <p>In Writing style, each mode has a “Show in the icon menu” box. At the start, all of them are ticked. Untick a mode to remove it from the icon menu, even if it is the current one: it then stays the mode in use, with no tick in the menu, until you choose another. The mode is neither deleted nor hidden elsewhere: you find it on this page and can choose it here. At least one mode always stays shown (the last box cannot be unticked). This choice is kept when you quit Scriibe.</p>
+      <h3>Long dictations</h3>
+      <p>The longer you speak, the longer the wait after you release the key: the transcription, then the cleanup by the model. On a computer without a graphics card, with a small model, a half-minute dictation can take more than ten seconds to be cleaned up.</p>
+      <p>Three levers. <b>Literal mode</b> pastes what Whisper heard, without calling the model (the dictionary, the dictated signs and the typography still apply). The <b>“Skip cleanup beyond”</b> setting (Writing style, under “Skip cleanup when Whisper already returns clean text”) does the same, but only for takes longer than 20, 30, 45 or 60 seconds, and never for a translation; “Never” is the starting choice. Finally the engines (Engines and models): llama.cpp with Vulkan speeds up the cleanup, whisper.cpp with CUDA (beta) the transcription, when the graphics card allows it.</p>
+      {@render tip('When a cleanup takes 8 seconds or more, the indicator tells you once per launch and shows where to adjust it.')}
       <div class="links">{@render go('The modes', 'style', 'modes-groupe-0')}</div>
     </div>
     {/if}

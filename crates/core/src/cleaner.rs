@@ -500,3 +500,10 @@ pub fn built_in_prompts_fingerprint() -> String {
 pub fn skips_cleanup(text: &str, settings: &AppSettings, translating: bool) -> bool {
     !translating && settings.skip_when_clean && settings.skip_applies() && word_count(text) > 3 && looks_clean(text)
 }
+
+/// Réglage « Sauter la mise au propre au-delà de » : le modèle n'est pas appelé pour une prise de plus de `cleanupMaxSeconds` secondes
+/// (0 : jamais), quel que soit le mode. Jamais pour une traduction : le texte resterait dans la langue dictée (écart propre à Scriibe,
+/// `docs/ECARTS.md`).
+pub fn skips_long(seconds: f64, settings: &AppSettings, translating: bool) -> bool {
+    !translating && settings.cleanup_max_seconds > 0 && seconds > settings.cleanup_max_seconds as f64
+}
