@@ -524,6 +524,7 @@ export const enServer: Record<string, string> = {
   'une dictée est en cours': 'a dictation is in progress',
   'rien à écrire à la place du mot': 'nothing to write in place of the word',
   'retour à l\'application d\'origine impossible': 'could not go back to the original application',
+  'l\'application d\'origine n\'est plus au premier plan': 'the original application is no longer in front',
   'la sélection a changé': 'the selection has changed',
   'la sélection n\'est plus là': 'the selection is gone',
   'sélection illisible': 'selection unreadable',

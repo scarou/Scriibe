@@ -1128,6 +1128,14 @@ impl Controller {
         let replacement = scriibe_core::commands::replace_selected(back.expose(), written).unwrap_or(replacement);
         let length = back.char_count();
         drop(back);
+        // Essai 0.18.0 (Windows) : une correction a été annoncée « faite » sans que le Bloc-notes change. Juste avant de coller, l'appli
+        // d'origine doit être au premier plan : sinon on la ramène une fois, puis on refuse (rien n'est collé).
+        if !deps.paster.origin_is_front(origin) {
+            deps.log.write("correction du texte d'origine: l'appli d'origine n'est plus au premier plan, nouvel essai");
+            if deps.paster.focus_origin(origin).is_err() || !deps.paster.origin_is_front(origin) {
+                return refused("l'application d'origine n'est plus au premier plan");
+            }
+        }
         let settings = deps.config.settings();
         let replacement = SelectedText::new(replacement);
         match deps.paster.paste(replacement.expose(), settings.restore_clipboard) {

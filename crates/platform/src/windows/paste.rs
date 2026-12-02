@@ -376,6 +376,12 @@ impl Paster for WindowsPaster {
         Err(FOCUS_FAILED)
     }
 
+    fn origin_is_front(&self, origin: &Origin) -> bool {
+        let window = origin.handle as isize as windows_sys::Win32::Foundation::HWND;
+        // SAFETY : lecture de la fenêtre active.
+        unsafe { GetForegroundWindow() == window }
+    }
+
     fn press_return(&self) -> bool {
         wait_for_modifiers_released();
         let sent = send_chord(&[], VK_RETURN).is_ok();

@@ -105,9 +105,11 @@ Note de chantier des tâches 0 à 18 du découpage (chemin dans `CLAUDE.md`). Un
 
 ## Tâche 16 — Essai et publication 0.18.0
 
-- **Fait** : 
-- **Pièges** :
-- **Relais** :
+- **Fait** (02/12/2026, session I) : essai sur le Mac et le PC Windows de l'auteur, branche `essai-retour-beta` (bundle envoyé au PC, compilé dans `C:\scriibe-dev`), copies isolées (`SCRIIBE_DATA`, Mac : `open -n` de Scriibe.app copiée hors de `~/Applications`, Windows : tâche planifiée `/IT`). **À distance** (`scriibe essai fichier.wav`, voix du Mac pour les fichiers) : dictée de 36 s (Mac 8,1 s puis 3,4 s ; Windows 49 s puis 30 s, conseil à la pastille vu), seuil 30 s → « sautée (prise de 36 s) » des deux côtés, signes espagnols en `es` et `multi` des deux côtés. **Avec l'auteur** : mains libres (Mac, Windows après relance sans `--sans-navigateur`), « ajouter au dictionnaire » avec correction du mot d'origine (TextEdit, Bloc-notes), dictée `es` et signe en `multi` sur le Mac (voix espagnole du Mac jouée pendant l'écoute mains libres : l'auteur ne parle pas espagnol). PC et Mac remis en état (voir Pièges). 0.18.0 : fmt, clippy `-D warnings`, 1178 tests Rust, 211 tests Vitest, 460 cas de référence, tous verts.
+- **Trouvé et corrigé** : (1) sortie parasite en `es` (`\u00f3`, `$\text{nana}$`) → refus de la mise au propre quand la sortie a un antislash que l'entrée n'a pas (`cleaner::accepts_in`), cas `espagnol-136`, `-137` ; (2) Windows : « correction faite » sans effet à la première validation (Bloc-notes pas revenu devant) → `Paster::origin_is_front` vérifié avant le collage, une reprise du premier plan, sinon refus (`commands_509`, traduction `en-server.ts`). **Cause de (2) non prouvée, correctif non essayé sur le PC** (pas de recompilation Windows après).
+- **Pièges** : (1) **la copie d'essai Mac réécrit le LaunchAgent** `fr.scriibe.app.plist` (même sans mise à jour : « entrée réécrite ») : rétabli vers `~/Applications/Scriibe.app` ; isoler `HOME` ou sauvegarder le fichier avant ; (2) **`scriibe lancer --sans-navigateur` n'ouvre pas la fenêtre Tauri sous Windows, donc pas de pastille** : lancer la copie sans argument ; (3) la langue de dictée est dans `profile.json` (par personne), pas dans `settings.json` ; une copie isolée de `essai` demande `utilisateurs/<id>/profile.json` + `dictionary.json` ; (4) `taskkill /im scriibe.exe` ne tue pas `whisper-server`/`llama-server` : les arrêter par PID (ne pas toucher au `whisper-server` déjà présent avant l'essai, PID 8756 le 02/12) ; (5) Whisper `small` du PC reconnaît mal « ajouter au dictionnaire » (échecs : la phrase remplace la sélection) ; (6) Windows : dictées `es` et `multi` non essayées à la voix, seulement sur fichier ; (7) `cmd` sous SSH : `&` enchaîne, `;` non.
+- **Ajouts** : aucune nouvelle demande de l'auteur pendant l'essai.
+- **Relais** : tâche 17 dans cette session après la publication (Sonnet · Faible).
 
 ## Tâche 17 — Message 0.18.0 au testeur
 

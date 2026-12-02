@@ -194,6 +194,11 @@ pub fn accepts_in(input: &str, output: &str, fidelity: Fidelity, language: Dicta
     if !keeps_signs(input, output) {
         return false;
     }
+    // Sortie parasite : un modèle local écrit parfois un accent ou un « ñ » en séquence d'échappement (« celebración »)
+    // ou en LaTeX (« Ma$\text{nana}$ »). Aucune dictée ne contient d'antislash que la dictée n'ait déjà : on écarte (essai 0.18.0).
+    if output.contains('\\') && !input.contains('\\') {
+        return false;
+    }
     // « Oui, … », « Voici … » en tête alors que la dictée ne commence pas ainsi : le modèle a répondu.
     let opener = leading_words_in(output, 1, language).into_iter().next().unwrap_or_default();
     let openers: &[&str] = if spanish {

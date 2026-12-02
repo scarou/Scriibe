@@ -143,6 +143,10 @@ impl Paster for SwitchPaster {
         }
     }
 
+    fn origin_is_front(&self, origin: &scriibe_platform::paste::Origin) -> bool {
+        self.0.paster.origin_is_front(origin)
+    }
+
     fn press_return(&self) -> bool {
         !self.0.capturing() && self.0.paster.press_return()
     }
