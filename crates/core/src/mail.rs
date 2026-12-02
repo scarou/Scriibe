@@ -16,9 +16,10 @@ pub const MAX_SUBJECT_CHARS: usize = 200;
 
 const PHRASES_FR: [&str; 5] = ["nouveau mail", "nouveau courriel", "nouvel email", "nouveau email", "nouveau e-mail"];
 const PHRASES_EN: [&str; 3] = ["new email", "new mail", "new e-mail"];
+const PHRASES_ES: [&str; 4] = ["nuevo correo", "nuevo email", "nuevo e-mail", "nuevo mail"];
 
 /// Les mots qui, en tête du reste, annoncent l'objet (« nouveau mail objet réunion ») et sont ôtés.
-const SUBJECT_LEADS: [&str; 3] = ["objet", "sujet", "subject"];
+const SUBJECT_LEADS: [&str; 4] = ["objet", "sujet", "subject", "asunto"];
 
 /// La fiche de la commande : sous la touche seulement, sans sélection, complément facultatif.
 pub fn defs() -> Vec<CommandDef> {
@@ -30,12 +31,13 @@ pub fn defs() -> Vec<CommandDef> {
         argument: Argument::OptionalRest,
         phrases_fr: list(&PHRASES_FR),
         phrases_en: list(&PHRASES_EN),
+        phrases_es: list(&PHRASES_ES),
     }]
 }
 
 /// Les phrases livrées (normalisées, deux langues) : celles qu'un extrait, un site ou une application ne peuvent pas reprendre.
 pub(crate) fn phrases() -> Vec<String> {
-    PHRASES_FR.iter().chain(&PHRASES_EN).map(|p| normalize(p)).collect()
+    PHRASES_FR.iter().chain(&PHRASES_EN).chain(&PHRASES_ES).map(|p| normalize(p)).collect()
 }
 
 /// Cet identifiant est-il celui de la commande « nouveau mail » ?

@@ -37,8 +37,11 @@ pub struct Sign {
 pub enum Langs {
     Fr,
     En,
-    /// Espagnol (propre à Scriibe) : aucun signe n'en dépend encore, ils viennent à la tâche 15.
+    /// Espagnol (propre à Scriibe, `docs/CADRAGE_ESPAGNOL.md` § 4) : actif en `es` et en `multi`, avec la liste espagnole de mots qui montrent
+    /// qu'on parle du signe (« el », « un », « que »…).
     Es,
+    /// Espagnol, sans mot descriptif : le signe est assez net pour ne pas s'écarter derrière « mi », « el »… (« mi guion bajo archivo »).
+    EsBare,
     /// Français et anglais (comportement de Scribe) : jamais actif en dictée espagnole seule.
     Both,
 }
@@ -63,8 +66,7 @@ impl Active {
         match language {
             D::Fr => Active::FR,
             D::En => Active::EN,
-            // Espagnol : les signes espagnols viennent à la tâche 15 (docs/CADRAGE_ESPAGNOL.md, § 3) ; aucun signe d'ici là,
-            // et surtout pas les signes français ou anglais.
+            // Espagnol : les signes espagnols seuls (docs/CADRAGE_ESPAGNOL.md, § 3), surtout pas les signes français ou anglais.
             D::Es => Active::ES,
             D::Multi => Active::BOTH,
         }
@@ -76,8 +78,13 @@ impl Active {
             Langs::Both => !self.es || self.fr || self.en,
             Langs::Fr => self.fr,
             Langs::En => self.en,
-            Langs::Es => self.es,
+            Langs::Es | Langs::EsBare => self.es,
         }
+    }
+
+    /// Dictée espagnole seule : ni signe français ni signe anglais, ni « à la ligne » dit seul.
+    fn es_only(self) -> bool {
+        self.es && !self.fr && !self.en
     }
 }
 
@@ -341,6 +348,189 @@ pub const ALL: &[Sign] = &[
     Sign { said: "ellipsis", pattern: r"ellipsis|dot\s+dot\s+dot", written: "…", kind: Kind::Closing, isolated: false, langs: Langs::En },
     Sign { said: "new paragraph", pattern: r"new\s+paragraph", written: "\n\n", kind: Kind::Line, isolated: false, langs: Langs::En },
     Sign { said: "new line", pattern: r"new\s+line", written: "\n", kind: Kind::Line, isolated: false, langs: Langs::En },
+    // Espagnol (tâche 15, propre à Scriibe : Scribe n'a pas l'espagnol ; docs/CADRAGE_ESPAGNOL.md §§ 3 et 4). Accents facultatifs ; jamais un nom nu
+    // courant (« punto », « coma », « barra », « raya » seuls ne sont pas des signes). Les plus longs d'abord : « punto y aparte » avant tout
+    // motif en « punto », « guion bajo » avant « guion ».
+    Sign { said: "punto y aparte", pattern: r"punto\s+y\s+aparte", written: ".\n", kind: Kind::Line, isolated: false, langs: Langs::Es },
+    Sign { said: "punto y seguido", pattern: r"punto\s+y\s+seguido", written: ".", kind: Kind::Closing, isolated: false, langs: Langs::Es },
+    Sign { said: "punto y coma", pattern: r"punto\s+y\s+coma", written: ";", kind: Kind::Closing, isolated: false, langs: Langs::Es },
+    // « ganamos por dos puntos », « dos puntos de ventaja » : un score, pas un signe. Chaque mot qui précède est une assertion de longueur fixe.
+    Sign {
+        said: "dos puntos",
+        pattern: r"(?<!\spor\s)(?<!^por\s)(?<!\slos\s)(?<!^los\s)(?<!\sunos\s)(?<!^unos\s)(?<!\sde\s)(?<!^de\s)(?<!\sa\s)(?<!^a\s)(?<!\scon\s)(?<!^con\s)(?<!\ssus\s)(?<!^sus\s)(?<!\smis\s)(?<!^mis\s)(?<!\stus\s)(?<!^tus\s)(?<!\sotros\s)(?<!^otros\s)(?<!\sesos\s)(?<!^esos\s)(?<!\sestos\s)(?<!^estos\s)dos\s+puntos(?!\s+(?:de|m[aá]s|menos|porcentuales|en|y)(?![\p{L}]))",
+        written: ":",
+        kind: Kind::Closing,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "puntos suspensivos",
+        pattern: r"puntos\s+suspensivos",
+        written: "…",
+        kind: Kind::Closing,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "nueva línea",
+        pattern: r"nueva\s+l[ií]nea|salto\s+de\s+l[ií]nea",
+        written: "\n",
+        kind: Kind::Line,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign { said: "nuevo párrafo", pattern: r"nuevo\s+p[aá]rrafo", written: "\n\n", kind: Kind::Line, isolated: false, langs: Langs::Es },
+    Sign {
+        said: "abre paréntesis",
+        pattern: r"(?:abre|abra|abrir)(?:\s+(?:el|los))?\s+par[eé]ntesis",
+        written: "(",
+        kind: Kind::Opening,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "cierra paréntesis",
+        pattern: r"(?:cierra|cierre|cerrar)(?:\s+(?:el|los))?\s+par[eé]ntesis",
+        written: ")",
+        kind: Kind::Closing,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    // Guillemets espagnols collés, sans espace insécable (D15).
+    Sign {
+        said: "abre comillas",
+        pattern: r"(?:abre|abra|abrir)(?:\s+las)?\s+comillas",
+        written: "«",
+        kind: Kind::Opening,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "cierra comillas",
+        pattern: r"(?:cierra|cierre|cerrar)(?:\s+las)?\s+comillas",
+        written: "»",
+        kind: Kind::Closing,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "abre corchete",
+        pattern: r"(?:abre|abra|abrir)(?:\s+(?:el|los))?\s+corchetes?",
+        written: "[",
+        kind: Kind::Opening,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "cierra corchete",
+        pattern: r"(?:cierra|cierre|cerrar)(?:\s+(?:el|los))?\s+corchetes?",
+        written: "]",
+        kind: Kind::Closing,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    // Sans article : « abre la llave del agua » reste du texte.
+    Sign {
+        said: "abre llave",
+        pattern: r"(?:abre|abra|abrir)\s+llaves?",
+        written: "{",
+        kind: Kind::Opening,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "cierra llave",
+        pattern: r"(?:cierra|cierre|cerrar)\s+llaves?",
+        written: "}",
+        kind: Kind::Closing,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "abre interrogación",
+        pattern: r"(?:abre|abra|abrir)(?:\s+(?:el|los))?\s+(?:signos?\s+de\s+)?interrogaci[oó]n",
+        written: "¿",
+        kind: Kind::Opening,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "cierra interrogación",
+        pattern: r"(?:cierra|cierre|cerrar)(?:\s+(?:el|los))?\s+(?:signos?\s+de\s+)?interrogaci[oó]n",
+        written: "?",
+        kind: Kind::Closing,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "abre exclamación",
+        pattern: r"(?:abre|abra|abrir)(?:\s+(?:el|los))?\s+(?:signos?\s+de\s+)?exclamaci[oó]n",
+        written: "¡",
+        kind: Kind::Opening,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "cierra exclamación",
+        pattern: r"(?:cierra|cierre|cerrar)(?:\s+(?:el|los))?\s+(?:signos?\s+de\s+)?exclamaci[oó]n",
+        written: "!",
+        kind: Kind::Closing,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "signo de interrogación",
+        pattern: r"signo\s+de\s+interrogaci[oó]n",
+        written: "?",
+        kind: Kind::Closing,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "signo de exclamación",
+        pattern: r"signo\s+de\s+exclamaci[oó]n",
+        written: "!",
+        kind: Kind::Closing,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    // « mi guion bajo archivo » : « mi » ne décrit rien ici, d'où `EsBare`.
+    Sign { said: "guion bajo", pattern: r"gui[oó]n\s+bajo", written: "_", kind: Kind::Glued, isolated: false, langs: Langs::EsBare },
+    // Le trait d'union : entre deux mots seulement (« franco guion alemán » → « franco-alemán »). Au début d'une ligne, c'est une puce (voir
+    // `spanish_list_items`) ; derrière un article ou un déterminant, le mot lui-même (« el guion de la película »).
+    Sign {
+        said: "guion",
+        pattern: r"(?<!buen\s)(?<!primer\s)(?<!otro\s)(?<!cada\s)(?<=[\p{L}\p{N}][ \t])gui[oó]n(?=[ \t]+[\p{L}\p{N}])",
+        written: "-",
+        kind: Kind::Glued,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign { said: "arroba", pattern: r"arroba", written: "@", kind: Kind::Glued, isolated: false, langs: Langs::Es },
+    Sign { said: "punto com", pattern: r"punto\s+com", written: ".com", kind: Kind::Suffix, isolated: false, langs: Langs::Es },
+    Sign { said: "punto org", pattern: r"punto\s+org", written: ".org", kind: Kind::Suffix, isolated: false, langs: Langs::Es },
+    Sign { said: "punto net", pattern: r"punto\s+net", written: ".net", kind: Kind::Suffix, isolated: false, langs: Langs::Es },
+    // « el punto es que… » est du texte : « punto es » ne vaut « .es » que devant une ponctuation, une barre ou la fin.
+    Sign {
+        said: "punto es",
+        pattern: r"punto\s+es(?=[ \t]*(?:[,.;:!?…)\]/]|\n|$)|[ \t]+barra[ \t]+(?:diagonal|inclinada))",
+        written: ".es",
+        kind: Kind::Suffix,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign {
+        said: "barra diagonal",
+        pattern: r"barra\s+(?:diagonal|inclinada)",
+        written: "/",
+        kind: Kind::Glued,
+        isolated: false,
+        langs: Langs::Es,
+    },
+    Sign { said: "barra invertida", pattern: r"barra\s+invertida", written: "\\", kind: Kind::Glued, isolated: false, langs: Langs::Es },
+    Sign { said: "asterisco", pattern: r"asterisco", written: "*", kind: Kind::Glued, isolated: false, langs: Langs::Es },
+    Sign { said: "almohadilla", pattern: r"almohadilla|hashtag", written: "#", kind: Kind::Opening, isolated: false, langs: Langs::Es },
+    Sign { said: "ampersand", pattern: r"ampersand", written: "&", kind: Kind::Spaced, isolated: false, langs: Langs::Es },
 ];
 
 /// Le caractère mis devant un élément de liste dicté (« tiret du lait » → « - du lait »).
@@ -431,24 +621,40 @@ pub fn apply_for(text: &str, bullet: ListBullet, lists: bool, active: Active) ->
     let mut t = text.to_string();
     let mut changed = false;
     for sign in ALL.iter().filter(|s| !s.isolated && active.allows(s.langs)) {
-        let (out, n) = replace(sign.pattern, sign.kind, sign.written, &t);
+        let words = match sign.langs {
+            Langs::Es => &WORDS_ES,
+            Langs::EsBare => &WORDS_ES_BARE,
+            _ => &WORDS_FR,
+        };
+        let (out, n) = replace_with(sign.pattern, sign.kind, sign.written, &t, words);
         t = out;
         changed = changed || n > 0;
     }
-    if active.fr || active.en {
+    if active.fr || active.en || active.es {
         let restored = restore_dropped_at(&t);
         if restored != t {
             t = restored;
             changed = true;
         }
     }
-    let alone = lone_line(&t);
-    if alone != t {
-        t = alone;
-        changed = true;
+    // « à la ligne » est français : en dictée espagnole seule, il reste du texte.
+    if !active.es_only() {
+        let alone = lone_line(&t);
+        if alone != t {
+            t = alone;
+            changed = true;
+        }
     }
     if lists {
         let listed = list_items(&t, bullet);
+        if listed != t {
+            t = listed;
+            changed = true;
+        }
+    }
+    // Liste espagnole : « guion » en début de ligne (docs/CADRAGE_ESPAGNOL.md D8), même quand les listes françaises sont coupées.
+    if active.es {
+        let listed = spanish_list_items(&t, bullet);
         if listed != t {
             t = listed;
             changed = true;
@@ -582,6 +788,32 @@ pub fn list_items(text: &str, bullet: ListBullet) -> String {
     lines.join("\n")
 }
 
+regex!(GUION_ITEM, format!(r"(?i)^{b}*gui[oó]n(?![\p{{L}}\p{{N}}'’-]){t}", b = BLANK, t = item_tail()));
+
+/// Premiers mots qui montrent que « guion » en tête de ligne est le nom (« Guion de la película… ») et non une puce.
+const GUION_NOUN_FOLLOWERS: [&str; 11] = ["de", "del", "para", "que", "es", "era", "fue", "está", "esta", "estaba", "y"];
+
+/// Espagnol : « guion » au début d'une ligne (ou de la dictée) → le caractère de puce, comme « tiret » en français (« guion pan » → « - pan »).
+/// Une commande sans rien derrière (« Guion. ») reste du texte, ainsi qu'un début de phrase sur le nom (« Guion de la película… »).
+pub fn spanish_list_items(text: &str, bullet: ListBullet) -> String {
+    if !text.to_lowercase().contains("gui") {
+        return text.to_string();
+    }
+    text.split('\n')
+        .map(|line| {
+            let Some(content) = GUION_ITEM.captures(line).ok().flatten().and_then(|c| c.get(1)).map(|m| m.as_str()) else {
+                return line.to_string();
+            };
+            let first = content.split_whitespace().next().unwrap_or("").to_lowercase();
+            if !content.chars().any(|c| c.is_alphanumeric()) || GUION_NOUN_FOLLOWERS.contains(&first.as_str()) {
+                return line.to_string();
+            }
+            format!("{} {}", bullet.symbol(), content)
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Une correction du dictionnaire qui n'écrit que de la ponctuation (« trois points d'exclamation » → « !!! »)
 /// suit les mêmes règles d'espacement ; renvoie `None` pour une correction ordinaire (« pour cent » → « % » garde ses espaces).
 pub fn kind_of(written: &str) -> Option<Kind> {
@@ -614,9 +846,33 @@ const DESCRIBING_WORDS: [&str; 82] = [
     "should", "need", "want", "have", "has", "this", "that", "of",
 ];
 
+/// Mots espagnols qui, juste avant le signe, montrent qu'on parle de lui (« hay que cerrar paréntesis », « el guion de la película »,
+/// « un nuevo párrafo »). Liste propre aux signes espagnols (`docs/CADRAGE_ESPAGNOL.md` § 3) : la liste française ne bouge pas.
+const DESCRIBING_WORDS_ES: [&str; 24] = [
+    "el", "la", "los", "las", "un", "una", "unos", "unas", "que", "para", "hay", "debes", "puedes", "se", "sin", "este", "esta", "ese",
+    "esa", "mi", "tu", "su", "del", "al",
+];
+
+/// Ce qui change d'une langue de signes à l'autre dans [`replace_with`] : les mots descriptifs, et les mots qui gardent la virgule de
+/// Whisper après un signe fermant (« fermez les guillemets, puis il est parti »).
+struct Words {
+    describing: &'static [&'static str],
+    keeps: &'static str,
+}
+
+const WORDS_FR: Words =
+    Words { describing: &DESCRIBING_WORDS, keeps: r"(?:mais|puis|et|donc|car|alors|ou|qui|que|qu'|quand|si|parce|lorsque)" };
+const WORDS_ES: Words =
+    Words { describing: &DESCRIBING_WORDS_ES, keeps: r"(?:pero|y|e|o|u|ni|pues|porque|que|cuando|si|aunque|luego|entonces|mientras|como)" };
+const WORDS_ES_BARE: Words = Words { describing: &[], keeps: WORDS_ES.keeps };
+
 /// Remplace `core` (motif, sans tenir compte des majuscules) en absorbant la ponctuation que Whisper met autour.
 /// Renvoie le nouveau texte et le nombre de remplacements.
 pub fn replace(core: &str, kind: Kind, written: &str, text: &str) -> (String, usize) {
+    replace_with(core, kind, written, text, &WORDS_FR)
+}
+
+fn replace_with(core: &str, kind: Kind, written: &str, text: &str, words: &Words) -> (String, usize) {
     let (before, after) = match kind {
         Kind::Opening => (r"[ \t]*,?[ \t]*".to_string(), r"[ \t]*[,.;:]?[ \t]*".to_string()),
         Kind::Closing => {
@@ -624,7 +880,7 @@ pub fn replace(core: &str, kind: Kind, written: &str, text: &str) -> (String, us
             // « fermez la parenthèse, est arrivé » : la virgule de Whisper après une parenthèse, un crochet ou des guillemets saute,
             // sauf devant un mot qui ouvre une nouvelle proposition (« fermez les guillemets, puis il est parti »).
             let last = written.chars().last().unwrap_or(' ');
-            let keeps = r"(?:mais|puis|et|donc|car|alors|ou|qui|que|qu'|quand|si|parce|lorsque)";
+            let keeps = words.keeps;
             let after = if "!?.…".contains(last) {
                 format!(r"(?:[ \t]*[{}])?", fancy_regex::escape(&format!(".{last}")))
             } else if ")]»}".contains(last) {
@@ -651,7 +907,7 @@ pub fn replace(core: &str, kind: Kind, written: &str, text: &str) -> (String, us
     let mut count = 0;
     // De la fin vers le début, pour que les positions restent justes pendant les remplacements.
     for (whole, group) in matches_with_group(&regex, text, 1).into_iter().rev() {
-        if describes(&text[..group.0]) {
+        if describes(&text[..group.0], words.describing) {
             continue;
         }
         let preceding = text[..whole.0].chars().last();
@@ -673,8 +929,8 @@ pub fn replace(core: &str, kind: Kind, written: &str, text: &str) -> (String, us
     (out, count)
 }
 
-/// Vrai si le texte qui précède la commande se termine par un mot de `DESCRIBING_WORDS` (sans ponctuation entre les deux).
-fn describes(before: &str) -> bool {
+/// Vrai si le texte qui précède la commande se termine par un des mots `describing` (sans ponctuation entre les deux).
+fn describes(before: &str, describing: &[&str]) -> bool {
     let Some(last) = before.chars().last() else { return false };
     if last != ' ' && last != '\t' {
         return false;
@@ -685,7 +941,7 @@ fn describes(before: &str) -> bool {
     }
     // Le dernier mot entier : « rendez-vous » n'est pas « vous », « l'heure » n'est pas « heure ».
     let word = trimmed.split_whitespace().last().map(str::to_lowercase).unwrap_or_default();
-    DESCRIBING_WORDS.contains(&word.as_str())
+    describing.contains(&word.as_str())
 }
 
 regex!(LEADING_BLANKS, r"(?m)^[ \t]+");

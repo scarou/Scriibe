@@ -1,5 +1,5 @@
-//! Langue de dictée espagnole (tâche 14 du chantier « retour du bêta-testeur ») : cas `espagnol-001` à `espagnol-024` de
-//! `fixtures/espagnol.json` et leurs invariants. Propres à Scriibe : Scribe n'a pas l'espagnol (`docs/ECARTS.md`).
+//! Langue de dictée espagnole (tâches 14 et 15 du chantier « retour du bêta-testeur ») : cas `espagnol-001` à `espagnol-024` (consigne,
+//! garde-fous) puis `espagnol-101` à `espagnol-135` (signes et commandes) de `fixtures/espagnol.json` et leurs invariants. Propres à Scriibe : Scribe n'a pas l'espagnol (`docs/ECARTS.md`).
 //!
 //! Invariants vérifiés ailleurs (le banc de fixtures exige que ce dossier les cite) :
 //! - espagnol-008 : `crates/engines/tests/services.rs` (`espagnol_008_whisper_and_deepgram_are_asked_for_spanish`) ;
@@ -159,4 +159,185 @@ fn spanish_dictation_does_not_get_french_or_english_signs() {
     // `multi` garde les signes français et anglais comme avant.
     assert_ne!(apply_for(said, ListBullet::Dash, true, Active::BOTH), said);
     assert_eq!(apply_for(said, ListBullet::Dash, true, Active::of(DictationLanguage::Es)), said);
+}
+
+// ---- Tâche 15 : signes dictés et commandes vocales espagnols ----
+
+use scriibe_core::commands::{self, Lang};
+use scriibe_core::spoken_signs::{apply_for, spanish_list_items, Active, ListBullet};
+
+fn signs(text: &str, language: DictationLanguage) -> String {
+    let lists = !matches!(language, DictationLanguage::En | DictationLanguage::Es);
+    apply_for(text, ListBullet::Dash, lists, Active::of(language))
+}
+
+/// espagnol-132 : aucune phrase de commande (normalisée, sans accent) n'est commune à deux langues ni à deux commandes du programme :
+/// en `multi` les trois catalogues sont actifs, une phrase commune ferait gagner le hasard.
+#[test]
+fn espagnol_132_no_command_phrase_is_shared_between_two_languages_or_two_commands() {
+    let mut defs = commands::builtin();
+    defs.extend(scriibe_core::web_search::builtin_defs());
+    defs.extend(scriibe_core::mail::defs());
+    let mut seen: Vec<(String, String, &str)> = Vec::new();
+    for def in &defs {
+        for (lang, phrases) in [("fr", &def.phrases_fr), ("en", &def.phrases_en), ("es", &def.phrases_es)] {
+            for phrase in phrases {
+                let n = commands::normalize(phrase);
+                if let Some((_, other, other_lang)) = seen.iter().find(|(p, _, _)| *p == n) {
+                    panic!("« {phrase} » ({} {lang}) est déjà la phrase de {other} ({other_lang})", def.id);
+                }
+                seen.push((n, def.id.clone(), lang));
+            }
+        }
+    }
+    // Chaque commande du programme a ses phrases espagnoles.
+    for def in &defs {
+        assert!(!def.phrases_es.is_empty(), "{} n'a pas de phrase espagnole", def.id);
+    }
+    // « entre paréntesis » et « entre parenthèses » ne se confondent pas une fois normalisés.
+    assert_ne!(commands::normalize("entre paréntesis"), commands::normalize("entre parenthèses"));
+}
+
+/// espagnol-133 : « entre comillas » entoure la sélection de guillemets espagnols collés ; le français garde ses espaces insécables.
+#[test]
+fn espagnol_133_the_spanish_quotes_are_glued() {
+    assert_eq!(commands::surround("entourer.guillemets", Lang::Es, "hola").as_deref(), Some("«hola»"));
+    assert_eq!(commands::surround("entourer.guillemets", Lang::Fr, "hola").as_deref(), Some("«\u{a0}hola\u{a0}»"));
+    assert_eq!(commands::surround("entourer.guillemets", Lang::En, "hola").as_deref(), Some("\"hola\""));
+}
+
+/// espagnol-134 : appliquer deux fois les signes espagnols donne le même texte qu'une fois (cas 101, 104, 110 et 112).
+#[test]
+fn espagnol_134_spanish_signs_are_idempotent() {
+    for said in [
+        "Hola punto y aparte nos vemos mañana",
+        "el precio abre paréntesis sin IVA cierra paréntesis es bajo",
+        "Compras nueva línea guion pan nueva línea guion leche",
+        "ana arroba gmail punto com",
+    ] {
+        for language in [DictationLanguage::Es, DictationLanguage::Multi] {
+            let once = signs(said, language);
+            assert_ne!(once, said, "{said}");
+            assert_eq!(signs(&once, language), once, "{said} ({language:?})");
+        }
+    }
+}
+
+#[test]
+fn the_spanish_signs_are_active_in_spanish_and_in_multi_only() {
+    let said = "Hola punto y aparte nos vemos";
+    assert_eq!(signs(said, DictationLanguage::Es), "Hola.\nNos vemos");
+    assert_eq!(signs(said, DictationLanguage::Multi), "Hola.\nNos vemos");
+    for language in [DictationLanguage::Fr, DictationLanguage::En] {
+        assert_eq!(signs(said, language), said, "{language:?}");
+    }
+    // Aucun signe espagnol n'est actif dans le texte traduit ou de langue inconnue.
+    assert_eq!(apply_for(said, ListBullet::Dash, true, Active::NEUTRAL), said);
+}
+
+#[test]
+fn the_remaining_spanish_signs_say_what_they_write() {
+    let es = DictationLanguage::Es;
+    for (said, written) in [
+        ("uno punto y seguido dos", "uno. dos"),
+        ("Nota dos puntos", "Nota:"),
+        ("espera puntos suspensivos fin", "espera… fin"),
+        ("abre corchete uno cierra corchete", "[uno]"),
+        ("abre llave uno cierra llave", "{uno}"),
+        ("abre exclamación hola cierra exclamación", "¡hola!"),
+        ("vienes signo de interrogación", "vienes?"),
+        ("hola signo de exclamación", "hola!"),
+        ("ruta barra diagonal casa", "ruta/casa"),
+        ("ruta barra invertida casa", "ruta\\casa"),
+        ("nota asterisco", "nota*"),
+        ("etiqueta almohadilla scriibe", "etiqueta #scriibe"),
+        ("tom ampersand jerry", "tom & jerry"),
+        ("cuenta punto org", "cuenta.org"),
+        ("web punto es barra diagonal inicio", "web.es/inicio"),
+        ("web punto es.", "web.es."),
+        ("Salto de línea más", "\nMás"),
+        ("abre las comillas hola cierra las comillas", "«hola»"),
+        // L'exemple de l'Aide (`Help.svelte`, « Signes dictés »).
+        ("El precio abre paréntesis sin IVA cierra paréntesis es bajo punto y aparte gracias", "El precio (sin IVA) es bajo.\nGracias"),
+    ] {
+        assert_eq!(signs(said, es), written, "{said}");
+    }
+}
+
+#[test]
+fn ordinary_spanish_sentences_keep_their_words() {
+    let es = DictationLanguage::Es;
+    for text in [
+        "El punto es que no vino.",
+        "Dame un punto y una coma por favor",
+        "La coma es un signo.",
+        "Marcó dos puntos de ventaja en el segundo tiempo.",
+        "Los dos puntos de la lista son claros.",
+        "Con dos puntos más ganamos.",
+        "Voy a abrir la llave del agua.",
+        "Tengo que cerrar el paréntesis más tarde y que decirte algo.",
+        "Un buen guion vale oro.",
+        "Dame otro guion corto.",
+        "Cada guion cuenta.",
+        "Una arroba de aceite.",
+        "Escribió una nueva línea de código.",
+    ] {
+        assert_eq!(signs(text, es), text, "{text}");
+    }
+}
+
+#[test]
+fn the_spanish_guion_is_a_bullet_a_hyphen_or_the_noun() {
+    // Début de ligne (ou de dictée) : la puce du réglage, comme « tiret ».
+    assert_eq!(spanish_list_items("guion pan\nguion leche", ListBullet::Dash), "- pan\n- leche");
+    assert_eq!(spanish_list_items("Guion: pan", ListBullet::Star), "* pan");
+    assert_eq!(spanish_list_items("guion pan", ListBullet::Dot), "• pan");
+    // Rien derrière, ou le nom en début de phrase : du texte.
+    assert_eq!(spanish_list_items("Guion.", ListBullet::Dash), "Guion.");
+    assert_eq!(spanish_list_items("Guion de la película", ListBullet::Dash), "Guion de la película");
+    assert_eq!(spanish_list_items("guion bajo", ListBullet::Dash), "- bajo", "« guion bajo » est un signe, remplacé avant ce passage");
+    assert_eq!(signs("guion bajo archivo", DictationLanguage::Es), "_archivo");
+    // Les listes françaises restent coupées en es : « tiret » est du texte.
+    assert_eq!(signs("tiret du lait", DictationLanguage::Es), "tiret du lait");
+    // En multi, « guion » met aussi une puce et « tiret » en met une aussi.
+    assert_eq!(signs("Compras nueva línea guion pan", DictationLanguage::Multi), "Compras\n- pan");
+}
+
+#[test]
+fn the_french_and_english_signs_do_not_take_spanish_words_in_multi() {
+    let multi = DictationLanguage::Multi;
+    for text in [
+        "He fell into a coma.",
+        "Cristóbal Colón llegó en 1492.",
+        "ganamos por dos puntos",
+        "j'ai marqué deux points",
+        "El punto es que no vino.",
+    ] {
+        assert_eq!(signs(text, multi), text, "{text}");
+    }
+    // Et les signes français et anglais marchent toujours à côté des espagnols.
+    assert_eq!(signs("ouvrez la parenthèse x fermez la parenthèse y abre paréntesis z cierra paréntesis", multi), "(x) y (z)");
+    assert_eq!(signs("open bracket x close bracket", multi), "[x]");
+}
+
+#[test]
+fn spanish_commands_are_only_read_in_spanish_and_in_multi() {
+    use scriibe_core::commands::{recognize_for, Context};
+    let phrase = "pon en negrita";
+    let with = |language| AppSettings { language, ..AppSettings::default() };
+    for language in [DictationLanguage::Es, DictationLanguage::Multi] {
+        let found = recognize_for(phrase, &with(language), Context::NoKey).expect("reconnue");
+        assert_eq!((found.id.as_str(), found.lang), ("format.gras", Lang::Es), "{language:?}");
+    }
+    for language in [DictationLanguage::Fr, DictationLanguage::En] {
+        assert!(recognize_for(phrase, &with(language), Context::NoKey).is_none(), "{language:?}");
+    }
+    // Les phrases françaises et anglaises ne sont pas lues en dictée espagnole seule.
+    assert!(recognize_for("mets en gras", &with(DictationLanguage::Es), Context::NoKey).is_none());
+    assert!(recognize_for("make it bold", &with(DictationLanguage::Es), Context::NoKey).is_none());
+    // Les phrases de la personne valent dans les trois langues ; celles qu'elle règle en espagnol remplacent celles par défaut.
+    let mut own = with(DictationLanguage::Es);
+    own.voice_commands.es.insert("format.gras".into(), vec!["resalta esto".into()]);
+    assert!(recognize_for("resalta esto", &own, Context::NoKey).is_some());
+    assert!(recognize_for("pon en negrita", &own, Context::NoKey).is_none());
 }

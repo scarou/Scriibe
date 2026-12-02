@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "suite": "espagnol",
-  "description": "Langue de dictée espagnole (tâche 14 du chantier retour du bêta-testeur) : consigne de mise au propre, garde-fous, phrases inventées par Whisper, réglage. Cas propres à Scriibe, sans équivalent dans Scribe.",
+  "description": "Langue de dictée espagnole (tâches 14 et 15 du chantier retour du bêta-testeur) : consigne de mise au propre, garde-fous, phrases inventées par Whisper, réglage, signes dictés, commandes vocales. Cas propres à Scriibe, sans équivalent dans Scribe.",
   "source": {
     "repo": "scarou/scriibe",
     "file": "docs/CADRAGE_ESPAGNOL.md"
   },
   "notes": [
-    "Propre à Scriibe, Scribe n'a pas l'espagnol (docs/ECARTS.md, ligne du 2026-12-02). `line` : ligne du cas dans docs/CADRAGE_ESPAGNOL.md § 9. Les cas 101 à 135 (signes et commandes) viennent à la tâche 15."
+    "Propre à Scriibe, Scribe n'a pas l'espagnol (docs/ECARTS.md, ligne du 2026-12-02). `line` : ligne du cas dans docs/CADRAGE_ESPAGNOL.md § 9. Les cas 101 à 135 sont ceux des signes et des commandes (tâche 15)."
   ],
   "cases": [
     {
@@ -284,6 +284,411 @@
         "statement": "Listes : en `es`, « tiret du lait » reste du texte (`lists_on` faux)."
       },
       "expected": true
+    },
+    {
+      "id": "espagnol-101",
+      "name": "punto y aparte, même forme que point à la ligne",
+      "line": 234,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Hola punto y aparte nos vemos mañana",
+        "language": "es"
+      },
+      "expected": "Hola.\nNos vemos mañana"
+    },
+    {
+      "id": "espagnol-102",
+      "name": "nueva línea entre virgules",
+      "line": 236,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Lista de la compra, nueva línea, pan",
+        "language": "es"
+      },
+      "expected": "Lista de la compra\nPan"
+    },
+    {
+      "id": "espagnol-103",
+      "name": "nuevo párrafo",
+      "line": 237,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Fin nuevo párrafo Otro tema",
+        "language": "es"
+      },
+      "expected": "Fin\n\nOtro tema"
+    },
+    {
+      "id": "espagnol-104",
+      "name": "abre y cierra paréntesis",
+      "line": 238,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "el precio abre paréntesis sin IVA cierra paréntesis es bajo",
+        "language": "es"
+      },
+      "expected": "el precio (sin IVA) es bajo"
+    },
+    {
+      "id": "espagnol-105",
+      "name": "dos puntos",
+      "line": 239,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Nota dos puntos llamar a Ana",
+        "language": "es"
+      },
+      "expected": "Nota: llamar a Ana"
+    },
+    {
+      "id": "espagnol-106",
+      "name": "intacte : ganamos por dos puntos",
+      "line": 240,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Ganamos por dos puntos.",
+        "language": "es"
+      },
+      "expected": "Ganamos por dos puntos."
+    },
+    {
+      "id": "espagnol-107",
+      "name": "intacte : dos puntos de ventaja",
+      "line": 241,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Tenemos dos puntos de ventaja.",
+        "language": "es"
+      },
+      "expected": "Tenemos dos puntos de ventaja."
+    },
+    {
+      "id": "espagnol-108",
+      "name": "guion entre deux mots : trait d'union",
+      "line": 242,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "franco guion alemán",
+        "language": "es"
+      },
+      "expected": "franco-alemán"
+    },
+    {
+      "id": "espagnol-109",
+      "name": "intacte : el guion de la película",
+      "line": 243,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "El guion de la película es bueno.",
+        "language": "es"
+      },
+      "expected": "El guion de la película es bueno."
+    },
+    {
+      "id": "espagnol-110",
+      "name": "guion en début de ligne : puce",
+      "line": 244,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Compras nueva línea guion pan nueva línea guion leche",
+        "language": "es"
+      },
+      "expected": "Compras\n- pan\n- leche"
+    },
+    {
+      "id": "espagnol-111",
+      "name": "guion bajo",
+      "line": 245,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "mi guion bajo archivo",
+        "language": "es"
+      },
+      "expected": "mi_archivo"
+    },
+    {
+      "id": "espagnol-112",
+      "name": "arroba et punto com",
+      "line": 246,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "ana arroba gmail punto com",
+        "language": "es"
+      },
+      "expected": "ana@gmail.com"
+    },
+    {
+      "id": "espagnol-113",
+      "name": "intacte : el punto es que",
+      "line": 247,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "El punto es que no vino.",
+        "language": "es"
+      },
+      "expected": "El punto es que no vino."
+    },
+    {
+      "id": "espagnol-114",
+      "name": "punto es devant la fin",
+      "line": 248,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "web punto es",
+        "language": "es"
+      },
+      "expected": "web.es"
+    },
+    {
+      "id": "espagnol-115",
+      "name": "abre et cierra comillas, collés",
+      "line": 249,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "dijo abre comillas hola cierra comillas",
+        "language": "es"
+      },
+      "expected": "dijo «hola»"
+    },
+    {
+      "id": "espagnol-116",
+      "name": "abre et cierra interrogación",
+      "line": 250,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "abre interrogación vienes cierra interrogación",
+        "language": "es"
+      },
+      "expected": "¿vienes?"
+    },
+    {
+      "id": "espagnol-117",
+      "name": "intacte : abre la llave del agua",
+      "line": 251,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Abre la llave del agua.",
+        "language": "es"
+      },
+      "expected": "Abre la llave del agua."
+    },
+    {
+      "id": "espagnol-118",
+      "name": "intacte : hay que cerrar paréntesis",
+      "line": 252,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Hay que cerrar paréntesis.",
+        "language": "es"
+      },
+      "expected": "Hay que cerrar paréntesis."
+    },
+    {
+      "id": "espagnol-119",
+      "name": "punto y coma au milieu",
+      "line": 253,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "uno punto y coma dos",
+        "language": "es"
+      },
+      "expected": "uno; dos"
+    },
+    {
+      "id": "espagnol-120",
+      "name": "intacte : tilde n'est pas un signe espagnol",
+      "line": 254,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "La palabra lleva tilde.",
+        "language": "es"
+      },
+      "expected": "La palabra lleva tilde."
+    },
+    {
+      "id": "espagnol-121",
+      "name": "intacte en multi : coma anglais",
+      "line": 255,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "He fell into a coma.",
+        "language": "multi"
+      },
+      "expected": "He fell into a coma."
+    },
+    {
+      "id": "espagnol-122",
+      "name": "intacte en multi : Colón n'est pas colon",
+      "line": 256,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Cristóbal Colón llegó en 1492.",
+        "language": "multi"
+      },
+      "expected": "Cristóbal Colón llegó en 1492."
+    },
+    {
+      "id": "espagnol-123",
+      "name": "multi : signe français et signe espagnol dans la même dictée",
+      "line": 257,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Uno point à la ligne dos punto y aparte tres",
+        "language": "multi"
+      },
+      "expected": "Uno.\nDos.\nTres"
+    },
+    {
+      "id": "espagnol-124",
+      "name": "intacte en fr : signe espagnol inactif",
+      "line": 258,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "el precio abre paréntesis sin IVA cierra paréntesis es bajo",
+        "language": "fr"
+      },
+      "expected": "el precio abre paréntesis sin IVA cierra paréntesis es bajo"
+    },
+    {
+      "id": "espagnol-125",
+      "name": "intacte en es : signe français inactif",
+      "line": 259,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "el precio ouvrez la parenthèse sin IVA fermez la parenthèse",
+        "language": "es"
+      },
+      "expected": "el precio ouvrez la parenthèse sin IVA fermez la parenthèse"
+    },
+    {
+      "id": "espagnol-126",
+      "name": "« Ponlo en negrita. » : gras",
+      "line": 260,
+      "fn": "recognize_command",
+      "args": {
+        "text": "Ponlo en negrita.",
+        "language": "es"
+      },
+      "expected": {
+        "id": "format.gras",
+        "lang": "es"
+      }
+    },
+    {
+      "id": "espagnol-127",
+      "name": "« entre comillas » en multi : guillemets, catalogue espagnol",
+      "line": 261,
+      "fn": "recognize_command",
+      "args": {
+        "text": "entre comillas",
+        "language": "multi"
+      },
+      "expected": {
+        "id": "entourer.guillemets",
+        "lang": "es"
+      }
+    },
+    {
+      "id": "espagnol-128",
+      "name": "« Añade esto al diccionario. » : ajouter au dictionnaire",
+      "line": 262,
+      "fn": "recognize_command",
+      "args": {
+        "text": "Añade esto al diccionario.",
+        "language": "es"
+      },
+      "expected": {
+        "id": "dictionnaire.ajouter",
+        "lang": "es"
+      }
+    },
+    {
+      "id": "espagnol-129",
+      "name": "« añadir al diccionario » en fr : du texte",
+      "line": 263,
+      "fn": "recognize_command",
+      "args": {
+        "text": "añadir al diccionario",
+        "language": "fr"
+      },
+      "expected": {
+        "recognized": false
+      }
+    },
+    {
+      "id": "espagnol-130",
+      "name": "« nuevo correo asunto reunión » : nouveau mail, objet",
+      "line": 264,
+      "fn": "recognize_command",
+      "args": {
+        "text": "nuevo correo asunto reunión",
+        "language": "es",
+        "under_key": true
+      },
+      "expected": {
+        "id": "mail.nouveau",
+        "lang": "es",
+        "subject": "reunión"
+      }
+    },
+    {
+      "id": "espagnol-131",
+      "name": "« nueva búsqueda en youtube gatos » : recherche YouTube",
+      "line": 265,
+      "fn": "recognize_command",
+      "args": {
+        "text": "nueva búsqueda en youtube gatos",
+        "language": "es",
+        "under_key": true
+      },
+      "expected": {
+        "id": "recherche.2",
+        "lang": "es",
+        "argument": "gatos"
+      }
+    },
+    {
+      "id": "espagnol-132",
+      "name": "aucune phrase de commande commune à deux langues ou deux commandes",
+      "line": 266,
+      "fn": "invariant",
+      "args": {
+        "statement": "Aucune phrase de commande normalisée n'est commune à deux langues (fr, en, es) ni à deux commandes."
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-133",
+      "name": "« entre comillas » sur « hola » : guillemets collés",
+      "line": 267,
+      "fn": "invariant",
+      "args": {
+        "statement": "Commande « entre comillas » sur la sélection « hola » → `«hola»` (guillemets espagnols collés, sans espace insécable)."
+      },
+      "expected": true
+    },
+    {
+      "id": "espagnol-134",
+      "name": "signes espagnols : appliquer deux fois = une fois",
+      "line": 268,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Hola punto y aparte nos vemos mañana",
+        "language": "es"
+      },
+      "expected": null,
+      "property": "idempotent"
+    },
+    {
+      "id": "espagnol-135",
+      "name": "intacte : un nuevo párrafo (mot descriptif)",
+      "line": 235,
+      "fn": "spoken_signs_apply_lang",
+      "args": {
+        "text": "Añadí un nuevo párrafo al contrato.",
+        "language": "es"
+      },
+      "expected": "Añadí un nuevo párrafo al contrato."
     }
   ]
 }

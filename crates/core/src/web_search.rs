@@ -204,8 +204,11 @@ struct Site {
     id: &'static str,
     fr: &'static str,
     en: &'static str,
+    /// Modèle des phrases dites en espagnol (Wikipédia change de langue).
+    es: &'static str,
     phrases_fr: &'static [&'static str],
     phrases_en: &'static [&'static str],
+    phrases_es: &'static [&'static str],
 }
 
 const SITES: [Site; 4] = [
@@ -213,13 +216,16 @@ const SITES: [Site; 4] = [
         id: "recherche.1",
         fr: "https://www.google.com/search?q={q}",
         en: "https://www.google.com/search?q={q}",
+        es: "https://www.google.com/search?q={q}",
         phrases_fr: &["nouvelle recherche google", "nouvelle recherche sur google"],
         phrases_en: &["new search google", "new search on google"],
+        phrases_es: &["nueva búsqueda google", "nueva búsqueda en google"],
     },
     Site {
         id: "recherche.2",
         fr: "https://www.youtube.com/results?search_query={q}",
         en: "https://www.youtube.com/results?search_query={q}",
+        es: "https://www.youtube.com/results?search_query={q}",
         phrases_fr: &[
             "nouvelle recherche youtube",
             "nouvelle recherche you tube",
@@ -227,11 +233,13 @@ const SITES: [Site; 4] = [
             "nouvelle recherche sur you tube",
         ],
         phrases_en: &["new search youtube", "new search you tube", "new search on youtube", "new search on you tube"],
+        phrases_es: &["nueva búsqueda youtube", "nueva búsqueda you tube", "nueva búsqueda en youtube", "nueva búsqueda en you tube"],
     },
     Site {
         id: "recherche.3",
         fr: "https://fr.wikipedia.org/w/index.php?search={q}",
         en: "https://en.wikipedia.org/w/index.php?search={q}",
+        es: "https://es.wikipedia.org/w/index.php?search={q}",
         phrases_fr: &[
             "nouvelle recherche wikipédia",
             "nouvelle recherche wiki pédia",
@@ -239,11 +247,18 @@ const SITES: [Site; 4] = [
             "nouvelle recherche sur wiki pédia",
         ],
         phrases_en: &["new search wikipedia", "new search wiki pedia", "new search on wikipedia", "new search on wiki pedia"],
+        phrases_es: &[
+            "nueva búsqueda wikipedia",
+            "nueva búsqueda wiki pedia",
+            "nueva búsqueda en wikipedia",
+            "nueva búsqueda en wiki pedia",
+        ],
     },
     Site {
         id: "recherche.4",
         fr: "https://duckduckgo.com/?q={q}",
         en: "https://duckduckgo.com/?q={q}",
+        es: "https://duckduckgo.com/?q={q}",
         phrases_fr: &[
             "nouvelle recherche duckduckgo",
             "nouvelle recherche duck duck go",
@@ -251,12 +266,21 @@ const SITES: [Site; 4] = [
             "nouvelle recherche sur duck duck go",
         ],
         phrases_en: &["new search duckduckgo", "new search duck duck go", "new search on duckduckgo", "new search on duck duck go"],
+        phrases_es: &[
+            "nueva búsqueda duckduckgo",
+            "nueva búsqueda duck duck go",
+            "nueva búsqueda en duckduckgo",
+            "nueva búsqueda en duck duck go",
+        ],
     },
 ];
 
 /// Le début de toute phrase de recherche livrée : une phrase qui commence ainsi mais ne désigne aucun site connu est « Site de recherche
 /// inconnu » (et non une consigne de reformulation : la recherche sur internet commence par « nouvelle recherche », décision de l'auteur).
 pub const SEARCH_LEADS: [&str; 2] = ["nouvelle recherche", "new search"];
+
+/// Le début d'une phrase de recherche espagnole (forme normalisée) : compté seulement quand l'espagnol est une des langues de dictée.
+pub const SEARCH_LEAD_ES: &str = "nueva busqueda";
 
 /// Les fiches des quatre sites livrés (« sous la touche seulement », un complément obligatoire : ce qu'on cherche).
 pub fn builtin_defs() -> Vec<CommandDef> {
@@ -270,6 +294,7 @@ pub fn builtin_defs() -> Vec<CommandDef> {
             argument: Argument::Rest,
             phrases_fr: list(s.phrases_fr),
             phrases_en: list(s.phrases_en),
+            phrases_es: list(s.phrases_es),
         })
         .collect()
 }
@@ -284,6 +309,7 @@ pub fn defs(settings: &AppSettings) -> Vec<CommandDef> {
         argument: Argument::Rest,
         phrases_fr: w.phrases.clone(),
         phrases_en: w.phrases.clone(),
+        phrases_es: w.phrases.clone(),
     }));
     all
 }
@@ -299,6 +325,7 @@ fn template_of<'a>(id: &str, lang: Lang, settings: &'a AppSettings) -> Option<&'
         return Some(match lang {
             Lang::Fr => site.fr,
             Lang::En => site.en,
+            Lang::Es => site.es,
         });
     }
     settings.web_searches.iter().find(|w| w.id == id).map(|w| w.url.as_str())
@@ -311,7 +338,7 @@ pub fn target(id: &str, lang: Lang, query: &str, settings: &AppSettings) -> Opti
 
 /// Toutes les phrases (normalisées) des sites livrés, dans les deux langues : celles qu'un site de la personne ne peut pas reprendre.
 pub(crate) fn builtin_phrases() -> Vec<String> {
-    SITES.iter().flat_map(|s| s.phrases_fr.iter().chain(s.phrases_en)).map(|p| normalize(p)).collect()
+    SITES.iter().flat_map(|s| s.phrases_fr.iter().chain(s.phrases_en).chain(s.phrases_es)).map(|p| normalize(p)).collect()
 }
 
 fn words_in(normalized: &str) -> usize {
