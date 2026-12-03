@@ -69,29 +69,77 @@ pub enum Argument {
     OptionalRest,
 }
 
-/// Fiche d'une commande : identifiant « verbe.objet », exigences et phrases par défaut.
+/// Fiche d'une commande : identifiant « verbe.objet », exigences et phrases par défaut, par langue.
 #[derive(Debug, Clone)]
 pub struct CommandDef {
     pub id: String,
     pub scope: Scope,
     pub needs: Needs,
     pub argument: Argument,
-    pub phrases_fr: Vec<String>,
-    pub phrases_en: Vec<String>,
-    /// Phrases espagnoles (tâche 15, propre à Scriibe) ; vide : la commande n'a pas de phrase espagnole par défaut.
-    pub phrases_es: Vec<String>,
+    /// Phrases par défaut : code de la langue → phrases. Une langue absente n'a pas de phrase par défaut pour cette commande (l'espagnol
+    /// est propre à Scriibe, tâche 15).
+    pub phrases: BTreeMap<&'static str, Vec<String>>,
 }
 
-/// Phrases choisies par la personne, par langue puis par identifiant de commande ; elles **remplacent** celles par défaut.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct VoicePhrases {
-    #[serde(default)]
-    pub fr: BTreeMap<String, Vec<String>>,
-    #[serde(default)]
-    pub en: BTreeMap<String, Vec<String>>,
-    /// Espagnol (propre à Scriibe, Scribe ignore cette clé) : lue avec tolérance, comme les deux autres.
-    #[serde(default)]
-    pub es: BTreeMap<String, Vec<String>>,
+impl CommandDef {
+    /// Une commande intégrée : ses phrases par défaut sont celles que chaque pack de langue donne à cet identifiant (`commandes`).
+    pub fn from_packs(id: String, scope: Scope, needs: Needs, argument: Argument) -> Self {
+        let phrases =
+            crate::packs::all().iter().filter_map(|l| l.commands.get(&id).filter(|p| !p.is_empty()).map(|p| (l.code, p.clone()))).collect();
+        Self { id, scope, needs, argument, phrases }
+    }
+
+    /// Une commande de la personne (extrait, site, application) : les mêmes phrases dans toutes les langues.
+    pub fn same_everywhere(id: String, scope: Scope, needs: Needs, argument: Argument, phrases: &[String]) -> Self {
+        let phrases = crate::packs::all().iter().map(|l| (l.code, phrases.to_vec())).collect();
+        Self { id, scope, needs, argument, phrases }
+    }
+
+    /// Les phrases par défaut dans cette langue (aucune si le pack n'en donne pas).
+    pub fn phrases_in(&self, lang: Lang) -> &[String] {
+        self.phrases.get(lang.code()).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// Phrases choisies par la personne, par langue puis par identifiant de commande ; elles **remplacent** celles par défaut. Dans le fichier
+/// des réglages, un objet par code de langue (`fr`, `en`, `es`…) : un fichier de Scribe, qui n'a que `fr` et `en`, se relit sans changement, et
+/// l'écriture donne toujours une clé par langue connue, même vide, comme avant. Une langue sans pack est ignorée à la lecture.
+#[derive(Debug, Clone, Default)]
+pub struct VoicePhrases(BTreeMap<&'static str, BTreeMap<String, Vec<String>>>);
+
+impl PartialEq for VoicePhrases {
+    /// Une langue sans phrase vaut une langue absente.
+    fn eq(&self, other: &Self) -> bool {
+        let filled = |v: &VoicePhrases| v.0.iter().filter(|(_, m)| !m.is_empty()).map(|(c, m)| (*c, m.clone())).collect::<Vec<_>>();
+        filled(self) == filled(other)
+    }
+}
+impl Eq for VoicePhrases {}
+
+impl Serialize for VoicePhrases {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let empty = BTreeMap::new();
+        let known = crate::packs::all();
+        let mut map = serializer.serialize_map(None)?;
+        for language in known {
+            map.serialize_entry(language.code, self.0.get(language.code).unwrap_or(&empty))?;
+        }
+        map.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for VoicePhrases {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = BTreeMap::<String, serde_json::Value>::deserialize(deserializer)?;
+        let mut phrases = BTreeMap::new();
+        for (code, value) in raw {
+            let Some(lang) = Lang::from_code(&code) else { continue };
+            let list: BTreeMap<String, Vec<String>> = serde_json::from_value(value).map_err(serde::de::Error::custom)?;
+            phrases.insert(lang.code(), list);
+        }
+        Ok(Self(phrases))
+    }
 }
 
 impl VoicePhrases {
@@ -114,25 +162,45 @@ impl VoicePhrases {
                 })
                 .collect()
         }
-        Self { fr: clean(self.fr), en: clean(self.en), es: clean(self.es) }
+        Self(self.0.into_iter().map(|(code, m)| (code, clean(m))).collect())
     }
 
-    fn for_language(&self, lang: Lang) -> &BTreeMap<String, Vec<String>> {
-        match lang {
-            Lang::Fr => &self.fr,
-            Lang::En => &self.en,
-            Lang::Es => &self.es,
-        }
+    /// Les phrases de la personne dans cette langue : identifiant de commande → phrases.
+    pub fn for_language(&self, lang: Lang) -> &BTreeMap<String, Vec<String>> {
+        static NONE: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        self.0.get(lang.code()).unwrap_or(&NONE)
+    }
+
+    /// Les mêmes, pour les changer.
+    pub fn for_language_mut(&mut self, lang: Lang) -> &mut BTreeMap<String, Vec<String>> {
+        self.0.entry(lang.code()).or_default()
     }
 }
 
-/// Langue d'un catalogue de phrases.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Lang {
-    Fr,
-    En,
+/// Langue d'un catalogue de phrases : le code d'un pack de langue livré et valide (« fr », « en », « es »…). `Copy` : le code vient du registre
+/// des packs ([`crate::packs`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Lang(&'static str);
+
+impl Lang {
+    pub const FR: Self = Self("fr");
+    pub const EN: Self = Self("en");
     /// Espagnol (propre à Scriibe) : guillemets « » collés (D15).
-    Es,
+    pub const ES: Self = Self("es");
+
+    /// La langue de ce code, si son pack est valide.
+    pub fn from_code(code: &str) -> Option<Self> {
+        crate::packs::get(code).map(|l| Self(l.code))
+    }
+
+    pub fn code(self) -> &'static str {
+        self.0
+    }
+
+    /// Toutes les langues, dans l'ordre du registre : une phrase de la personne doit être libre dans chacune.
+    pub fn all() -> Vec<Self> {
+        crate::packs::all().iter().map(|l| Self(l.code)).collect()
+    }
 }
 
 /// La commande reconnue.
@@ -265,15 +333,8 @@ impl CustomCommand {
     }
 
     fn def(&self) -> CommandDef {
-        CommandDef {
-            scope: Scope::Always,
-            id: self.id.clone(),
-            needs: if self.needs_selection { Needs::Selection } else { Needs::Nothing },
-            argument: Argument::None,
-            phrases_fr: self.phrases.clone(),
-            phrases_en: self.phrases.clone(),
-            phrases_es: self.phrases.clone(),
-        }
+        let needs = if self.needs_selection { Needs::Selection } else { Needs::Nothing };
+        CommandDef::same_everywhere(self.id.clone(), Scope::Always, needs, Argument::None, &self.phrases)
     }
 }
 
@@ -352,7 +413,7 @@ pub(crate) fn program_phrases() -> Vec<String> {
     let mut taken = crate::web_search::builtin_phrases();
     taken.extend(crate::mail::phrases());
     for def in builtin() {
-        taken.extend(def.phrases_fr.iter().chain(&def.phrases_en).chain(&def.phrases_es).map(|p| normalize(p)));
+        taken.extend(def.phrases.values().flatten().map(|p| normalize(p)));
     }
     taken
 }
@@ -364,14 +425,13 @@ pub const SURROUND_PREFIX: &str = "entourer.";
 /// Les caractères mis autour d'une sélection par la commande `id` (ouvrant, fermant), selon la langue de la phrase dite :
 /// guillemets français « » (espaces insécables) ou anglais " ". `None` : identifiant qui n'est pas une commande « autour ».
 fn pair(id: &str, lang: Lang) -> Option<(&'static str, &'static str)> {
-    match (id.strip_prefix(SURROUND_PREFIX)?, lang) {
-        ("parentheses", _) => Some(("(", ")")),
-        ("crochets", _) => Some(("[", "]")),
-        ("accolades", _) => Some(("{", "}")),
-        ("guillemets", Lang::Fr) => Some(("«\u{00A0}", "\u{00A0}»")),
-        ("guillemets", Lang::En) => Some(("\"", "\"")),
-        // Espagnol : « » collés, sans espace insécable (usage de la RAE, docs/CADRAGE_ESPAGNOL.md D15).
-        ("guillemets", Lang::Es) => Some(("«", "»")),
+    match id.strip_prefix(SURROUND_PREFIX)? {
+        "parentheses" => Some(("(", ")")),
+        "crochets" => Some(("[", "]")),
+        "accolades" => Some(("{", "}")),
+        // Guillemets : ceux du pack de la langue de la phrase dite (français « » avec espaces insécables, anglais " ", espagnol « » collés,
+        // usage de la RAE, docs/CADRAGE_ESPAGNOL.md D15).
+        "guillemets" => crate::packs::get(lang.code()).and_then(|l| l.quotes),
         _ => None,
     }
 }
@@ -402,150 +462,23 @@ pub fn replace_selected(selected: &str, written: &str) -> Option<String> {
     Some(format!("{}{written}{}", &selected[..start], &selected[end..]))
 }
 
-/// Les commandes connues : « ajouter au dictionnaire » (tâche 3), « caractères autour » (tâche 7). Les suivantes (gras…) s'ajoutent ici.
+/// Les commandes connues : gras, italique, souligné (tâche 8), « caractères autour » (tâche 7), « ajouter au dictionnaire » (tâche 3). Les
+/// fiches (identifiant, portée, exigence, complément) sont ici ; **les phrases par défaut sont dans les packs de langue** (`commandes` de
+/// `langues/<code>/dictee.json`, voir [`CommandDef::from_packs`]).
 pub fn builtin() -> Vec<CommandDef> {
-    let v = |l: &[&str]| l.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+    let on_selection = |id: String| CommandDef::from_packs(id, Scope::Always, Needs::Selection, Argument::None);
     // « Entre parenthèses », « mets entre parenthèses »… : une commande sur sélection, sans complément.
-    let around = |id: &str, fr: &[&str], en: &[&str], es: &[&str]| CommandDef {
-        scope: Scope::Always,
-        id: format!("{SURROUND_PREFIX}{id}"),
-        needs: Needs::Selection,
-        argument: Argument::None,
-        phrases_fr: v(fr),
-        phrases_en: v(en),
-        phrases_es: v(es),
-    };
-    let format = |id: &str, fr: &[&str], en: &[&str], es: &[&str]| CommandDef {
-        scope: Scope::Always,
-        id: format!("{FORMAT_PREFIX}{id}"),
-        needs: Needs::Selection,
-        argument: Argument::None,
-        phrases_fr: v(fr),
-        phrases_en: v(en),
-        phrases_es: v(es),
-    };
+    let around = |id: &str| on_selection(format!("{SURROUND_PREFIX}{id}"));
+    let format = |id: &str| on_selection(format!("{FORMAT_PREFIX}{id}"));
     vec![
-        format(
-            "gras",
-            &["mettre en gras", "mets en gras", "met en gras", "mais en gras", "mettez en gras", "passe en gras", "en gras"],
-            &["make it bold", "make bold", "put in bold", "in bold"],
-            &["poner en negrita", "pon en negrita", "ponlo en negrita", "en negrita"],
-        ),
-        format(
-            "italique",
-            &[
-                "mettre en italique",
-                "mets en italique",
-                "met en italique",
-                "mais en italique",
-                "mettez en italique",
-                "passe en italique",
-                "en italique",
-            ],
-            &["make it italic", "make italic", "put in italics", "in italics"],
-            &["poner en cursiva", "pon en cursiva", "ponlo en cursiva", "en cursiva"],
-        ),
-        format(
-            "souligne",
-            &[
-                "mettre en souligné",
-                "mets en souligné",
-                "met en souligné",
-                "mais en souligné",
-                "mettez en souligné",
-                "mettre en souligner",
-                "mets en souligner",
-                "mais en souligner",
-                "souligne le texte",
-                "souligne ça",
-            ],
-            &["make it underlined", "underline it", "underline this", "put in underline"],
-            &["subrayar el texto", "subraya el texto", "subrayar esto", "subraya esto", "ponlo subrayado"],
-        ),
-        around(
-            "parentheses",
-            &[
-                "mettre entre parenthèses",
-                "mets entre parenthèses",
-                "entre parenthèses",
-                "mettez entre parenthèses",
-                "entoure de parenthèses",
-                "entourer de parenthèses",
-            ],
-            &["in parentheses", "put in parentheses", "put it in parentheses", "wrap in parentheses", "put between parentheses"],
-            &["entre paréntesis", "poner entre paréntesis", "pon entre paréntesis", "ponlo entre paréntesis"],
-        ),
-        around(
-            "guillemets",
-            &[
-                "mettre entre guillemets",
-                "mets entre guillemets",
-                "entre guillemets",
-                "mettez entre guillemets",
-                "entoure de guillemets",
-                "entourer de guillemets",
-            ],
-            &["in quotes", "put in quotes", "put it in quotes", "wrap in quotes", "in quotation marks", "put in quotation marks"],
-            &["entre comillas", "poner entre comillas", "pon entre comillas", "ponlo entre comillas"],
-        ),
-        around(
-            "crochets",
-            &[
-                "mettre entre crochets",
-                "mets entre crochets",
-                "entre crochets",
-                "mettez entre crochets",
-                "entoure de crochets",
-                "entourer de crochets",
-            ],
-            &["in brackets", "put in brackets", "put it in brackets", "in square brackets", "put in square brackets", "wrap in brackets"],
-            &["entre corchetes", "poner entre corchetes", "pon entre corchetes", "ponlo entre corchetes"],
-        ),
-        around(
-            "accolades",
-            &[
-                "mettre entre accolades",
-                "mets entre accolades",
-                "entre accolades",
-                "mettez entre accolades",
-                "entoure d'accolades",
-                "entourer d'accolades",
-            ],
-            &["in curly brackets", "put in curly brackets", "put it in curly brackets", "in braces", "put in braces", "wrap in braces"],
-            &["entre llaves", "poner entre llaves", "pon entre llaves", "ponlo entre llaves"],
-        ),
-        CommandDef {
-            scope: Scope::Always,
-            id: "dictionnaire.ajouter".into(),
-            needs: Needs::Selection,
-            argument: Argument::None,
-            phrases_fr: v(&[
-                "ajouter au dictionnaire",
-                "ajoute au dictionnaire",
-                "ajoutez au dictionnaire",
-                "ajouter ça au dictionnaire",
-                "ajoute ça au dictionnaire",
-                "ajouter ce mot au dictionnaire",
-                "ajoute ce mot au dictionnaire",
-            ]),
-            phrases_en: v(&[
-                "add to dictionary",
-                "add to the dictionary",
-                "add this to dictionary",
-                "add this to the dictionary",
-                "add that to the dictionary",
-                "add this word to the dictionary",
-            ]),
-            phrases_es: v(&[
-                "añadir al diccionario",
-                "añade al diccionario",
-                "agregar al diccionario",
-                "agrega al diccionario",
-                "añade esto al diccionario",
-                "añadir esta palabra al diccionario",
-                "agrega esta palabra al diccionario",
-            ]),
-        },
+        format("gras"),
+        format("italique"),
+        format("souligne"),
+        around("parentheses"),
+        around("guillemets"),
+        around("crochets"),
+        around("accolades"),
+        on_selection("dictionnaire.ajouter".into()),
     ]
 }
 
@@ -601,23 +534,16 @@ fn word_count(normalized: &str) -> usize {
 pub fn effective_phrases(def: &CommandDef, custom: &VoicePhrases, lang: Lang) -> Vec<String> {
     match custom.for_language(lang).get(&def.id) {
         Some(list) if !list.is_empty() => list.clone(),
-        _ => match lang {
-            Lang::Fr => def.phrases_fr.clone(),
-            Lang::En => def.phrases_en.clone(),
-            Lang::Es => def.phrases_es.clone(),
-        },
+        _ => def.phrases_in(lang).to_vec(),
     }
 }
 
-/// Les catalogues à tester pour cette langue de dictée : la sienne, ou les deux pour « plusieurs langues ».
-fn catalogues(language: DictationLanguage) -> &'static [Lang] {
-    match language {
-        DictationLanguage::FR => &[Lang::Fr],
-        DictationLanguage::EN => &[Lang::En],
-        DictationLanguage::ES => &[Lang::Es],
-        DictationLanguage::MULTI => &[Lang::Fr, Lang::En, Lang::Es],
-        // Une langue sans catalogue de commandes (les phrases passeront dans le pack à la tâche 8 du chantier des langues) : aucune commande.
-        _ => &[],
+/// Les catalogues à tester pour cette langue de dictée : la sienne, ou celles de `multi` pour « plusieurs langues ».
+fn catalogues(language: DictationLanguage) -> Vec<Lang> {
+    if language.is_multi() {
+        crate::packs::multi_codes().iter().filter_map(|c| Lang::from_code(c)).collect()
+    } else {
+        Lang::from_code(language.raw()).into_iter().collect()
     }
 }
 
@@ -645,8 +571,9 @@ pub fn recognize(
         return None;
     }
     let mut best: Option<(usize, &CommandDef, Option<usize>, Lang)> = None;
+    let langs = catalogues(language);
     for def in defs.iter().filter(|d| d.scope.applies_in(context)) {
-        for lang in catalogues(language) {
+        for lang in &langs {
             for phrase in effective_phrases(def, custom, *lang) {
                 let normalized = normalize(&phrase);
                 let n = word_count(&normalized);
@@ -727,52 +654,7 @@ pub enum Route {
 
 /// Mots pivots d'une commande sur sélection (formes normalisées) : une phrase qui en contient un est prise pour une commande mal dite.
 fn pivot_words(lang: Lang) -> &'static [&'static str] {
-    match lang {
-        Lang::Fr => &[
-            "gras",
-            "italique",
-            "souligne",
-            "parenthese",
-            "parentheses",
-            "guillemet",
-            "guillemets",
-            "crochet",
-            "crochets",
-            "accolade",
-            "accolades",
-            "dictionnaire",
-        ],
-        Lang::En => &[
-            "bold",
-            "italic",
-            "italics",
-            "underline",
-            "underlined",
-            "parenthesis",
-            "parentheses",
-            "quote",
-            "quotes",
-            "bracket",
-            "brackets",
-            "brace",
-            "braces",
-            "dictionary",
-        ],
-        Lang::Es => &[
-            "negrita",
-            "cursiva",
-            "subrayar",
-            "subraya",
-            "subrayado",
-            "parentesis",
-            "comillas",
-            "corchete",
-            "corchetes",
-            "llave",
-            "llaves",
-            "diccionario",
-        ],
-    }
+    crate::packs::get(lang.code()).map_or(&[], |l| l.pivots.as_slice())
 }
 
 /// Les deux suites de mots diffèrent d'**un seul** mot : un mot changé, ajouté ou retiré (pas zéro, pas deux).
@@ -822,12 +704,9 @@ fn search_without_target(raw: &str, settings: &AppSettings) -> Option<Route> {
     if let Some(def) = alone {
         return Some(if is_disabled(settings, &def.id) { Route::Disabled } else { Route::EmptySearch });
     }
-    let spanish = langs.contains(&Lang::Es).then_some(crate::web_search::SEARCH_LEAD_ES);
-    let leads = crate::web_search::SEARCH_LEADS
+    let leads = crate::web_search::search_leads(&langs)
         .iter()
-        .copied()
-        .chain(spanish)
-        .any(|lead| spoken == lead || spoken.strip_prefix(lead).is_some_and(|r| r.starts_with(' ')));
+        .any(|lead| spoken == *lead || spoken.strip_prefix(lead.as_str()).is_some_and(|r| r.starts_with(' ')));
     leads.then_some(Route::UnknownSearch)
 }
 
@@ -887,6 +766,11 @@ pub fn validate_phrase(phrase: &str, id: &str, lang: Lang, defs: &[CommandDef], 
 
 #[cfg(test)]
 mod tests {
+    /// Les phrases par défaut d'une fiche écrite à la main dans un test : français, anglais, espagnol (une liste vide n'ajoute rien).
+    fn test_phrases(fr: Vec<String>, en: Vec<String>, es: Vec<String>) -> std::collections::BTreeMap<&'static str, Vec<String>> {
+        [("fr", fr), ("en", en), ("es", es)].into_iter().filter(|(_, p)| !p.is_empty()).collect()
+    }
+
     use super::*;
 
     const ADD: &str = "dictionnaire.ajouter";
@@ -936,9 +820,7 @@ mod tests {
             id: "extrait.insérer".into(),
             needs: Needs::Nothing,
             argument: Argument::None,
-            phrases_fr: vec!["insérer mon adresse".into()],
-            phrases_en: vec![],
-            phrases_es: vec![],
+            phrases: test_phrases(vec!["insérer mon adresse".into()], vec![], vec![]),
         };
         let r = recognize("Insérer mon adresse.", &[free], &VoicePhrases::default(), DictationLanguage::FR, Context::NoKey).unwrap();
         assert_eq!((r.id.as_str(), r.needs), ("extrait.insérer", Needs::Nothing));
@@ -959,36 +841,34 @@ mod tests {
     #[test]
     fn commands_006_custom_phrase_replaces_the_defaults_and_is_checked() {
         let mut custom = VoicePhrases::default();
-        custom.fr.insert(ADD.into(), vec!["mémorise ce mot".into()]);
+        custom.for_language_mut(Lang::FR).insert(ADD.into(), vec!["mémorise ce mot".into()]);
         assert!(recognize("Mémorise ce mot !", &builtin(), &custom, DictationLanguage::FR, Context::NoKey).is_some());
         assert!(recognize("ajouter au dictionnaire", &builtin(), &custom, DictationLanguage::FR, Context::NoKey).is_none());
         // L'anglais garde ses phrases par défaut.
         assert!(recognize("add to dictionary", &builtin(), &custom, DictationLanguage::EN, Context::NoKey).is_some());
         // Un seul mot, ou pas de mot : refusé.
         let defs = builtin();
-        assert_eq!(validate_phrase("mémorise", ADD, Lang::Fr, &defs, &custom), Err(PhraseError::TooShort));
-        assert_eq!(validate_phrase(" … ", ADD, Lang::Fr, &defs, &custom), Err(PhraseError::TooShort));
-        assert_eq!(validate_phrase("x", "inconnue", Lang::Fr, &defs, &custom), Err(PhraseError::UnknownCommand));
-        assert_eq!(validate_phrase("  Mémorise   ce  mot ", ADD, Lang::Fr, &defs, &custom).as_deref(), Ok("Mémorise ce mot"));
+        assert_eq!(validate_phrase("mémorise", ADD, Lang::FR, &defs, &custom), Err(PhraseError::TooShort));
+        assert_eq!(validate_phrase(" … ", ADD, Lang::FR, &defs, &custom), Err(PhraseError::TooShort));
+        assert_eq!(validate_phrase("x", "inconnue", Lang::FR, &defs, &custom), Err(PhraseError::UnknownCommand));
+        assert_eq!(validate_phrase("  Mémorise   ce  mot ", ADD, Lang::FR, &defs, &custom).as_deref(), Ok("Mémorise ce mot"));
         // Déjà prise par une autre commande (comparée sous forme normalisée).
         let other = CommandDef {
             scope: Scope::Always,
             id: "autre.chose".into(),
             needs: Needs::Selection,
             argument: Argument::None,
-            phrases_fr: vec!["mets en gras".into()],
-            phrases_en: vec![],
-            phrases_es: vec![],
+            phrases: test_phrases(vec!["mets en gras".into()], vec![], vec![]),
         };
         let both = vec![builtin().into_iter().find(|d| d.id == ADD).unwrap(), other];
-        assert_eq!(validate_phrase("Mets en GRAS.", ADD, Lang::Fr, &both, &custom), Err(PhraseError::Taken("autre.chose".into())));
+        assert_eq!(validate_phrase("Mets en GRAS.", ADD, Lang::FR, &both, &custom), Err(PhraseError::Taken("autre.chose".into())));
     }
 
     /// Une phrase d'un seul mot écrite à la main dans le fichier de réglages est ignorée, sans bloquer les autres.
     #[test]
     fn commands_006_one_word_phrases_from_a_file_are_ignored() {
         let mut custom = VoicePhrases::default();
-        custom.fr.insert(ADD.into(), vec!["mémorise".into(), "retiens ça".into()]);
+        custom.for_language_mut(Lang::FR).insert(ADD.into(), vec!["mémorise".into(), "retiens ça".into()]);
         assert!(recognize("mémorise", &builtin(), &custom, DictationLanguage::FR, Context::NoKey).is_none());
         assert!(recognize("retiens ça", &builtin(), &custom, DictationLanguage::FR, Context::NoKey).is_some());
     }
@@ -1001,9 +881,7 @@ mod tests {
             id: "recherche.youtube".into(),
             needs: Needs::Nothing,
             argument: Argument::Rest,
-            phrases_fr: vec!["recherche YouTube".into()],
-            phrases_en: vec![],
-            phrases_es: vec![],
+            phrases: test_phrases(vec!["recherche YouTube".into()], vec![], vec![]),
         };
         let defs = [search];
         let none = VoicePhrases::default();
@@ -1020,18 +898,14 @@ mod tests {
             id: "a".into(),
             needs: Needs::Nothing,
             argument: Argument::Rest,
-            phrases_fr: vec!["recherche sur le web".into()],
-            phrases_en: vec![],
-            phrases_es: vec![],
+            phrases: test_phrases(vec!["recherche sur le web".into()], vec![], vec![]),
         };
         let b = CommandDef {
             scope: Scope::Always,
             id: "b".into(),
             needs: Needs::Nothing,
             argument: Argument::Rest,
-            phrases_fr: vec!["recherche sur le web images".into()],
-            phrases_en: vec![],
-            phrases_es: vec![],
+            phrases: test_phrases(vec!["recherche sur le web images".into()], vec![], vec![]),
         };
         let r = recognize("recherche sur le web images chats", &[a, b], &VoicePhrases::default(), DictationLanguage::FR, Context::NoKey)
             .unwrap();
@@ -1045,9 +919,7 @@ mod tests {
             id: "recherche.1".into(),
             needs: Needs::Nothing,
             argument: Argument::Rest,
-            phrases_fr: vec!["nouvelle recherche youtube".into()],
-            phrases_en: vec!["new search youtube".into()],
-            phrases_es: vec![],
+            phrases: test_phrases(vec!["nouvelle recherche youtube".into()], vec!["new search youtube".into()], vec![]),
         }
     }
 
@@ -1071,9 +943,7 @@ mod tests {
             id: "extrait.1".into(),
             needs: Needs::Nothing,
             argument: Argument::None,
-            phrases_fr: vec!["signature".into()],
-            phrases_en: vec!["signature".into()],
-            phrases_es: vec![],
+            phrases: test_phrases(vec!["signature".into()], vec!["signature".into()], vec![]),
         };
         let none = VoicePhrases::default();
         assert!(recognize("Signature.", std::slice::from_ref(&one), &none, DictationLanguage::FR, Context::UnderKey).is_some());
@@ -1083,10 +953,10 @@ mod tests {
         // Le contrôle d'une phrase suit la portée de la commande : un mot suffit pour l'une, pas pour une commande qui vaut aussi sans touche.
         let defs = [one, builtin().remove(0)];
         let add = defs[1].id.clone();
-        assert!(validate_phrase("paraphe", "extrait.1", Lang::Fr, &defs, &none).is_ok());
-        assert_eq!(validate_phrase("paraphe", &add, Lang::Fr, &defs, &none), Err(PhraseError::TooShort));
+        assert!(validate_phrase("paraphe", "extrait.1", Lang::FR, &defs, &none).is_ok());
+        assert_eq!(validate_phrase("paraphe", &add, Lang::FR, &defs, &none), Err(PhraseError::TooShort));
         // Une phrase reste à une seule commande, quelle que soit la portée.
-        assert_eq!(validate_phrase("mets en gras", "extrait.1", Lang::Fr, &defs, &none), Err(PhraseError::Taken(add)));
+        assert_eq!(validate_phrase("mets en gras", "extrait.1", Lang::FR, &defs, &none), Err(PhraseError::Taken(add)));
     }
 
     /// L'interrupteur `voiceCommandsEnabled` garde les commandes sans la touche ; sous la touche, il ne s'applique pas.
@@ -1142,12 +1012,12 @@ mod tests {
         };
         assert_eq!(
             found("Nouvelle recherche YouTube chats rigolos."),
-            Some(("recherche.2".into(), Some("chats rigolos".into()), Lang::Fr))
+            Some(("recherche.2".into(), Some("chats rigolos".into()), Lang::FR))
         );
-        assert_eq!(found("New search on Wikipedia cats"), Some(("recherche.3".into(), Some("cats".into()), Lang::En)));
-        assert_eq!(found("nouvelle recherche wiki pédia les chats"), Some(("recherche.3".into(), Some("les chats".into()), Lang::Fr)));
-        assert_eq!(found("nouvelle recherche duck duck go chats"), Some(("recherche.4".into(), Some("chats".into()), Lang::Fr)));
-        assert_eq!(found("nouvelle recherche Amazon stylo bleu"), Some(("recherche.10".into(), Some("stylo bleu".into()), Lang::Fr)));
+        assert_eq!(found("New search on Wikipedia cats"), Some(("recherche.3".into(), Some("cats".into()), Lang::EN)));
+        assert_eq!(found("nouvelle recherche wiki pédia les chats"), Some(("recherche.3".into(), Some("les chats".into()), Lang::FR)));
+        assert_eq!(found("nouvelle recherche duck duck go chats"), Some(("recherche.4".into(), Some("chats".into()), Lang::FR)));
+        assert_eq!(found("nouvelle recherche Amazon stylo bleu"), Some(("recherche.10".into(), Some("stylo bleu".into()), Lang::FR)));
         // Rien à chercher : la phrase d'un site, seule.
         assert_eq!(route("Nouvelle recherche YouTube."), Route::EmptySearch);
         assert_eq!(route("nouvelle recherche amazon"), Route::EmptySearch);
@@ -1163,15 +1033,15 @@ mod tests {
         let defs = all_defs(&settings);
         let none = VoicePhrases::default();
         assert_eq!(
-            validate_phrase("nouvelle recherche youtube", "recherche.10", Lang::Fr, &defs, &none),
+            validate_phrase("nouvelle recherche youtube", "recherche.10", Lang::FR, &defs, &none),
             Err(PhraseError::Taken("recherche.2".into()))
         );
         assert_eq!(
-            validate_phrase("nouvelle recherche amazon", crate::web_search::NEW, Lang::Fr, &defs, &none),
+            validate_phrase("nouvelle recherche amazon", crate::web_search::NEW, Lang::FR, &defs, &none),
             Err(PhraseError::Taken("recherche.10".into()))
         );
-        assert!(validate_phrase("nouvelle recherche ebay", crate::web_search::NEW, Lang::Fr, &defs, &none).is_ok());
-        assert_eq!(validate_phrase("ebay", "extrait.42", Lang::Fr, &defs, &none), Err(PhraseError::UnknownCommand));
+        assert!(validate_phrase("nouvelle recherche ebay", crate::web_search::NEW, Lang::FR, &defs, &none).is_ok());
+        assert_eq!(validate_phrase("ebay", "extrait.42", Lang::FR, &defs, &none), Err(PhraseError::UnknownCommand));
     }
 
     #[test]
@@ -1195,7 +1065,7 @@ mod tests {
         let custom =
             AppSettings::from_json(r#"{"voiceCommands": {"fr": {"dictionnaire.ajouter": ["  mémorise   ça ", "", "Mémorise ça"]}}}"#)
                 .unwrap();
-        assert_eq!(custom.voice_commands.fr[ADD], vec!["mémorise ça".to_string()]);
+        assert_eq!(custom.voice_commands.for_language(Lang::FR)[ADD], vec!["mémorise ça".to_string()]);
         assert!(recognize_for("Mémorise ça.", &custom, Context::NoKey).is_some());
         // Valeur incorrecte : réglage par défaut.
         let bad = AppSettings::from_json(r#"{"voiceCommands": 3, "voiceCommandsEnabled": "oui"}"#).unwrap();
@@ -1211,10 +1081,10 @@ mod tests {
     #[test]
     fn commands_201_each_surround_phrase_is_recognized_with_its_language() {
         for (raw, id, l) in [
-            ("Entre parenthèses.", "entourer.parentheses", Lang::Fr),
-            ("Mets entre guillemets", "entourer.guillemets", Lang::Fr),
-            ("entre crochets", "entourer.crochets", Lang::Fr),
-            ("Entoure d'accolades !", "entourer.accolades", Lang::Fr),
+            ("Entre parenthèses.", "entourer.parentheses", Lang::FR),
+            ("Mets entre guillemets", "entourer.guillemets", Lang::FR),
+            ("entre crochets", "entourer.crochets", Lang::FR),
+            ("Entoure d'accolades !", "entourer.accolades", Lang::FR),
         ] {
             assert_eq!(id_of(raw, DictationLanguage::FR), Some((id.to_string(), l)), "{raw}");
         }
@@ -1224,11 +1094,11 @@ mod tests {
             ("in square brackets", "entourer.crochets"),
             ("Wrap in braces", "entourer.accolades"),
         ] {
-            assert_eq!(id_of(raw, DictationLanguage::EN), Some((id.to_string(), Lang::En)), "{raw}");
+            assert_eq!(id_of(raw, DictationLanguage::EN), Some((id.to_string(), Lang::EN)), "{raw}");
         }
         // Les deux langues ensemble : la langue de la phrase dite est rendue.
-        assert_eq!(id_of("entre guillemets", DictationLanguage::MULTI).map(|r| r.1), Some(Lang::Fr));
-        assert_eq!(id_of("in quotes", DictationLanguage::MULTI).map(|r| r.1), Some(Lang::En));
+        assert_eq!(id_of("entre guillemets", DictationLanguage::MULTI).map(|r| r.1), Some(Lang::FR));
+        assert_eq!(id_of("in quotes", DictationLanguage::MULTI).map(|r| r.1), Some(Lang::EN));
         // Pas dans la mauvaise langue.
         assert!(id_of("in quotes", DictationLanguage::FR).is_none());
         assert!(id_of("entre guillemets", DictationLanguage::EN).is_none());
@@ -1254,7 +1124,7 @@ mod tests {
     #[test]
     fn commands_203_no_phrase_is_shared_between_two_commands() {
         let defs = builtin();
-        for lang in [Lang::Fr, Lang::En] {
+        for lang in [Lang::FR, Lang::EN] {
             let mut seen: Vec<(String, String)> = Vec::new();
             for d in &defs {
                 for p in effective_phrases(d, &VoicePhrases::default(), lang) {
@@ -1270,22 +1140,22 @@ mod tests {
     #[test]
     fn commands_204_surround_writes_the_pair_for_each_command() {
         let s = |id: &str, lang, text: &str| surround(&format!("entourer.{id}"), lang, text);
-        assert_eq!(s("parentheses", Lang::Fr, "mot"), Some("(mot)".into()));
-        assert_eq!(s("parentheses", Lang::En, "word"), Some("(word)".into()));
-        assert_eq!(s("crochets", Lang::Fr, "mot"), Some("[mot]".into()));
-        assert_eq!(s("accolades", Lang::En, "word"), Some("{word}".into()));
-        assert_eq!(s("guillemets", Lang::Fr, "mot"), Some("«\u{a0}mot\u{a0}»".into()));
-        assert_eq!(s("guillemets", Lang::En, "word"), Some("\"word\"".into()));
+        assert_eq!(s("parentheses", Lang::FR, "mot"), Some("(mot)".into()));
+        assert_eq!(s("parentheses", Lang::EN, "word"), Some("(word)".into()));
+        assert_eq!(s("crochets", Lang::FR, "mot"), Some("[mot]".into()));
+        assert_eq!(s("accolades", Lang::EN, "word"), Some("{word}".into()));
+        assert_eq!(s("guillemets", Lang::FR, "mot"), Some("«\u{a0}mot\u{a0}»".into()));
+        assert_eq!(s("guillemets", Lang::EN, "word"), Some("\"word\"".into()));
     }
 
     #[test]
     fn commands_205_surround_keeps_edge_blanks_outside_and_refuses_nothing_to_wrap() {
-        assert_eq!(surround("entourer.parentheses", Lang::Fr, " un mot \n"), Some(" (un mot) \n".into()));
-        assert_eq!(surround("entourer.parentheses", Lang::Fr, "a\nb"), Some("(a\nb)".into()));
-        assert_eq!(surround("entourer.parentheses", Lang::Fr, " \n\t"), None);
-        assert_eq!(surround("entourer.parentheses", Lang::Fr, ""), None);
-        assert_eq!(surround("dictionnaire.ajouter", Lang::Fr, "mot"), None);
-        assert_eq!(surround("entourer.inconnu", Lang::Fr, "mot"), None);
+        assert_eq!(surround("entourer.parentheses", Lang::FR, " un mot \n"), Some(" (un mot) \n".into()));
+        assert_eq!(surround("entourer.parentheses", Lang::FR, "a\nb"), Some("(a\nb)".into()));
+        assert_eq!(surround("entourer.parentheses", Lang::FR, " \n\t"), None);
+        assert_eq!(surround("entourer.parentheses", Lang::FR, ""), None);
+        assert_eq!(surround("dictionnaire.ajouter", Lang::FR, "mot"), None);
+        assert_eq!(surround("entourer.inconnu", Lang::FR, "mot"), None);
     }
 
     /// Tâche 12 : le mot écrit prend la place de la sélection, ses blancs de bord restent.
@@ -1304,10 +1174,10 @@ mod tests {
         let defs = builtin();
         let custom = VoicePhrases::default();
         assert_eq!(
-            validate_phrase("entre crochets", "entourer.parentheses", Lang::Fr, &defs, &custom),
+            validate_phrase("entre crochets", "entourer.parentheses", Lang::FR, &defs, &custom),
             Err(PhraseError::Taken("entourer.crochets".into()))
         );
-        assert_eq!(validate_phrase("parenthèse autour", "entourer.parentheses", Lang::Fr, &defs, &custom), Ok("parenthèse autour".into()));
+        assert_eq!(validate_phrase("parenthèse autour", "entourer.parentheses", Lang::FR, &defs, &custom), Ok("parenthèse autour".into()));
     }
 
     // ---- Tâche 8 : gras, italique, souligné ----
@@ -1326,7 +1196,7 @@ mod tests {
             // Whisper écrit aussi « souligner » (essai réel du 07/11/2026, Notes).
             ("Mettre en souligner.", "format.souligne"),
         ] {
-            assert_eq!(id_of(raw, DictationLanguage::FR), Some((id.to_string(), Lang::Fr)), "{raw}");
+            assert_eq!(id_of(raw, DictationLanguage::FR), Some((id.to_string(), Lang::FR)), "{raw}");
         }
         for (raw, id) in [
             ("Make it bold.", "format.gras"),
@@ -1334,7 +1204,7 @@ mod tests {
             ("Underline it", "format.souligne"),
             ("In bold", "format.gras"),
         ] {
-            assert_eq!(id_of(raw, DictationLanguage::EN), Some((id.to_string(), Lang::En)), "{raw}");
+            assert_eq!(id_of(raw, DictationLanguage::EN), Some((id.to_string(), Lang::EN)), "{raw}");
         }
         for raw in ["Mets le titre en gras", "gras", "bold", "make the title bold"] {
             assert!(id_of(raw, DictationLanguage::MULTI).is_none(), "{raw}");
@@ -1378,13 +1248,13 @@ mod tests {
         let defs = all_defs(&settings);
         let custom = VoicePhrases::default();
         assert!(
-            matches!(validate_phrase("mettre en gras", "perso.nouveau", Lang::Fr, &defs, &custom), Err(PhraseError::Taken(id)) if id == "format.gras")
+            matches!(validate_phrase("mettre en gras", "perso.nouveau", Lang::FR, &defs, &custom), Err(PhraseError::Taken(id)) if id == "format.gras")
         );
         assert!(
-            matches!(validate_phrase("Appliquer le titre", "perso.nouveau", Lang::Fr, &defs, &custom), Err(PhraseError::Taken(id)) if id == "perso.1")
+            matches!(validate_phrase("Appliquer le titre", "perso.nouveau", Lang::FR, &defs, &custom), Err(PhraseError::Taken(id)) if id == "perso.1")
         );
-        assert_eq!(validate_phrase("  faire   ceci ", "perso.nouveau", Lang::Fr, &defs, &custom), Ok("faire ceci".to_string()));
-        assert_eq!(validate_phrase("faire ceci", "inconnue.x", Lang::Fr, &defs, &custom), Err(PhraseError::UnknownCommand));
+        assert_eq!(validate_phrase("  faire   ceci ", "perso.nouveau", Lang::FR, &defs, &custom), Ok("faire ceci".to_string()));
+        assert_eq!(validate_phrase("faire ceci", "inconnue.x", Lang::FR, &defs, &custom), Err(PhraseError::UnknownCommand));
     }
 
     #[test]
@@ -1411,7 +1281,7 @@ mod tests {
     fn commands_304_no_phrase_is_shared_across_all_commands_including_format_ones() {
         // Reprend la règle de commands_203 avec la liste complète (la liste a grandi).
         let defs = builtin();
-        for lang in [Lang::Fr, Lang::En] {
+        for lang in [Lang::FR, Lang::EN] {
             let mut seen = std::collections::BTreeSet::new();
             for d in &defs {
                 for p in effective_phrases(d, &VoicePhrases::default(), lang) {

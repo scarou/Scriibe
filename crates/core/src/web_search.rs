@@ -198,119 +198,37 @@ pub fn is_openable(url: &str) -> bool {
     }
 }
 
-/// Les sites livrés : numéro, modèle en français, modèle en anglais (Wikipédia change de langue), phrases françaises, phrases anglaises.
-/// Les phrases comprennent les variantes de Whisper (« you tube », « wiki pédia », « duck duck go »).
-struct Site {
-    id: &'static str,
-    fr: &'static str,
-    en: &'static str,
-    /// Modèle des phrases dites en espagnol (Wikipédia change de langue).
-    es: &'static str,
-    phrases_fr: &'static [&'static str],
-    phrases_en: &'static [&'static str],
-    phrases_es: &'static [&'static str],
+/// Les identifiants des quatre sites livrés (Google, YouTube, Wikipédia, DuckDuckGo). Leurs phrases (qui comprennent les variantes de Whisper :
+/// « you tube », « wiki pédia », « duck duck go ») et leur modèle d'adresse, qui change de langue pour Wikipédia, sont dans les packs de langue
+/// (`commandes` et `sites` de `langues/<code>/dictee.json`).
+const SITE_IDS: [&str; 4] = ["recherche.1", "recherche.2", "recherche.3", "recherche.4"];
+
+/// Le début de toute phrase de recherche (formes normalisées) dans les langues `langs` : une phrase qui commence ainsi mais ne désigne aucun
+/// site connu est « Site de recherche inconnu » (et non une consigne de reformulation : la recherche sur internet commence par « nouvelle
+/// recherche », décision de l'auteur). Les amorces du français et de l'anglais comptent toujours (comme dans Scribe), celles d'une autre
+/// langue seulement quand elle est une des langues de dictée (pack : `amorcesPartout`).
+pub fn search_leads(langs: &[Lang]) -> Vec<String> {
+    crate::packs::all()
+        .iter()
+        .filter(|l| l.search_leads_everywhere || langs.iter().any(|lang| lang.code() == l.code))
+        .flat_map(|l| l.search_leads.iter().map(|lead| normalize(lead)))
+        .collect()
 }
-
-const SITES: [Site; 4] = [
-    Site {
-        id: "recherche.1",
-        fr: "https://www.google.com/search?q={q}",
-        en: "https://www.google.com/search?q={q}",
-        es: "https://www.google.com/search?q={q}",
-        phrases_fr: &["nouvelle recherche google", "nouvelle recherche sur google"],
-        phrases_en: &["new search google", "new search on google"],
-        phrases_es: &["nueva búsqueda google", "nueva búsqueda en google"],
-    },
-    Site {
-        id: "recherche.2",
-        fr: "https://www.youtube.com/results?search_query={q}",
-        en: "https://www.youtube.com/results?search_query={q}",
-        es: "https://www.youtube.com/results?search_query={q}",
-        phrases_fr: &[
-            "nouvelle recherche youtube",
-            "nouvelle recherche you tube",
-            "nouvelle recherche sur youtube",
-            "nouvelle recherche sur you tube",
-        ],
-        phrases_en: &["new search youtube", "new search you tube", "new search on youtube", "new search on you tube"],
-        phrases_es: &["nueva búsqueda youtube", "nueva búsqueda you tube", "nueva búsqueda en youtube", "nueva búsqueda en you tube"],
-    },
-    Site {
-        id: "recherche.3",
-        fr: "https://fr.wikipedia.org/w/index.php?search={q}",
-        en: "https://en.wikipedia.org/w/index.php?search={q}",
-        es: "https://es.wikipedia.org/w/index.php?search={q}",
-        phrases_fr: &[
-            "nouvelle recherche wikipédia",
-            "nouvelle recherche wiki pédia",
-            "nouvelle recherche sur wikipédia",
-            "nouvelle recherche sur wiki pédia",
-        ],
-        phrases_en: &["new search wikipedia", "new search wiki pedia", "new search on wikipedia", "new search on wiki pedia"],
-        phrases_es: &[
-            "nueva búsqueda wikipedia",
-            "nueva búsqueda wiki pedia",
-            "nueva búsqueda en wikipedia",
-            "nueva búsqueda en wiki pedia",
-        ],
-    },
-    Site {
-        id: "recherche.4",
-        fr: "https://duckduckgo.com/?q={q}",
-        en: "https://duckduckgo.com/?q={q}",
-        es: "https://duckduckgo.com/?q={q}",
-        phrases_fr: &[
-            "nouvelle recherche duckduckgo",
-            "nouvelle recherche duck duck go",
-            "nouvelle recherche sur duckduckgo",
-            "nouvelle recherche sur duck duck go",
-        ],
-        phrases_en: &["new search duckduckgo", "new search duck duck go", "new search on duckduckgo", "new search on duck duck go"],
-        phrases_es: &[
-            "nueva búsqueda duckduckgo",
-            "nueva búsqueda duck duck go",
-            "nueva búsqueda en duckduckgo",
-            "nueva búsqueda en duck duck go",
-        ],
-    },
-];
-
-/// Le début de toute phrase de recherche livrée : une phrase qui commence ainsi mais ne désigne aucun site connu est « Site de recherche
-/// inconnu » (et non une consigne de reformulation : la recherche sur internet commence par « nouvelle recherche », décision de l'auteur).
-pub const SEARCH_LEADS: [&str; 2] = ["nouvelle recherche", "new search"];
-
-/// Le début d'une phrase de recherche espagnole (forme normalisée) : compté seulement quand l'espagnol est une des langues de dictée.
-pub const SEARCH_LEAD_ES: &str = "nueva busqueda";
 
 /// Les fiches des quatre sites livrés (« sous la touche seulement », un complément obligatoire : ce qu'on cherche).
 pub fn builtin_defs() -> Vec<CommandDef> {
-    let list = |l: &[&str]| l.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
-    SITES
-        .iter()
-        .map(|s| CommandDef {
-            scope: Scope::UnderKey,
-            id: s.id.into(),
-            needs: Needs::Nothing,
-            argument: Argument::Rest,
-            phrases_fr: list(s.phrases_fr),
-            phrases_en: list(s.phrases_en),
-            phrases_es: list(s.phrases_es),
-        })
-        .collect()
+    SITE_IDS.iter().map(|id| CommandDef::from_packs((*id).into(), Scope::UnderKey, Needs::Nothing, Argument::Rest)).collect()
 }
 
 /// Les fiches de tous les sites en vigueur : les livrés, puis ceux de la personne (déjà contrôlés à la lecture des réglages).
 pub fn defs(settings: &AppSettings) -> Vec<CommandDef> {
     let mut all = builtin_defs();
-    all.extend(settings.web_searches.iter().map(|w| CommandDef {
-        scope: Scope::UnderKey,
-        id: w.id.clone(),
-        needs: Needs::Nothing,
-        argument: Argument::Rest,
-        phrases_fr: w.phrases.clone(),
-        phrases_en: w.phrases.clone(),
-        phrases_es: w.phrases.clone(),
-    }));
+    all.extend(
+        settings
+            .web_searches
+            .iter()
+            .map(|w| CommandDef::same_everywhere(w.id.clone(), Scope::UnderKey, Needs::Nothing, Argument::Rest, &w.phrases)),
+    );
     all
 }
 
@@ -321,12 +239,8 @@ pub fn is_search(id: &str) -> bool {
 
 /// Le modèle d'adresse du site `id` : celui du site livré (Wikipédia dans la langue de la phrase dite), sinon celui du site de la personne.
 fn template_of<'a>(id: &str, lang: Lang, settings: &'a AppSettings) -> Option<&'a str> {
-    if let Some(site) = SITES.iter().find(|s| s.id == id) {
-        return Some(match lang {
-            Lang::Fr => site.fr,
-            Lang::En => site.en,
-            Lang::Es => site.es,
-        });
+    if SITE_IDS.contains(&id) {
+        return crate::packs::get(lang.code()).and_then(|l| l.sites.get(id)).map(String::as_str);
     }
     settings.web_searches.iter().find(|w| w.id == id).map(|w| w.url.as_str())
 }
@@ -338,7 +252,7 @@ pub fn target(id: &str, lang: Lang, query: &str, settings: &AppSettings) -> Opti
 
 /// Toutes les phrases (normalisées) des sites livrés, dans les deux langues : celles qu'un site de la personne ne peut pas reprendre.
 pub(crate) fn builtin_phrases() -> Vec<String> {
-    SITES.iter().flat_map(|s| s.phrases_fr.iter().chain(s.phrases_en).chain(s.phrases_es)).map(|p| normalize(p)).collect()
+    builtin_defs().iter().flat_map(|d| d.phrases.values().flatten()).map(|p| normalize(p)).collect()
 }
 
 fn words_in(normalized: &str) -> usize {
@@ -495,15 +409,18 @@ mod tests {
     fn commands_513_the_four_builtin_sites_and_the_wikipedia_language() {
         let settings = AppSettings::default();
         let t = |id: &str, lang, q: &str| target(id, lang, q, &settings);
-        assert_eq!(t("recherche.1", Lang::Fr, "chats").as_deref(), Some("https://www.google.com/search?q=chats"));
-        assert_eq!(t("recherche.2", Lang::Fr, "chats").as_deref(), Some("https://www.youtube.com/results?search_query=chats"));
-        assert_eq!(t("recherche.3", Lang::Fr, "chats").as_deref(), Some("https://fr.wikipedia.org/w/index.php?search=chats"));
-        assert_eq!(t("recherche.3", Lang::En, "cats").as_deref(), Some("https://en.wikipedia.org/w/index.php?search=cats"));
-        assert_eq!(t("recherche.4", Lang::En, "cats").as_deref(), Some("https://duckduckgo.com/?q=cats"));
-        assert_eq!(t("recherche.9", Lang::Fr, "chats"), None, "numéro inconnu");
-        assert_eq!(t("recherche.10", Lang::Fr, "chats"), None, "site de la personne absent des réglages");
-        for site in &SITES {
-            assert!(check_template(site.fr).is_ok() && check_template(site.en).is_ok(), "{}", site.id);
+        assert_eq!(t("recherche.1", Lang::FR, "chats").as_deref(), Some("https://www.google.com/search?q=chats"));
+        assert_eq!(t("recherche.2", Lang::FR, "chats").as_deref(), Some("https://www.youtube.com/results?search_query=chats"));
+        assert_eq!(t("recherche.3", Lang::FR, "chats").as_deref(), Some("https://fr.wikipedia.org/w/index.php?search=chats"));
+        assert_eq!(t("recherche.3", Lang::EN, "cats").as_deref(), Some("https://en.wikipedia.org/w/index.php?search=cats"));
+        assert_eq!(t("recherche.4", Lang::EN, "cats").as_deref(), Some("https://duckduckgo.com/?q=cats"));
+        assert_eq!(t("recherche.9", Lang::FR, "chats"), None, "numéro inconnu");
+        assert_eq!(t("recherche.10", Lang::FR, "chats"), None, "site de la personne absent des réglages");
+        // Les modèles livrés, dans chaque langue des packs, sont valables (https, hôte fixe, un seul « {q} »).
+        for id in SITE_IDS {
+            for lang in Lang::all() {
+                assert!(check_template(template_of(id, lang, &AppSettings::default()).unwrap()).is_ok(), "{id} {}", lang.code());
+            }
         }
     }
 
@@ -543,7 +460,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(settings.web_searches.len(), 1);
-        assert_eq!(target("recherche.10", Lang::Fr, "stylo bleu", &settings).as_deref(), Some("https://www.amazon.fr/s?k=stylo%20bleu"));
+        assert_eq!(target("recherche.10", Lang::FR, "stylo bleu", &settings).as_deref(), Some("https://www.amazon.fr/s?k=stylo%20bleu"));
         assert_eq!(AppSettings::from_json(r#"{"webSearches": 3}"#).unwrap().web_searches, vec![]);
         assert_eq!(WebSearch::next_id(&settings.web_searches), "recherche.11");
         assert_eq!(WebSearch::next_id(&[]), "recherche.10");

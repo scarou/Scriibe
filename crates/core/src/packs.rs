@@ -48,10 +48,39 @@ pub struct Language {
     pub lists: bool,
     /// « à la ligne » dit seul coupe la ligne.
     pub lone_line: bool,
+    /// Les amorces de recherche de cette langue (« nouvelle recherche ») comptent même quand elle n'est pas la langue dictée (Scribe : le
+    /// français et l'anglais) ; sinon seulement quand elle l'est.
+    pub search_leads_everywhere: bool,
     /// Les signes de la langue, dans l'ordre du fichier.
     pub signs: Vec<Sign>,
     /// Les mots que les signes de cette langue (ou d'une autre, `mots` d'un signe) consultent.
     pub words: Option<Words>,
+    /// Les phrases par défaut des commandes intégrées dans cette langue : identifiant de la commande → phrases.
+    pub commands: BTreeMap<String, Vec<String>>,
+    /// Le modèle d'adresse de chaque site de recherche livré dans cette langue (Wikipédia change de langue) : identifiant → modèle.
+    pub sites: BTreeMap<String, String>,
+    /// Le début des phrases de recherche (« nouvelle recherche »), tel qu'écrit : une phrase qui commence ainsi sans site connu est une
+    /// recherche inconnue, jamais une consigne.
+    pub search_leads: Vec<&'static str>,
+    /// Les mots qui, en tête du reste de « nouveau mail », annoncent l'objet (« objet », « sujet »).
+    pub subject_leads: Vec<&'static str>,
+    /// Mots pivots d'une commande sur sélection (formes normalisées) : une phrase qui en contient un est prise pour une commande mal dite.
+    pub pivots: Vec<&'static str>,
+    /// Les guillemets que la commande « entre guillemets » met autour de la sélection (ouvrant, fermant).
+    pub quotes: Option<(&'static str, &'static str)>,
+}
+
+/// Ce que `dictee.json` apporte, lu.
+#[derive(Default)]
+struct Dictation {
+    signs: Vec<Sign>,
+    words: Option<Words>,
+    commands: BTreeMap<String, Vec<String>>,
+    sites: BTreeMap<String, String>,
+    search_leads: Vec<&'static str>,
+    subject_leads: Vec<&'static str>,
+    pivots: Vec<&'static str>,
+    quotes: Option<(&'static str, &'static str)>,
 }
 
 /// Les langues livrées et valides : le français, l'anglais, puis les autres par code (c'est l'ordre d'application des signes).
@@ -152,8 +181,8 @@ fn read(code: &str) -> Result<Language, String> {
     // Paramètres de la dictée : un pack qui n'en dit rien reçoit le comportement neutre (aucun signe commun, ni liste, ni « à la ligne »).
     let flag = |key: &str| identity["dictee"][key].as_bool().unwrap_or(false);
     let code: &'static str = leak(code);
-    let (signs, words) = match text(&format!("{code}/dictee.json")) {
-        None => (Vec::new(), None),
+    let d = match text(&format!("{code}/dictee.json")) {
+        None => Dictation::default(),
         Some(raw) => read_dictation(code, &raw)?,
     };
     Ok(Language {
@@ -163,12 +192,19 @@ fn read(code: &str) -> Result<Language, String> {
         common_signs: flag("signesCommuns"),
         lists: flag("listesDictees"),
         lone_line: flag("aLaLigneSeul"),
-        signs,
-        words,
+        search_leads_everywhere: flag("amorcesPartout"),
+        signs: d.signs,
+        words: d.words,
+        commands: d.commands,
+        sites: d.sites,
+        search_leads: d.search_leads,
+        subject_leads: d.subject_leads,
+        pivots: d.pivots,
+        quotes: d.quotes,
     })
 }
 
-fn read_dictation(code: &'static str, raw: &str) -> Result<(Vec<Sign>, Option<Words>), String> {
+fn read_dictation(code: &'static str, raw: &str) -> Result<Dictation, String> {
     let file: Value = serde_json::from_str(raw).map_err(|e| format!("dictee.json illisible ({e})"))?;
     let words = match file.get("mots") {
         None => None,
@@ -207,7 +243,49 @@ fn read_dictation(code: &'static str, raw: &str) -> Result<(Vec<Sign>, Option<Wo
             rank: entry["rang"].as_u64().and_then(|r| u32::try_from(r).ok()).unwrap_or(u32::MAX),
         });
     }
-    Ok((signs, words))
+    let texts = |key: &str| -> Result<Vec<&'static str>, String> {
+        match file.get(key) {
+            None => Ok(Vec::new()),
+            Some(list) => list
+                .as_array()
+                .ok_or_else(|| format!("dictee.json : « {key} » n'est pas une liste"))?
+                .iter()
+                .map(|t| t.as_str().map(leak).ok_or_else(|| format!("dictee.json : « {key} » : un élément n'est pas un texte")))
+                .collect(),
+        }
+    };
+    let mut commands = BTreeMap::new();
+    for (id, list) in file.get("commandes").and_then(Value::as_object).into_iter().flatten() {
+        let phrases = list.as_array().ok_or_else(|| format!("dictee.json : « commandes.{id} » n'est pas une liste"))?;
+        let phrases: Vec<String> = phrases
+            .iter()
+            .map(|p| {
+                p.as_str().map(str::to_string).ok_or_else(|| format!("dictee.json : « commandes.{id} » : une phrase n'est pas un texte"))
+            })
+            .collect::<Result<_, _>>()?;
+        commands.insert(id.clone(), phrases);
+    }
+    let mut sites = BTreeMap::new();
+    for (id, url) in file.get("sites").and_then(Value::as_object).into_iter().flatten() {
+        sites.insert(id.clone(), url.as_str().ok_or_else(|| format!("dictee.json : « sites.{id} » n'est pas un texte"))?.to_string());
+    }
+    let quotes = match file.get("guillemets") {
+        None => None,
+        Some(q) => match (q["ouvrant"].as_str(), q["fermant"].as_str()) {
+            (Some(open), Some(close)) => Some((leak(open), leak(close))),
+            _ => return Err("dictee.json : « guillemets » veut « ouvrant » et « fermant »".into()),
+        },
+    };
+    Ok(Dictation {
+        signs,
+        words,
+        commands,
+        sites,
+        search_leads: texts("amorcesRecherche")?,
+        subject_leads: texts("objetsCourriel")?,
+        pivots: texts("pivots")?,
+        quotes,
+    })
 }
 
 #[cfg(test)]
@@ -316,5 +394,60 @@ mod tests {
             crate::spoken_signs::apply_for("Les courses, à la ligne, du lait", Default::default(), false, crate::spoken_signs::Active::EN),
             "Les courses\nDu lait"
         );
+    }
+    #[test]
+    fn every_pack_gives_phrases_to_every_builtin_command_and_a_url_to_every_site() {
+        use crate::commands::{builtin, Lang};
+        let mut ids: Vec<String> = builtin().into_iter().map(|d| d.id).collect();
+        ids.extend(crate::web_search::builtin_defs().into_iter().map(|d| d.id));
+        ids.extend(crate::mail::defs().into_iter().map(|d| d.id));
+        assert_eq!(ids.len(), 13);
+        for language in all() {
+            let mut have: Vec<&String> = language.commands.keys().collect();
+            have.sort();
+            let mut want: Vec<&String> = ids.iter().collect();
+            want.sort();
+            assert_eq!(have, want, "{}", language.code);
+            assert_eq!(language.sites.len(), 4, "{}", language.code);
+            let lang = Lang::from_code(language.code).unwrap();
+            for id in &ids {
+                assert!(!crate::commands::builtin()
+                    .iter()
+                    .chain(&crate::web_search::builtin_defs())
+                    .chain(&crate::mail::defs())
+                    .find(|d| &d.id == id)
+                    .unwrap()
+                    .phrases_in(lang)
+                    .is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn the_pivots_the_quotes_and_the_leads_come_from_the_packs() {
+        let g = |c: &str| get(c).unwrap();
+        assert_eq!((g("fr").pivots.len(), g("en").pivots.len(), g("es").pivots.len()), (12, 14, 12));
+        assert_eq!(g("fr").quotes, Some(("«\u{a0}", "\u{a0}»")));
+        assert_eq!(g("en").quotes, Some(("\"", "\"")));
+        assert_eq!(g("es").quotes, Some(("«", "»")));
+        assert_eq!(g("es").search_leads, ["nueva búsqueda"]);
+        assert_eq!(crate::web_search::search_leads(&[]).len(), 2, "le français et l'anglais comptent toujours");
+        assert_eq!(crate::web_search::search_leads(&[crate::commands::Lang::ES]), ["nouvelle recherche", "new search", "nueva busqueda"]);
+        let subjects: Vec<&str> = all().iter().flat_map(|l| l.subject_leads.iter().copied()).collect();
+        assert_eq!(subjects, ["objet", "sujet", "subject", "asunto"]);
+    }
+
+    #[test]
+    fn the_phrases_of_the_person_are_written_one_key_per_known_language() {
+        use crate::commands::{Lang, VoicePhrases};
+        assert_eq!(serde_json::to_string(&VoicePhrases::default()).unwrap(), r#"{"fr":{},"en":{},"es":{}}"#);
+        let mut own = VoicePhrases::default();
+        own.for_language_mut(Lang::EN).insert("format.gras".into(), vec!["bold please".into()]);
+        let json = serde_json::to_string(&own).unwrap();
+        assert_eq!(json, r#"{"fr":{},"en":{"format.gras":["bold please"]},"es":{}}"#);
+        assert_eq!(serde_json::from_str::<VoicePhrases>(&json).unwrap(), own);
+        // Une langue vide vaut une langue absente ; une langue sans pack est ignorée.
+        assert_eq!(serde_json::from_str::<VoicePhrases>(r#"{"fr":{},"de":{"x":["y z"]}}"#).unwrap(), VoicePhrases::default());
+        assert!(serde_json::from_str::<VoicePhrases>(r#"{"fr":3}"#).is_err());
     }
 }

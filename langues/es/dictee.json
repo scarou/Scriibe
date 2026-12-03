@@ -3,6 +3,31 @@
     "descriptifs": ["el", "la", "los", "las", "un", "una", "unos", "unas", "que", "para", "hay", "debes", "puedes", "se", "sin", "este", "esta", "ese", "esa", "mi", "tu", "su", "del", "al"],
     "gardeVirgule": "(?:pero|y|e|o|u|ni|pues|porque|que|cuando|si|aunque|luego|entonces|mientras|como)"
   },
+  "commandes": {
+    "format.gras": ["poner en negrita", "pon en negrita", "ponlo en negrita", "en negrita"],
+    "format.italique": ["poner en cursiva", "pon en cursiva", "ponlo en cursiva", "en cursiva"],
+    "format.souligne": ["subrayar el texto", "subraya el texto", "subrayar esto", "subraya esto", "ponlo subrayado"],
+    "entourer.parentheses": ["entre paréntesis", "poner entre paréntesis", "pon entre paréntesis", "ponlo entre paréntesis"],
+    "entourer.guillemets": ["entre comillas", "poner entre comillas", "pon entre comillas", "ponlo entre comillas"],
+    "entourer.crochets": ["entre corchetes", "poner entre corchetes", "pon entre corchetes", "ponlo entre corchetes"],
+    "entourer.accolades": ["entre llaves", "poner entre llaves", "pon entre llaves", "ponlo entre llaves"],
+    "dictionnaire.ajouter": ["añadir al diccionario", "añade al diccionario", "agregar al diccionario", "agrega al diccionario", "añade esto al diccionario", "añadir esta palabra al diccionario", "agrega esta palabra al diccionario"],
+    "mail.nouveau": ["nuevo correo", "nuevo email", "nuevo e-mail", "nuevo mail"],
+    "recherche.1": ["nueva búsqueda google", "nueva búsqueda en google"],
+    "recherche.2": ["nueva búsqueda youtube", "nueva búsqueda you tube", "nueva búsqueda en youtube", "nueva búsqueda en you tube"],
+    "recherche.3": ["nueva búsqueda wikipedia", "nueva búsqueda wiki pedia", "nueva búsqueda en wikipedia", "nueva búsqueda en wiki pedia"],
+    "recherche.4": ["nueva búsqueda duckduckgo", "nueva búsqueda duck duck go", "nueva búsqueda en duckduckgo", "nueva búsqueda en duck duck go"]
+  },
+  "sites": {
+    "recherche.1": "https://www.google.com/search?q={q}",
+    "recherche.2": "https://www.youtube.com/results?search_query={q}",
+    "recherche.3": "https://es.wikipedia.org/w/index.php?search={q}",
+    "recherche.4": "https://duckduckgo.com/?q={q}"
+  },
+  "amorcesRecherche": ["nueva búsqueda"],
+  "objetsCourriel": ["asunto"],
+  "pivots": ["negrita", "cursiva", "subrayar", "subraya", "subrayado", "parentesis", "comillas", "corchete", "corchetes", "llave", "llaves", "diccionario"],
+  "guillemets": {"ouvrant": "«", "fermant": "»"},
   "signes": [
     {"dit": "punto y aparte", "motif": "punto\\s+y\\s+aparte", "ecrit": ".\n", "nature": "ligne", "rang": 57},
     {"dit": "punto y seguido", "motif": "punto\\s+y\\s+seguido", "ecrit": ".", "nature": "fermant", "rang": 58},

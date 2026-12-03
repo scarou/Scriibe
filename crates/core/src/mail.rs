@@ -14,30 +14,15 @@ pub const ID: &str = "mail.nouveau";
 /// Longueur maximale (en caractères) de l'objet, avant encodage.
 pub const MAX_SUBJECT_CHARS: usize = 200;
 
-const PHRASES_FR: [&str; 5] = ["nouveau mail", "nouveau courriel", "nouvel email", "nouveau email", "nouveau e-mail"];
-const PHRASES_EN: [&str; 3] = ["new email", "new mail", "new e-mail"];
-const PHRASES_ES: [&str; 4] = ["nuevo correo", "nuevo email", "nuevo e-mail", "nuevo mail"];
-
-/// Les mots qui, en tête du reste, annoncent l'objet (« nouveau mail objet réunion ») et sont ôtés.
-const SUBJECT_LEADS: [&str; 4] = ["objet", "sujet", "subject", "asunto"];
-
-/// La fiche de la commande : sous la touche seulement, sans sélection, complément facultatif.
+/// La fiche de la commande : sous la touche seulement, sans sélection, complément facultatif. Ses phrases par défaut sont celles des packs de
+/// langue (`commandes` de `langues/<code>/dictee.json`).
 pub fn defs() -> Vec<CommandDef> {
-    let list = |l: &[&str]| l.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
-    vec![CommandDef {
-        id: ID.into(),
-        scope: Scope::UnderKey,
-        needs: Needs::Nothing,
-        argument: Argument::OptionalRest,
-        phrases_fr: list(&PHRASES_FR),
-        phrases_en: list(&PHRASES_EN),
-        phrases_es: list(&PHRASES_ES),
-    }]
+    vec![CommandDef::from_packs(ID.into(), Scope::UnderKey, Needs::Nothing, Argument::OptionalRest)]
 }
 
-/// Les phrases livrées (normalisées, deux langues) : celles qu'un extrait, un site ou une application ne peuvent pas reprendre.
+/// Les phrases livrées (normalisées, toutes langues) : celles qu'un extrait, un site ou une application ne peuvent pas reprendre.
 pub(crate) fn phrases() -> Vec<String> {
-    PHRASES_FR.iter().chain(&PHRASES_EN).chain(&PHRASES_ES).map(|p| normalize(p)).collect()
+    defs().iter().flat_map(|d| d.phrases.values().flatten()).map(|p| normalize(p)).collect()
 }
 
 /// Cet identifiant est-il celui de la commande « nouveau mail » ?
@@ -51,7 +36,8 @@ pub fn clean_subject(argument: Option<&str>) -> Option<String> {
     let flat: String = argument?.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     let mut subject = flat.split_whitespace().collect::<Vec<_>>().join(" ");
     let first: String = subject.chars().take_while(|c| c.is_alphanumeric()).collect();
-    if SUBJECT_LEADS.iter().any(|lead| first.eq_ignore_ascii_case(lead)) {
+    // Les mots d'annonce de toutes les langues (pack : `objetsCourriel`), quelle que soit la langue dictée.
+    if crate::packs::all().iter().flat_map(|l| &l.subject_leads).any(|lead| first.eq_ignore_ascii_case(lead)) {
         subject = subject.chars().skip(first.chars().count()).collect();
     }
     let subject = subject.trim_matches(|c: char| !c.is_alphanumeric());

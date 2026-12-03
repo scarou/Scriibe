@@ -1,0 +1,223 @@
+{
+  "schema": 1,
+  "suite": "langues",
+  "description": "Packs de langue (chantier packs, lot 3) : la langue de dictée est un code validé contre les packs livrés, les phrases perso des commandes vocales sont rangées par code, les listes dictées sont un paramètre du pack. Cas propres à Scriibe, sans équivalent dans Scribe.",
+  "source": {
+    "repo": "scarou/scriibe",
+    "file": "docs/CADRAGE_LANGUES.md"
+  },
+  "notes": [
+    "Propre à Scriibe. `line` : ligne du lot 3 dans la table « Cas de référence à créer » de docs/CADRAGE_LANGUES.md (§ 9). Fonction `decode_settings` : voir settings.json. Complété à chaque lot (les cas des lots 1, 4 et 5 sont des tests vitest et Rust : le format de ce dossier ne sait pas les dire)."
+  ],
+  "cases": [
+    {
+      "id": "langues-001",
+      "name": "phrases perso d'un fichier de Scribe (fr et en seulement) relues à l'identique, es absent donne es vide",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"voiceCommands\":{\"fr\":{\"format.gras\":[\"mets en gras très fort\"]},\"en\":{\"format.gras\":[\"make it very bold\"]}}}"
+      },
+      "expected": {
+        "voiceCommands": {
+          "fr": {
+            "format.gras": [
+              "mets en gras très fort"
+            ]
+          },
+          "en": {
+            "format.gras": [
+              "make it very bold"
+            ]
+          },
+          "es": {}
+        }
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-002",
+      "name": "phrases perso espagnoles (propres à Scriibe) relues",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"voiceCommands\":{\"es\":{\"format.gras\":[\"resalta esto\"]}}}"
+      },
+      "expected": {
+        "voiceCommands": {
+          "fr": {},
+          "en": {},
+          "es": {
+            "format.gras": [
+              "resalta esto"
+            ]
+          }
+        }
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-003",
+      "name": "une langue sans pack est ignorée, les langues connues sont gardées",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"voiceCommands\":{\"fr\":{\"format.gras\":[\"mets en gras très fort\"]},\"de\":{\"format.gras\":[\"fett machen\"]}}}"
+      },
+      "expected": {
+        "voiceCommands": {
+          "fr": {
+            "format.gras": [
+              "mets en gras très fort"
+            ]
+          },
+          "en": {},
+          "es": {}
+        }
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-004",
+      "name": "phrases perso nettoyées : espaces réduits, doublons et vides écartés",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"voiceCommands\":{\"fr\":{\"format.gras\":[\"  mets   en gras \",\"Mets en gras\",\"   \"],\"format.italique\":[\"   \"]}}}"
+      },
+      "expected": {
+        "voiceCommands": {
+          "fr": {
+            "format.gras": [
+              "mets en gras"
+            ]
+          },
+          "en": {},
+          "es": {}
+        }
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-005",
+      "name": "voiceCommands mal formé : réglage par défaut",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"voiceCommands\":{\"fr\":\"oups\"}}"
+      },
+      "expected": {
+        "voiceCommands": {
+          "fr": {},
+          "en": {},
+          "es": {}
+        }
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-006",
+      "name": "langue de dictée es relue",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"language\":\"es\"}"
+      },
+      "expected": {
+        "language": "es"
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-007",
+      "name": "langue de dictée multi relue",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"language\":\"multi\"}"
+      },
+      "expected": {
+        "language": "multi"
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-008",
+      "name": "langue de dictée sans pack (de) : français, comme une valeur inconnue avant les packs",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"language\":\"de\"}"
+      },
+      "expected": {
+        "language": "fr"
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-009",
+      "name": "langue de dictée en majuscules (FR) : refusée, français",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"language\":\"FR\"}"
+      },
+      "expected": {
+        "language": "fr"
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-010",
+      "name": "listes dictées : actives en fr et multi, pas en en ni es (paramètre du pack)",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"language\":\"multi\"}"
+      },
+      "expected": {
+        "listsOn": true
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-011",
+      "name": "listes dictées : pas en anglais",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"language\":\"en\"}"
+      },
+      "expected": {
+        "listsOn": false
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-012",
+      "name": "listes dictées : pas en espagnol",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"language\":\"es\"}"
+      },
+      "expected": {
+        "listsOn": false
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-013",
+      "name": "listes dictées : oui en français",
+      "line": 116,
+      "fn": "decode_settings",
+      "args": {
+        "json": "{\"language\":\"fr\"}"
+      },
+      "expected": {
+        "listsOn": true
+      },
+      "comparison": "fields"
+    }
+  ]
+}

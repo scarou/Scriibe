@@ -180,7 +180,7 @@ fn espagnol_132_no_command_phrase_is_shared_between_two_languages_or_two_command
     defs.extend(scriibe_core::mail::defs());
     let mut seen: Vec<(String, String, &str)> = Vec::new();
     for def in &defs {
-        for (lang, phrases) in [("fr", &def.phrases_fr), ("en", &def.phrases_en), ("es", &def.phrases_es)] {
+        for (lang, phrases) in [("fr", def.phrases_in(Lang::FR)), ("en", def.phrases_in(Lang::EN)), ("es", def.phrases_in(Lang::ES))] {
             for phrase in phrases {
                 let n = commands::normalize(phrase);
                 if let Some((_, other, other_lang)) = seen.iter().find(|(p, _, _)| *p == n) {
@@ -192,7 +192,7 @@ fn espagnol_132_no_command_phrase_is_shared_between_two_languages_or_two_command
     }
     // Chaque commande du programme a ses phrases espagnoles.
     for def in &defs {
-        assert!(!def.phrases_es.is_empty(), "{} n'a pas de phrase espagnole", def.id);
+        assert!(!def.phrases_in(Lang::ES).is_empty(), "{} n'a pas de phrase espagnole", def.id);
     }
     // « entre paréntesis » et « entre parenthèses » ne se confondent pas une fois normalisés.
     assert_ne!(commands::normalize("entre paréntesis"), commands::normalize("entre parenthèses"));
@@ -201,9 +201,9 @@ fn espagnol_132_no_command_phrase_is_shared_between_two_languages_or_two_command
 /// espagnol-133 : « entre comillas » entoure la sélection de guillemets espagnols collés ; le français garde ses espaces insécables.
 #[test]
 fn espagnol_133_the_spanish_quotes_are_glued() {
-    assert_eq!(commands::surround("entourer.guillemets", Lang::Es, "hola").as_deref(), Some("«hola»"));
-    assert_eq!(commands::surround("entourer.guillemets", Lang::Fr, "hola").as_deref(), Some("«\u{a0}hola\u{a0}»"));
-    assert_eq!(commands::surround("entourer.guillemets", Lang::En, "hola").as_deref(), Some("\"hola\""));
+    assert_eq!(commands::surround("entourer.guillemets", Lang::ES, "hola").as_deref(), Some("«hola»"));
+    assert_eq!(commands::surround("entourer.guillemets", Lang::FR, "hola").as_deref(), Some("«\u{a0}hola\u{a0}»"));
+    assert_eq!(commands::surround("entourer.guillemets", Lang::EN, "hola").as_deref(), Some("\"hola\""));
 }
 
 /// espagnol-134 : appliquer deux fois les signes espagnols donne le même texte qu'une fois (cas 101, 104, 110 et 112).
@@ -327,7 +327,7 @@ fn spanish_commands_are_only_read_in_spanish_and_in_multi() {
     let with = |language| AppSettings { language, ..AppSettings::default() };
     for language in [DictationLanguage::ES, DictationLanguage::MULTI] {
         let found = recognize_for(phrase, &with(language), Context::NoKey).expect("reconnue");
-        assert_eq!((found.id.as_str(), found.lang), ("format.gras", Lang::Es), "{language:?}");
+        assert_eq!((found.id.as_str(), found.lang), ("format.gras", Lang::ES), "{language:?}");
     }
     for language in [DictationLanguage::FR, DictationLanguage::EN] {
         assert!(recognize_for(phrase, &with(language), Context::NoKey).is_none(), "{language:?}");
@@ -337,7 +337,7 @@ fn spanish_commands_are_only_read_in_spanish_and_in_multi() {
     assert!(recognize_for("make it bold", &with(DictationLanguage::ES), Context::NoKey).is_none());
     // Les phrases de la personne valent dans les trois langues ; celles qu'elle règle en espagnol remplacent celles par défaut.
     let mut own = with(DictationLanguage::ES);
-    own.voice_commands.es.insert("format.gras".into(), vec!["resalta esto".into()]);
+    own.voice_commands.for_language_mut(Lang::ES).insert("format.gras".into(), vec!["resalta esto".into()]);
     assert!(recognize_for("resalta esto", &own, Context::NoKey).is_some());
     assert!(recognize_for("pon en negrita", &own, Context::NoKey).is_none());
 }

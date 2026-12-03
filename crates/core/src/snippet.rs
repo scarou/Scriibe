@@ -73,15 +73,7 @@ pub fn defs(settings: &AppSettings) -> Vec<CommandDef> {
     settings
         .snippets
         .iter()
-        .map(|s| CommandDef {
-            scope: Scope::UnderKey,
-            id: s.id.clone(),
-            needs: Needs::Nothing,
-            argument: Argument::None,
-            phrases_fr: s.phrases.clone(),
-            phrases_en: s.phrases.clone(),
-            phrases_es: s.phrases.clone(),
-        })
+        .map(|s| CommandDef::same_everywhere(s.id.clone(), Scope::UnderKey, Needs::Nothing, Argument::None, &s.phrases))
         .collect()
 }
 
@@ -254,21 +246,21 @@ mod tests {
         let defs = crate::commands::all_defs(&settings);
         let none = crate::commands::VoicePhrases::default();
         assert_eq!(
-            validate_phrase("mon adresse", NEW, Lang::Fr, &defs, &none),
+            validate_phrase("mon adresse", NEW, Lang::FR, &defs, &none),
             Err(PhraseError::Taken("extrait.1".into())),
             "déjà à un extrait"
         );
         assert_eq!(
-            validate_phrase("mettre en gras", NEW, Lang::Fr, &defs, &none),
+            validate_phrase("mettre en gras", NEW, Lang::FR, &defs, &none),
             Err(PhraseError::Taken("format.gras".into())),
             "à une commande du programme"
         );
         assert_eq!(
-            validate_phrase("nouvelle recherche youtube", NEW, Lang::Fr, &defs, &none),
+            validate_phrase("nouvelle recherche youtube", NEW, Lang::FR, &defs, &none),
             Err(PhraseError::Taken("recherche.2".into()))
         );
-        assert!(validate_phrase("signature", NEW, Lang::Fr, &defs, &none).is_ok(), "un mot seul est permis pour un extrait");
-        assert_eq!(validate_phrase("x", "extrait.9", Lang::Fr, &defs, &none), Err(PhraseError::UnknownCommand));
-        assert!(validate_phrase("mon adresse", "extrait.1", Lang::Fr, &defs, &none).is_ok(), "sa propre phrase");
+        assert!(validate_phrase("signature", NEW, Lang::FR, &defs, &none).is_ok(), "un mot seul est permis pour un extrait");
+        assert_eq!(validate_phrase("x", "extrait.9", Lang::FR, &defs, &none), Err(PhraseError::UnknownCommand));
+        assert!(validate_phrase("mon adresse", "extrait.1", Lang::FR, &defs, &none).is_ok(), "sa propre phrase");
     }
 }

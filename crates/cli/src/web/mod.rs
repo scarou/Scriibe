@@ -1791,20 +1791,19 @@ fn gnome_translate_shortcut() -> Option<String> {
 fn commands_view(settings: &scriibe_core::settings::AppSettings) -> Value {
     use scriibe_core::commands::{builtin, effective_phrases, Lang};
     // Les commandes livrées, puis les quatre sites de recherche (sous la touche de commande) ; ceux de la personne sont dans ses réglages.
+    // Pour chaque langue des packs : `<code>_default` (phrases par défaut) et `<code>` (en vigueur), `fr`, `en` et `es` pour la page d'aujourd'hui.
     let commands: Vec<Value> = builtin()
         .iter()
         .chain(scriibe_core::web_search::builtin_defs().iter())
         .chain(scriibe_core::mail::defs().iter())
         .map(|def| {
-            json!({
-                "id": def.id,
-                "fr_default": def.phrases_fr,
-                "en_default": def.phrases_en,
-                "es_default": def.phrases_es,
-                "fr": effective_phrases(def, &settings.voice_commands, Lang::Fr),
-                "en": effective_phrases(def, &settings.voice_commands, Lang::En),
-                "es": effective_phrases(def, &settings.voice_commands, Lang::Es),
-            })
+            let mut entry = serde_json::Map::new();
+            entry.insert("id".into(), json!(def.id));
+            for lang in Lang::all() {
+                entry.insert(format!("{}_default", lang.code()), json!(def.phrases_in(lang)));
+                entry.insert(lang.code().into(), json!(effective_phrases(def, &settings.voice_commands, lang)));
+            }
+            Value::Object(entry)
         })
         .collect();
     json!({"enabled": settings.voice_commands_enabled, "disabled": settings.disabled_commands, "commands": commands})
@@ -1813,11 +1812,8 @@ fn commands_view(settings: &scriibe_core::settings::AppSettings) -> Value {
 /// Contrôle d'une phrase que la personne veut donner à une commande : au moins deux mots, pas déjà prise par une autre commande.
 fn validate_command_phrase(settings: &scriibe_core::settings::AppSettings, input: &Value) -> Value {
     use scriibe_core::commands::{all_defs, validate_phrase, Lang, PhraseError, CUSTOM_PREFIX};
-    let lang = match input["lang"].as_str() {
-        Some("en") => Lang::En,
-        Some("es") => Lang::Es,
-        _ => Lang::Fr,
-    };
+    // La langue du catalogue : celle de l'interface si elle a un pack, sinon le français (comme avant pour toute autre valeur).
+    let lang = input["lang"].as_str().and_then(Lang::from_code).unwrap_or(Lang::FR);
     let phrase = input["phrase"].as_str().unwrap_or("");
     let id = input["id"].as_str().unwrap_or("");
     let defs = all_defs(settings);
@@ -1832,9 +1828,10 @@ fn validate_command_phrase(settings: &scriibe_core::settings::AppSettings, input
         || settings.web_searches.iter().any(|w| w.id == id)
         || settings.snippets.iter().any(|s| s.id == id);
     let result = if own {
-        validate_phrase(phrase, id, Lang::Fr, &defs, &settings.voice_commands)
-            .and_then(|_| validate_phrase(phrase, id, Lang::En, &defs, &settings.voice_commands))
-            .and_then(|_| validate_phrase(phrase, id, Lang::Es, &defs, &settings.voice_commands))
+        Lang::all()
+            .into_iter()
+            .try_for_each(|lang| validate_phrase(phrase, id, lang, &defs, &settings.voice_commands).map(|_| ()))
+            .and_then(|()| validate_phrase(phrase, id, Lang::FR, &defs, &settings.voice_commands))
     } else {
         validate_phrase(phrase, id, lang, &defs, &settings.voice_commands)
     };
