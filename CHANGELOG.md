@@ -2,6 +2,13 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## 0.19.0 — 2026-12-03 · Interface et Aide en espagnol, langues en « packs »
+
+- **Ce que tu vois** : **Réglages → Apparence → Langue de l'interface : « Español »** (en plus de Français et English) ; les menus, les textes et le menu de l'icône passent en espagnol, et **l'Aide est complète en espagnol** (13 rubriques, recherche, bouton « ? » de chaque carte). `auto` suit la langue du système (une langue système espagnole donne l'espagnol). Traduction **brouillon**, à relire par un hispanophone.
+- **Sous le capot** : une langue est un dossier `langues/<code>/` (`langue.json`, `interface.json`, `aide.md`) embarqué dans l'exécutable ; la liste des langues du réglage vient des packs, une clé absente retombe sur l'anglais. L'Aide est écrite en Markdown (`langues/fr`, `en`, `es`), rendue par un lecteur maison sans HTML venu du fichier. Routes `api/langues`, `api/langues/<code>/interface`, `api/langues/<code>/aide`. Syntaxe et marche à suivre : `docs/I18N.md`. Pas encore en pack : les signes et commandes dictés (lot 3).
+- **Essai de la version (03/12, Mac, PC Windows et PC Linux, copies isolées, installations intactes)** : routes, Réglages et Aide en espagnol, recherche, « ? » d'une carte, retours en français, en anglais et `auto`, menu de l'icône en espagnol sur les trois systèmes. Rien à corriger. Non essayé : `auto` sous un système réellement en espagnol (couvert par les tests `es-MX`, `es_ES.UTF-8`), Aide lue dans la fenêtre propre à Windows et Linux (lue par le navigateur de la session ; menu de l'icône vu à l'écran).
+- **Connu** : les exemples dictés de l'Aide espagnole sont des phrases françaises (« comme l'anglais ») ; vocabulaire à confirmer par le relecteur (« limpieza », « píldora », « Sereno » / « Formal »).
+
 ## 0.18.1 — 2026-12-02 · Correctif d'affichage
 
 - **Ce que tu vois** : dans Réglages → Dictée, la case « Mains libres » et son texte d'aide ne sont plus coincés dans une colonne étroite : ils s'affichent l'un sous l'autre sur toute la largeur.
