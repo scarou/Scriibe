@@ -805,12 +805,12 @@ fn a_rename_held_by_an_antivirus_is_retried_with_growing_pauses() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// M10 : le message d'un retour automatique est un modèle avec valeurs, traduit par la page (`locales/en-server.ts`, même texte).
+/// M10 : le message d'un retour automatique est un modèle avec valeurs, traduit par la page (`langues/en/interface.json`, même texte).
 #[test]
 fn the_return_notice_is_a_template_the_page_can_translate() {
     assert_eq!(rollback::return_notice("llama.cpp", "b2", "b1"), "llama.cpp b2 n'a pas démarré, retour à b1");
-    let table = include_str!("../../../ui/src/lib/locales/en-server.ts");
-    assert!(table.contains(&format!("'{}'", rollback::RETURN_NOTICE.replace('\'', "\\'"))), "modèle absent de en-server.ts");
+    let table = include_str!("../../../langues/en/interface.json");
+    assert!(in_pack(table, rollback::RETURN_NOTICE), "modèle absent de langues/en/interface.json");
 }
 
 // --- Mise en service des moteurs au premier démarrage (lot 4, tâche 3) ---
@@ -961,11 +961,11 @@ fn an_engine_already_in_service_is_not_downloaded_and_the_setup_is_done_once() {
     let _ = std::fs::remove_dir_all(engines);
 }
 
-/// Le message d'une mise en service ratée est un modèle avec valeur, traduit par la page (`locales/en-server.ts`, même texte).
+/// Le message d'une mise en service ratée est un modèle avec valeur, traduit par la page (`langues/en/interface.json`, même texte).
 #[test]
 fn the_first_start_notice_is_a_template_the_page_can_translate() {
-    let table = include_str!("../../../ui/src/lib/locales/en-server.ts");
-    assert!(table.contains(&format!("'{}'", engine_update::FIRST_START_NOTICE.replace('\'', "\\'"))), "modèle absent de en-server.ts");
+    let table = include_str!("../../../langues/en/interface.json");
+    assert!(in_pack(table, engine_update::FIRST_START_NOTICE), "modèle absent de langues/en/interface.json");
 }
 
 // --- Retour manuel d'un moteur (lot 4, tâche 4) ---
@@ -1091,12 +1091,12 @@ fn a_manual_return_does_not_write_over_an_engine_changed_during_the_trial() {
     let _ = std::fs::remove_dir_all(b.engines);
 }
 
-/// Les messages du retour manuel sont des modèles avec valeurs, traduits par la page (`locales/en-server.ts`, même texte).
+/// Les messages du retour manuel sont des modèles avec valeurs, traduits par la page (`langues/en/interface.json`, même texte).
 #[test]
 fn the_manual_return_messages_are_templates_the_page_can_translate() {
-    let table = include_str!("../../../ui/src/lib/locales/en-server.ts");
+    let table = include_str!("../../../langues/en/interface.json");
     for template in [engine_update::NO_PREVIOUS, engine_update::BACK_REFUSED, engine_update::BACK_CHANGED] {
-        assert!(table.contains(&format!("'{}'", template.replace('\'', "\\'"))), "modèle absent de en-server.ts : {template}");
+        assert!(in_pack(table, template), "modèle absent de langues/en/interface.json : {template}");
     }
 }
 
@@ -1184,4 +1184,9 @@ fn whisper_cuda_lives_in_its_own_folder_without_mixing_ggml_dlls_with_llama_or_t
     }
     assert!(!engines.join("llama").join("b5907-cuda").exists() && !engines.join("whisper/.essai-b5907-cuda").exists());
     let _ = std::fs::remove_dir_all(engines);
+}
+
+/// Le texte est une clé du pack d'interface anglais (`langues/en/interface.json`, le français est la clé).
+fn in_pack(table: &str, text: &str) -> bool {
+    table.contains(&format!("{}:", serde_json::to_string(text).unwrap()))
 }

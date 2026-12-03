@@ -721,7 +721,7 @@ pub fn without_altgr_ctrl(keys: &[Key]) -> Vec<Key> {
 }
 
 /// Le nom d'une touche ou d'une combinaison (« Ctrl gauche + F9 ») en anglais, pour le menu de l'icône ; la page a sa propre liste
-/// (`ui/src/lib/locales/en-server.ts`). Un nom inconnu reste tel quel.
+/// (`langues/en/interface.json`). Un nom inconnu reste tel quel.
 pub fn english_label(french: &str) -> String {
     french
         .split(" + ")

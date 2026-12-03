@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 
 pub const STATE_FILE: &str = "etat.json";
 
-/// Le message d'un retour automatique, **avec ses valeurs** : la page le reconnaît par ce modèle (`locales/en-server.ts`, même texte) et le
+/// Le message d'un retour automatique, **avec ses valeurs** : la page le reconnaît par ce modèle (`langues/en/interface.json`, même texte) et le
 /// traduit sans que Rust connaisse la langue.
 pub const RETURN_NOTICE: &str = "{engine} {failed} n'a pas démarré, retour à {previous}";
 

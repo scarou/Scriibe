@@ -12,7 +12,7 @@
   let results = $state<TypingResult[]>([]);
   let zone: HTMLTextAreaElement | undefined = $state();
 
-  let list = $derived(i18n.lang === 'en' ? typingTextsEn : typingTexts);
+  let list = $derived(i18n.lang === 'fr' ? typingTexts : typingTextsEn);
   let reference = $derived(list[textIndex % list.length]);
   let letters = $derived(Array.from(reference));
   let state_ = $derived(marks(reference, typed));

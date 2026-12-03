@@ -86,9 +86,15 @@ describe('états d’affichage', () => {
     expect(calls).toBe(2);
   });
 
+  it('garde le code de n’importe quelle langue (le pack est cherché à l’affichage), pas un texte mal formé', () => {
+    expect(cleanUiState({ uiLanguage: 'es' })).toEqual({ folds: {}, uiLanguage: 'es' });
+    expect(cleanUiState({ uiLanguage: 'ES' })).toEqual({ folds: {} });
+    expect(cleanUiState({ uiLanguage: 'auto' })).toEqual({ folds: {}, uiLanguage: 'auto' });
+  });
+
   it('une réponse illisible ou une valeur de mauvais type donne les valeurs par défaut', async () => {
     for (const raw of [null, 'texte', [1], 12, undefined]) expect(cleanUiState(raw)).toEqual({ folds: {} });
-    expect(cleanUiState({ folds: { a: 1, b: true }, benchCompare: 'oui', dictionaryHeight: 'haut', uiLanguage: 'de' })).toEqual({ folds: { b: true } });
+    expect(cleanUiState({ folds: { a: 1, b: true }, benchCompare: 'oui', dictionaryHeight: 'haut', uiLanguage: 'klingon' })).toEqual({ folds: { b: true } });
     const cache = new UiStateCache(async () => 'pas un état');
     await cache.load();
     expect(cache.state).toEqual({ folds: {} });

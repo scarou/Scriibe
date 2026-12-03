@@ -257,6 +257,15 @@ fn handle(ctx: &Context, mut request: Request) {
     let input: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
     match (request.method().clone(), path.as_str()) {
         (Method::Get, "api/status") => ok(request, status(ctx)),
+        // Les packs de langue livrés : la liste (code, nom), puis la traduction de l'interface d'un pack (« texte français » → traduction).
+        (Method::Get, "api/langues") => ok(request, crate::langues::list()),
+        (Method::Get, p) if p.starts_with("api/langues/") && p.ends_with("/interface") => {
+            let code = &p["api/langues/".len()..p.len() - "/interface".len()];
+            match crate::langues::pack(code) {
+                Some(pack) => ok(request, json!(pack.interface)),
+                None => fail(request, 404, "langue inconnue"),
+            }
+        }
         // Les états d'affichage gardés (lus une fois avant d'afficher la page) et leur mise à jour par fragment. Jamais d'erreur côté page : sans réponse, elle garde ses états en mémoire.
         (method @ (Method::Get | Method::Post), "api/ui-state") => {
             match scriibe_platform::ui_state::route(&ctx.ui_state, method == Method::Post, &input) {

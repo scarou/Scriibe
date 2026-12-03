@@ -34,7 +34,7 @@
 ## Interface en deux langues (S08)
 
 - Un texte de la page sans `t('…')` reste en français quelle que soit la langue ; `i18n.test.ts` échoue pour un `t('…')` sans traduction, une traduction orpheline ou des `{valeurs}` qui diffèrent. Il ne voit pas les textes construits à la volée (`t(variable)`) : les marquer par `tx('…')` à leur définition.
-- Un texte envoyé par Rust se traduit dans `locales/en-server.ts` ; un message à valeur (`Aucun son capté — vérifie le micro (Realtek)`) se traduit d'après son modèle (`{name}`), les valeurs connues (« anglais », « Ctrl gauche »…) étant traduites aussi. Les modèles les plus précis doivent venir avant les plus généraux.
+- Un texte envoyé par Rust se traduit dans `langues/en/interface.json` (même fichier que ceux de la page) ; un message à valeur (`Aucun son capté — vérifie le micro (Realtek)`) se traduit d'après son modèle (`{name}`), les valeurs connues (« anglais », « Ctrl gauche »…) étant traduites aussi. Les modèles les plus précis doivent venir avant les plus généraux.
 - `format.ts` reste en français (le rapport l'utilise) ; la page importe `display.svelte.ts` pour les nombres, tailles et dates.
 - Ne pas passer `fmt` à `.map` directement (`.map(fmt)` donne l'indice comme langue).
 - `Help.svelte` et `HelpEn.svelte` sont deux fichiers : toute modification de l'un se reporte dans l'autre (le test compare leur structure, pas leur texte).

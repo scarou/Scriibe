@@ -10,6 +10,7 @@ use crate::translation::TranslationLanguage;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 fn menu_ids(custom_modes: &[CustomMode]) -> Vec<String> {
@@ -193,34 +194,83 @@ pub enum Theme {
     Dark,
 }
 
-/// La langue des textes de l'interface (pas celle de la dictée ni de la traduction). `Auto` suit celle du système, décidée par la page.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum UiLanguage {
-    #[default]
-    Auto,
-    Fr,
-    En,
+/// Un code de langue d'interface valide : deux ou trois lettres minuscules (« fr », « es », « fil »). Que le pack existe est vérifié ailleurs
+/// (`crates/cli/src/langues.rs`) : le cœur ne connaît pas les packs.
+pub fn is_language_code(code: &str) -> bool {
+    (2..=3).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_lowercase())
+}
+
+/// Le choix de la langue des textes de l'interface (pas celle de la dictée ni de la traduction) : `auto` (celle du système si un pack
+/// existe, sinon l'anglais) ou le code d'un pack de langue (`fr`, `en`, `es`…). Un texte qui n'est ni l'un ni l'autre est refusé à la lecture.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UiLanguage(Cow<'static, str>);
+
+impl Default for UiLanguage {
+    fn default() -> Self {
+        Self::AUTO
+    }
+}
+
+impl Serialize for UiLanguage {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for UiLanguage {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::from_code(&text).ok_or_else(|| serde::de::Error::custom("langue d'interface inconnue"))
+    }
 }
 
 impl UiLanguage {
-    /// La langue réellement affichée : le choix, ou (en automatique) celle du système si c'est le français, sinon l'anglais.
-    /// `system` : le nom de la langue du système (« fr-FR », « en_US.UTF-8 »…).
-    pub fn resolve(self, system: &str) -> UiLang {
-        match self {
-            Self::Fr => UiLang::Fr,
-            Self::En => UiLang::En,
-            Self::Auto if system.trim().to_lowercase().starts_with("fr") => UiLang::Fr,
-            Self::Auto => UiLang::En,
+    pub const AUTO: Self = Self(Cow::Borrowed("auto"));
+    pub const FR: Self = Self(Cow::Borrowed("fr"));
+    pub const EN: Self = Self(Cow::Borrowed("en"));
+
+    /// `auto` ou un code de langue valide ; `None` sinon.
+    pub fn from_code(code: &str) -> Option<Self> {
+        if code == "auto" {
+            Some(Self::AUTO)
+        } else if is_language_code(code) {
+            Some(Self(Cow::Owned(code.to_string())))
+        } else {
+            None
+        }
+    }
+
+    pub fn code(&self) -> &str {
+        &self.0
+    }
+
+    /// La langue réellement affichée : le choix s'il a un pack (`available` : les codes des packs), ou (en automatique) celle du système
+    /// si elle a un pack, sinon l'anglais. `system` : le nom de la langue du système (« fr-FR », « es_MX.UTF-8 »…).
+    pub fn resolve(&self, system: &str, available: &[String]) -> UiLang {
+        let has = |code: &str| available.iter().any(|a| a == code);
+        if *self != Self::AUTO {
+            return if has(self.code()) { UiLang(self.0.clone()) } else { UiLang::EN };
+        }
+        let base: String = system.trim().to_lowercase().chars().take_while(char::is_ascii_lowercase).collect();
+        if is_language_code(&base) && has(&base) {
+            UiLang(Cow::Owned(base))
+        } else {
+            UiLang::EN
         }
     }
 }
 
-/// La langue des textes de l'interface, une fois le choix « automatique » résolu.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UiLang {
-    Fr,
-    En,
+/// La langue des textes de l'interface, une fois le choix « automatique » résolu : le code d'un pack existant.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UiLang(Cow<'static, str>);
+
+impl UiLang {
+    pub const FR: Self = Self(Cow::Borrowed("fr"));
+    pub const EN: Self = Self(Cow::Borrowed("en"));
+
+    pub fn code(&self) -> &str {
+        &self.0
+    }
 }
 
 /// Un modèle à comparer dans le banc d'essai de la mise au propre.

@@ -180,7 +180,8 @@ export interface Settings {
   /** Identifiant de la touche tenue en plus pour passer en commande (vide : celle par défaut du système). */
   commandKeys: string[];
   /** Langue de l'interface : automatique (celle du système), français ou anglais. */
-  uiLanguage: 'auto' | 'fr' | 'en';
+  /** `auto` ou le code d'un pack de langue. */
+  uiLanguage: string;
   theme: 'auto' | 'light' | 'dark';
   /** Chercher toutes les 6 heures s'il existe une nouvelle version. */
   checkUpdates: boolean;

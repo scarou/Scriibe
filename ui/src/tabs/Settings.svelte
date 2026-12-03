@@ -8,7 +8,7 @@
   import KeyPicker from '../components/KeyPicker.svelte';
   import { colors, positions, styles } from '../lib/appearance';
   import { nav } from '../lib/nav.svelte';
-  import { keyName, t, tx } from '../lib/i18n.svelte';
+  import { i18n, keyName, t, tx } from '../lib/i18n.svelte';
   import { idleOptions } from '../lib/idle';
   import { settings } from '../lib/settings.svelte';
   import { status } from '../lib/status.svelte';
@@ -135,8 +135,9 @@
     <label>{t('Langue :')}
       <select value={v.uiLanguage} onchange={(e) => settings.change({ uiLanguage: e.currentTarget.value as never })}>
         <option value="auto">{t('Automatique (celle du système)')}</option>
-        <option value="fr">Français</option>
-        <option value="en">English</option>
+        {#each i18n.languages as language (language.code)}
+          <option value={language.code}>{language.name}</option>
+        {/each}
       </select>
     </label>
   </Card>

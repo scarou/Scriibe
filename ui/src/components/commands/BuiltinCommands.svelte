@@ -10,6 +10,8 @@
   import CommandSwitch from './CommandSwitch.svelte';
 
   type Lang = 'fr' | 'en' | 'es';
+  /** Les commandes intégrées ont des phrases en français, anglais et espagnol : toute autre langue d'interface montre les anglaises. */
+  const phraseLang = (code: string): Lang => (code === 'fr' || code === 'es' ? code : 'en');
   type Command = { id: string; fr_default: string[]; en_default: string[]; es_default: string[]; fr: string[]; en: string[]; es: string[] };
 
   let commands = $state<Command[]>([]);
@@ -25,7 +27,7 @@
   const customized = (c: Command) =>
     c.fr.join('\n') !== c.fr_default.join('\n') || c.en.join('\n') !== c.en_default.join('\n') || c.es.join('\n') !== c.es_default.join('\n');
   /** Les phrases de la langue de l'interface, puis les espagnoles quand la dictée peut être en espagnol (langue « Espagnol » ou « Plusieurs langues »). */
-  let shownLangs = $derived<Lang[]>([i18n.lang, ...(v?.language === 'es' || v?.language === 'multi' ? (['es'] as const) : [])].filter((l, i, all) => all.indexOf(l) === i));
+  let shownLangs = $derived<Lang[]>([phraseLang(i18n.lang), ...(v?.language === 'es' || v?.language === 'multi' ? (['es'] as const) : [])].filter((l, i, all) => all.indexOf(l) === i));
 
   async function reload() {
     commands = (await api<{ commands: Command[] }>('commands')).commands;
@@ -123,7 +125,7 @@
             </div>
             {#each shownLangs as lang (lang)}
               <div class="langrow">
-                <span class="lang muted">{lang === i18n.lang ? t('Phrases') : t('Phrases en espagnol')}</span>
+                <span class="lang muted">{lang === phraseLang(i18n.lang) ? t('Phrases') : t('Phrases en espagnol')}</span>
                 <div class="chips">
                   {#each c[lang] as phrase, i (phrase)}
                     <span class="chip">{phrase}<button class="x" title={c[lang].length < 2 ? t('Une commande garde au moins une phrase') : t('Retirer')} disabled={c[lang].length < 2} onclick={() => remove(c, lang, i)}>×</button></span>

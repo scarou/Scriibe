@@ -1,17 +1,49 @@
-import { en } from './locales/en';
-import { enServer } from './locales/en-server';
-
-/** Langues de l'interface. Le français est la source : le texte français sert de clé, une phrase sans traduction reste en français. */
-export type Lang = 'fr' | 'en';
+/**
+ * Langues de l'interface : une langue est le code d'un pack (`fr`, `en`, `es`…, dossier `langues/<code>/` du dépôt). Le français est la source :
+ * le texte français sert de clé, une phrase sans traduction reste en français. La traduction d'un pack (`interface.json`) est chargée par la
+ * route `api/langues/<code>/interface` (`setPack`) ; une clé absente d'une langue retombe sur l'anglais, puis sur le français.
+ */
+export type Lang = string;
 export type UiLanguage = 'auto' | Lang;
 export type Vars = Record<string, string | number>;
+/** Un pack de langue tel que le liste le programme. */
+export interface LanguageInfo {
+  code: string;
+  name: string;
+  nameFr: string;
+}
 
-/** La langue réellement utilisée : le choix, ou (en automatique) la première langue du système que l'on sait afficher, sinon l'anglais. */
-export function resolveLanguage(choice: UiLanguage | undefined, systemLanguages: readonly string[]): Lang {
-  if (choice === 'fr' || choice === 'en') return choice;
+/** Les packs d'interface chargés, par code de langue (le français n'en a pas : c'est la clé). */
+const packs = new Map<string, Record<string, string>>();
+let templatesByLang = new Map<string, { pattern: RegExp; names: string[]; translation: string; fixed: number }[]>();
+
+/** Range la traduction d'un pack chargé. */
+export function setPack(code: string, entries: Record<string, string>): void {
+  packs.set(code, entries);
+  templatesByLang = new Map();
+}
+
+export function hasPack(code: string): boolean {
+  return code === 'fr' || packs.has(code);
+}
+
+/** Oublie les packs chargés (pour les tests). */
+export function clearPacks(): void {
+  packs.clear();
+  templatesByLang = new Map();
+}
+
+/** La traduction d'un texte dans cette langue, sinon en anglais ; `undefined` si aucune des deux n'a ce texte. */
+function lookup(text: string, lang: Lang): string | undefined {
+  return packs.get(lang)?.[text] ?? packs.get('en')?.[text];
+}
+
+/** La langue réellement utilisée : le choix s'il a un pack (`available` : les codes des packs), ou (en automatique) la première langue du système qui en a un, sinon l'anglais. */
+export function resolveLanguage(choice: UiLanguage | undefined, systemLanguages: readonly string[], available: readonly string[] = ['fr', 'en']): Lang {
+  if (choice && choice !== 'auto') return available.includes(choice) ? choice : 'en';
   for (const tag of systemLanguages) {
     const base = tag.toLowerCase().split('-')[0];
-    if (base === 'fr' || base === 'en') return base;
+    if (available.includes(base)) return base;
   }
   return 'en';
 }
@@ -43,24 +75,30 @@ function templateOf(key: string): { pattern: RegExp; names: string[] } {
   return { pattern: new RegExp('^' + source + '$', 's'), names };
 }
 
-let templates: { pattern: RegExp; names: string[]; english: string }[] | null = null;
-
 /** Un message du programme qui contient une valeur (« Aucun son capté — vérifie le micro (Realtek) ») : traduit d'après son modèle. */
-function fromTemplate(text: string): string | null {
-  templates ??= Object.entries(enServer)
-    .filter(([french]) => /\{\w+\}/.test(french))
-    .map(([french, english]) => ({ ...templateOf(french), english }));
-  for (const { pattern, names, english } of templates) {
+function fromTemplate(text: string, lang: Lang): string | null {
+  let templates = templatesByLang.get(lang);
+  if (!templates) {
+    // Les modèles de la langue d'abord, puis ceux de l'anglais (repli).
+    const entries = [...Object.entries(packs.get(lang) ?? {}), ...(lang === 'en' ? [] : Object.entries(packs.get('en') ?? {}))];
+    templates = entries
+      .filter(([french]) => /\{\w+\}/.test(french))
+      .map(([french, translation]) => ({ ...templateOf(french), translation, fixed: french.replace(/\{\w+\}/g, '').length }))
+      // Le modèle le plus précis d'abord (« Collé en {language} — micro faible… » avant « Collé en {language} »).
+      .sort((x, y) => y.fixed - x.fixed);
+    templatesByLang.set(lang, templates);
+  }
+  for (const { pattern, names, translation } of templates) {
     const found = pattern.exec(text);
     // Les valeurs connues (un nom de langue, un mode…) se traduisent aussi.
-    if (found) return fill(english, Object.fromEntries(names.map((name, i) => [name, en[found[i + 1]] ?? enServer[found[i + 1]] ?? found[i + 1]])));
+    if (found) return fill(translation, Object.fromEntries(names.map((name, i) => [name, lookup(found[i + 1], lang) ?? found[i + 1]])));
   }
   return null;
 }
 
 export function translate(text: string, lang: Lang, vars?: Vars): string {
-  if (lang !== 'en') return fill(text, vars);
-  return fill(en[text] ?? enServer[text] ?? fromTemplate(text) ?? text, vars);
+  if (lang === 'fr') return fill(text, vars);
+  return fill(lookup(text, lang) ?? fromTemplate(text, lang) ?? text, vars);
 }
 
 /** Les mots entre accolades d'un texte, dans l'ordre alphabétique : une traduction doit en avoir les mêmes. */

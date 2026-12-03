@@ -151,7 +151,7 @@ impl RewriteMode {
         }
     }
 
-    /// Le nom du mode pour l'interface en anglais (le menu de l'icône ; la page a sa propre traduction, `ui/src/lib/locales/en-server.ts`).
+    /// Le nom du mode pour l'interface en anglais (le menu de l'icône ; la page a sa propre traduction, `langues/en/interface.json`).
     pub fn label_en(self) -> &'static str {
         match self {
             Self::Literal => "Literal",

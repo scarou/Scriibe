@@ -29,14 +29,19 @@ fn llama_options_written_by_hand_are_made_safe() {
 
 #[test]
 fn interface_language_defaults_to_automatic_and_survives_a_round_trip() {
-    assert_eq!(AppSettings::default().ui_language, UiLanguage::Auto);
-    let settings = AppSettings { ui_language: UiLanguage::En, ..AppSettings::default() };
+    assert_eq!(AppSettings::default().ui_language, UiLanguage::AUTO);
+    let settings = AppSettings { ui_language: UiLanguage::EN, ..AppSettings::default() };
     let json = serde_json::to_string(&settings).unwrap();
     assert!(json.contains(r#""uiLanguage":"en""#));
-    assert_eq!(AppSettings::from_json(&json).unwrap().ui_language, UiLanguage::En);
+    assert_eq!(AppSettings::from_json(&json).unwrap().ui_language, UiLanguage::EN);
     // Un fichier de Scribe, ou une valeur inconnue, laisse l'automatique.
-    assert_eq!(AppSettings::from_json(r#"{"language": "fr"}"#).unwrap().ui_language, UiLanguage::Auto);
-    assert_eq!(AppSettings::from_json(r#"{"uiLanguage": "klingon"}"#).unwrap().ui_language, UiLanguage::Auto);
+    assert_eq!(AppSettings::from_json(r#"{"language": "fr"}"#).unwrap().ui_language, UiLanguage::AUTO);
+    assert_eq!(AppSettings::from_json(r#"{"uiLanguage": "klingon"}"#).unwrap().ui_language, UiLanguage::AUTO);
+    // La langue est ouverte à tout code (le pack est cherché à l'affichage) ; un texte mal formé est refusé.
+    assert_eq!(AppSettings::from_json(r#"{"uiLanguage": "es"}"#).unwrap().ui_language, UiLanguage::from_code("es").unwrap());
+    assert_eq!(AppSettings::from_json(r#"{"uiLanguage": "ES"}"#).unwrap().ui_language, UiLanguage::AUTO);
+    let spanish = AppSettings { ui_language: UiLanguage::from_code("es").unwrap(), ..AppSettings::default() };
+    assert_eq!(AppSettings::from_json(&serde_json::to_string(&spanish).unwrap()).unwrap().ui_language.code(), "es");
 }
 
 #[test]

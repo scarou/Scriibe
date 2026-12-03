@@ -100,7 +100,9 @@ fn merge(state: &mut Map<String, Value>, fragment: &Value) {
         }
         None => {}
     }
-    if let Some(lang) = fragment.get("uiLanguage").and_then(Value::as_str).filter(|l| matches!(*l, "fr" | "en" | "auto")) {
+    if let Some(lang) =
+        fragment.get("uiLanguage").and_then(Value::as_str).filter(|l| scriibe_core::settings::UiLanguage::from_code(l).is_some())
+    {
         state.insert("uiLanguage".into(), json!(lang));
     }
 }
@@ -301,7 +303,9 @@ mod tests {
     fn out_of_range_or_unknown_values_are_ignored() {
         let dir = temp("bounds");
         let store = UiStateStore::new(&dir);
-        store.patch(&json!({"dictionaryHeight": 90, "benchCompare": "oui", "uiLanguage": "de", "profile": "bruno", "inconnu": 1})).unwrap();
+        store
+            .patch(&json!({"dictionaryHeight": 90, "benchCompare": "oui", "uiLanguage": "klingon", "profile": "bruno", "inconnu": 1}))
+            .unwrap();
         assert_eq!(store.read(), json!({}));
         store.patch(&json!({"dictionaryHeight": 5000})).unwrap();
         store.patch(&json!({"dictionaryHeight": 180})).unwrap();
