@@ -34,8 +34,8 @@ Découpage : `decoupage-2026-12-02-packs-langue.md` (vault IA-OS). Cadrage : `do
 
 ## Tâche 5
 
-- **Fait** : 
-- **Pièges** : 
+- **Fait** (en cours, 03/12/2026) : branche locale `essai-langues` (= `main` au commit `7e42214`), envoyée aux PC par `git bundle` + `scp`, compilée dans un `git worktree` (Linux `~/scriibe-essai-langues`, cible `~/Scriibe/target-essai` ; Windows `C:\scriibe-essai-langues`, cible `C:\scriibe-dev\target-essai`) ; Mac : `Scriibe.app` d'essai fabriquée par `SCRIIBE_APP_SORTIE`. Copies isolées (Mac `HOME` + `SCRIIBE_DATA` dans le dossier temporaire ; Linux `XDG_DATA_HOME` + `SCRIIBE_DATA` ; Windows `LOCALAPPDATA` + `SCRIIBE_DATA`, lancée par tâche planifiée `/IT`). Vérifié à distance sur les trois (page ouverte par le navigateur de la session, tunnel SSH pour les PC) : routes `api/langues`, `/es/interface` (1 461 clés), `/es/aide` ; Réglages en espagnol ; retours `fr`, `en`, `auto` (→ français sous système français), `es` ; langue enregistrée dans `ui-state.json` ; Aide espagnole : 13 rubriques, aucune balise `{{…}}` visible, variantes par système (Mac, Linux, Windows). Mac : « ? » d'une carte (carte Langue → rubrique « Dictar », comme avant), recherche (« diccionario » : 42 résultats en 10 rubriques). Menu de l'icône en espagnol : **vu par l'auteur sur le Mac**.
+- **Pièges** : (1) `form_input` ne déclenche pas l'événement de saisie du champ de recherche de l'Aide (faux « aucun résultat ») ; taper au clavier. (2) Linux : la copie lancée par SSH n'affiche ni fenêtre ni icône ; un dialogue du trousseau GNOME (« login keyring did not get unlocked ») bloque l'écran. (3) Windows : un `Start-Process` lancé par SSH meurt avec la session ; passer par une tâche planifiée `/IT`.
 - **Relais** : 
 
 ## Tâche 6
