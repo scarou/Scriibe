@@ -158,7 +158,7 @@ mod tests {
     }
 
     fn with(list: Vec<VoiceApp>) -> AppSettings {
-        AppSettings { voice_apps: VoiceApp::cleaned(list), language: DictationLanguage::Multi, ..AppSettings::default() }
+        AppSettings { voice_apps: VoiceApp::cleaned(list), language: DictationLanguage::MULTI, ..AppSettings::default() }
     }
 
     /// Une application se lit comme une commande sous la touche seulement ; la phrase est toute la transcription ; un mot seul est permis.

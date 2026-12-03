@@ -947,13 +947,13 @@ mod tests {
         let dir = temp("edit");
         let config = FileConfig::new(dir.clone());
         config.create_settings_if_missing().unwrap();
-        assert_eq!(config.settings().language, scriibe_core::settings::DictationLanguage::Fr);
+        assert_eq!(config.settings().language, scriibe_core::settings::DictationLanguage::FR);
         // Un fichier de Mac : Option droite n'existe pas ici.
         std::fs::write(config.settings_path(), r#"{"language":"en","hotkey":"rightOption"}"#).unwrap();
         // La date de modification peut être la même à la milliseconde près : on oublie le cache comme le ferait un changement.
         config.settings.forget();
         let settings = config.settings();
-        assert_eq!(settings.language, scriibe_core::settings::DictationLanguage::En);
+        assert_eq!(settings.language, scriibe_core::settings::DictationLanguage::EN);
         assert!(settings.hotkey.is_available());
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -1032,7 +1032,7 @@ mod tests {
         let original = r#"{"schemaVersion": 3, "language": "en", "champFutur": {"a": 1}}"#;
         std::fs::write(dir.join("settings.json"), original).unwrap();
         let config = FileConfig::new(dir.clone());
-        assert_eq!(config.settings().language, scriibe_core::settings::DictationLanguage::En, "ce que Scriibe comprend sert encore");
+        assert_eq!(config.settings().language, scriibe_core::settings::DictationLanguage::EN, "ce que Scriibe comprend sert encore");
         assert_eq!(config.problems()[0].reason, Refusal::Newer(3));
         assert!(config.save_settings(&config.settings()).is_err());
         assert_eq!(std::fs::read_to_string(dir.join("settings.json")).unwrap(), original, "les champs inconnus restent intacts");
@@ -1166,7 +1166,7 @@ mod tests {
         let config = FileConfig::new(dir.clone());
         // Un fichier d'origine complet : les clés de l'utilisateur y sont déjà.
         let before =
-            AppSettings { first_name: "Ancien".into(), language: scriibe_core::settings::DictationLanguage::En, ..first_run_settings() };
+            AppSettings { first_name: "Ancien".into(), language: scriibe_core::settings::DictationLanguage::EN, ..first_run_settings() };
         config.save_settings(&before).unwrap();
         let user = dir.join("utilisateurs").join("A");
         config.switch_profile(Some(user.clone()));

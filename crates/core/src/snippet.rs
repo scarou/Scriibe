@@ -161,7 +161,7 @@ mod tests {
     }
 
     fn with(list: Vec<Snippet>) -> AppSettings {
-        AppSettings { snippets: Snippet::cleaned(list), language: DictationLanguage::Multi, ..AppSettings::default() }
+        AppSettings { snippets: Snippet::cleaned(list), language: DictationLanguage::MULTI, ..AppSettings::default() }
     }
 
     /// Un extrait se lit comme une commande sous la touche : la phrase est toute la transcription ; un mot seul est permis.

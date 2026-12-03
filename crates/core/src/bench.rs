@@ -73,7 +73,7 @@ pub fn phrases_en() -> &'static [Phrase] {
 
 /// Les phrases à lire pour cette langue dictée : l'anglais pour une dictée en anglais, le français sinon (aussi pour « plusieurs langues »).
 pub fn phrases_for(language: crate::settings::DictationLanguage) -> &'static [Phrase] {
-    if language == crate::settings::DictationLanguage::En {
+    if language == crate::settings::DictationLanguage::EN {
         phrases_en()
     } else {
         phrases()
@@ -124,9 +124,9 @@ mod tests {
         assert_eq!(english.len(), 17);
         assert!(english.iter().all(|p| !p.checks.is_empty() && !p.text.is_empty() && !p.expect.is_empty()));
         assert!(english.iter().map(|p| &p.category).collect::<std::collections::HashSet<_>>().len() == 17, "17 catégories différentes");
-        assert_eq!(phrases_for(DictationLanguage::En)[0].text, english[0].text);
-        assert_eq!(phrases_for(DictationLanguage::Fr)[0].text, phrases()[0].text);
-        assert_eq!(phrases_for(DictationLanguage::Multi)[0].text, phrases()[0].text, "plusieurs langues : le banc français");
+        assert_eq!(phrases_for(DictationLanguage::EN)[0].text, english[0].text);
+        assert_eq!(phrases_for(DictationLanguage::FR)[0].text, phrases()[0].text);
+        assert_eq!(phrases_for(DictationLanguage::MULTI)[0].text, phrases()[0].text, "plusieurs langues : le banc français");
         let pasted = |i: usize, text: &str| english[i].failures(text).is_empty();
         // Une phrase propre passe telle qu'elle est lue ; une reprise non corrigée échoue, corrigée passe.
         assert!(pasted(0, english[0].text.as_str()));

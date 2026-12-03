@@ -612,10 +612,12 @@ pub fn effective_phrases(def: &CommandDef, custom: &VoicePhrases, lang: Lang) ->
 /// Les catalogues à tester pour cette langue de dictée : la sienne, ou les deux pour « plusieurs langues ».
 fn catalogues(language: DictationLanguage) -> &'static [Lang] {
     match language {
-        DictationLanguage::Fr => &[Lang::Fr],
-        DictationLanguage::En => &[Lang::En],
-        DictationLanguage::Es => &[Lang::Es],
-        DictationLanguage::Multi => &[Lang::Fr, Lang::En, Lang::Es],
+        DictationLanguage::FR => &[Lang::Fr],
+        DictationLanguage::EN => &[Lang::En],
+        DictationLanguage::ES => &[Lang::Es],
+        DictationLanguage::MULTI => &[Lang::Fr, Lang::En, Lang::Es],
+        // Une langue sans catalogue de commandes (les phrases passeront dans le pack à la tâche 8 du chantier des langues) : aucune commande.
+        _ => &[],
     }
 }
 
@@ -894,7 +896,7 @@ mod tests {
     }
 
     fn only(raw: &str) -> bool {
-        rec(raw, DictationLanguage::Fr).is_some_and(|r| r.id == ADD && r.argument.is_none() && r.needs == Needs::Selection)
+        rec(raw, DictationLanguage::FR).is_some_and(|r| r.id == ADD && r.argument.is_none() && r.needs == Needs::Selection)
     }
 
     /// Cas 1 : la phrase exacte est reconnue.
@@ -917,17 +919,17 @@ mod tests {
     /// Cas 3 : une phrase plus longue (avant ou après) n'est pas une commande.
     #[test]
     fn commands_003_a_longer_sentence_is_not_a_command() {
-        assert!(rec("ajouter au dictionnaire le mot cri be", DictationLanguage::Fr).is_none());
-        assert!(rec("je voudrais ajouter au dictionnaire", DictationLanguage::Fr).is_none());
-        assert!(rec("ajouter", DictationLanguage::Fr).is_none());
-        assert!(rec("", DictationLanguage::Fr).is_none());
+        assert!(rec("ajouter au dictionnaire le mot cri be", DictationLanguage::FR).is_none());
+        assert!(rec("je voudrais ajouter au dictionnaire", DictationLanguage::FR).is_none());
+        assert!(rec("ajouter", DictationLanguage::FR).is_none());
+        assert!(rec("", DictationLanguage::FR).is_none());
     }
 
     /// Cas 4 : la reconnaissance ne dépend pas de la sélection ; c'est l'appelant qui, sans sélection, colle la phrase. Ici : la fiche
     /// dit qu'elle exige une sélection, et une fiche sans exigence se reconnaît de la même façon.
     #[test]
     fn commands_004_the_definition_says_whether_a_selection_is_needed() {
-        let r = rec("ajouter au dictionnaire", DictationLanguage::Fr).unwrap();
+        let r = rec("ajouter au dictionnaire", DictationLanguage::FR).unwrap();
         assert_eq!(r.needs, Needs::Selection);
         let free = CommandDef {
             scope: Scope::Always,
@@ -938,19 +940,19 @@ mod tests {
             phrases_en: vec![],
             phrases_es: vec![],
         };
-        let r = recognize("Insérer mon adresse.", &[free], &VoicePhrases::default(), DictationLanguage::Fr, Context::NoKey).unwrap();
+        let r = recognize("Insérer mon adresse.", &[free], &VoicePhrases::default(), DictationLanguage::FR, Context::NoKey).unwrap();
         assert_eq!((r.id.as_str(), r.needs), ("extrait.insérer", Needs::Nothing));
     }
 
     /// Cas 5 : l'anglais ; « plusieurs langues » teste les deux catalogues ; le français seul ne reconnaît pas l'anglais.
     #[test]
     fn commands_005_english_and_both_languages() {
-        assert!(rec("Add to dictionary.", DictationLanguage::En).is_some());
-        assert!(rec("add this to the dictionary", DictationLanguage::En).is_some());
-        assert!(rec("add to dictionary", DictationLanguage::Fr).is_none());
-        assert!(rec("ajouter au dictionnaire", DictationLanguage::En).is_none());
-        assert!(rec("add to dictionary", DictationLanguage::Multi).is_some());
-        assert!(rec("ajouter au dictionnaire", DictationLanguage::Multi).is_some());
+        assert!(rec("Add to dictionary.", DictationLanguage::EN).is_some());
+        assert!(rec("add this to the dictionary", DictationLanguage::EN).is_some());
+        assert!(rec("add to dictionary", DictationLanguage::FR).is_none());
+        assert!(rec("ajouter au dictionnaire", DictationLanguage::EN).is_none());
+        assert!(rec("add to dictionary", DictationLanguage::MULTI).is_some());
+        assert!(rec("ajouter au dictionnaire", DictationLanguage::MULTI).is_some());
     }
 
     /// Cas 6 : une phrase choisie remplace celles par défaut ; refus d'une phrase prise ou d'un seul mot.
@@ -958,10 +960,10 @@ mod tests {
     fn commands_006_custom_phrase_replaces_the_defaults_and_is_checked() {
         let mut custom = VoicePhrases::default();
         custom.fr.insert(ADD.into(), vec!["mémorise ce mot".into()]);
-        assert!(recognize("Mémorise ce mot !", &builtin(), &custom, DictationLanguage::Fr, Context::NoKey).is_some());
-        assert!(recognize("ajouter au dictionnaire", &builtin(), &custom, DictationLanguage::Fr, Context::NoKey).is_none());
+        assert!(recognize("Mémorise ce mot !", &builtin(), &custom, DictationLanguage::FR, Context::NoKey).is_some());
+        assert!(recognize("ajouter au dictionnaire", &builtin(), &custom, DictationLanguage::FR, Context::NoKey).is_none());
         // L'anglais garde ses phrases par défaut.
-        assert!(recognize("add to dictionary", &builtin(), &custom, DictationLanguage::En, Context::NoKey).is_some());
+        assert!(recognize("add to dictionary", &builtin(), &custom, DictationLanguage::EN, Context::NoKey).is_some());
         // Un seul mot, ou pas de mot : refusé.
         let defs = builtin();
         assert_eq!(validate_phrase("mémorise", ADD, Lang::Fr, &defs, &custom), Err(PhraseError::TooShort));
@@ -987,8 +989,8 @@ mod tests {
     fn commands_006_one_word_phrases_from_a_file_are_ignored() {
         let mut custom = VoicePhrases::default();
         custom.fr.insert(ADD.into(), vec!["mémorise".into(), "retiens ça".into()]);
-        assert!(recognize("mémorise", &builtin(), &custom, DictationLanguage::Fr, Context::NoKey).is_none());
-        assert!(recognize("retiens ça", &builtin(), &custom, DictationLanguage::Fr, Context::NoKey).is_some());
+        assert!(recognize("mémorise", &builtin(), &custom, DictationLanguage::FR, Context::NoKey).is_none());
+        assert!(recognize("retiens ça", &builtin(), &custom, DictationLanguage::FR, Context::NoKey).is_some());
     }
 
     /// Commande à complément : la phrase puis un reste non vide, rendu tel que transcrit.
@@ -1005,9 +1007,9 @@ mod tests {
         };
         let defs = [search];
         let none = VoicePhrases::default();
-        let r = recognize("Recherche YouTube, Chats rigolos !", &defs, &none, DictationLanguage::Fr, Context::NoKey).unwrap();
+        let r = recognize("Recherche YouTube, Chats rigolos !", &defs, &none, DictationLanguage::FR, Context::NoKey).unwrap();
         assert_eq!(r.argument.as_deref(), Some("Chats rigolos"));
-        assert!(recognize("Recherche YouTube.", &defs, &none, DictationLanguage::Fr, Context::NoKey).is_none());
+        assert!(recognize("Recherche YouTube.", &defs, &none, DictationLanguage::FR, Context::NoKey).is_none());
     }
 
     /// Entre deux phrases qui commencent pareil, la plus longue l'emporte.
@@ -1031,7 +1033,7 @@ mod tests {
             phrases_en: vec![],
             phrases_es: vec![],
         };
-        let r = recognize("recherche sur le web images chats", &[a, b], &VoicePhrases::default(), DictationLanguage::Fr, Context::NoKey)
+        let r = recognize("recherche sur le web images chats", &[a, b], &VoicePhrases::default(), DictationLanguage::FR, Context::NoKey)
             .unwrap();
         assert_eq!((r.id.as_str(), r.argument.as_deref()), ("b", Some("chats")));
     }
@@ -1055,8 +1057,8 @@ mod tests {
         let defs = [under_key_search()];
         let none = VoicePhrases::default();
         let said = "Nouvelle recherche YouTube chats rigolos";
-        assert!(recognize(said, &defs, &none, DictationLanguage::Fr, Context::NoKey).is_none());
-        let found = recognize(said, &defs, &none, DictationLanguage::Fr, Context::UnderKey).unwrap();
+        assert!(recognize(said, &defs, &none, DictationLanguage::FR, Context::NoKey).is_none());
+        let found = recognize(said, &defs, &none, DictationLanguage::FR, Context::UnderKey).unwrap();
         assert_eq!((found.id.as_str(), found.argument.as_deref()), ("recherche.1", Some("chats rigolos")));
     }
 
@@ -1074,10 +1076,10 @@ mod tests {
             phrases_es: vec![],
         };
         let none = VoicePhrases::default();
-        assert!(recognize("Signature.", std::slice::from_ref(&one), &none, DictationLanguage::Fr, Context::UnderKey).is_some());
-        assert!(recognize("Signature.", std::slice::from_ref(&one), &none, DictationLanguage::Fr, Context::NoKey).is_none());
+        assert!(recognize("Signature.", std::slice::from_ref(&one), &none, DictationLanguage::FR, Context::UnderKey).is_some());
+        assert!(recognize("Signature.", std::slice::from_ref(&one), &none, DictationLanguage::FR, Context::NoKey).is_none());
         let always = CommandDef { scope: Scope::Always, id: "perso.9".into(), ..one.clone() };
-        assert!(recognize("Signature.", &[always], &none, DictationLanguage::Fr, Context::UnderKey).is_none());
+        assert!(recognize("Signature.", &[always], &none, DictationLanguage::FR, Context::UnderKey).is_none());
         // Le contrôle d'une phrase suit la portée de la commande : un mot suffit pour l'une, pas pour une commande qui vaut aussi sans touche.
         let defs = [one, builtin().remove(0)];
         let add = defs[1].id.clone();
@@ -1124,7 +1126,7 @@ mod tests {
     fn commands_516_a_search_phrase_is_a_command_or_a_fixed_refusal_under_the_key() {
         use crate::web_search::WebSearch;
         let settings = AppSettings {
-            language: DictationLanguage::Multi,
+            language: DictationLanguage::MULTI,
             web_searches: vec![WebSearch {
                 id: "recherche.10".into(),
                 name: "Amazon".into(),
@@ -1214,7 +1216,7 @@ mod tests {
             ("entre crochets", "entourer.crochets", Lang::Fr),
             ("Entoure d'accolades !", "entourer.accolades", Lang::Fr),
         ] {
-            assert_eq!(id_of(raw, DictationLanguage::Fr), Some((id.to_string(), l)), "{raw}");
+            assert_eq!(id_of(raw, DictationLanguage::FR), Some((id.to_string(), l)), "{raw}");
         }
         for (raw, id) in [
             ("In parentheses.", "entourer.parentheses"),
@@ -1222,14 +1224,14 @@ mod tests {
             ("in square brackets", "entourer.crochets"),
             ("Wrap in braces", "entourer.accolades"),
         ] {
-            assert_eq!(id_of(raw, DictationLanguage::En), Some((id.to_string(), Lang::En)), "{raw}");
+            assert_eq!(id_of(raw, DictationLanguage::EN), Some((id.to_string(), Lang::En)), "{raw}");
         }
         // Les deux langues ensemble : la langue de la phrase dite est rendue.
-        assert_eq!(id_of("entre guillemets", DictationLanguage::Multi).map(|r| r.1), Some(Lang::Fr));
-        assert_eq!(id_of("in quotes", DictationLanguage::Multi).map(|r| r.1), Some(Lang::En));
+        assert_eq!(id_of("entre guillemets", DictationLanguage::MULTI).map(|r| r.1), Some(Lang::Fr));
+        assert_eq!(id_of("in quotes", DictationLanguage::MULTI).map(|r| r.1), Some(Lang::En));
         // Pas dans la mauvaise langue.
-        assert!(id_of("in quotes", DictationLanguage::Fr).is_none());
-        assert!(id_of("entre guillemets", DictationLanguage::En).is_none());
+        assert!(id_of("in quotes", DictationLanguage::FR).is_none());
+        assert!(id_of("entre guillemets", DictationLanguage::EN).is_none());
     }
 
     #[test]
@@ -1245,7 +1247,7 @@ mod tests {
             "parenthèses",
             "put the word in quotes",
         ] {
-            assert!(id_of(raw, DictationLanguage::Multi).is_none(), "{raw}");
+            assert!(id_of(raw, DictationLanguage::MULTI).is_none(), "{raw}");
         }
     }
 
@@ -1324,7 +1326,7 @@ mod tests {
             // Whisper écrit aussi « souligner » (essai réel du 07/11/2026, Notes).
             ("Mettre en souligner.", "format.souligne"),
         ] {
-            assert_eq!(id_of(raw, DictationLanguage::Fr), Some((id.to_string(), Lang::Fr)), "{raw}");
+            assert_eq!(id_of(raw, DictationLanguage::FR), Some((id.to_string(), Lang::Fr)), "{raw}");
         }
         for (raw, id) in [
             ("Make it bold.", "format.gras"),
@@ -1332,10 +1334,10 @@ mod tests {
             ("Underline it", "format.souligne"),
             ("In bold", "format.gras"),
         ] {
-            assert_eq!(id_of(raw, DictationLanguage::En), Some((id.to_string(), Lang::En)), "{raw}");
+            assert_eq!(id_of(raw, DictationLanguage::EN), Some((id.to_string(), Lang::En)), "{raw}");
         }
         for raw in ["Mets le titre en gras", "gras", "bold", "make the title bold"] {
-            assert!(id_of(raw, DictationLanguage::Multi).is_none(), "{raw}");
+            assert!(id_of(raw, DictationLanguage::MULTI).is_none(), "{raw}");
         }
     }
 
@@ -1363,7 +1365,7 @@ mod tests {
         };
         assert_eq!(settings.custom_commands.len(), 1);
         assert_eq!(settings.custom_commands[0].phrases, vec!["appliquer le titre"], "espaces ramenés à un, mot seul écarté");
-        for language in [DictationLanguage::Fr, DictationLanguage::En, DictationLanguage::Multi] {
+        for language in [DictationLanguage::FR, DictationLanguage::EN, DictationLanguage::MULTI] {
             let s = AppSettings { language, ..settings.clone() };
             assert_eq!(recognize_for("Appliquer le titre.", &s, Context::NoKey).map(|r| r.id), Some("perso.1".to_string()));
         }

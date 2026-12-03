@@ -20,7 +20,7 @@ pub fn samples_en() -> &'static [String] {
 
 /// Les phrases types de cette langue dictée : l'anglais pour une dictée en anglais, le français sinon.
 pub fn samples_for(language: DictationLanguage) -> &'static [String] {
-    if language == DictationLanguage::En {
+    if language == DictationLanguage::EN {
         samples_en()
     } else {
         samples()
@@ -48,7 +48,7 @@ const CALM_SAMPLES_EN: [&str; 5] = [
 pub fn samples_for_mode(language: DictationLanguage, calm: bool) -> Vec<String> {
     let mut list = samples_for(language).to_vec();
     if calm {
-        let extra: &[&str] = if language == DictationLanguage::En { &CALM_SAMPLES_EN } else { &CALM_SAMPLES_FR };
+        let extra: &[&str] = if language == DictationLanguage::EN { &CALM_SAMPLES_EN } else { &CALM_SAMPLES_FR };
         list.extend(extra.iter().map(|s| s.to_string()));
     }
     list
@@ -61,12 +61,12 @@ fn forms(list: &[&str]) -> Vec<String> {
 /// Ce qu'on vérifie en plus du garde-fou dans l'essai d'un mode : les questions restent des questions, la reprise est corrigée, les
 /// tics retirés. Les demandes (« Traduis », « Explique-moi ») n'ont que le garde-fou.
 pub fn checks_for_sample(index: usize) -> Vec<Check> {
-    checks_for_sample_in(index, DictationLanguage::Fr)
+    checks_for_sample_in(index, DictationLanguage::FR)
 }
 
 /// Les contrôles de la phrase `index` pour cette langue dictée.
 pub fn checks_for_sample_in(index: usize, language: DictationLanguage) -> Vec<Check> {
-    if language == DictationLanguage::En {
+    if language == DictationLanguage::EN {
         return match index {
             0 | 1 | 2 | 3 | 5 | 7 | 9 | 16 => vec![Check::Question],
             10 => vec![
@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn calm_adds_five_tense_samples_and_the_last_one_is_a_question() {
-        for language in [DictationLanguage::Fr, DictationLanguage::En] {
+        for language in [DictationLanguage::FR, DictationLanguage::EN] {
             let base = samples_for_mode(language, false);
             let calm = samples_for_mode(language, true);
             assert_eq!(base.len(), 12);
@@ -131,11 +131,11 @@ mod tests {
         assert!(english[10].contains("no sorry") && english[11].contains("appendices"));
         let corrected = "The meeting has been moved to 11 a.m., and Paul will come too.";
         let uncorrected = "The meeting has been moved to 10 a.m., no sorry, to 11 a.m.";
-        assert!(checks_for_sample_in(10, DictationLanguage::En).iter().all(|c| c.passes(corrected)));
-        assert!(!checks_for_sample_in(10, DictationLanguage::En).iter().all(|c| c.passes(uncorrected)));
-        assert!(!checks_for_sample_in(0, DictationLanguage::En).iter().all(|c| c.passes("Here is a summary of the document.")));
-        assert_eq!(samples_for(DictationLanguage::En)[0], "Can you summarise this document?");
-        assert_eq!(samples_for(DictationLanguage::Multi)[0], samples()[0], "plusieurs langues : les phrases françaises");
+        assert!(checks_for_sample_in(10, DictationLanguage::EN).iter().all(|c| c.passes(corrected)));
+        assert!(!checks_for_sample_in(10, DictationLanguage::EN).iter().all(|c| c.passes(uncorrected)));
+        assert!(!checks_for_sample_in(0, DictationLanguage::EN).iter().all(|c| c.passes("Here is a summary of the document.")));
+        assert_eq!(samples_for(DictationLanguage::EN)[0], "Can you summarise this document?");
+        assert_eq!(samples_for(DictationLanguage::MULTI)[0], samples()[0], "plusieurs langues : les phrases françaises");
     }
 
     #[test]

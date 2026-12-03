@@ -421,7 +421,7 @@ impl Cleaner {
             // sinon (banc du 25/11/2026, `docs/BANC_MISE_AU_PROPRE.md`). Un mode à consigne en plus ou qui reformule garde sa sortie.
             // Espagnol : pas de contrôle mot à mot, ses listes (hésitations, accords, nombres) sont françaises (D9 de
             // `docs/CADRAGE_ESPAGNOL.md`) ; la sortie du modèle est gardée après le garde-fou.
-            if profile.is_plain_simple() && settings.language != DictationLanguage::Es {
+            if profile.is_plain_simple() && settings.language != DictationLanguage::ES {
                 return Ok(scriibe_core::word_guard::restore_dictated_words(text, &cleaned, vocabulary));
             }
             return Ok(cleaned);

@@ -90,15 +90,15 @@ fn header<'a>(request: &'a HttpRequest, name: &str) -> Option<&'a str> {
 #[test]
 fn deepgram_url_uses_keyterm_for_nova_3_and_keywords_otherwise() {
     let terms = vec!["Claude Code".to_string(), "  ".to_string(), "to-do".to_string()];
-    let nova3 = deepgram::url("nova-3", DictationLanguage::Fr, &terms);
+    let nova3 = deepgram::url("nova-3", DictationLanguage::FR, &terms);
     assert_eq!(
         nova3,
         "https://api.deepgram.com/v1/listen?model=nova-3&language=fr&smart_format=true&punctuate=true&keyterm=Claude%20Code&keyterm=to-do"
     );
-    let nova2 = deepgram::url("nova-2", DictationLanguage::Multi, &terms);
+    let nova2 = deepgram::url("nova-2", DictationLanguage::MULTI, &terms);
     assert!(nova2.contains("language=multi") && nova2.contains("keywords=Claude%20Code%3A2&keywords=to-do%3A2"), "{nova2}");
     let many: Vec<String> = (0..150).map(|i| format!("mot{i}")).collect();
-    assert_eq!(deepgram::url("nova-3", DictationLanguage::Fr, &many).matches("keyterm=").count(), 100, "100 termes au plus");
+    assert_eq!(deepgram::url("nova-3", DictationLanguage::FR, &many).matches("keyterm=").count(), 100, "100 termes au plus");
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn deepgram_returns_the_transcript_and_falls_back_to_nova_2_on_400() {
             body: json!({"results": {"channels": [{"alternatives": [{"transcript": "bonjour à tous"}]}]}}).to_string().into_bytes(),
         })
     });
-    let text = deepgram::transcribe(world.as_ref(), b"RIFF", "secret", "nova-3", DictationLanguage::Fr, &[]).unwrap();
+    let text = deepgram::transcribe(world.as_ref(), b"RIFF", "secret", "nova-3", DictationLanguage::FR, &[]).unwrap();
     assert_eq!(text, "bonjour à tous");
     let requests = world.requests();
     assert_eq!(requests.len(), 2);
@@ -125,18 +125,18 @@ fn deepgram_errors_are_explained() {
     let world = FakeWorld::new();
     world.route_fixed("deepgram.com", 401, "");
     assert_eq!(
-        deepgram::transcribe(world.as_ref(), b"x", "k", "nova-2", DictationLanguage::Fr, &[]).unwrap_err().message,
+        deepgram::transcribe(world.as_ref(), b"x", "k", "nova-2", DictationLanguage::FR, &[]).unwrap_err().message,
         "Clé Deepgram refusée"
     );
     let world = FakeWorld::new();
     assert_eq!(
-        deepgram::transcribe(world.as_ref(), b"x", "k", "nova-2", DictationLanguage::Fr, &[]).unwrap_err().message,
+        deepgram::transcribe(world.as_ref(), b"x", "k", "nova-2", DictationLanguage::FR, &[]).unwrap_err().message,
         "Deepgram injoignable (réseau)"
     );
     let world = FakeWorld::new();
     world.route_fixed("deepgram.com", 200, "pas du json");
     assert_eq!(
-        deepgram::transcribe(world.as_ref(), b"x", "k", "nova-2", DictationLanguage::Fr, &[]).unwrap_err().message,
+        deepgram::transcribe(world.as_ref(), b"x", "k", "nova-2", DictationLanguage::FR, &[]).unwrap_err().message,
         "Réponse Deepgram illisible"
     );
     for (status, message) in [(402, "Crédit Deepgram épuisé"), (429, "Deepgram : trop de requêtes"), (500, "Deepgram : erreur 500")] {
@@ -312,7 +312,7 @@ fn warming_up_a_cold_server_sends_one_second_of_silence_and_logs_only_the_durati
         Ok(HttpResponse { status: 200, body: json!({"text": "Merci d'avoir regardé"}).to_string().into_bytes() })
     });
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
-    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::Fr).unwrap();
+    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::FR).unwrap();
     assert_eq!(world.spawns().len(), 1);
     let calls = inferences(&world);
     assert_eq!(calls.len(), 1, "une seule requête à blanc");
@@ -333,9 +333,9 @@ fn warming_up_a_cold_server_sends_one_second_of_silence_and_logs_only_the_durati
 fn warming_up_a_running_server_sends_nothing() {
     let world = whisper_world();
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
-    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::Fr).unwrap();
+    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::FR).unwrap();
     assert_eq!(inferences(&world).len(), 1);
-    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::Fr).unwrap();
+    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::FR).unwrap();
     assert_eq!(inferences(&world).len(), 1, "le serveur tournait déjà");
     assert_eq!(world.spawns().len(), 1);
 }
@@ -346,10 +346,10 @@ fn warming_up_after_an_idle_release_restarts_the_server_and_warms_it_again() {
     let world = whisper_world();
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
     t.whisper.set_idle_limit(Some(std::time::Duration::from_secs(60)));
-    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::Fr).unwrap();
+    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::FR).unwrap();
     world.advance(std::time::Duration::from_secs(61));
     assert!(t.whisper.release_if_idle());
-    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::Fr).unwrap();
+    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::FR).unwrap();
     assert_eq!(world.spawns().len(), 2);
     assert_eq!(inferences(&world).len(), 2, "une requête à blanc après chaque démarrage");
 }
@@ -381,7 +381,7 @@ fn a_failed_warm_up_inference_is_logged_and_the_next_dictation_works() {
         })
     });
     let t = transcriber(&world, no_keys(), &["/m/ggml-small.bin"]);
-    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::Fr).unwrap();
+    t.whisper.warm_up("/m/ggml-small.bin", DictationLanguage::FR).unwrap();
     assert!(
         world.log.lines().iter().any(|l| l.starts_with("préchauffage: Whisper, inférence à blanc en échec")),
         "{:?}",
@@ -612,7 +612,7 @@ fn the_length_of_a_wav_is_read_from_its_header() {
 
 #[test]
 fn whisper_language_multi_is_sent_as_auto_and_no_prompt_without_words() {
-    let body = whisper::multipart_body("B", b"x", DictationLanguage::Multi, &[], None);
+    let body = whisper::multipart_body("B", b"x", DictationLanguage::MULTI, &[], None);
     let text = String::from_utf8(body).unwrap();
     assert!(text.contains("name=\"language\"\r\n\r\nauto"));
     assert!(!text.contains("name=\"prompt\""));
@@ -1037,18 +1037,18 @@ fn a_run_of_dictionary_words_echoed_from_the_prompt_is_removed() {
 /// espagnol-008 : Whisper reçoit `language=es`, Deepgram `language=es` dans l'adresse.
 #[test]
 fn espagnol_008_whisper_and_deepgram_are_asked_for_spanish() {
-    let body = whisper::multipart_body("B", b"x", DictationLanguage::Es, &["Claude Code".to_string()], None);
+    let body = whisper::multipart_body("B", b"x", DictationLanguage::ES, &["Claude Code".to_string()], None);
     let text = String::from_utf8(body).unwrap();
     assert!(text.contains("name=\"language\"\r\n\r\nes"), "{text}");
     assert!(!text.contains("name=\"language\"\r\n\r\nauto"));
     for model in ["nova-3", "nova-2"] {
-        let url = deepgram::url(model, DictationLanguage::Es, &[]);
+        let url = deepgram::url(model, DictationLanguage::ES, &[]);
         assert!(url.contains("language=es&"), "{url}");
     }
 }
 
 fn spanish() -> AppSettings {
-    AppSettings { language: DictationLanguage::Es, ..lm_studio() }
+    AppSettings { language: DictationLanguage::ES, ..lm_studio() }
 }
 
 /// espagnol-004 (côté moteur) : en `es` le modèle reçoit la consigne et la dictée encadrée en espagnol ; fr garde la française.
@@ -1069,7 +1069,7 @@ fn a_spanish_dictation_sends_the_spanish_prompt_and_a_french_one_the_french_prom
     let world = FakeWorld::new();
     world.route_fixed("/v1/chat/completions", 200, &reply("Tu peux venir demain ?"));
     let c = cleaner(&world, no_keys());
-    let french = AppSettings { language: DictationLanguage::Multi, ..lm_studio() };
+    let french = AppSettings { language: DictationLanguage::MULTI, ..lm_studio() };
     c.cleanup("euh tu peux venir demain", &french, &[]).unwrap();
     let system = body(&world.requests()[0])["messages"][0]["content"].as_str().unwrap().to_string();
     assert!(system.starts_with("Tu es un correcteur de dictée vocale"), "multi garde la consigne française : {system}");
@@ -1086,7 +1086,7 @@ fn espagnol_021_the_word_by_word_check_is_off_in_spanish_and_on_in_french() {
     world.route_fixed("/v1/chat/completions", 200, &reply(model));
     let c = cleaner(&world, no_keys());
     assert_eq!(c.cleanup(dictated, &spanish(), &[]).unwrap(), model);
-    let french = AppSettings { language: DictationLanguage::Fr, ..lm_studio() };
+    let french = AppSettings { language: DictationLanguage::FR, ..lm_studio() };
     assert_eq!(c.cleanup(dictated, &french, &[]).unwrap(), restored);
 }
 

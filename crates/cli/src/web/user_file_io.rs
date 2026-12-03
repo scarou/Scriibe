@@ -217,7 +217,7 @@ mod tests {
         let (dir, config, history) = world(name);
         let mut settings = config.settings();
         settings.first_name = "Léa".into();
-        settings.language = scriibe_core::settings::DictationLanguage::En;
+        settings.language = scriibe_core::settings::DictationLanguage::EN;
         let mut sms = CustomMode::new("SMS", "Court.", Fidelity::Light);
         sms.examples = vec![ModeExample::new("dictée", "attendu")];
         settings.custom_modes = vec![sms];

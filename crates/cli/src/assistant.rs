@@ -156,8 +156,8 @@ pub fn first_launch_language(system: &str) -> Option<DictationLanguage> {
     let code: String = system.trim().to_lowercase().chars().take_while(|c| c.is_ascii_alphabetic()).collect();
     match code.as_str() {
         "" | "c" | "posix" | "fr" | "en" => None,
-        "es" => Some(DictationLanguage::Es),
-        _ => Some(DictationLanguage::Multi),
+        "es" => Some(DictationLanguage::ES),
+        _ => Some(DictationLanguage::MULTI),
     }
 }
 
@@ -280,21 +280,21 @@ mod tests {
         for system in ["es-ES", "es_ES.UTF-8", "es_MX.UTF-8", "es"] {
             let mut settings = AppSettings::default();
             apply(chain("local-raw").unwrap(), &mut settings, system);
-            assert_eq!(settings.language, DictationLanguage::Es, "{system}");
+            assert_eq!(settings.language, DictationLanguage::ES, "{system}");
         }
         for system in ["pt-BR", "de_DE", "de-DE"] {
             let mut settings = AppSettings::default();
             apply(chain("local-raw").unwrap(), &mut settings, system);
-            assert_eq!(settings.language, DictationLanguage::Multi, "{system}");
+            assert_eq!(settings.language, DictationLanguage::MULTI, "{system}");
         }
         for system in ["fr-FR", "fr_FR.UTF-8", "en-US", "en_GB.UTF-8", "", "C", "POSIX"] {
             let mut settings = AppSettings::default();
             apply(chain("local-raw").unwrap(), &mut settings, system);
-            assert_eq!(settings.language, DictationLanguage::Fr, "{system} : rien ne change");
+            assert_eq!(settings.language, DictationLanguage::FR, "{system} : rien ne change");
         }
-        let mut chosen = AppSettings { language: DictationLanguage::En, setup_done: true, ..AppSettings::default() };
+        let mut chosen = AppSettings { language: DictationLanguage::EN, setup_done: true, ..AppSettings::default() };
         apply(chain("local-raw").unwrap(), &mut chosen, "es-ES");
-        assert_eq!(chosen.language, DictationLanguage::En, "le choix de la personne n'est jamais écrasé après le premier lancement");
+        assert_eq!(chosen.language, DictationLanguage::EN, "le choix de la personne n'est jamais écrasé après le premier lancement");
     }
 
     #[test]

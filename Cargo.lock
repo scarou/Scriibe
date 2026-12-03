@@ -3528,6 +3528,7 @@ dependencies = [
  "chrono",
  "fancy-regex",
  "lingua",
+ "rust-embed",
  "serde",
  "serde_json",
  "uuid",

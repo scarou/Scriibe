@@ -493,7 +493,7 @@ pub fn multipart_body(boundary: &str, wav: &[u8], language: DictationLanguage, v
     };
     field("response_format", "json");
     field("temperature", "0.0");
-    field("language", if language == DictationLanguage::Multi { "auto" } else { language.raw() });
+    field("language", if language == DictationLanguage::MULTI { "auto" } else { language.raw() });
     if let Some(ctx) = audio_ctx {
         field("audio_ctx", &ctx.to_string());
     }

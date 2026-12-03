@@ -1576,7 +1576,7 @@ impl Controller {
             slow_cleanup = translate_to.is_none().then_some(spent);
         }
 
-        if settings.language == scriibe_core::settings::DictationLanguage::Fr && translated.is_none() {
+        if settings.language == scriibe_core::settings::DictationLanguage::FR && translated.is_none() {
             text = french_typography(&text);
         }
         // Une sélection active sera remplacée par le texte : il s'écrit alors au milieu d'une phrase, sans majuscule ni point final.

@@ -84,7 +84,7 @@ pub fn judge(settings: &AppSettings, dictionary: &UserDictionary, raw: &str, tra
     let cleanup_input = dictionary::apply(dictionary, raw, settings.list_bullet, settings.lists_on()).text;
     let with_option = AppSettings { skip_when_clean: true, ..settings.clone() };
     let would_skip = cleaner::skips_cleanup(&cleanup_input, &with_option, translating);
-    let without_model = if settings.language == DictationLanguage::Fr { french_typography(&cleanup_input) } else { cleanup_input.clone() };
+    let without_model = if settings.language == DictationLanguage::FR { french_typography(&cleanup_input) } else { cleanup_input.clone() };
     Judgement { cleanup_input, would_skip, without_model }
 }
 
@@ -240,7 +240,7 @@ mod tests {
     #[test]
     fn without_the_model_the_french_typography_is_still_applied() {
         let settings = AppSettings::default();
-        assert_eq!(settings.language, DictationLanguage::Fr);
+        assert_eq!(settings.language, DictationLanguage::FR);
         let out = judge(&settings, &UserDictionary::default(), "Tu viens demain matin vers dix heures ?", false);
         assert_eq!(out.without_model, "Tu viens demain matin vers dix heures\u{00A0}?");
     }

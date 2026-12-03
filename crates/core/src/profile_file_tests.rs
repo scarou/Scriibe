@@ -48,7 +48,7 @@ fn full_user() -> AppSettings {
     voice_commands.fr.insert("bold".into(), vec!["gras".into()]);
     AppSettings {
         first_name: "Léa".into(),
-        language: DictationLanguage::En,
+        language: DictationLanguage::EN,
         speaker_gender: crate::modes::Gender::Feminine,
         list_bullet: crate::spoken_signs::ListBullet::Star,
         voice_commands_enabled: false,

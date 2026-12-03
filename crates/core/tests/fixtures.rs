@@ -119,7 +119,7 @@ fn run_step(name: &str, args: &Value, input: &str) -> Option<Out> {
         // Espagnol (tâche 15) : les signes de la langue de dictée `args.language` (listes françaises coupées en `en` et `es`).
         "spoken_signs_apply_lang" => {
             let language = dictation_language_arg(args);
-            let lists = !matches!(language, DictationLanguage::En | DictationLanguage::Es);
+            let lists = !matches!(language, DictationLanguage::EN | DictationLanguage::ES);
             Out::Text(spoken_signs::apply_for(input, bullet_arg(args), lists, Active::of(language)))
         }
         "apply_dictionary" => {

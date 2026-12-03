@@ -75,7 +75,7 @@ mod tests {
     use crate::settings::{AppSettings, DictationLanguage};
 
     fn settings() -> AppSettings {
-        AppSettings { language: DictationLanguage::Multi, ..AppSettings::default() }
+        AppSettings { language: DictationLanguage::MULTI, ..AppSettings::default() }
     }
 
     /// Chantier 6, étape 3 : l'objet est nettoyé (mot d'annonce ôté, blancs réduits, 200 signes au plus).
