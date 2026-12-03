@@ -918,7 +918,8 @@ fn local_models(ctx: &Context, engine: &str) -> Value {
         "ollama" => CleanupEngine::Ollama,
         _ => return json!({"ok": false, "error": "moteur inconnu", "models": [], "status": ""}),
     };
-    match ctx.app.cleaner.local_models(engine, &ctx.app.config.settings()) {
+    let settings = ctx.app.config.settings();
+    match ctx.app.cleaner.local_models(engine, &settings) {
         Ok(models) => {
             let status = if models.is_empty() {
                 format!("{} répond, mais aucun modèle n'est installé", engine.name())
@@ -932,14 +933,20 @@ fn local_models(ctx: &Context, engine: &str) -> Value {
             };
             json!({"ok": true, "models": models, "status": status})
         }
-        Err(_) => {
-            let status = if engine == CleanupEngine::LmStudio {
-                "LM Studio ne répond pas : ouvre-le et démarre son serveur (onglet Developer)"
-            } else {
-                "Ollama ne répond pas : installe-le depuis ollama.com, puis lance-le"
-            };
-            json!({"ok": false, "models": [], "status": status})
-        }
+        Err(_) => json!({"ok": false, "models": [], "status": local_models_failure(&settings, engine)}),
+    }
+}
+
+/// Le texte montré quand la liste des modèles locaux manque : le refus du hors ligne strict s'il en est la cause (adresse qui n'est pas cet
+/// ordinateur : le serveur n'a même pas été appelé, « ne répond pas » serait faux), sinon le serveur qui ne répond pas.
+fn local_models_failure(settings: &AppSettings, engine: CleanupEngine) -> &'static str {
+    if let Some(refusal) = scriibe_core::offline::engine_refusal(settings, engine) {
+        return refusal;
+    }
+    if engine == CleanupEngine::LmStudio {
+        "LM Studio ne répond pas : ouvre-le et démarre son serveur (onglet Developer)"
+    } else {
+        "Ollama ne répond pas : installe-le depuis ollama.com, puis lance-le"
     }
 }
 
@@ -1971,6 +1978,23 @@ mod tests {
         assert_eq!(first_start_tick(&off, run(FirstStart::Failed("x".into()))), FirstStartTick::Stop);
         assert_eq!(first_start_tick(&off, run(FirstStart::Done(Vec::new()))), FirstStartTick::Stop);
         assert_eq!(calls.get(), 5);
+    }
+
+    /// Relecture (tâche 6) : adresse non locale en hors ligne strict, la page montre le refus et non « ne répond pas » ; locale ou option décochée : inchangé.
+    #[test]
+    fn strict_offline_remote_address_shows_the_refusal_not_a_silent_server() {
+        let remote = AppSettings {
+            strict_offline: true,
+            lm_studio_url: "http://192.168.1.20:1234".into(),
+            ollama_url: "http://exemple.org".into(),
+            ..AppSettings::default()
+        };
+        assert_eq!(local_models_failure(&remote, CleanupEngine::LmStudio), scriibe_core::offline::LM_STUDIO_ADDRESS);
+        assert_eq!(local_models_failure(&remote, CleanupEngine::Ollama), scriibe_core::offline::OLLAMA_ADDRESS);
+        let local = AppSettings { strict_offline: true, lm_studio_url: "http://localhost:1234".into(), ..AppSettings::default() };
+        assert!(local_models_failure(&local, CleanupEngine::LmStudio).starts_with("LM Studio ne répond pas"));
+        let off = AppSettings { lm_studio_url: "http://192.168.1.20:1234".into(), ..AppSettings::default() };
+        assert!(local_models_failure(&off, CleanupEngine::LmStudio).starts_with("LM Studio ne répond pas"));
     }
 
     /// Le texte d'une fonction de ce fichier (de « fn nom » jusqu'à la fonction suivante).

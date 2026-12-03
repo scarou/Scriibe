@@ -246,7 +246,7 @@
         {/if}
         <div class="muted">{t('Les réglages repris remplacent ceux d’aujourd’hui (une copie de l’état actuel est gardée). Ton historique, ton dictionnaire et tes utilisateurs ne changent jamais.')}</div>
       {/if}
-      <div class="row"><button class="primary" onclick={() => install()}>{t('Revenir à cette version et redémarrer')}</button></div>
+      <div class="row"><button class="primary" onclick={() => install()}>{online(t('Revenir à cette version et redémarrer'))}</button></div>
     {:else if found}
       {#if !found.ok}
         <div class="bad">{found.error}</div>
@@ -269,7 +269,7 @@
           <div class="muted">{found.unverifiable}</div>
         {:else if found.installable}
           {#if found.refused}<div class="warn">{t('Cette version n’a pas démarré chez toi la dernière fois. Tu peux la réessayer.')}</div>{/if}
-          <div class="row"><button class="primary" onclick={() => install()}>{found.refused ? t('Réessayer et redémarrer') : t('Installer et redémarrer')}</button></div>
+          <div class="row"><button class="primary" onclick={() => install()}>{online(found.refused ? t('Réessayer et redémarrer') : t('Installer et redémarrer'))}</button></div>
         {:else if u.installs}
           <div class="warn">{t('Une version plus récente existe, mais elle ne contient pas encore de fichier pour ce système : réessaie plus tard.')}</div>
         {:else}
@@ -282,6 +282,7 @@
       <div class="row">
         <label><input type="checkbox" checked={settings.value.checkUpdates} onchange={(e) => settings.change({ checkUpdates: e.currentTarget.checked })} />
           {t('Chercher automatiquement une nouvelle version (toutes les 6 heures)')}</label>
+        {#if strictOffline}<span class="muted">{t('Sans effet tant que « Hors ligne strict » est coché.')}</span>{/if}
       </div>
     {/if}
 

@@ -1476,6 +1476,7 @@
   "{label} — refusé en hors ligne strict": "{label} — refused in strict offline",
   "Hors ligne strict : cette adresse n’est pas celle de cet ordinateur, le moteur sera refusé. Utilise localhost ou 127.0.0.1, ou décoche l’option.": "Strict offline: this address is not this computer’s, the engine will be refused. Use localhost or 127.0.0.1, or untick the option.",
   "{label} (en ligne)": "{label} (online)",
-  "Hors ligne strict : « Chercher une nouvelle version » va sur GitHub, seulement quand tu cliques. Rien ne se vérifie tout seul.": "Strict offline: “Look for a new version” goes to GitHub, only when you click. Nothing is checked by itself.",
-  "Hors ligne strict : une recherche ou un téléchargement va sur Internet (Hugging Face, GitHub), seulement quand tu cliques.": "Strict offline: a search or a download goes on the Internet (Hugging Face, GitHub), only when you click."
+  "Hors ligne strict : « Chercher une nouvelle version » va sur GitHub, seulement quand tu cliques. Rien ne se vérifie tout seul.": "Strict offline: “Check for a new version” goes to GitHub, only when you click. Nothing is checked by itself.",
+  "Hors ligne strict : une recherche ou un téléchargement va sur Internet (Hugging Face, GitHub), seulement quand tu cliques.": "Strict offline: a search or a download goes on the Internet (Hugging Face, GitHub), only when you click.",
+  "Sans effet tant que « Hors ligne strict » est coché.": "No effect while “Strict offline” is ticked."
 }
