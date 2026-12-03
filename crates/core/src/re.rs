@@ -23,6 +23,11 @@ pub(crate) fn compile(pattern: &str) -> Regex {
     Regex::new(pattern).unwrap_or_else(|e| panic!("motif invalide {pattern:?} : {e}"))
 }
 
+/// Compile un motif venu d'un fichier (pack de langue) pour dire s'il est valide, sans le garder.
+pub(crate) fn compile_checked(pattern: &str) -> Result<(), String> {
+    Regex::new(pattern).map(|_| ()).map_err(|e| e.to_string())
+}
+
 /// Déclare un motif compilé une seule fois : `regex!(NOM, r"...")` ou `regex!(NOM, format!(...))`.
 macro_rules! regex {
     ($name:ident, $pattern:expr) => {

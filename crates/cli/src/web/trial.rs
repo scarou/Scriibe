@@ -63,7 +63,7 @@ pub fn sample(ctx: &Context, input: &Value) -> Value {
     let overlap = scriibe_core::text::overlap(&line, &raw);
     let dictionary = ctx.app.config.dictionary();
     let mut out = dictionary::apply(&dictionary, &raw, settings.list_bullet, true).text;
-    if settings.language == DictationLanguage::Fr {
+    if settings.language == DictationLanguage::FR {
         out = french_typography(&out);
     }
     // Les contrôles jugent le texte tel qu'il serait collé (typographie comprise : « 11h » → « 11 h »).
@@ -108,7 +108,7 @@ pub fn candidate(ctx: &Context, input: &Value) -> Value {
     match ctx.app.cleaner.cleanup(&line, &settings, &words) {
         Ok(text) => {
             let seconds = start.elapsed().as_secs_f64();
-            let text = if settings.language == DictationLanguage::Fr { french_typography(&text) } else { text };
+            let text = if settings.language == DictationLanguage::FR { french_typography(&text) } else { text };
             json!({"ok": true, "text": text, "seconds": seconds})
         }
         Err(e) => json!({"ok": false, "error": e.message}),

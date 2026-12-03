@@ -146,7 +146,7 @@ fn loses_words_in_short(input: &str, output: &str, language: DictationLanguage) 
     fn words(text: &str) -> Vec<String> {
         text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect()
     }
-    let spanish = language == DictationLanguage::Es;
+    let spanish = language == DictationLanguage::ES;
     let heard: Vec<String> =
         words(input).into_iter().filter(|w| !FILLERS.contains(&w.as_str()) && !(spanish && FILLERS_ES.contains(&w.as_str()))).collect();
     if heard.len() > SHORT_DICTATION_WORDS
@@ -162,7 +162,7 @@ fn loses_words_in_short(input: &str, output: &str, language: DictationLanguage) 
 /// veut dire que le modèle a répondu (ou résumé) au lieu de réécrire : on colle alors le texte brut.
 /// Les modes de style (soutenu, pro) reformulent : la sortie peut être plus longue et partager moins de mots.
 pub fn accepts_for_mode(input: &str, output: &str, mode: RewriteMode) -> bool {
-    accepts_for_mode_in(input, output, mode, DictationLanguage::Fr)
+    accepts_for_mode_in(input, output, mode, DictationLanguage::FR)
 }
 
 /// Comme [`accepts_for_mode`], pour la langue de dictée (l'espagnol a ses mots d'ouverture et de signes).
@@ -173,14 +173,14 @@ pub fn accepts_for_mode_in(input: &str, output: &str, mode: RewriteMode, languag
 /// `fidelity` : le cran du mode. Reformulé et Libre (modes métiers, modes personnels qui reformulent) ont un garde-fou plus souple ;
 /// Libre ne contrôle plus la part de mots gardés.
 pub fn accepts(input: &str, output: &str, fidelity: Fidelity) -> bool {
-    accepts_in(input, output, fidelity, DictationLanguage::Fr)
+    accepts_in(input, output, fidelity, DictationLanguage::FR)
 }
 
 /// Comme [`accepts`], pour la langue de dictée. Seul l'espagnol change quelque chose (D10 de `docs/CADRAGE_ESPAGNOL.md`) : mots
 /// d'ouverture d'une réponse (« ¡Claro! Aquí tienes… »), « ¿ » et « ¡ » retirés avant de les lire, mots de signes espagnols ignorés.
 /// Français, anglais et plusieurs langues : exactement le garde-fou de Scribe.
 pub fn accepts_in(input: &str, output: &str, fidelity: Fidelity, language: DictationLanguage) -> bool {
-    let spanish = language == DictationLanguage::Es;
+    let spanish = language == DictationLanguage::ES;
     let rewrites = fidelity.rewrites();
     let input_len = input.chars().count();
     let max_length = if rewrites { input_len * 3 + 120 } else { input_len * 2 + 80 };
@@ -262,7 +262,7 @@ fn keeps_signs(input: &str, output: &str) -> bool {
 /// s'allonge), aucun paragraphe ni formule de mail n'apparaît, le texte n'est pas resté en français, et il ne commence pas par
 /// « Yes, », « Sure, » ou « Here is » si la dictée ne le fait pas.
 pub fn accepts_translation(input: &str, output: &str, language: TranslationLanguage, guesser: &dyn LanguageGuesser) -> bool {
-    accepts_translation_from(input, output, language, DictationLanguage::Fr, guesser)
+    accepts_translation_from(input, output, language, DictationLanguage::FR, guesser)
 }
 
 /// Comme [`accepts_translation`], pour la langue de la dictée : « resté tel quel » veut dire resté en espagnol quand la dictée est
@@ -350,7 +350,7 @@ pub fn accepts_translation_from(
     }
     if novel.len() >= 3 {
         let sample = novel.iter().map(|w| w.as_str()).collect::<Vec<_>>().join(" ");
-        if source == DictationLanguage::Es {
+        if source == DictationLanguage::ES {
             if language != TranslationLanguage::Es {
                 let spanish = guesser.odds(&sample, TranslationLanguage::Es).target;
                 let target = guesser.odds(&sample, language).target;
@@ -370,14 +370,14 @@ pub fn accepts_translation_from(
 
 /// Premiers mots hors hésitations, en minuscules, apostrophe droite, « ouais » lu « oui » (« Euh, ah oui bon » → « oui », « bon »).
 fn leading_words(text: &str, count: usize) -> Vec<String> {
-    leading_words_in(text, count, DictationLanguage::Fr)
+    leading_words_in(text, count, DictationLanguage::FR)
 }
 
 /// En espagnol : « ¿ » et « ¡ » ne comptent pas (« ¡Claro! » → « claro »), et les hésitations espagnoles sont passées.
 fn leading_words_in(text: &str, count: usize, language: DictationLanguage) -> Vec<String> {
     const SKIPPED: [&str; 11] = ["euh", "heu", "hum", "bah", "ben", "bon", "alors", "ah", "eh", "oh", "donc"];
     const SKIPPED_ES: [&str; 5] = ["ehh", "em", "emm", "mmm", "hmm"];
-    let spanish = language == DictationLanguage::Es;
+    let spanish = language == DictationLanguage::ES;
     let lowered = text.to_lowercase();
     let lowered = if spanish { lowered.replace(['¿', '¡'], "") } else { lowered };
     lowered
@@ -468,7 +468,7 @@ pub enum PromptLanguage {
 
 impl PromptLanguage {
     pub fn of(language: DictationLanguage) -> Self {
-        if language == DictationLanguage::Es {
+        if language == DictationLanguage::ES {
             Self::Es
         } else {
             Self::Fr

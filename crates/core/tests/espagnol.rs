@@ -22,7 +22,7 @@ fn espagnol_001_the_spanish_fingerprint_is_frozen() {
 /// espagnol-002 : la consigne française ne bouge pas, quelle que soit la langue des réglages.
 #[test]
 fn espagnol_002_the_french_fingerprint_does_not_move_with_the_language_set_to_spanish() {
-    let _spanish = AppSettings { language: DictationLanguage::Es, ..AppSettings::default() };
+    let _spanish = AppSettings { language: DictationLanguage::ES, ..AppSettings::default() };
     assert_eq!(cleaner::built_in_prompts_fingerprint(), "4ed86f0c1c154918");
     assert_ne!(cleaner::built_in_prompts_fingerprint(), cleaner::built_in_prompts_fingerprint_es());
 }
@@ -43,16 +43,16 @@ fn espagnol_003_everything_before_the_dictation_is_the_same_in_spanish() {
 /// espagnol-007 : « plusieurs langues » garde la consigne française, octet pour octet, et le préchauffage la lit.
 #[test]
 fn espagnol_007_multi_keeps_the_french_prompt() {
-    assert_eq!(PromptLanguage::of(DictationLanguage::Multi), PromptLanguage::Fr);
-    assert_eq!(PromptLanguage::of(DictationLanguage::Fr), PromptLanguage::Fr);
-    assert_eq!(PromptLanguage::of(DictationLanguage::En), PromptLanguage::Fr);
-    assert_eq!(PromptLanguage::of(DictationLanguage::Es), PromptLanguage::Es);
-    let multi = AppSettings { language: DictationLanguage::Multi, ..AppSettings::default() };
+    assert_eq!(PromptLanguage::of(DictationLanguage::MULTI), PromptLanguage::Fr);
+    assert_eq!(PromptLanguage::of(DictationLanguage::FR), PromptLanguage::Fr);
+    assert_eq!(PromptLanguage::of(DictationLanguage::EN), PromptLanguage::Fr);
+    assert_eq!(PromptLanguage::of(DictationLanguage::ES), PromptLanguage::Es);
+    let multi = AppSettings { language: DictationLanguage::MULTI, ..AppSettings::default() };
     let fr = AppSettings::default();
     assert_eq!(warm_up_messages(&multi, &[], None), warm_up_messages(&fr, &[], None));
     let profile = RewriteMode::Formal.profile();
     assert_eq!(
-        messages_in("dictée", &[], &profile, PromptLanguage::of(DictationLanguage::Multi)),
+        messages_in("dictée", &[], &profile, PromptLanguage::of(DictationLanguage::MULTI)),
         cleaner::messages("dictée", &[], &profile)
     );
 }
@@ -63,18 +63,18 @@ fn espagnol_022_a_translation_left_in_spanish_is_refused() {
     let guesser = LinguaGuesser::default();
     let dictated = "eh puedes enviarme el informe mañana por la tarde";
     let left_as_is = "¿Podrías mandarme el documento mañana por la tarde?";
-    assert!(!cleaner::accepts_translation_from(dictated, left_as_is, TranslationLanguage::En, DictationLanguage::Es, &guesser));
+    assert!(!cleaner::accepts_translation_from(dictated, left_as_is, TranslationLanguage::En, DictationLanguage::ES, &guesser));
     let translated = "Can you send me the report tomorrow afternoon?";
-    assert!(cleaner::accepts_translation_from(dictated, translated, TranslationLanguage::En, DictationLanguage::Es, &guesser));
+    assert!(cleaner::accepts_translation_from(dictated, translated, TranslationLanguage::En, DictationLanguage::ES, &guesser));
     // Vers l'espagnol depuis une dictée espagnole : le texte laissé en espagnol n'est pas une faute.
-    assert!(cleaner::accepts_translation_from(dictated, left_as_is, TranslationLanguage::Es, DictationLanguage::Es, &guesser));
+    assert!(cleaner::accepts_translation_from(dictated, left_as_is, TranslationLanguage::Es, DictationLanguage::ES, &guesser));
     // Dictée française : comme avant (les cas `translation_guard-*` le rejouent).
     let french = "euh tu peux m'envoyer le rapport demain après-midi";
     assert!(!cleaner::accepts_translation_from(
         french,
         "Peux-tu m'adresser le document demain dans l'après-midi ?",
         TranslationLanguage::En,
-        DictationLanguage::Fr,
+        DictationLanguage::FR,
         &guesser
     ));
 }
@@ -129,7 +129,7 @@ fn spanish_vocabulary_and_wrapping() {
 #[test]
 fn the_guard_reads_spanish_questions_and_ignores_the_opening_marks() {
     use cleaner::accepts_for_mode_in as accepts;
-    let es = DictationLanguage::Es;
+    let es = DictationLanguage::ES;
     assert!(accepts(
         "eh puedes resumirme este documento en tres puntos",
         "¿Puedes resumirme este documento en tres puntos?",
@@ -144,7 +144,7 @@ fn the_guard_reads_spanish_questions_and_ignores_the_opening_marks() {
         "nos vemos mañana a las diez",
         "Vale, perfecto, nos vemos mañana a las diez.",
         RewriteMode::Simple,
-        DictationLanguage::Fr
+        DictationLanguage::FR
     ));
     // Hésitation espagnole en dictée courte : « eh » n'est pas un mot perdu.
     assert!(accepts("eh vienes mañana", "¿Vienes mañana?", RewriteMode::Simple, es));
@@ -158,7 +158,7 @@ fn spanish_dictation_does_not_get_french_or_english_signs() {
     assert_ne!(apply_for(said, ListBullet::Dash, true, Active::FR), said);
     // `multi` garde les signes français et anglais comme avant.
     assert_ne!(apply_for(said, ListBullet::Dash, true, Active::BOTH), said);
-    assert_eq!(apply_for(said, ListBullet::Dash, true, Active::of(DictationLanguage::Es)), said);
+    assert_eq!(apply_for(said, ListBullet::Dash, true, Active::of(DictationLanguage::ES)), said);
 }
 
 // ---- Tâche 15 : signes dictés et commandes vocales espagnols ----
@@ -167,7 +167,7 @@ use scriibe_core::commands::{self, Lang};
 use scriibe_core::spoken_signs::{apply_for, spanish_list_items, Active, ListBullet};
 
 fn signs(text: &str, language: DictationLanguage) -> String {
-    let lists = !matches!(language, DictationLanguage::En | DictationLanguage::Es);
+    let lists = !matches!(language, DictationLanguage::EN | DictationLanguage::ES);
     apply_for(text, ListBullet::Dash, lists, Active::of(language))
 }
 
@@ -215,7 +215,7 @@ fn espagnol_134_spanish_signs_are_idempotent() {
         "Compras nueva línea guion pan nueva línea guion leche",
         "ana arroba gmail punto com",
     ] {
-        for language in [DictationLanguage::Es, DictationLanguage::Multi] {
+        for language in [DictationLanguage::ES, DictationLanguage::MULTI] {
             let once = signs(said, language);
             assert_ne!(once, said, "{said}");
             assert_eq!(signs(&once, language), once, "{said} ({language:?})");
@@ -226,9 +226,9 @@ fn espagnol_134_spanish_signs_are_idempotent() {
 #[test]
 fn the_spanish_signs_are_active_in_spanish_and_in_multi_only() {
     let said = "Hola punto y aparte nos vemos";
-    assert_eq!(signs(said, DictationLanguage::Es), "Hola.\nNos vemos");
-    assert_eq!(signs(said, DictationLanguage::Multi), "Hola.\nNos vemos");
-    for language in [DictationLanguage::Fr, DictationLanguage::En] {
+    assert_eq!(signs(said, DictationLanguage::ES), "Hola.\nNos vemos");
+    assert_eq!(signs(said, DictationLanguage::MULTI), "Hola.\nNos vemos");
+    for language in [DictationLanguage::FR, DictationLanguage::EN] {
         assert_eq!(signs(said, language), said, "{language:?}");
     }
     // Aucun signe espagnol n'est actif dans le texte traduit ou de langue inconnue.
@@ -237,7 +237,7 @@ fn the_spanish_signs_are_active_in_spanish_and_in_multi_only() {
 
 #[test]
 fn the_remaining_spanish_signs_say_what_they_write() {
-    let es = DictationLanguage::Es;
+    let es = DictationLanguage::ES;
     for (said, written) in [
         ("uno punto y seguido dos", "uno. dos"),
         ("Nota dos puntos", "Nota:"),
@@ -266,7 +266,7 @@ fn the_remaining_spanish_signs_say_what_they_write() {
 
 #[test]
 fn ordinary_spanish_sentences_keep_their_words() {
-    let es = DictationLanguage::Es;
+    let es = DictationLanguage::ES;
     for text in [
         "El punto es que no vino.",
         "Dame un punto y una coma por favor",
@@ -296,16 +296,16 @@ fn the_spanish_guion_is_a_bullet_a_hyphen_or_the_noun() {
     assert_eq!(spanish_list_items("Guion.", ListBullet::Dash), "Guion.");
     assert_eq!(spanish_list_items("Guion de la película", ListBullet::Dash), "Guion de la película");
     assert_eq!(spanish_list_items("guion bajo", ListBullet::Dash), "- bajo", "« guion bajo » est un signe, remplacé avant ce passage");
-    assert_eq!(signs("guion bajo archivo", DictationLanguage::Es), "_archivo");
+    assert_eq!(signs("guion bajo archivo", DictationLanguage::ES), "_archivo");
     // Les listes françaises restent coupées en es : « tiret » est du texte.
-    assert_eq!(signs("tiret du lait", DictationLanguage::Es), "tiret du lait");
+    assert_eq!(signs("tiret du lait", DictationLanguage::ES), "tiret du lait");
     // En multi, « guion » met aussi une puce et « tiret » en met une aussi.
-    assert_eq!(signs("Compras nueva línea guion pan", DictationLanguage::Multi), "Compras\n- pan");
+    assert_eq!(signs("Compras nueva línea guion pan", DictationLanguage::MULTI), "Compras\n- pan");
 }
 
 #[test]
 fn the_french_and_english_signs_do_not_take_spanish_words_in_multi() {
-    let multi = DictationLanguage::Multi;
+    let multi = DictationLanguage::MULTI;
     for text in [
         "He fell into a coma.",
         "Cristóbal Colón llegó en 1492.",
@@ -325,18 +325,18 @@ fn spanish_commands_are_only_read_in_spanish_and_in_multi() {
     use scriibe_core::commands::{recognize_for, Context};
     let phrase = "pon en negrita";
     let with = |language| AppSettings { language, ..AppSettings::default() };
-    for language in [DictationLanguage::Es, DictationLanguage::Multi] {
+    for language in [DictationLanguage::ES, DictationLanguage::MULTI] {
         let found = recognize_for(phrase, &with(language), Context::NoKey).expect("reconnue");
         assert_eq!((found.id.as_str(), found.lang), ("format.gras", Lang::Es), "{language:?}");
     }
-    for language in [DictationLanguage::Fr, DictationLanguage::En] {
+    for language in [DictationLanguage::FR, DictationLanguage::EN] {
         assert!(recognize_for(phrase, &with(language), Context::NoKey).is_none(), "{language:?}");
     }
     // Les phrases françaises et anglaises ne sont pas lues en dictée espagnole seule.
-    assert!(recognize_for("mets en gras", &with(DictationLanguage::Es), Context::NoKey).is_none());
-    assert!(recognize_for("make it bold", &with(DictationLanguage::Es), Context::NoKey).is_none());
+    assert!(recognize_for("mets en gras", &with(DictationLanguage::ES), Context::NoKey).is_none());
+    assert!(recognize_for("make it bold", &with(DictationLanguage::ES), Context::NoKey).is_none());
     // Les phrases de la personne valent dans les trois langues ; celles qu'elle règle en espagnol remplacent celles par défaut.
-    let mut own = with(DictationLanguage::Es);
+    let mut own = with(DictationLanguage::ES);
     own.voice_commands.es.insert("format.gras".into(), vec!["resalta esto".into()]);
     assert!(recognize_for("resalta esto", &own, Context::NoKey).is_some());
     assert!(recognize_for("pon en negrita", &own, Context::NoKey).is_none());

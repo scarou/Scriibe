@@ -1,0 +1,41 @@
+{
+  "mots": {
+    "descriptifs": ["el", "la", "los", "las", "un", "una", "unos", "unas", "que", "para", "hay", "debes", "puedes", "se", "sin", "este", "esta", "ese", "esa", "mi", "tu", "su", "del", "al"],
+    "gardeVirgule": "(?:pero|y|e|o|u|ni|pues|porque|que|cuando|si|aunque|luego|entonces|mientras|como)"
+  },
+  "signes": [
+    {"dit": "punto y aparte", "motif": "punto\\s+y\\s+aparte", "ecrit": ".\n", "nature": "ligne", "rang": 57},
+    {"dit": "punto y seguido", "motif": "punto\\s+y\\s+seguido", "ecrit": ".", "nature": "fermant", "rang": 58},
+    {"dit": "punto y coma", "motif": "punto\\s+y\\s+coma", "ecrit": ";", "nature": "fermant", "rang": 59},
+    {"dit": "dos puntos", "motif": "(?<!\\spor\\s)(?<!^por\\s)(?<!\\slos\\s)(?<!^los\\s)(?<!\\sunos\\s)(?<!^unos\\s)(?<!\\sde\\s)(?<!^de\\s)(?<!\\sa\\s)(?<!^a\\s)(?<!\\scon\\s)(?<!^con\\s)(?<!\\ssus\\s)(?<!^sus\\s)(?<!\\smis\\s)(?<!^mis\\s)(?<!\\stus\\s)(?<!^tus\\s)(?<!\\sotros\\s)(?<!^otros\\s)(?<!\\sesos\\s)(?<!^esos\\s)(?<!\\sestos\\s)(?<!^estos\\s)dos\\s+puntos(?!\\s+(?:de|m[aá]s|menos|porcentuales|en|y)(?![\\p{L}]))", "ecrit": ":", "nature": "fermant", "rang": 60},
+    {"dit": "puntos suspensivos", "motif": "puntos\\s+suspensivos", "ecrit": "…", "nature": "fermant", "rang": 61},
+    {"dit": "nueva línea", "motif": "nueva\\s+l[ií]nea|salto\\s+de\\s+l[ií]nea", "ecrit": "\n", "nature": "ligne", "rang": 62},
+    {"dit": "nuevo párrafo", "motif": "nuevo\\s+p[aá]rrafo", "ecrit": "\n\n", "nature": "ligne", "rang": 63},
+    {"dit": "abre paréntesis", "motif": "(?:abre|abra|abrir)(?:\\s+(?:el|los))?\\s+par[eé]ntesis", "ecrit": "(", "nature": "ouvrant", "rang": 64},
+    {"dit": "cierra paréntesis", "motif": "(?:cierra|cierre|cerrar)(?:\\s+(?:el|los))?\\s+par[eé]ntesis", "ecrit": ")", "nature": "fermant", "rang": 65},
+    {"dit": "abre comillas", "motif": "(?:abre|abra|abrir)(?:\\s+las)?\\s+comillas", "ecrit": "«", "nature": "ouvrant", "rang": 66},
+    {"dit": "cierra comillas", "motif": "(?:cierra|cierre|cerrar)(?:\\s+las)?\\s+comillas", "ecrit": "»", "nature": "fermant", "rang": 67},
+    {"dit": "abre corchete", "motif": "(?:abre|abra|abrir)(?:\\s+(?:el|los))?\\s+corchetes?", "ecrit": "[", "nature": "ouvrant", "rang": 68},
+    {"dit": "cierra corchete", "motif": "(?:cierra|cierre|cerrar)(?:\\s+(?:el|los))?\\s+corchetes?", "ecrit": "]", "nature": "fermant", "rang": 69},
+    {"dit": "abre llave", "motif": "(?:abre|abra|abrir)\\s+llaves?", "ecrit": "{", "nature": "ouvrant", "rang": 70},
+    {"dit": "cierra llave", "motif": "(?:cierra|cierre|cerrar)\\s+llaves?", "ecrit": "}", "nature": "fermant", "rang": 71},
+    {"dit": "abre interrogación", "motif": "(?:abre|abra|abrir)(?:\\s+(?:el|los))?\\s+(?:signos?\\s+de\\s+)?interrogaci[oó]n", "ecrit": "¿", "nature": "ouvrant", "rang": 72},
+    {"dit": "cierra interrogación", "motif": "(?:cierra|cierre|cerrar)(?:\\s+(?:el|los))?\\s+(?:signos?\\s+de\\s+)?interrogaci[oó]n", "ecrit": "?", "nature": "fermant", "rang": 73},
+    {"dit": "abre exclamación", "motif": "(?:abre|abra|abrir)(?:\\s+(?:el|los))?\\s+(?:signos?\\s+de\\s+)?exclamaci[oó]n", "ecrit": "¡", "nature": "ouvrant", "rang": 74},
+    {"dit": "cierra exclamación", "motif": "(?:cierra|cierre|cerrar)(?:\\s+(?:el|los))?\\s+(?:signos?\\s+de\\s+)?exclamaci[oó]n", "ecrit": "!", "nature": "fermant", "rang": 75},
+    {"dit": "signo de interrogación", "motif": "signo\\s+de\\s+interrogaci[oó]n", "ecrit": "?", "nature": "fermant", "rang": 76},
+    {"dit": "signo de exclamación", "motif": "signo\\s+de\\s+exclamaci[oó]n", "ecrit": "!", "nature": "fermant", "rang": 77},
+    {"dit": "guion bajo", "motif": "gui[oó]n\\s+bajo", "ecrit": "_", "nature": "collé", "rang": 78, "nu": true},
+    {"dit": "guion", "motif": "(?<!buen\\s)(?<!primer\\s)(?<!otro\\s)(?<!cada\\s)(?<=[\\p{L}\\p{N}][ \\t])gui[oó]n(?=[ \\t]+[\\p{L}\\p{N}])", "ecrit": "-", "nature": "collé", "rang": 79},
+    {"dit": "arroba", "motif": "arroba", "ecrit": "@", "nature": "collé", "rang": 80},
+    {"dit": "punto com", "motif": "punto\\s+com", "ecrit": ".com", "nature": "suffixe", "rang": 81},
+    {"dit": "punto org", "motif": "punto\\s+org", "ecrit": ".org", "nature": "suffixe", "rang": 82},
+    {"dit": "punto net", "motif": "punto\\s+net", "ecrit": ".net", "nature": "suffixe", "rang": 83},
+    {"dit": "punto es", "motif": "punto\\s+es(?=[ \\t]*(?:[,.;:!?…)\\]/]|\\n|$)|[ \\t]+barra[ \\t]+(?:diagonal|inclinada))", "ecrit": ".es", "nature": "suffixe", "rang": 84},
+    {"dit": "barra diagonal", "motif": "barra\\s+(?:diagonal|inclinada)", "ecrit": "/", "nature": "collé", "rang": 85},
+    {"dit": "barra invertida", "motif": "barra\\s+invertida", "ecrit": "\\", "nature": "collé", "rang": 86},
+    {"dit": "asterisco", "motif": "asterisco", "ecrit": "*", "nature": "collé", "rang": 87},
+    {"dit": "almohadilla", "motif": "almohadilla|hashtag", "ecrit": "#", "nature": "ouvrant", "rang": 88},
+    {"dit": "ampersand", "motif": "ampersand", "ecrit": "&", "nature": "espacé", "rang": 89}
+  ]
+}

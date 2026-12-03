@@ -76,14 +76,14 @@ regex!(ASKS_WITH_PERIOD_ES, r"(^|[.!?…]\s+)(qué|cómo|cuándo|dónde|por qué
 /// « à 10 h, non, à 11 h »), ni répétition d'un ou deux mots, ni question finie par un point, ni texte assez long pour être découpé
 /// en paragraphes. Dans le doute, le modèle est appelé : on perd du temps, pas du sens.
 pub fn looks_clean(text: &str) -> bool {
-    looks_clean_in(text, DictationLanguage::Fr)
+    looks_clean_in(text, DictationLanguage::FR)
 }
 
 /// Comme [`looks_clean`], pour la langue de dictée. Seul l'espagnol change quelque chose : « ¿ » et « ¡ » ouvrent légitimement une
 /// phrase, et sont exigés avec « ? » et « ! » ; hésitations et mots de question espagnols ; les reprises et « enfin » français ne
 /// servent à rien dans une dictée espagnole.
 pub fn looks_clean_in(text: &str, language: DictationLanguage) -> bool {
-    let spanish = language == DictationLanguage::Es;
+    let spanish = language == DictationLanguage::ES;
     let trimmed = text.trim();
     let skipped_at_start = if spanish { "«(\"“ ¿¡" } else { "«(\"“ " };
     let Some(first) = trimmed.chars().find(|c| !skipped_at_start.contains(*c)) else { return false };

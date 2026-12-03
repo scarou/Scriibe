@@ -311,16 +311,12 @@ fn handle(ctx: &Context, mut request: Request) {
         (Method::Get, "api/phrases") => ok(request, phrases(ctx.app.config.settings().language)),
         (Method::Get, "api/signs") => ok(
             request,
-            json!({"signs": scriibe_core::spoken_signs::ALL.iter().map(|s| json!({
+            json!({"signs": scriibe_core::packs::signs().iter().map(|s| json!({
                 "said": s.said,
                 "written": s.written,
-                // Pour n'afficher que les signes de la langue de l'interface (les signes anglais restent actifs en dictée anglaise).
-                "langs": match s.langs {
-                    scriibe_core::spoken_signs::Langs::Fr => "fr",
-                    scriibe_core::spoken_signs::Langs::En => "en",
-                    scriibe_core::spoken_signs::Langs::Es | scriibe_core::spoken_signs::Langs::EsBare => "es",
-                    scriibe_core::spoken_signs::Langs::Both => "both",
-                },
+                // Pour n'afficher que les signes de la langue de l'interface (les signes anglais restent actifs en dictée anglaise) :
+                // le code de la langue du signe, ou « both » pour un signe commun (ceux de Scribe, actifs sauf en dictée espagnole seule).
+                "langs": if s.common { "both" } else { s.lang },
             })).collect::<Vec<_>>()}),
         ),
         // Carte « Commandes vocales » : les commandes, leurs phrases par défaut et en vigueur, puis le contrôle d'une phrase ou d'un raccourci.
@@ -1383,7 +1379,7 @@ fn bench_model(ctx: &Context, input: &Value) -> Value {
     match ctx.app.cleaner.cleanup(text, &settings, &dictionary.words) {
         Ok(cleaned) => {
             let mut out = scriibe_core::dictionary::apply(&dictionary, &cleaned, settings.list_bullet, settings.lists_on()).text;
-            if settings.language == scriibe_core::settings::DictationLanguage::Fr {
+            if settings.language == scriibe_core::settings::DictationLanguage::FR {
                 out = scriibe_core::typography::french_typography(&out);
             }
             json!({"text": out, "seconds": start.elapsed().as_secs_f64()})
@@ -1900,7 +1896,7 @@ mod tests {
         let before = AppSettings::default();
         let after = merge_settings(&before, &json!({"schemaVersion": 99, "language": "en"})).unwrap();
         assert_eq!(after.schema_version, before.schema_version, "ignoré sans erreur : la page peut renvoyer le bloc entier");
-        assert_eq!(after.language, scriibe_core::settings::DictationLanguage::En);
+        assert_eq!(after.language, scriibe_core::settings::DictationLanguage::EN);
     }
 
     #[test]
@@ -1908,7 +1904,7 @@ mod tests {
         let before = AppSettings { active_profile: Some("AAAA".into()), ..AppSettings::default() };
         let after = merge_settings(&before, &json!({"activeProfile": "BBBB", "language": "en"})).unwrap();
         assert_eq!(after.active_profile.as_deref(), Some("AAAA"), "ignoré sans erreur");
-        assert_eq!(after.language, scriibe_core::settings::DictationLanguage::En);
+        assert_eq!(after.language, scriibe_core::settings::DictationLanguage::EN);
     }
 
     #[test]

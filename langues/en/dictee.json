@@ -1,0 +1,27 @@
+{
+  "signes": [
+    {"dit": "exclamation mark", "motif": "exclamation\\s+(?:mark|point)", "ecrit": "!", "nature": "fermant", "rang": 13, "mots": "fr"},
+    {"dit": "question mark", "motif": "question\\s+mark", "ecrit": "?", "nature": "fermant", "rang": 15, "mots": "fr"},
+    {"dit": "semicolon", "motif": "semi-?\\s?colon", "ecrit": ";", "nature": "fermant", "rang": 17, "mots": "fr"},
+    {"dit": "colon", "motif": "(?<!semi-)(?<!semi )colon(?!\\s+(?:cancer|polyps?|surgery|screening|cleanse))", "ecrit": ":", "nature": "fermant", "rang": 19, "mots": "fr"},
+    {"dit": "at sign", "motif": "at\\s+(?:sign|symbol)", "ecrit": "@", "nature": "collé", "rang": 21, "mots": "fr"},
+    {"dit": "dot com", "motif": "dot\\s+com", "ecrit": ".com", "nature": "suffixe", "rang": 30, "mots": "fr"},
+    {"dit": "dot org", "motif": "dot\\s+org", "ecrit": ".org", "nature": "suffixe", "rang": 31, "mots": "fr"},
+    {"dit": "dot net", "motif": "dot\\s+net", "ecrit": ".net", "nature": "suffixe", "rang": 32, "mots": "fr"},
+    {"dit": "dot io", "motif": "dot\\s+io", "ecrit": ".io", "nature": "suffixe", "rang": 33, "mots": "fr"},
+    {"dit": "dot fr", "motif": "dot\\s+fr", "ecrit": ".fr", "nature": "suffixe", "rang": 34, "mots": "fr"},
+    {"dit": "dot eu", "motif": "dot\\s+eu", "ecrit": ".eu", "nature": "suffixe", "rang": 35, "mots": "fr"},
+    {"dit": "forward slash", "motif": "forward\\s+slash", "ecrit": "/", "nature": "collé", "rang": 38, "mots": "fr"},
+    {"dit": "open curly bracket", "motif": "open\\s+(?:a\\s+)?(?:curly\\s+(?:bracket|brace)|brace)s?", "ecrit": "{", "nature": "ouvrant", "rang": 46, "mots": "fr"},
+    {"dit": "close curly bracket", "motif": "close\\s+(?:a\\s+)?(?:curly\\s+(?:bracket|brace)|brace)s?", "ecrit": "}", "nature": "fermant", "rang": 47, "mots": "fr"},
+    {"dit": "open parenthesis", "motif": "open\\s+(?:a\\s+)?(?:parenthesis|parentheses|paren)", "ecrit": "(", "nature": "ouvrant", "rang": 48, "mots": "fr"},
+    {"dit": "close parenthesis", "motif": "close\\s+(?:a\\s+)?(?:parenthesis|parentheses|paren)", "ecrit": ")", "nature": "fermant", "rang": 49, "mots": "fr"},
+    {"dit": "open bracket", "motif": "open\\s+(?:a\\s+)?(?:square\\s+)?brackets?", "ecrit": "[", "nature": "ouvrant", "rang": 50, "mots": "fr"},
+    {"dit": "close bracket", "motif": "close\\s+(?:a\\s+)?(?:square\\s+)?brackets?", "ecrit": "]", "nature": "fermant", "rang": 51, "mots": "fr"},
+    {"dit": "open quote", "motif": "open\\s+(?:a\\s+)?quotes?", "ecrit": "\"", "nature": "ouvrant", "rang": 52, "mots": "fr"},
+    {"dit": "close quote", "motif": "close\\s+(?:a\\s+)?quotes?", "ecrit": "\"", "nature": "fermant", "rang": 53, "mots": "fr"},
+    {"dit": "ellipsis", "motif": "ellipsis|dot\\s+dot\\s+dot", "ecrit": "…", "nature": "fermant", "rang": 54, "mots": "fr"},
+    {"dit": "new paragraph", "motif": "new\\s+paragraph", "ecrit": "\n\n", "nature": "ligne", "rang": 55, "mots": "fr"},
+    {"dit": "new line", "motif": "new\\s+line", "ecrit": "\n", "nature": "ligne", "rang": 56, "mots": "fr"}
+  ]
+}

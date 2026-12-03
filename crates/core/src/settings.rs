@@ -55,26 +55,55 @@ pub enum Hotkey {
     RightControl,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum DictationLanguage {
-    #[default]
-    Fr,
-    En,
-    /// Espagnol (propre à Scriibe : Scribe n'a pas cette langue, `docs/CADRAGE_ESPAGNOL.md`).
-    Es,
-    Multi,
+/// La langue de la dictée : le code d'un pack de langue livré (« fr », « en », « es »…) ou `multi` (plusieurs langues à la fois, celles que leur
+/// pack met dans `multi`). Un code sans pack valide est refusé à la lecture, comme l'était une valeur inconnue de l'ancienne énumération ;
+/// la valeur écrite dans `settings.json` ne change pas. `Copy` : le code vient du registre des packs ([`crate::packs`]), vivant toute la
+/// durée du programme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DictationLanguage(&'static str);
+
+impl Default for DictationLanguage {
+    fn default() -> Self {
+        Self::FR
+    }
+}
+
+impl Serialize for DictationLanguage {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for DictationLanguage {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::from_code(&text).ok_or_else(|| serde::de::Error::custom("langue de dictée inconnue"))
+    }
 }
 
 impl DictationLanguage {
+    pub const FR: Self = Self("fr");
+    pub const EN: Self = Self("en");
+    /// Espagnol (propre à Scriibe : Scribe n'a pas cette langue, `docs/CADRAGE_ESPAGNOL.md`).
+    pub const ES: Self = Self("es");
+    pub const MULTI: Self = Self("multi");
+
+    /// `multi` ou le code d'un pack valide ; `None` sinon.
+    pub fn from_code(code: &str) -> Option<Self> {
+        if code == Self::MULTI.0 {
+            Some(Self::MULTI)
+        } else {
+            crate::packs::get(code).map(|l| Self(l.code))
+        }
+    }
+
     /// Valeur écrite dans les réglages et envoyée aux services (« fr », « en », « es », « multi »).
     pub fn raw(self) -> &'static str {
-        match self {
-            Self::Fr => "fr",
-            Self::En => "en",
-            Self::Es => "es",
-            Self::Multi => "multi",
-        }
+        self.0
+    }
+
+    pub fn is_multi(self) -> bool {
+        self == Self::MULTI
     }
 }
 
@@ -197,7 +226,7 @@ pub enum Theme {
 /// Un code de langue d'interface valide : deux ou trois lettres minuscules (« fr », « es », « fil »). Que le pack existe est vérifié ailleurs
 /// (`crates/cli/src/langues.rs`) : le cœur ne connaît pas les packs.
 pub fn is_language_code(code: &str) -> bool {
-    (2..=3).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_lowercase())
+    crate::packs::is_language_code(code)
 }
 
 /// Le choix de la langue des textes de l'interface (pas celle de la dictée ni de la traduction) : `auto` (celle du système si un pack
@@ -920,7 +949,12 @@ impl AppSettings {
 
     /// Les listes dictées (« tiret », « point 2 »…) sont du français : pas en dictée anglaise (« Point 2 is… ») ni espagnole.
     pub fn lists_on(&self) -> bool {
-        !matches!(self.language, DictationLanguage::En | DictationLanguage::Es)
+        // Les listes dictées sont un paramètre du pack (`listesDictees`) ; en `multi`, il suffit qu'une des langues de `multi` les ait.
+        if self.language.is_multi() {
+            crate::packs::all().iter().any(|l| l.multi && l.lists)
+        } else {
+            crate::packs::get(self.language.raw()).is_some_and(|l| l.lists)
+        }
     }
 
     /// Un moteur de mise au propre est choisi (sinon : transcription littérale, modes et traduction indisponibles).

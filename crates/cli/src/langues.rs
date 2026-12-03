@@ -8,11 +8,6 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-#[derive(rust_embed::RustEmbed)]
-#[folder = "../../langues"]
-#[allow_missing = true]
-struct Packs;
-
 /// Un pack valide : son identité et la traduction de l'interface (vide pour le français).
 #[derive(Debug)]
 pub struct Pack {
@@ -26,12 +21,17 @@ pub struct Pack {
     pub help: Option<String>,
 }
 
+/// Le dossier `langues/` est embarqué par le cœur (`scriibe_core::packs`), qui y lit aussi les signes dictés et valide les codes de langue.
 fn text(path: &str) -> Option<String> {
-    Packs::get(path).and_then(|f| String::from_utf8(f.data.into_owned()).ok())
+    scriibe_core::packs::text(path)
 }
 
 /// Lit le pack du dossier `code` ; `Err` : pourquoi il est écarté.
 fn read(code: &str) -> Result<Pack, String> {
+    // Les paramètres de la dictée et `dictee.json` sont validés par le cœur : un pack qu'il écarte l'est ici aussi, entier.
+    if let Some(why) = scriibe_core::packs::rejected().get(code) {
+        return Err(why.clone());
+    }
     let identity: Value = serde_json::from_str(&text(&format!("{code}/langue.json")).ok_or("langue.json absent")?)
         .map_err(|e| format!("langue.json illisible ({e})"))?;
     if identity["code"].as_str() != Some(code) {
@@ -58,8 +58,11 @@ fn read(code: &str) -> Result<Pack, String> {
 fn packs() -> &'static BTreeMap<String, Pack> {
     static PACKS: OnceLock<BTreeMap<String, Pack>> = OnceLock::new();
     PACKS.get_or_init(|| {
-        let mut codes: Vec<String> =
-            Packs::iter().filter_map(|path| path.split_once('/').map(|(dir, _)| dir.to_string())).filter(|c| is_language_code(c)).collect();
+        let mut codes: Vec<String> = scriibe_core::packs::paths()
+            .iter()
+            .filter_map(|path| path.split_once('/').map(|(dir, _)| dir.to_string()))
+            .filter(|c| is_language_code(c))
+            .collect();
         codes.sort();
         codes.dedup();
         codes.into_iter().filter_map(|code| read(&code).ok().map(|pack| (code, pack))).collect()

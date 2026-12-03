@@ -1525,7 +1525,7 @@ fn commands_104_without_a_selection_the_phrase_is_pasted_as_text() {
 /// Cas 5 : en anglais, avec la langue anglaise.
 #[test]
 fn commands_105_the_english_phrase_works_with_the_english_language() {
-    let settings = AppSettings { language: scriibe_core::settings::DictationLanguage::En, ..local_settings() };
+    let settings = AppSettings { language: scriibe_core::settings::DictationLanguage::EN, ..local_settings() };
     let r = rig_with(settings, "Add to dictionary.", "x", true);
     r.paster.set_selected(FakeSelected::Text("scree bee".into()));
     r.dictate();
@@ -1633,58 +1633,61 @@ fn surrounded(raw: &'static str, selected: &str, language: scriibe_core::setting
 
 #[test]
 fn commands_201_parentheses_replace_the_selection_with_one_paste() {
-    use scriibe_core::settings::DictationLanguage::{En, Fr};
-    let (pasted, r) = surrounded("Entre parenthèses.", "cri be", Fr);
+    use scriibe_core::settings::DictationLanguage as Lang;
+    let (pasted, r) = surrounded("Entre parenthèses.", "cri be", Lang::FR);
     assert_eq!(pasted, vec!["(cri be)".to_string()], "un seul collage : un seul ⌘Z annule");
     assert!(r.history.items().is_empty(), "une commande n'entre pas dans l'historique");
     assert!(r.cleanup_requests().is_empty(), "le modèle de mise au propre n'est pas appelé");
     assert_eq!(r.paster.selected_reads(), 1);
     assert!(r.indicator.states().contains(&IndicatorState::Done), "{:?}", r.indicator.states());
-    assert_eq!(surrounded("Put it in parentheses.", "cri be", En).0, vec!["(cri be)".to_string()]);
+    assert_eq!(surrounded("Put it in parentheses.", "cri be", Lang::EN).0, vec!["(cri be)".to_string()]);
 }
 
 #[test]
 fn commands_202_quotes_are_french_guillemets_or_english_marks_by_the_language_spoken() {
-    use scriibe_core::settings::DictationLanguage::{En, Fr, Multi};
-    assert_eq!(surrounded("Entre guillemets", "cri be", Fr).0, vec!["«\u{a0}cri be\u{a0}»".to_string()]);
-    assert_eq!(surrounded("In quotes.", "cri be", En).0, vec!["\"cri be\"".to_string()]);
+    use scriibe_core::settings::DictationLanguage as Lang;
+    assert_eq!(surrounded("Entre guillemets", "cri be", Lang::FR).0, vec!["«\u{a0}cri be\u{a0}»".to_string()]);
+    assert_eq!(surrounded("In quotes.", "cri be", Lang::EN).0, vec!["\"cri be\"".to_string()]);
     // « Plusieurs langues » : la langue de la phrase dite décide, pas celle des réglages.
-    assert_eq!(surrounded("Mets entre guillemets", "cri be", Multi).0, vec!["«\u{a0}cri be\u{a0}»".to_string()]);
-    assert_eq!(surrounded("Put in quotation marks", "cri be", Multi).0, vec!["\"cri be\"".to_string()]);
+    assert_eq!(surrounded("Mets entre guillemets", "cri be", Lang::MULTI).0, vec!["«\u{a0}cri be\u{a0}»".to_string()]);
+    assert_eq!(surrounded("Put in quotation marks", "cri be", Lang::MULTI).0, vec!["\"cri be\"".to_string()]);
 }
 
 #[test]
 fn commands_203_brackets_and_braces() {
-    use scriibe_core::settings::DictationLanguage::{En, Fr};
-    assert_eq!(surrounded("Entre crochets", "cri be", Fr).0, vec!["[cri be]".to_string()]);
-    assert_eq!(surrounded("In square brackets", "cri be", En).0, vec!["[cri be]".to_string()]);
-    assert_eq!(surrounded("Entre accolades", "cri be", Fr).0, vec!["{cri be}".to_string()]);
-    assert_eq!(surrounded("In curly brackets", "cri be", En).0, vec!["{cri be}".to_string()]);
+    use scriibe_core::settings::DictationLanguage as Lang;
+    assert_eq!(surrounded("Entre crochets", "cri be", Lang::FR).0, vec!["[cri be]".to_string()]);
+    assert_eq!(surrounded("In square brackets", "cri be", Lang::EN).0, vec!["[cri be]".to_string()]);
+    assert_eq!(surrounded("Entre accolades", "cri be", Lang::FR).0, vec!["{cri be}".to_string()]);
+    assert_eq!(surrounded("In curly brackets", "cri be", Lang::EN).0, vec!["{cri be}".to_string()]);
 }
 
 #[test]
 fn commands_204_blanks_at_the_edges_stay_outside_and_lines_are_kept() {
-    use scriibe_core::settings::DictationLanguage::Fr;
-    assert_eq!(surrounded("Entre parenthèses", "un mot ", Fr).0, vec!["(un mot) ".to_string()]);
-    assert_eq!(surrounded("Entre crochets", "\n une ligne\net une autre\n", Fr).0, vec!["\n [une ligne\net une autre]\n".to_string()]);
+    use scriibe_core::settings::DictationLanguage as Lang;
+    assert_eq!(surrounded("Entre parenthèses", "un mot ", Lang::FR).0, vec!["(un mot) ".to_string()]);
+    assert_eq!(
+        surrounded("Entre crochets", "\n une ligne\net une autre\n", Lang::FR).0,
+        vec!["\n [une ligne\net une autre]\n".to_string()]
+    );
 }
 
 #[test]
 fn commands_205_without_a_selection_or_with_a_longer_sentence_the_phrase_is_dictated() {
-    use scriibe_core::settings::DictationLanguage::Fr;
+    use scriibe_core::settings::DictationLanguage as Lang;
     let r = rig("Entre parenthèses", "Entre parenthèses.");
     r.dictate(); // aucune sélection
     assert_eq!(r.paster.pasted().len(), 1);
     assert_eq!(r.paster.pasted()[0].0, "Entre parenthèses ");
-    let (pasted, r) = surrounded("Mets le tout entre parenthèses", "cri be", Fr);
+    let (pasted, r) = surrounded("Mets le tout entre parenthèses", "cri be", Lang::FR);
     assert_eq!(pasted, vec!["Mets le tout entre parenthèses ".to_string()]);
     assert_eq!(r.paster.selected_reads(), 0, "pas de ⌘C pour une dictée qui n'est pas une commande");
 }
 
 #[test]
 fn commands_206_a_blank_selection_is_not_wrapped() {
-    use scriibe_core::settings::DictationLanguage::Fr;
-    let (pasted, r) = surrounded("Entre parenthèses", "  \n ", Fr);
+    use scriibe_core::settings::DictationLanguage as Lang;
+    let (pasted, r) = surrounded("Entre parenthèses", "  \n ", Lang::FR);
     assert!(pasted.is_empty());
     assert!(r.indicator.states().contains(&message("Rien à entourer (la sélection est vide)")), "{:?}", r.indicator.states());
 }
@@ -1745,8 +1748,8 @@ fn commands_208_a_paste_that_only_copied_says_so() {
 /// lui, la contient forcément : c'est son travail).
 #[test]
 fn commands_209_no_trace_of_the_selection_outside_the_paste() {
-    use scriibe_core::settings::DictationLanguage::Fr;
-    let (pasted, r) = surrounded("Entre guillemets", SECRET, Fr);
+    use scriibe_core::settings::DictationLanguage as Lang;
+    let (pasted, r) = surrounded("Entre guillemets", SECRET, Lang::FR);
     assert_eq!(pasted, vec![format!("«\u{a0}{SECRET}\u{a0}»")]);
     let log = r.world.log.lines().join("\n");
     assert!(log.contains("commande: entourer.guillemets (sélection : 14 signes)"), "{log}");
@@ -1789,14 +1792,14 @@ fn mod_key(letter: char) -> String {
 
 #[test]
 fn commands_301_bold_italic_underline_press_the_app_shortcut_and_paste_nothing() {
-    use scriibe_core::settings::DictationLanguage::{En, Fr};
+    use scriibe_core::settings::DictationLanguage as Lang;
     for (raw, language, letter) in [
-        ("Mets en gras.", Fr, 'B'),
-        ("Mets en italique", Fr, 'I'),
-        ("Mets en souligné !", Fr, 'U'),
-        ("Make it bold.", En, 'B'),
-        ("Make it italic", En, 'I'),
-        ("Underline it", En, 'U'),
+        ("Mets en gras.", Lang::FR, 'B'),
+        ("Mets en italique", Lang::FR, 'I'),
+        ("Mets en souligné !", Lang::FR, 'U'),
+        ("Make it bold.", Lang::EN, 'B'),
+        ("Make it italic", Lang::EN, 'I'),
+        ("Underline it", Lang::EN, 'U'),
     ] {
         let r = formatted(raw, language, local_settings());
         assert_eq!(r.paster.shortcuts(), vec![mod_key(letter)], "{raw}");
@@ -1811,7 +1814,7 @@ fn commands_301_bold_italic_underline_press_the_app_shortcut_and_paste_nothing()
 fn commands_302_the_shortcut_is_the_one_in_the_settings() {
     let mut settings = local_settings();
     settings.format_shortcuts.bold = "Ctrl+Alt+G".into();
-    let r = formatted("Mets en gras", scriibe_core::settings::DictationLanguage::Fr, settings);
+    let r = formatted("Mets en gras", scriibe_core::settings::DictationLanguage::FR, settings);
     let expected = scriibe_core::shortcut::Shortcut::parse("Ctrl+Alt+G").unwrap().to_string();
     assert_eq!(r.paster.shortcuts(), vec![expected]);
 }
@@ -1820,7 +1823,7 @@ fn commands_302_the_shortcut_is_the_one_in_the_settings() {
 fn commands_303_an_unreadable_shortcut_in_the_settings_is_said_and_nothing_is_sent() {
     let mut settings = local_settings();
     settings.format_shortcuts.bold = "G".into(); // construit à la main : le fichier de réglages le corrigerait à la lecture
-    let r = formatted("Mets en gras", scriibe_core::settings::DictationLanguage::Fr, settings);
+    let r = formatted("Mets en gras", scriibe_core::settings::DictationLanguage::FR, settings);
     assert!(r.paster.shortcuts().is_empty() && r.paster.pasted().is_empty());
     assert!(
         r.indicator.states().contains(&message("Raccourci invalide dans les réglages (exemple : Mod+B)")),
@@ -1887,7 +1890,7 @@ fn custom(id: &str, phrase: &str, shortcut: &str, needs_selection: bool) -> scri
 #[test]
 fn commands_309_a_custom_command_presses_its_own_shortcut_on_a_selection() {
     let settings = AppSettings { custom_commands: vec![custom("perso.1", "appliquer le titre", "Mod+Alt+1", true)], ..local_settings() };
-    let r = formatted("Appliquer le titre.", scriibe_core::settings::DictationLanguage::Fr, settings);
+    let r = formatted("Appliquer le titre.", scriibe_core::settings::DictationLanguage::FR, settings);
     let expected = scriibe_core::shortcut::Shortcut::parse("Mod+Alt+1").unwrap().to_string();
     assert_eq!(r.paster.shortcuts(), vec![expected]);
     assert!(r.paster.pasted().is_empty());
@@ -2231,7 +2234,7 @@ fn a_search_on_a_site_of_the_person_and_wikipedia_in_the_language_said() {
         ("New search Wikipedia cats", "https://en.wikipedia.org/w/index.php?search=cats"),
         ("Nouvelle recherche Wikipédia chats", "https://fr.wikipedia.org/w/index.php?search=chats"),
     ] {
-        let settings = AppSettings { language: scriibe_core::settings::DictationLanguage::Multi, ..command_settings() };
+        let settings = AppSettings { language: scriibe_core::settings::DictationLanguage::MULTI, ..command_settings() };
         let r = search_rig(heard, settings);
         r.dictate_under_key();
         assert_eq!(r.paster.opened(), vec![url.to_string()], "{heard}");
@@ -3010,7 +3013,7 @@ fn commands_508_the_selection_and_the_written_word_leave_no_trace() {
 /// espagnol-023 : en `es`, aucune retouche de typographie après le modèle (pas d'espace insécable avant « ? » ni « h »).
 #[test]
 fn espagnol_023_no_french_typography_in_spanish() {
-    let settings = AppSettings { language: scriibe_core::settings::DictationLanguage::Es, ..local_settings() };
+    let settings = AppSettings { language: scriibe_core::settings::DictationLanguage::ES, ..local_settings() };
     let r = rig_with(settings, "eh vienes a las diez de la mañana", "¿Vienes a las 10:00 de la mañana?", true);
     r.dictate();
     assert_eq!(r.paster.pasted()[0].0, "¿Vienes a las 10:00 de la mañana? ");
@@ -3022,7 +3025,7 @@ fn espagnol_023_no_french_typography_in_spanish() {
 /// espagnol-024 : en `es`, « tiret » n'ouvre pas une liste (les listes dictées sont françaises).
 #[test]
 fn espagnol_024_french_lists_are_off_in_spanish() {
-    let settings = AppSettings { language: scriibe_core::settings::DictationLanguage::Es, ..local_settings() };
+    let settings = AppSettings { language: scriibe_core::settings::DictationLanguage::ES, ..local_settings() };
     let r = rig_with(settings, "tiret du lait et du pain", "Tiret du lait y del pan.", true);
     r.dictate();
     assert_eq!(r.paster.pasted()[0].0, "Tiret du lait y del pan. ");

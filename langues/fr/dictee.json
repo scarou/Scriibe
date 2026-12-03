@@ -1,0 +1,41 @@
+{
+  "mots": {
+    "descriptifs": ["je", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "un", "une", "le", "la", "les", "ce", "cet", "cette", "du", "de", "des", "au", "aux", "à", "mon", "ton", "son", "notre", "votre", "leur", "pour", "sans", "quel", "quelle", "tel", "telle", "faut", "dois", "doit", "peux", "peut", "veux", "veut", "vais", "vas", "va", "pouvez", "devez", "voulez", "allez", "faudra", "faudrait", "pourrait", "voudrais", "pas", "jamais", "i", "you", "he", "she", "we", "they", "the", "a", "an", "my", "your", "his", "her", "our", "their", "to", "will", "can", "must", "should", "need", "want", "have", "has", "this", "that", "of"],
+    "gardeVirgule": "(?:mais|puis|et|donc|car|alors|ou|qui|que|qu'|quand|si|parce|lorsque)"
+  },
+  "signes": [
+    {"dit": "ouvrez la parenthèse", "motif": "(?:ouvre|ouvrez|ouvrir)(?:\\s+la)?\\s+parenth[eè]ses?", "ecrit": "(", "nature": "ouvrant", "rang": 1, "commun": true},
+    {"dit": "fermez la parenthèse", "motif": "(?:ferme|fermez|fermer)(?:\\s+la)?\\s+parenth[eè]ses?", "ecrit": ")", "nature": "fermant", "rang": 2, "commun": true},
+    {"dit": "ouvrez les guillemets", "motif": "(?:ouvre|ouvrez|ouvrir)(?:\\s+les)?\\s+guillemets?", "ecrit": "« ", "nature": "ouvrant", "rang": 3, "commun": true},
+    {"dit": "fermez les guillemets", "motif": "(?:ferme|fermez|fermer)(?:\\s+les)?\\s+guillemets?", "ecrit": " »", "nature": "fermant", "rang": 4, "commun": true},
+    {"dit": "ouvrez le crochet", "motif": "(?:ouvre|ouvrez|ouvrir)(?:\\s+le)?\\s+crochets?", "ecrit": "[", "nature": "ouvrant", "rang": 5, "commun": true},
+    {"dit": "fermez le crochet", "motif": "(?:ferme|fermez|fermer)(?:\\s+le)?\\s+crochets?", "ecrit": "]", "nature": "fermant", "rang": 6, "commun": true},
+    {"dit": "points de suspension", "motif": "points\\s+de\\s+suspension", "ecrit": "…", "nature": "fermant", "rang": 7, "commun": true},
+    {"dit": "point à la ligne", "motif": "point(?:\\s+[àa])?\\s+la\\s+ligne", "ecrit": ".\n", "nature": "ligne", "rang": 8, "commun": true},
+    {"dit": "retour à la ligne", "motif": "(?:retour(?:\\s+[àa])?|passe\\s+[àa])\\s+la\\s+ligne", "ecrit": "\n", "nature": "ligne", "rang": 9, "commun": true},
+    {"dit": "nouveau paragraphe", "motif": "nouveau\\s+paragraphe", "ecrit": "\n\n", "nature": "ligne", "rang": 10, "commun": true},
+    {"dit": "à la ligne (dit seul)", "motif": "", "ecrit": "\n", "nature": "ligne", "rang": 11, "seul": true, "commun": true},
+    {"dit": "point d'exclamation", "motif": "point\\s+d['’]exclamation", "ecrit": "!", "nature": "fermant", "rang": 12},
+    {"dit": "point d'interrogation", "motif": "point\\s+d['’]interrogation", "ecrit": "?", "nature": "fermant", "rang": 14},
+    {"dit": "point-virgule", "motif": "point[\\s-]+virgule", "ecrit": ";", "nature": "fermant", "rang": 16},
+    {"dit": "deux-points", "motif": "(?:(?:[ée]cris|[ée]crivez|tape|tapez|mets|mettez)\\s+deux\\s+points|deux-points)", "ecrit": ":", "nature": "fermant", "rang": 18},
+    {"dit": "arobase", "motif": "arr?obase", "ecrit": "@", "nature": "collé", "rang": 20},
+    {"dit": "point com", "motif": "point\\s+com", "ecrit": ".com", "nature": "suffixe", "rang": 22},
+    {"dit": "point fr", "motif": "point\\s+fr", "ecrit": ".fr", "nature": "suffixe", "rang": 23},
+    {"dit": "point org", "motif": "point\\s+org", "ecrit": ".org", "nature": "suffixe", "rang": 24},
+    {"dit": "point net", "motif": "point\\s+net", "ecrit": ".net", "nature": "suffixe", "rang": 25},
+    {"dit": "point io", "motif": "point\\s+io", "ecrit": ".io", "nature": "suffixe", "rang": 26},
+    {"dit": "point eu", "motif": "point\\s+eu", "ecrit": ".eu", "nature": "suffixe", "rang": 27},
+    {"dit": "point be", "motif": "point\\s+be", "ecrit": ".be", "nature": "suffixe", "rang": 28},
+    {"dit": "point ch", "motif": "point\\s+ch", "ecrit": ".ch", "nature": "suffixe", "rang": 29},
+    {"dit": "antislash", "motif": "anti-?slash|back-?slash|bar(?:re)?[\\s-]*oblique\\s+inverse", "ecrit": "\\", "nature": "collé", "rang": 36, "commun": true},
+    {"dit": "barre oblique", "motif": "bar(?:re)?[\\s-]*oblique", "ecrit": "/", "nature": "collé", "rang": 37},
+    {"dit": "underscore", "motif": "underscore|tiret\\s+bas|tiret\\s+du\\s+(?:8|huit)", "ecrit": "_", "nature": "collé", "rang": 39, "commun": true},
+    {"dit": "tilde", "motif": "tilde", "ecrit": "~", "nature": "collé", "rang": 40, "commun": true},
+    {"dit": "esperluette", "motif": "esperluette|ampersand", "ecrit": "&", "nature": "espacé", "rang": 41, "commun": true},
+    {"dit": "astérisque", "motif": "ast[ée]risque|asterisk", "ecrit": "*", "nature": "collé", "rang": 42, "commun": true},
+    {"dit": "hashtag", "motif": "hashtag|croisillon|(?:hash|pound|number)\\s+sign", "ecrit": "#", "nature": "ouvrant", "rang": 43, "commun": true},
+    {"dit": "ouvrez l'accolade", "motif": "(?:ouvre|ouvrez|ouvrir)(?:\\s+l['’]|\\s+la\\s+|\\s+les\\s+|\\s+)accolades?", "ecrit": "{", "nature": "ouvrant", "rang": 44},
+    {"dit": "fermez l'accolade", "motif": "(?:ferme|fermez|fermer)(?:\\s+l['’]|\\s+la\\s+|\\s+les\\s+|\\s+)accolades?", "ecrit": "}", "nature": "fermant", "rang": 45}
+  ]
+}
