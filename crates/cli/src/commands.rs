@@ -803,3 +803,26 @@ pub fn check() -> Result<(), String> {
     log.write("verifier: exécuté");
     Ok(())
 }
+
+/// `langue verifier <dossier>` : vérifie le dossier d'un pack comme le lancement le ferait (le nom du dossier est le code de la langue) ;
+/// échec (code de sortie non nul) s'il y a un point bloquant. `langue liste` : ce que le lancement verrait dans le dossier de données.
+pub fn language(args: &[String]) -> Result<(), String> {
+    match args.first().map(String::as_str) {
+        Some("verifier") => {
+            let folder =
+                args.get(1).ok_or("usage : scriibe langue verifier <dossier du pack> (le nom du dossier est le code de la langue)")?;
+            let report = scriibe_core::packs::check_folder(std::path::Path::new(folder));
+            print!("{}", crate::langues::render_report(&report));
+            if report.accepted() {
+                Ok(())
+            } else {
+                Err("pack écarté : corrige les points bloquants puis recommence".to_string())
+            }
+        }
+        Some("liste") => {
+            print!("{}", crate::langues::render_list());
+            Ok(())
+        }
+        _ => Err("usage : scriibe langue verifier <dossier du pack> | scriibe langue liste".to_string()),
+    }
+}

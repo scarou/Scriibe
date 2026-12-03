@@ -171,6 +171,65 @@ pub fn translate(lang: &UiLang, french: &str, fallback: &str) -> String {
     pack(lang.code()).and_then(|p| p.interface.get(french)).cloned().unwrap_or_else(|| fallback.to_string())
 }
 
+/// Le rapport de `scriibe langue verifier` : ce qui va, ce qui manque (sans bloquer), ce qui bloque, puis le verdict.
+pub fn render_report(report: &scriibe_core::packs::Report) -> String {
+    let mut out = format!("Pack « {} »\n", report.code);
+    let mut section = |title: &str, mark: &str, lines: &[String]| {
+        if !lines.is_empty() {
+            out.push_str(&format!("\n{title}\n"));
+            for line in lines {
+                out.push_str(&format!("  {mark} {line}\n"));
+            }
+        }
+    };
+    section("Ce qui va :", "✓", &report.ok);
+    section("Ce qui manque (sans bloquer) :", "–", &report.missing);
+    section("Ce qui bloque (le pack serait écarté) :", "✗", &report.blocking);
+    let cover =
+        report.coverage.map_or(String::new(), |c| format!(", interface traduite à {} % ({}/{})", c.percent(), c.translated, c.total));
+    out.push_str(&if report.accepted() {
+        format!(
+            "\nVerdict : accepté{cover}, {} remarque(s). Pose le dossier dans le dossier des langues et relance Scriibe.\n",
+            report.missing.len()
+        )
+    } else {
+        format!("\nVerdict : écarté, {} point(s) bloquant(s).\n", report.blocking.len())
+    });
+    out
+}
+
+/// `scriibe langue liste` : ce que le lancement verrait (packs livrés, packs ajoutés acceptés ou écartés), dans le dossier de données.
+pub fn render_list() -> String {
+    use scriibe_core::packs;
+    let mut out = String::new();
+    let folder = packs::added_folder().map_or("(aucun)".to_string(), |f| f.display().to_string());
+    out.push_str(&format!("Dossier des langues ajoutées : {folder}\n\nLivrées :\n"));
+    let mut shipped: Vec<&Pack> = packs().values().filter(|p| packs::is_shipped(&p.code)).collect();
+    shipped.sort_by_key(|p| (p.code != "fr", p.code != "en", p.code.clone()));
+    for p in shipped {
+        out.push_str(&format!("  {} : {} ({})\n", p.code, p.name, p.name_fr));
+    }
+    out.push_str("\nAjoutées :\n");
+    if packs::added().is_empty() {
+        out.push_str("  (aucune)\n");
+    }
+    for a in packs::added() {
+        let verdict = if !a.report.accepted() {
+            "écarté".to_string()
+        } else if a.kind == packs::AddedKind::Completes {
+            "complète un pack livré".to_string()
+        } else {
+            "accepté".to_string()
+        };
+        let cover = a.report.coverage.map_or(String::new(), |c| format!(", interface à {} %", c.percent()));
+        out.push_str(&format!("  {} : {verdict}{cover}\n", a.code));
+        for why in &a.report.blocking {
+            out.push_str(&format!("      ✗ {why}\n"));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

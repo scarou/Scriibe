@@ -347,6 +347,23 @@ Pegado
 - **Comando y traducción**: durante un dictado de comando, el indicador toma un color propio (rosa por defecto) y muestra una marca «›_»; durante una traducción, se vuelve naranja por defecto con «A→». Así ves de un vistazo qué modo has lanzado, sin depender solo del color. Los dos colores se eligen en Apariencia («Color en comando», «Color en traducción»). El estilo «punto», demasiado pequeño para una marca, solo cambia de color. El comando prevalece sobre la traducción, como en el dictado.
 - Tres estilos (indicador, punto sobrio, vúmetro), tres posiciones, doce colores y una transparencia ajustable. El indicador está activo por defecto; se apaga en los ajustes. La apariencia de la ventana (clara, oscura o la del sistema) se ajusta en el mismo sitio, en Apariencia.
 
+### Añadir un idioma
+
+Scriibe habla tres idiomas (francés, inglés, español), pero puedes añadir otros sin instalar nada: un idioma es una carpeta de archivos que dejas en la carpeta de Scriibe. *Por qué:* un idioma más no necesita actualización ni compilación, solo una carpeta que Scriibe comprueba antes de aceptarla.
+
+- En Apariencia, tarjeta «Idiomas»: «Abrir la carpeta de idiomas» abre la carpeta correcta. Crea ahí una subcarpeta con el código del idioma como nombre (`it`, `pt`, `de`…) con al menos `langue.json` e `interface.json` (basta un `{}`); `dictee.json` (signos dictados y comandos de voz), `consignes.json` (la consigna de corrección) y `aide.md` son opcionales.
+- **Reinicia Scriibe**: los idiomas añadidos solo se leen al arrancar. La tarjeta te dice entonces si el paquete se ha aceptado o descartado, y por qué.
+- Sin `dictee.json` o sin comandos, **no hay ningún comando de voz** en ese idioma; sin `consignes.json`, la corrección recibe la consigna **francesa** y el modelo escribe en francés; un texto sin traducir se muestra en inglés.
+- Si la carpeta desaparece o deja de ser válida, las frases de comando que habías personalizado para ese idioma se pierden y el idioma del dictado vuelve al francés.
+
+::: example
+Tú dices :: *« ciao virgola come stai punto interrogativo »*
+Scriibe pega :: **Ciao, come stai?**
+Con un paquete italiano que define «virgola» y «punto interrogativo», los signos dictados se escriben como en español.
+:::
+
+La guía completa (archivos, comprobación con `scriibe langue verifier`, trampas) está en `docs/LANGUES.md` del repositorio.
+
 [→ Ajustar el indicador](tab:appearance#indicateur)
 
 ## Datos y sistema {#data}

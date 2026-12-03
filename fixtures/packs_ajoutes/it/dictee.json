@@ -1,13 +1,96 @@
 {
   "commandes": {
-    "format.gras": ["metti in grassetto", "in grassetto"],
-    "format.italique": ["metti in corsivo", "in corsivo"],
-    "entourer.guillemets": ["tra virgolette", "metti tra virgolette"]
+    "format.gras": [
+      "metti in grassetto",
+      "in grassetto"
+    ],
+    "format.italique": [
+      "metti in corsivo",
+      "in corsivo"
+    ],
+    "format.souligne": [
+      "sottolinea il testo",
+      "sottolinea questo",
+      "metti sottolineato"
+    ],
+    "entourer.parentheses": [
+      "tra parentesi",
+      "metti tra parentesi"
+    ],
+    "entourer.guillemets": [
+      "tra virgolette",
+      "metti tra virgolette"
+    ],
+    "entourer.crochets": [
+      "tra parentesi quadre",
+      "metti tra parentesi quadre"
+    ],
+    "entourer.accolades": [
+      "tra parentesi graffe",
+      "metti tra parentesi graffe"
+    ],
+    "dictionnaire.ajouter": [
+      "aggiungi al dizionario",
+      "aggiungi questa parola al dizionario"
+    ],
+    "mail.nouveau": [
+      "nuova mail",
+      "nuova email",
+      "nuovo messaggio di posta"
+    ],
+    "recherche.1": [
+      "nuova ricerca google",
+      "nuova ricerca su google"
+    ],
+    "recherche.2": [
+      "nuova ricerca youtube",
+      "nuova ricerca su youtube",
+      "nuova ricerca you tube"
+    ],
+    "recherche.3": [
+      "nuova ricerca wikipedia",
+      "nuova ricerca su wikipedia"
+    ],
+    "recherche.4": [
+      "nuova ricerca duckduckgo",
+      "nuova ricerca su duckduckgo",
+      "nuova ricerca duck duck go"
+    ]
   },
-  "guillemets": { "ouvrant": "«", "fermant": "»" },
+  "guillemets": {
+    "ouvrant": "«",
+    "fermant": "»"
+  },
   "signes": [
-    { "dit": "virgola", "motif": "virgola", "ecrit": ",", "nature": "fermant" },
-    { "dit": "punto interrogativo", "motif": "punto\\s+interrogativo", "ecrit": "?", "nature": "fermant" },
-    { "dit": "a capo", "motif": "a\\s+capo", "ecrit": "\n", "nature": "ligne" }
+    {
+      "dit": "virgola",
+      "motif": "virgola",
+      "ecrit": ",",
+      "nature": "fermant"
+    },
+    {
+      "dit": "punto interrogativo",
+      "motif": "punto\\s+interrogativo",
+      "ecrit": "?",
+      "nature": "fermant"
+    },
+    {
+      "dit": "a capo",
+      "motif": "a\\s+capo",
+      "ecrit": "\n",
+      "nature": "ligne"
+    }
+  ],
+  "sites": {
+    "recherche.1": "https://www.google.com/search?q={q}",
+    "recherche.2": "https://www.youtube.com/results?search_query={q}",
+    "recherche.3": "https://it.wikipedia.org/w/index.php?search={q}",
+    "recherche.4": "https://duckduckgo.com/?q={q}"
+  },
+  "amorcesRecherche": [
+    "nuova ricerca"
+  ],
+  "objetsCourriel": [
+    "oggetto"
   ]
 }

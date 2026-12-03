@@ -347,6 +347,23 @@ Pasted
 - **Command and translation**: during a command dictation the indicator takes its own colour (pink by default) and shows a “›_” mark; during a translation it turns orange by default with “A→”. You see at a glance which mode you started, without relying on colour alone. Both colours are chosen in Appearance (“Command colour”, “Translation colour”). The “dot” style, too small for a mark, only changes colour. Command wins over translation, as when dictating.
 - Three styles (pill, plain dot, level meter), three positions, twelve colours and an adjustable transparency. The pill is on by default; it is turned off in the settings. The window appearance (light, dark or the system one) is set in the same place, Appearance.
 
+### Add a language
+
+Scriibe speaks three languages (French, English, Spanish), but you can add others without installing anything: a language is a folder of files that you drop into Scriibe’s folder. *Why:* one more language needs no update and no build, only a folder that Scriibe checks before accepting it.
+
+- In Appearance, “Languages” card: “Open the languages folder” opens the right folder. Create a subfolder there named after the language code (`it`, `pt`, `de`…) with at least `langue.json` and `interface.json` (`{}` is enough); `dictee.json` (spoken signs and voice commands), `consignes.json` (the clean-up instruction) and `aide.md` are optional.
+- **Restart Scriibe**: added languages are only read at launch. The card then says whether the pack was accepted or discarded, and why.
+- Without `dictee.json` or without commands, there is **no voice command** in that language; without `consignes.json`, the clean-up receives the **French** instruction and the model writes in French; untranslated text is shown in English.
+- If the folder disappears or becomes invalid, the command phrases you had customised for that language are lost and the dictation language falls back to French.
+
+::: example
+You say :: *“ciao virgola come stai punto interrogativo”*
+Scriibe pastes :: **Ciao, come stai?**
+With an Italian pack that defines “virgola” and “punto interrogativo”, the spoken signs are written like in French.
+:::
+
+The full guide (files, checking with `scriibe langue verifier`, pitfalls) is in the repository’s `docs/LANGUES.en.md`.
+
 [→ Adjust the indicator](tab:appearance#indicateur)
 
 ## Data and system {#data}
