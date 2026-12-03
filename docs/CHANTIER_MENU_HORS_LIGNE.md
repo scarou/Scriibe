@@ -28,7 +28,11 @@ Règles communes : commit local entre deux tâches, pas de push hors publication
 
 ## Tâche 1 — Menu de gauche repliable
 
-- **Fait** :
+- **Fait** : titre de chaque groupe du `<nav>` = bouton (`aria-expanded`, `aria-controls`, clavier natif). Logique pure dans `ui/src/lib/menuFolds.ts` (replier, rouvrir, groupe actif jamais caché, relecture), 8 cas dans `menuFolds.test.ts`. Groupes dotés d'un `id` dans `tabs.ts`. Aide, état, version et boutons du bas inchangés. Aucun texte nouveau (infobulle = `Replier` / `Déplier`, déjà traduits en et es) ; Aide non modifiée (elle ne décrit pas les groupes du menu).
+- **État retenu** : dans `folds` de `ui-state.json` (même convention que les cartes repliées), clés `menu-<groupe>` : aucun changement côté Rust, la page les accepte déjà (identifiants valides, plafond de 300 loin d'être touché).
+- **Groupe actif** : jamais caché, même retenu replié (liens internes, « Nouvelle version disponible » compris) ; son état retenu est gardé, il se replie dès qu'on change de page. Un clic sur le titre du groupe actif ne fait rien.
+- **Fenêtre étroite** (≤ 640 px) : titres de groupe déjà masqués, la bande montre toutes les pages (rien n'y est replié).
+- **Mesuré** : `npm run check` 0 erreur ; Vitest 236 tests (34 fichiers) ; build ok ; `cargo fmt`, `clippy -D warnings`, `cargo test --workspace` verts. Non essayé à l'écran (pas de session graphique).
 - **Pièges** :
 - **Relais** :
 

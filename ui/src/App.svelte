@@ -8,6 +8,9 @@
   import { i18n, keyName, t } from './lib/i18n.svelte';
   import { settings } from './lib/settings.svelte';
   import { helpTab, tabGroups, type TabId } from './lib/tabs';
+  import { activeGroupId, isMenuFolded, menuFoldKey, menuFoldsOf, toggleMenuGroup } from './lib/menuFolds';
+  import { saveFold } from './lib/folds';
+  import { uiState } from './lib/uiState';
   import Dictate from './tabs/Dictate.svelte';
   import StylePage from './tabs/StylePage.svelte';
   import Commands from './tabs/Commands.svelte';
@@ -28,6 +31,18 @@
   let logo = $derived(logotype(status.os, shouldAnimate(settings.value?.animatedLogo, !!settings.value, status.value?.reduced_motion)));
   let systemDark = $state(false);
   let dark = $derived(isDark(settings.value?.theme, systemDark));
+
+  // Groupes repliés du menu : retenus avec les autres états d'affichage (`folds` de ui-state.json, clés `menu-…`).
+  let menuFolds = $state<Record<string, boolean>>(menuFoldsOf(uiState.state.folds, tabGroups));
+  let activeGroup = $derived(activeGroupId(tabGroups, nav.tab));
+
+  function toggleGroup(groupId: string) {
+    const next = toggleMenuGroup(menuFolds, groupId, activeGroup);
+    const key = menuFoldKey(groupId);
+    if (next[key] === menuFolds[key]) return;
+    menuFolds = next;
+    saveFold(key, next[key]);
+  }
 
   function choose(id: TabId, anchor?: string) {
     void nav.go(id, anchor);
@@ -90,10 +105,13 @@
     <nav aria-label={t('Menu principal')}>
       <div class="brand"><img src={dark ? logo.dark : logo.light} alt="Scriibe" /></div>
       {#each tabGroups as group (group.label)}
-        <div class="group">{t(group.label)}</div>
-        {#each group.tabs as tab (tab.id)}
-          <button class="nav" class:active={nav.tab === tab.id} aria-current={nav.tab === tab.id ? 'page' : undefined} onclick={() => choose(tab.id)}><span class="icon" aria-hidden="true">{tab.icon}</span>{t(tab.label)}{#if tab.id === 'data' && status.value?.update}<span class="new" title={t('Nouvelle version disponible')}>●</span>{/if}</button>
-        {/each}
+        {@const folded = isMenuFolded(menuFolds, group.id, activeGroup)}
+        <button class="group" aria-expanded={!folded} aria-controls={`menu-${group.id}`} title={folded ? t('Déplier') : t('Replier')} onclick={() => toggleGroup(group.id)}><span class="chevron" aria-hidden="true">{folded ? '▸' : '▾'}</span>{t(group.label)}</button>
+        <div class="tabs" class:folded id={`menu-${group.id}`}>
+          {#each group.tabs as tab (tab.id)}
+            <button class="nav" class:active={nav.tab === tab.id} aria-current={nav.tab === tab.id ? 'page' : undefined} onclick={() => choose(tab.id)}><span class="icon" aria-hidden="true">{tab.icon}</span>{t(tab.label)}{#if tab.id === 'data' && status.value?.update}<span class="new" title={t('Nouvelle version disponible')}>●</span>{/if}</button>
+          {/each}
+        </div>
       {/each}
       <div class="spacer"></div>
       <button class="nav" class:active={nav.tab === helpTab.id} aria-current={nav.tab === helpTab.id ? 'page' : undefined} onclick={() => choose(helpTab.id)}><span class="icon" aria-hidden="true">{helpTab.icon}</span>{t(helpTab.label)}</button>
@@ -150,7 +168,11 @@
   .nav:hover { background: var(--line); }
   .nav.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .icon { display: inline-block; width: 1.6em; }
-  .group { padding: 10px 10px 2px; font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .group { display: flex; align-items: center; gap: 4px; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 10px 10px 2px; font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .group:hover { color: var(--text, inherit); }
+  .chevron { display: inline-block; width: 1em; }
+  .tabs { display: flex; flex-direction: column; gap: 2px; }
+  .tabs.folded { display: none; }
   .new { color: var(--warn); margin-left: 6px; font-size: .7rem; }
   .spacer { flex: 1; }
   .state { display: flex; align-items: center; gap: 8px; padding: 4px 10px; font-size: .82rem; color: var(--muted); }
@@ -173,5 +195,7 @@
     nav { width: auto; height: auto; position: static; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding: 8px 10px; }
     .nav { flex: none; white-space: nowrap; padding: 8px; }
     .spacer, .version, .state, .brand, .group { display: none; }
+    /* Bande de côté : les titres de groupe n'y sont pas, donc rien n'y est replié. */
+    .tabs, .tabs.folded { display: contents; }
   }
 </style>

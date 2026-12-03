@@ -1,6 +1,7 @@
 /** Les pages du menu de gauche, rangées en quatre groupes ; l'Aide vient en dernier, hors groupe (comme dans Scribe). */
 export const tabGroups = [
   {
+    id: 'utiliser',
     label: 'Utiliser',
     tabs: [
       { id: 'dashboard', label: 'Accueil', icon: '▦' },
@@ -8,6 +9,7 @@ export const tabGroups = [
     ],
   },
   {
+    id: 'ma-dictee',
     label: 'Ma dictée',
     tabs: [
       { id: 'dictate', label: 'Dicter', icon: '🎙',
@@ -21,6 +23,7 @@ export const tabGroups = [
     ],
   },
   {
+    id: 'configurer',
     label: 'Configurer',
     tabs: [
       { id: 'engines', label: 'Moteurs et modèles', icon: '⚙',
@@ -34,6 +37,7 @@ export const tabGroups = [
     ],
   },
   {
+    id: 'avance',
     label: 'Avancé',
     tabs: [{ id: 'measures', label: 'Mesures et essais', icon: '⏱',
         description: 'Mesurer la vitesse et la qualité, essayer la dictée, et le journal à joindre à un rapport.' }],
