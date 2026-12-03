@@ -3,6 +3,7 @@
 
 use crate::lang::LanguageGuesser;
 use crate::modes::{Examples, Fidelity, ModeProfile, RewriteMode};
+use crate::packs::{self, slice};
 use crate::prompt_text::*;
 use crate::prompt_text_es as es;
 use crate::re::regex;
@@ -43,114 +44,22 @@ const SIMPLE_KEPT_LONG: f64 = 0.75;
 /// Cran Littéral : dès 5 mots significatifs, au moins 90 % des mots gardés.
 const LITERAL_MIN_WORDS: usize = 5;
 const LITERAL_KEPT: f64 = 0.9;
-/// Mots de commande dictés (le modèle les remplace par un signe) : ignorés dans la part de mots gardés du mode Simple.
-const DICTATED_SIGN_WORDS: &[&str] = &[
-    "ouvrez",
-    "ouvre",
-    "ouvrir",
-    "fermez",
-    "ferme",
-    "fermer",
-    "parenthèse",
-    "parenthèses",
-    "guillemet",
-    "guillemets",
-    "deux",
-    "points",
-    "point",
-    "virgule",
-    "ligne",
-    "retour",
-    "numéro",
-    "suivant",
-    "puce",
-    "tirer",
-    "crochet",
-    "crochets",
-    "accolades",
-    "slash",
-    "arobase",
-    "open",
-    "close",
-    "parenthesis",
-    "bracket",
-    "quote",
-    "colon",
-    "comma",
-    "newline",
-    "line",
-    "new",
-    "dash",
-    "bullet",
-];
-
-/// Mots de signes dictés en espagnol (`docs/CADRAGE_ESPAGNOL.md` § 4), ignorés comme les précédents en dictée espagnole.
-const DICTATED_SIGN_WORDS_ES: &[&str] = &[
-    "punto",
-    "puntos",
-    "coma",
-    "dos",
-    "aparte",
-    "seguido",
-    "suspensivos",
-    "nueva",
-    "nuevo",
-    "línea",
-    "linea",
-    "párrafo",
-    "parrafo",
-    "salto",
-    "abre",
-    "abra",
-    "abrir",
-    "cierra",
-    "cierre",
-    "cerrar",
-    "paréntesis",
-    "parentesis",
-    "comillas",
-    "corchete",
-    "corchetes",
-    "llave",
-    "llaves",
-    "interrogación",
-    "interrogacion",
-    "exclamación",
-    "exclamacion",
-    "signo",
-    "guion",
-    "guión",
-    "bajo",
-    "arroba",
-    "barra",
-    "diagonal",
-    "inclinada",
-    "invertida",
-    "asterisco",
-    "almohadilla",
-    "hashtag",
-    "ampersand",
-    "com",
-    "org",
-    "net",
-];
+// Mots de signes dictés (« ouvrez », « parenthèse », « punto »…), hésitations, mots d'ouverture d'une réponse : listes du pack de la langue
+// (clé `listes` de `dictee.json`, `packs::lists`) ; ceux du français valent pour l'anglais, `multi` et une langue qui n'en dit rien.
 
 /// Une dictée courte (6 mots ou moins, hors hésitations) ne doit perdre aucun mot : sur 4 mots, « Aïku est-il adapté ? » → « Haïku adapté ? »
 /// garde 75 % des mots et passerait la part minimale. Les mots de commande dictés (« ouvrez les guillemets ») et les chiffres écrits en
 /// nombre (« vingt et un » → « 21 ») font légitimement baisser le compte : la règle ne s'applique pas alors.
 const SHORT_DICTATION_WORDS: usize = 6;
-const FILLERS: [&str; 5] = ["euh", "heu", "hum", "bah", "ben"];
-const FILLERS_ES: [&str; 6] = ["eh", "ehh", "em", "emm", "mmm", "hmm"];
-
 fn loses_words_in_short(input: &str, output: &str, language: DictationLanguage) -> bool {
     fn words(text: &str) -> Vec<String> {
         text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect()
     }
-    let spanish = language == DictationLanguage::ES;
-    let heard: Vec<String> =
-        words(input).into_iter().filter(|w| !FILLERS.contains(&w.as_str()) && !(spanish && FILLERS_ES.contains(&w.as_str()))).collect();
+    let lists = packs::lists(language.raw());
+    let (fillers, sign_words) = (slice(lists.short_fillers), slice(lists.sign_words));
+    let heard: Vec<String> = words(input).into_iter().filter(|w| !fillers.contains(&w.as_str())).collect();
     if heard.len() > SHORT_DICTATION_WORDS
-        || heard.iter().any(|w| DICTATED_SIGN_WORDS.contains(&w.as_str()) || (spanish && DICTATED_SIGN_WORDS_ES.contains(&w.as_str())))
+        || heard.iter().any(|w| sign_words.contains(&w.as_str()))
         || output.chars().any(|c| c.is_ascii_digit())
     {
         return false;
@@ -180,7 +89,7 @@ pub fn accepts(input: &str, output: &str, fidelity: Fidelity) -> bool {
 /// d'ouverture d'une réponse (« ¡Claro! Aquí tienes… »), « ¿ » et « ¡ » retirés avant de les lire, mots de signes espagnols ignorés.
 /// Français, anglais et plusieurs langues : exactement le garde-fou de Scribe.
 pub fn accepts_in(input: &str, output: &str, fidelity: Fidelity, language: DictationLanguage) -> bool {
-    let spanish = language == DictationLanguage::ES;
+    let lists = packs::lists(language.raw());
     let rewrites = fidelity.rewrites();
     let input_len = input.chars().count();
     let max_length = if rewrites { input_len * 3 + 120 } else { input_len * 2 + 80 };
@@ -201,11 +110,7 @@ pub fn accepts_in(input: &str, output: &str, fidelity: Fidelity, language: Dicta
     }
     // « Oui, … », « Voici … » en tête alors que la dictée ne commence pas ainsi : le modèle a répondu.
     let opener = leading_words_in(output, 1, language).into_iter().next().unwrap_or_default();
-    let openers: &[&str] = if spanish {
-        &["sí", "no", "claro", "aquí", "vale", "perfecto", "entendido"]
-    } else {
-        &["oui", "non", "voici", "bien", "certainement", "certes", "d'accord"]
-    };
+    let openers = slice(lists.openers);
     if openers.contains(&opener.as_str()) && !leading_words_in(input, 3, language).contains(&opener) {
         return false;
     }
@@ -225,12 +130,8 @@ pub fn accepts_in(input: &str, output: &str, fidelity: Fidelity, language: Dicta
         // Dictée longue : le modèle doit garder l'essentiel des mots (S19, rejeu de l'historique : un 0,75 pris tel quel
         // écartait de bonnes dictées à signes dictés, d'où les mots de commande comptés à part et le plancher de longueur,
         // sous lequel une seule correction de Whisper ferait chuter la part).
-        let ignored: Vec<&str> = if spanish {
-            DICTATED_SIGN_WORDS.iter().chain(DICTATED_SIGN_WORDS_ES).copied().collect()
-        } else {
-            DICTATED_SIGN_WORDS.to_vec()
-        };
-        let (strict, words) = overlap_without(input, output, &ignored);
+        let ignored = slice(lists.sign_words);
+        let (strict, words) = overlap_without(input, output, ignored);
         let (min_words, min_kept) =
             if fidelity == Fidelity::Literal { (LITERAL_MIN_WORDS, LITERAL_KEPT) } else { (SIMPLE_MIN_WORDS, SIMPLE_KEPT_LONG) };
         return words < min_words || strict.kept >= min_kept;
@@ -375,17 +276,17 @@ fn leading_words(text: &str, count: usize) -> Vec<String> {
 
 /// En espagnol : « ¿ » et « ¡ » ne comptent pas (« ¡Claro! » → « claro »), et les hésitations espagnoles sont passées.
 fn leading_words_in(text: &str, count: usize, language: DictationLanguage) -> Vec<String> {
-    const SKIPPED: [&str; 11] = ["euh", "heu", "hum", "bah", "ben", "bon", "alors", "ah", "eh", "oh", "donc"];
-    const SKIPPED_ES: [&str; 5] = ["ehh", "em", "emm", "mmm", "hmm"];
-    let spanish = language == DictationLanguage::ES;
+    let lists = packs::lists(language.raw());
+    let skipped = slice(lists.leading_skipped);
+    let opening = packs::get(language.raw()).is_some_and(|l| l.opening_punctuation);
     let lowered = text.to_lowercase();
-    let lowered = if spanish { lowered.replace(['¿', '¡'], "") } else { lowered };
+    let lowered = if opening { lowered.replace(['¿', '¡'], "") } else { lowered };
     lowered
         .replace('’', "'")
         .split(|c: char| c.is_whitespace() || ",.;:!?…".contains(c))
         .filter(|w| !w.is_empty())
         .map(|w| if w == "ouais" { "oui".to_string() } else { w.to_string() })
-        .filter(|w| !SKIPPED.contains(&w.as_str()) && !(spanish && SKIPPED_ES.contains(&w.as_str())))
+        .filter(|w| !skipped.contains(&w.as_str()))
         .take(count)
         .collect()
 }

@@ -9,6 +9,7 @@
 
 use crate::re::compile_checked;
 use crate::spoken_signs::{Kind, Sign, Words};
+use fancy_regex::Regex;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -51,6 +52,14 @@ pub struct Language {
     /// Les amorces de recherche de cette langue (« nouvelle recherche ») comptent même quand elle n'est pas la langue dictée (Scribe : le
     /// français et l'anglais) ; sinon seulement quand elle l'est.
     pub search_leads_everywhere: bool,
+    /// Ce pack donne les listes des langues qui n'en disent rien (`listesParDefaut`).
+    pub default_lists: bool,
+    /// « ¿ » et « ¡ » ouvrent une phrase (`ponctuationOuvrante`) : ils ne comptent pas comme début de phrase ni de mot.
+    pub opening_punctuation: bool,
+    /// Les listes de mots (voir [`Lists`]), complétées par celles du pack par défaut.
+    pub word_lists: Lists,
+    /// Phrases inventées par Whisper : (phrases entières, fragments).
+    pub hallucinations: (Vec<&'static str>, Vec<&'static str>),
     /// Les signes de la langue, dans l'ordre du fichier.
     pub signs: Vec<Sign>,
     /// Les mots que les signes de cette langue (ou d'une autre, `mots` d'un signe) consultent.
@@ -70,9 +79,106 @@ pub struct Language {
     pub quotes: Option<(&'static str, &'static str)>,
 }
 
+/// Les listes de mots que la mise au propre et le filtre de Whisper consultent (clé `listes` de `dictee.json`). Une clé absente du pack
+/// est reprise du pack par défaut (`listesParDefaut` de `langue.json`, le français) : c'est ce que font l'anglais, `multi` et toute langue
+/// qui n'en dit rien. Une liste vide (`[]`) est une réponse : la langue n'a pas ce mécanisme (l'espagnol n'a pas de reprises).
+/// Les listes d'une langue sont complètes, jamais ajoutées à celles du français.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Lists {
+    /// Mot seul qui est une hésitation (« euh », « euuh »), motif complet entre `^` et `$`.
+    pub hesitation: Option<&'static Regex>,
+    /// Mots à prendre aussi pour une hésitation (« enfin » corrige souvent ce qui précède).
+    pub hesitation_words: Option<&'static [&'static str]>,
+    /// Tournures d'une reprise (« non pardon », « , tu vois »).
+    pub restarts: Option<&'static [&'static str]>,
+    /// Mots qui se répètent légitimement (« oui oui », « sí sí »).
+    pub repeats_allowed: Option<&'static [&'static str]>,
+    /// Début de phrase mal découpé par Whisper (minuscule après une fin de phrase).
+    pub badly_split: Option<&'static Regex>,
+    /// Question finie par un point (« est-ce que … . »).
+    pub asks_with_period: Option<&'static Regex>,
+    /// Hésitations qui ne comptent pas dans le contrôle d'une dictée courte.
+    pub short_fillers: Option<&'static [&'static str]>,
+    /// Mots passés en tête de réponse pour lire le premier mot qui compte.
+    pub leading_skipped: Option<&'static [&'static str]>,
+    /// Mots d'ouverture d'une réponse du modèle (« Oui, … », « Voici … »).
+    pub openers: Option<&'static [&'static str]>,
+    /// Mots de signes dictés, ignorés dans la part de mots gardés.
+    pub sign_words: Option<&'static [&'static str]>,
+    /// Hésitations ignorées dans le recouvrement dictée / sortie (toutes langues : lues dans le pack par défaut).
+    pub fillers: Option<&'static [&'static str]>,
+    /// Nombres en lettres et heures que le modèle peut écrire en chiffres (lus dans le pack par défaut).
+    pub numbers: Option<&'static [&'static str]>,
+}
+
+impl Lists {
+    fn or(self, d: &Lists) -> Lists {
+        Lists {
+            hesitation: self.hesitation.or(d.hesitation),
+            hesitation_words: self.hesitation_words.or(d.hesitation_words),
+            restarts: self.restarts.or(d.restarts),
+            repeats_allowed: self.repeats_allowed.or(d.repeats_allowed),
+            badly_split: self.badly_split.or(d.badly_split),
+            asks_with_period: self.asks_with_period.or(d.asks_with_period),
+            short_fillers: self.short_fillers.or(d.short_fillers),
+            leading_skipped: self.leading_skipped.or(d.leading_skipped),
+            openers: self.openers.or(d.openers),
+            sign_words: self.sign_words.or(d.sign_words),
+            fillers: self.fillers.or(d.fillers),
+            numbers: self.numbers.or(d.numbers),
+        }
+    }
+}
+
+/// La liste (vide si absente) d'une clé de [`Lists`].
+pub fn slice(list: Option<&'static [&'static str]>) -> &'static [&'static str] {
+    list.unwrap_or(&[])
+}
+
+/// Les listes de cette langue (ou celles du pack par défaut pour `multi` et un code sans pack).
+pub fn lists(code: &str) -> &'static Lists {
+    match get(code) {
+        Some(l) => &l.word_lists,
+        None => default_lists(),
+    }
+}
+
+/// Les listes du pack par défaut (`listesParDefaut`), celles qui valent pour toutes les langues quand le pack n'en dit rien.
+pub fn default_lists() -> &'static Lists {
+    all().iter().find(|l| l.default_lists).or_else(|| all().first()).map(|l| &l.word_lists).unwrap_or(&NO_LISTS)
+}
+
+static NO_LISTS: Lists = Lists {
+    hesitation: None,
+    hesitation_words: None,
+    restarts: None,
+    repeats_allowed: None,
+    badly_split: None,
+    asks_with_period: None,
+    short_fillers: None,
+    leading_skipped: None,
+    openers: None,
+    sign_words: None,
+    fillers: None,
+    numbers: None,
+};
+
+/// Phrases que Whisper invente sur un audio vide, de toutes les langues : (phrases entières, fragments). Appliquées quelle que soit la
+/// langue dictée, dans l'ordre du registre.
+pub fn hallucinations() -> &'static (Vec<&'static str>, Vec<&'static str>) {
+    static H: OnceLock<(Vec<&'static str>, Vec<&'static str>)> = OnceLock::new();
+    H.get_or_init(|| {
+        let exact = all().iter().flat_map(|l| l.hallucinations.0.iter().copied()).collect();
+        let fragments = all().iter().flat_map(|l| l.hallucinations.1.iter().copied()).collect();
+        (exact, fragments)
+    })
+}
+
 /// Ce que `dictee.json` apporte, lu.
 #[derive(Default)]
 struct Dictation {
+    lists: Lists,
+    hallucinations: (Vec<&'static str>, Vec<&'static str>),
     signs: Vec<Sign>,
     words: Option<Words>,
     commands: BTreeMap<String, Vec<String>>,
@@ -157,6 +263,10 @@ fn load() -> (Vec<Language>, BTreeMap<String, String>) {
         }
         bad.is_none()
     });
+    let default = languages.iter().find(|l| l.default_lists).or_else(|| languages.first()).map(|l| l.word_lists).unwrap_or_default();
+    for language in &mut languages {
+        language.word_lists = language.word_lists.or(&default);
+    }
     (languages, rejected)
 }
 
@@ -193,6 +303,10 @@ fn read(code: &str) -> Result<Language, String> {
         lists: flag("listesDictees"),
         lone_line: flag("aLaLigneSeul"),
         search_leads_everywhere: flag("amorcesPartout"),
+        default_lists: flag("listesParDefaut"),
+        opening_punctuation: flag("ponctuationOuvrante"),
+        word_lists: d.lists,
+        hallucinations: d.hallucinations,
         signs: d.signs,
         words: d.words,
         commands: d.commands,
@@ -254,6 +368,58 @@ fn read_dictation(code: &'static str, raw: &str) -> Result<Dictation, String> {
                 .collect(),
         }
     };
+    let optional = |key: &str, name: &str| -> Result<Option<&'static [&'static str]>, String> {
+        match file["listes"].get(key) {
+            None => Ok(None),
+            Some(list) => {
+                let items: Vec<&'static str> = list
+                    .as_array()
+                    .ok_or_else(|| format!("dictee.json : « {name}.{key} » n'est pas une liste"))?
+                    .iter()
+                    .map(|t| t.as_str().map(leak).ok_or_else(|| format!("dictee.json : « {name}.{key} » : un élément n'est pas un texte")))
+                    .collect::<Result<_, _>>()?;
+                Ok(Some(Box::leak(items.into_boxed_slice())))
+            }
+        }
+    };
+    let pattern = |key: &str| -> Result<Option<&'static Regex>, String> {
+        match file["listes"].get(key) {
+            None => Ok(None),
+            Some(p) => {
+                let p = p.as_str().ok_or_else(|| format!("dictee.json : « listes.{key} » n'est pas un texte"))?;
+                let re = Regex::new(p).map_err(|e| format!("dictee.json : « listes.{key} » ne compile pas ({e})"))?;
+                Ok(Some(Box::leak(Box::new(re))))
+            }
+        }
+    };
+    let lists = Lists {
+        hesitation: pattern("hesitations")?,
+        hesitation_words: optional("hesitationsMots", "listes")?,
+        restarts: optional("reprises", "listes")?,
+        repeats_allowed: optional("repetitionsPermises", "listes")?,
+        badly_split: pattern("debutMalDecoupe")?,
+        asks_with_period: pattern("questionsAvecPoint")?,
+        short_fillers: optional("remplissagesCourts", "listes")?,
+        leading_skipped: optional("ignoresEnTete", "listes")?,
+        openers: optional("ouvertures", "listes")?,
+        sign_words: optional("motsSignes", "listes")?,
+        fillers: optional("remplissages", "listes")?,
+        numbers: optional("nombres", "listes")?,
+    };
+    let hallucination_list = |key: &str| -> Result<Vec<&'static str>, String> {
+        match file["hallucinations"].get(key) {
+            None => Ok(Vec::new()),
+            Some(list) => list
+                .as_array()
+                .ok_or_else(|| format!("dictee.json : « hallucinations.{key} » n'est pas une liste"))?
+                .iter()
+                .map(|t| {
+                    t.as_str().map(leak).ok_or_else(|| format!("dictee.json : « hallucinations.{key} » : un élément n'est pas un texte"))
+                })
+                .collect(),
+        }
+    };
+    let hallucinations = (hallucination_list("exactes")?, hallucination_list("fragments")?);
     let mut commands = BTreeMap::new();
     for (id, list) in file.get("commandes").and_then(Value::as_object).into_iter().flatten() {
         let phrases = list.as_array().ok_or_else(|| format!("dictee.json : « commandes.{id} » n'est pas une liste"))?;
@@ -277,6 +443,8 @@ fn read_dictation(code: &'static str, raw: &str) -> Result<Dictation, String> {
         },
     };
     Ok(Dictation {
+        lists,
+        hallucinations,
         signs,
         words,
         commands,
@@ -449,5 +617,45 @@ mod tests {
         // Une langue vide vaut une langue absente ; une langue sans pack est ignorée.
         assert_eq!(serde_json::from_str::<VoicePhrases>(r#"{"fr":{},"de":{"x":["y z"]}}"#).unwrap(), VoicePhrases::default());
         assert!(serde_json::from_str::<VoicePhrases>(r#"{"fr":3}"#).is_err());
+    }
+
+    #[test]
+    fn the_word_lists_of_each_language_are_those_of_the_code_they_replace() {
+        let n = |l: Option<&'static [&'static str]>| slice(l).len();
+        let fr = lists("fr");
+        assert_eq!(
+            (n(fr.restarts), n(fr.repeats_allowed), n(fr.short_fillers), n(fr.leading_skipped), n(fr.openers), n(fr.sign_words)),
+            (16, 6, 5, 11, 7, 37)
+        );
+        assert_eq!((n(fr.fillers), n(fr.numbers), n(fr.hesitation_words)), (6, 31, 1));
+        let es = lists("es");
+        assert_eq!(
+            (n(es.restarts), n(es.repeats_allowed), n(es.short_fillers), n(es.leading_skipped), n(es.openers), n(es.sign_words)),
+            (0, 4, 11, 16, 7, 84)
+        );
+        assert_eq!(n(es.hesitation_words), 0);
+    }
+
+    #[test]
+    fn a_language_without_lists_takes_those_of_the_default_pack() {
+        // L'anglais et `multi` (aucun pack) lisent les listes françaises, comme avant les packs.
+        for code in ["en", "multi", "xx"] {
+            assert_eq!(slice(lists(code).restarts), slice(lists("fr").restarts), "{code}");
+            assert_eq!(slice(lists(code).openers), slice(lists("fr").openers), "{code}");
+        }
+        assert_ne!(slice(lists("es").openers), slice(lists("fr").openers));
+        assert!(get("es").unwrap().opening_punctuation && !get("fr").unwrap().opening_punctuation);
+    }
+
+    #[test]
+    fn whisper_inventions_of_every_language_are_listed() {
+        let (exact, fragments) = hallucinations();
+        assert_eq!((exact.len(), fragments.len()), (14, 5));
+        assert!(exact.contains(&"thank you for watching") && exact.contains(&"música") && fragments.contains(&"amara.org"));
+    }
+
+    #[test]
+    fn one_table_folds_the_accents_of_every_language() {
+        assert_eq!(crate::text::fold_accents("Ça va, œuvre, Pingüino, ÑANDÚ, straße"), "ca va, oeuvre, pinguino, nandu, strasse");
     }
 }

@@ -318,20 +318,7 @@ fn is_translation(instruction: &str) -> bool {
 
 /// Les mots de 4 lettres ou plus, en minuscules et sans accents (une correction peut ajouter ou ôter un accent).
 fn content_words(text: &str) -> std::collections::HashSet<String> {
-    let fold = |c: char| match c {
-        'à' | 'â' | 'ä' => 'a',
-        'é' | 'è' | 'ê' | 'ë' => 'e',
-        'î' | 'ï' => 'i',
-        'ô' | 'ö' => 'o',
-        'ù' | 'û' | 'ü' => 'u',
-        'ç' => 'c',
-        c => c,
-    };
-    text.to_lowercase()
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| w.chars().count() >= 4)
-        .map(|w| w.chars().map(fold).collect())
-        .collect()
+    text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| w.chars().count() >= 4).map(crate::text::fold_accents).collect()
 }
 
 /// Une réponse qui ne reprend aucun mot d'une sélection qui en a au moins deux (« Aucune faute détectée. », « Le texte est correct. »)
