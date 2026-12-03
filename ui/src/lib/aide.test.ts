@@ -160,7 +160,7 @@ describe('Aide en Markdown : les Aides livrées', () => {
 
   it('la phrase « jamais écrasé » (boîte de fichier absente sous Linux) reste dans la condition Linux', () => {
     for (const [code, text] of Object.entries(packs)) {
-      const found = [...text.matchAll(/never overwritten|jamais écrasé/g)];
+      const found = [...text.matchAll(/never overwritten|jamais écrasé|nunca se sobrescribe/g)];
       expect(found.length, code).toBeGreaterThan(0);
       for (const m of found) {
         const before = text.slice(0, m.index);
@@ -190,7 +190,8 @@ describe('Aide en Markdown : les Aides livrées', () => {
 
   it('l’Aide espagnole, si elle existe, est au tutoiement', () => {
     if (!packs.es) return;
-    const usted = /\b(usted|ustedes|su|sus)\b/i;
+    // « su/sus » sont aussi la troisième personne (« su diccionario », en parlant de l’utilisateur) : seuls « usted(es) » trahissent le vouvoiement.
+    const usted = /\b(usted|ustedes)\b/i;
     expect(packs.es.split('\n').filter((l) => usted.test(l)).map((l) => l.trim().slice(0, 80))).toEqual([]);
   });
 });
