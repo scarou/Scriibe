@@ -10,6 +10,8 @@ export interface AssistantChain {
   measured: boolean;
   needs: string[];
   needs_key: 'openrouter' | null;
+  /** Deepgram ou OpenRouter : refusée tant que « Hors ligne strict » est coché. */
+  online: boolean;
 }
 
 export interface Assistant {

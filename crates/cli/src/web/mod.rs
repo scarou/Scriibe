@@ -1249,6 +1249,9 @@ fn assistant_apply(ctx: &Context, id: &str) -> Result<(), String> {
     let chain = assistant::chain(id).ok_or("chaîne inconnue")?;
     let _guard = ctx.app.config.lock_edit();
     let mut settings = ctx.app.config.settings();
+    if let Some(refusal) = assistant::offline_refusal(chain, &settings) {
+        return Err(refusal.into());
+    }
     assistant::apply(chain, &mut settings, &scriibe_platform::locale::system_language());
     // L'assistant ne se termine que si la transcription est utilisable ; sinon il reste ouvert avec ce qu'il manque.
     settings.setup_done = assistant::unfinished(&settings, assistant_installed(ctx)).is_none();

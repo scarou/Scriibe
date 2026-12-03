@@ -149,6 +149,7 @@ Déclencheur : **auto** = sans geste de l'auteur ; **dictée** = déclenché par
     - **Lecture de `settings.json` illisible → défauts de premier lancement** (Whisper + local) : pas de fuite par ce chemin ; `OfflineGuard` relit le même fichier.
     - **`is_loopback_address` plus strict que l'Aide** (`127.0.0.2`, `localhost.`) : sans danger.
     - **Test des gestes sur clic par le code source** (fragile si un commentaire de ces fichiers contenait `strict_offline`) : voulu, il échoue dans le bon sens ; l'essai de la tâche 7 est la vraie preuve.
+  - **Ajout (décision de l'auteur, 03/12)** : l'assistant de premier lancement grise aussi la chaîne en ligne (OpenRouter) option cochée, le serveur la refuse (`assistant::offline_refusal`, mêmes messages que Réglages → Moteurs), et Deepgram avec sa clé ne termine plus l'assistant ; test `in_strict_offline_the_online_chain_is_refused_and_deepgram_does_not_finish`.
   - **Incertitude non levée** : le message composé « Reformulation impossible — {refus} » (`controller.rs:1074`) n'est pas suivi jusqu'à l'écran en en/es ; à regarder à l'essai.
 - **Mesuré** : `cargo fmt`, `clippy --workspace --all-targets -D warnings`, `cargo test --workspace` (1264 réussis, 5 ignorés : 1262 + 2), `cd ui && npm run check` (0 erreur), `npm test` (240, `i18n.test.ts` et `aide.test.ts` inclus), build ok.
 - **Pièges** : le relecteur n'a pas pu lancer git ni les tests (permissions) : il n'a pas relu les diffs des commits, seulement l'état final.

@@ -16,6 +16,11 @@
   let s = $derived(status.value);
   let chosen = $derived(data?.chains.find((c) => c.id === choice));
   let lacks = $derived(chosen && s ? missing(chosen, s) : null);
+  /** Hors ligne strict : les chaînes en ligne sont grisées, comme dans Réglages → Moteurs. */
+  let strictOffline = $derived(!!settings.value?.strictOffline);
+  $effect(() => {
+    if (strictOffline && chosen?.online && data) choice = data.recommended;
+  });
 
   async function apply() {
     const out = await api('assistant/apply', { chain: choice });
@@ -58,10 +63,11 @@
     {#if !applied}
       <p class="muted">{t('Voici les chaînes possibles. Les temps annoncés sont ceux qu’on a mesurés ; ce qui n’a pas été mesuré est dit.')}</p>
       {#each data.chains as c (c.id)}
-        <label class="chain" class:picked={choice === c.id}>
-          <input type="radio" name="chain" value={c.id} bind:group={choice} />
+        {@const refused = strictOffline && c.online}
+        <label class="chain" class:picked={choice === c.id} class:refused>
+          <input type="radio" name="chain" value={c.id} bind:group={choice} disabled={refused} />
           <span>
-            <b>{t(c.title)}</b>{#if c.id === data.recommended}<span class="tag ok">{t('conseillée')}</span>{/if}<br />
+            <b>{refused ? t('{label} — refusé en hors ligne strict', { label: t(c.title) }) : t(c.title)}</b>{#if c.id === data.recommended}<span class="tag ok">{t('conseillée')}</span>{/if}<br />
             <span class="muted">{t(c.detail)}</span><br />
             <span class="timing">⏱ {t(c.timing)}</span>
           </span>
@@ -95,6 +101,7 @@
 <style>
   .chain { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; cursor: pointer; }
   .chain.picked { border-color: var(--accent); background: var(--bg); }
+  .chain.refused { opacity: 0.6; cursor: not-allowed; }
   .timing { font-size: 0.85rem; }
   .tag.ok { margin-left: 8px; }
 </style>

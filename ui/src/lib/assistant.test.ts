@@ -12,7 +12,7 @@ const status = (over: Partial<Status> = {}): Status =>
 
 const cloud: AssistantChain = {
   id: 'cloud-cleanup', title: '', detail: '', timing: '', measured: true,
-  needs: ['whisper-server', 'whisper-base', 'whisper-small'], needs_key: 'openrouter',
+  needs: ['whisper-server', 'whisper-base', 'whisper-small'], needs_key: 'openrouter', online: true,
 };
 
 describe('assistant de premier lancement', () => {
