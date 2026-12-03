@@ -2,6 +2,7 @@
 //! faut installer. Les temps annoncés sont ceux **mesurés** sur le portable de test (S03, petits échantillons) ; ce qui n'a pas été
 //! mesuré est dit tel quel.
 
+use scriibe_core::offline;
 use scriibe_core::settings::{AppSettings, CleanupEngine, DictationLanguage, TranscriptionEngine};
 use scriibe_platform::machine::MachineInfo;
 use serde_json::{json, Value};
@@ -68,6 +69,27 @@ const CHAINS: [Chain; 4] = [
         needs_key: Some("openrouter"),
     },
 ];
+
+impl Chain {
+    /// La chaîne envoie-t-elle quelque chose hors de l'ordinateur (Deepgram, OpenRouter) ?
+    pub fn online(&self) -> bool {
+        self.transcription == TranscriptionEngine::Deepgram || self.cleanup == CleanupEngine::OpenRouter
+    }
+}
+
+/// Hors ligne strict coché : une chaîne en ligne est refusée, avec le même message que dans Réglages → Moteurs (décision de l'auteur du
+/// 03/12 : griser aussi les chaînes en ligne de l'assistant).
+pub fn offline_refusal(chain: &Chain, settings: &AppSettings) -> Option<&'static str> {
+    if !settings.strict_offline {
+        None
+    } else if chain.transcription == TranscriptionEngine::Deepgram {
+        Some(offline::DEEPGRAM)
+    } else if chain.cleanup == CleanupEngine::OpenRouter {
+        Some(offline::OPENROUTER)
+    } else {
+        None
+    }
+}
 
 pub fn chain(id: &str) -> Option<&'static Chain> {
     CHAINS.iter().find(|c| c.id == id)
@@ -146,6 +168,7 @@ pub fn chain_json(chain: &Chain, machine: &MachineInfo) -> Value {
     json!({
         "id": chain.id, "title": title, "detail": detail, "timing": chain.timing, "measured": chain.measured,
         "needs": needs_for(machine, chain).into_iter().map(for_this_system).collect::<Vec<_>>(), "needs_key": chain.needs_key,
+        "online": chain.online(),
     })
 }
 
@@ -172,6 +195,10 @@ pub struct Installed {
 /// Ce qui empêche de terminer l'assistant : pas de moteur de transcription utilisable (décision de l'auteur du 02/12). Un moteur en ligne
 /// avec sa clé suffit ; sinon Whisper doit avoir son programme et un modèle.
 pub fn unfinished(settings: &AppSettings, have: Installed) -> Option<&'static str> {
+    // Hors ligne strict : Deepgram, même avec sa clé, ne transcrira pas ; l'assistant ne se termine pas dessus.
+    if let Some(refusal) = offline::transcription_refusal(settings) {
+        return Some(refusal);
+    }
     match settings.transcription_engine {
         TranscriptionEngine::Deepgram if have.deepgram_key => None,
         TranscriptionEngine::Deepgram => Some(
@@ -336,6 +363,22 @@ mod tests {
         let online = AppSettings { transcription_engine: TranscriptionEngine::Deepgram, ..AppSettings::default() };
         assert!(unfinished(&online, have(false, false, false)).unwrap().contains("clé"));
         assert_eq!(unfinished(&online, have(false, false, true)), None, "moteur en ligne avec clé : accepté sans moteur local");
+    }
+
+    #[test]
+    fn in_strict_offline_the_online_chain_is_refused_and_deepgram_does_not_finish() {
+        let strict = AppSettings { strict_offline: true, ..AppSettings::default() };
+        let cloud = chain("cloud-cleanup").unwrap();
+        assert!(cloud.online());
+        assert_eq!(offline_refusal(cloud, &strict), Some(offline::OPENROUTER));
+        assert_eq!(offline_refusal(cloud, &AppSettings::default()), None, "option décochée : rien ne change");
+        for local in ["gpu", "local-raw", "local-small-model"] {
+            assert!(!chain(local).unwrap().online());
+            assert_eq!(offline_refusal(chain(local).unwrap(), &strict), None, "{local}");
+        }
+        let have = Installed { whisper_binary: false, whisper_model: false, deepgram_key: true };
+        let online = AppSettings { transcription_engine: TranscriptionEngine::Deepgram, strict_offline: true, ..AppSettings::default() };
+        assert_eq!(unfinished(&online, have), Some(offline::DEEPGRAM), "Deepgram avec sa clé ne termine pas en hors ligne strict");
     }
 
     #[test]
