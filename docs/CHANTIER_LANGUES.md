@@ -124,6 +124,6 @@ Découpage : `decoupage-2026-12-02-packs-langue.md` (vault IA-OS). Cadrage : `do
 
 ## Tâche 15
 
-- **Fait** : 
-- **Pièges** : 
-- **Relais** : 
+- **Fait** (03/12/2026, session G) : ROADMAP n°39 en ✔ (0.19.0 et 0.20.0, réponse « oui » à « possible sans recompiler ? ») ; n°47 complété (0.20.0 à envoyer au testeur avec quatre demandes : nom du mode Apaisé, exemples du « ¿ » isolé, `es` contre `multi`, relecture de la carte « Langues » et de « Añadir un idioma »). Carnet : les deux lignes du 30/11 (avec leurs sous-puces et le découpage) passées en « Faite » avec versions et commits et déplacées en tête de « Livrées » de l'archive ; aucune ligne « Publier la version » à retirer (il n'y en avait pas). Entrée de livraison dans `log.md` du vault. `CLAUDE.md` : « Découpage en cours : aucun » ; `docs/I18N.md` : listes, consignes, typographie, packs ajoutés, `scriibe langue verifier`.
+- **Pièges** : (1) l'outil de changement d'effort refuse la session courante : l'effort « Faible » se règle dans l'application. (2) Sauvegardes du carnet et de son archive avant déplacement : dans le dossier temporaire de la session, non conservées. (3) Le découpage lui-même (`decoupage-2026-12-02-packs-langue.md`) n'a pas été modifié.
+- **Relais** : chantier clos. Reste hors chantier : « ¿ » isolé en espagnol (11c, en attente des exemples du testeur, ROADMAP n°47) ; message 0.20.0 au testeur à écrire et à envoyer par l'auteur.
