@@ -715,7 +715,7 @@ mod tests {
         let report = check_folder(&test_packs().join("it"));
         assert!(report.accepted(), "{report:?}");
         assert_eq!(report.code, "it");
-        assert!(report.ok.join("|").contains("3 signe(s), 3 commande(s)"), "{report:?}");
+        assert!(report.ok.join("|").contains("3 signe(s), 13 commande(s)"), "{report:?}");
         assert!(report.missing.join("|").contains("consignes.json absent"));
         let (mut loaded, mut rejected) = (Vec::new(), BTreeMap::new());
         let (added, files, _) = load_from(Some(&test_packs()), &mut loaded, &mut rejected);

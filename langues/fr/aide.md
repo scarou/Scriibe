@@ -347,6 +347,23 @@ Collé
 - **Commande et traduction** : pendant une dictée de commande, la pastille prend une couleur à elle (rose par défaut) et montre un repère « ›_ » ; pendant une traduction, elle devient orange par défaut avec « A→ ». Ainsi tu vois du premier coup d’œil quel mode tu as lancé, sans dépendre de la seule couleur. Les deux couleurs se choisissent dans Apparence (« Couleur en commande », « Couleur en traduction »). Le style « point », trop petit pour un repère, change seulement de couleur. La commande l’emporte sur la traduction, comme à la dictée.
 - Trois styles (pastille, point sobre, vumètre), trois positions, douze couleurs et une transparence réglable. La pastille est active par défaut ; elle se coupe dans les réglages. L’apparence de la fenêtre (claire, sombre ou celle du système) se règle au même endroit, dans Apparence.
 
+### Ajouter une langue
+
+Scriibe parle trois langues (français, anglais, espagnol), mais tu peux en ajouter d’autres sans rien installer : une langue est un dossier de fichiers que tu poses dans le dossier de Scriibe. *Pourquoi :* une langue de plus ne demande ni mise à jour ni compilation, seulement un dossier que Scriibe vérifie avant de l’accepter.
+
+- Dans Apparence, carte « Langues » : « Ouvrir le dossier des langues » ouvre le bon dossier. Crée-y un sous-dossier dont le nom est le code de la langue (`it`, `pt`, `de`…) avec au moins `langue.json` et `interface.json` (un `{}` suffit) ; `dictee.json` (signes dictés et commandes vocales), `consignes.json` (consigne de mise au propre) et `aide.md` sont facultatifs.
+- **Relance Scriibe** : les langues ajoutées ne sont lues qu’au lancement. La carte dit alors si le pack est accepté ou écarté, et pourquoi.
+- Sans `dictee.json` ou sans commandes, il n’y a **aucune commande vocale** dans cette langue ; sans `consignes.json`, la mise au propre reçoit la consigne **française** et le modèle écrit en français ; un texte non traduit s’affiche en anglais.
+- Si le dossier disparaît ou devient invalide, les phrases de commande que tu avais personnalisées pour cette langue sont perdues et la langue dictée retombe sur le français.
+
+::: example
+Tu dis :: *« ciao virgola come stai punto interrogativo »*
+Scriibe colle :: **Ciao, come stai ?**
+Avec un pack italien qui définit « virgola » et « punto interrogativo », les signes dictés s’écrivent comme en français.
+:::
+
+Le guide complet (fichiers, vérification par `scriibe langue verifier`, pièges) est dans `docs/LANGUES.md` du dépôt.
+
 [→ Régler l’indicateur](tab:appearance#indicateur)
 
 ## Données et système {#data}

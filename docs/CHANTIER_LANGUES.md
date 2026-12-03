@@ -111,9 +111,10 @@ Découpage : `decoupage-2026-12-02-packs-langue.md` (vault IA-OS). Cadrage : `do
 
 ## Tâche 13
 
-- **Fait** : 
-- **Pièges** : 
-- **Relais** : 
+- **Fait** (03/12/2026, session F2) : **`scriibe langue verifier <dossier>`** (`commands::language`, `langues::render_report`) : même `check_folder` que le lancement ; sortie « Ce qui va » ✓ / « Ce qui manque (sans bloquer) » – / « Ce qui bloque » ✗ puis verdict (couverture, nombre de remarques) ; code de sortie non nul s'il y a un point bloquant ; sans argument, message d'usage. **`scriibe langue liste`** : livrées, ajoutées (accepté / écarté / complète un pack livré, raisons) dans le dossier de données (`SCRIIBE_DATA`). **Tests par processus** `crates/cli/tests/langue.rs` (4) : pack `it` accepté, pack cassé refusé (code ≠ 0), usage, liste d'un dossier de données jetable. **Guide** `docs/LANGUES.md` et `docs/LANGUES.en.md` (où poser le dossier par système, fichiers obligatoires ou non, ce qui se passe sans eux, vérifier, relancer, pièges de la tâche 12). **Aide** fr/en/es : sous-titre « Ajouter une langue » / « Add a language » / « Añadir un idioma » dans la rubrique Apparence (une liste de 4 puces, un exemple dicté en italien, même structure dans les trois ; es : glossaire 11b, « tú », « Idiomas », « Abrir la carpeta de idiomas », « Idioma del dictado »). **Pack `it`** : en suivant le guide, `dictee.json` complété (13 commandes, sites, `amorcesRecherche`, `objetsCourriel`) ; reste en remarques : interface à 0 % (6/1465), pas d'Aide, pas de `consignes.json`. Test de la tâche 12 ajusté (« 13 commande(s) »). `cargo fmt`, `clippy --workspace --all-targets -D warnings`, `cargo test --workspace`, `npm run check` (0), `npm test` (228), `npm run build`, `tools/verifier_fixtures.py` (488 cas, 0 erreur) verts ; empreintes et cas existants inchangés.
+- **Choix** : (1) l'Aide reçoit un **sous-titre dans « Apparence »**, pas une 14e rubrique (`aide.test.ts` fige 13 rubriques) ; (2) le rapport reste en français (comme le journal) ; (3) `langue liste` sert au test de bout en bout et à l'essai sur PC ; (4) pas de `consignes.json` ni d'`aide.md` pour `it` : ce serait une traduction à livrer, pas un modèle de test.
+- **Pièges** : (1) le binaire `scriibe langue …` n'ouvre aucune fenêtre ; il lit `SCRIIBE_DATA` comme le lancement. (2) Un test en dur du nombre de commandes du pack `it` existe (`added.rs`) : à ajuster si le pack change. (3) Le guide cite les libellés « Langues » / « Ouvrir le dossier des langues » de la carte ; non vus dans une vraie fenêtre (tâche 14).
+- **Relais** : fait : tâche 13 (commit local, rien de poussé). Prochain pas : **tâche 14** (essai sur PC, session G, nouvelle session) : carte « Langues », pose d'un pack à la main, `scriibe langue verifier` sur le PC.
 
 ## Tâche 14
 

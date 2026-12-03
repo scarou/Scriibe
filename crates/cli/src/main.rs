@@ -2,6 +2,7 @@
 //!
 //! Sous-commandes (sans argument : `lancer`) :
 //! - `verifier` : ce qui est installé, trouvé, manquant (moteurs, modèles, micro, clés) ;
+//! - `langue verifier <dossier>` / `langue liste` : vérifie un pack de langue ajouté, liste ceux que le lancement verrait ;
 //! - `micro [secondes]` : enregistre le micro et dit si le niveau convient ;
 //! - `essai [fichier.wav] [--traduire]` : transcrit un fichier (ou la dernière prise du micro) avec la vraie chaîne, sans toucher au clavier ;
 //! - `cle deepgram|openrouter|github` : enregistre une clé d'API dans le Gestionnaire d'identifiants (lue sur l'entrée standard) ;
@@ -32,6 +33,7 @@ const HELP: &str = "Scriibe — dictée vocale\n\n\
 Usage : scriibe [commande]\n\n\
   lancer                     la dictée (maintiens la touche de dictée, parle, relâche) + la fenêtre de Scriibe (par défaut ; --navigateur : dans le navigateur ; --sans-navigateur : sans rien ouvrir)\n\
   verifier                   ce qui est installé, trouvé ou manquant\n\
+  langue verifier <dossier>  vérifie le dossier d'un pack de langue (ce qui va, ce qui manque, ce qui bloque ; code non nul si bloqué) ; langue liste : les packs vus au lancement\n\
   micro [secondes]           enregistre le micro (3 s par défaut) et mesure le niveau\n\
   essai [fichier.wav] [--traduire]\n\
                              transcrit un fichier WAV (ou la dernière prise) avec la vraie chaîne, sans coller\n\
@@ -56,6 +58,7 @@ fn main() -> ExitCode {
         // Relance après une mise à jour d'un programme lancé sans commande.
         Some(flag) if flag == commands::RESTARTED => commands::run(),
         Some("verifier") => commands::check(),
+        Some("langue") => commands::language(&args[1..]),
         Some("micro") => commands::microphone(args.get(1).and_then(|s| s.parse().ok()).unwrap_or(3.0)),
         Some("essai") => commands::trial(&args[1..]),
         Some("desinstaller") => commands::uninstall(&args[1..]),
