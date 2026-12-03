@@ -79,9 +79,9 @@ pub fn looks_clean(text: &str) -> bool {
 /// phrase, et sont exigés avec « ? » et « ! » ; hésitations et mots de question espagnols ; les reprises et « enfin » français ne
 /// servent à rien dans une dictée espagnole.
 pub fn looks_clean_in(text: &str, language: DictationLanguage) -> bool {
-    // Les listes viennent du pack de la langue ; `ponctuationOuvrante` (« ¿ », « ¡ ») est un paramètre du pack.
+    // Les listes viennent du pack de la langue ; `signesOuvrants` (« ¿ », « ¡ ») est un paramètre de typographie du pack.
     let lists = packs::lists(language.raw());
-    let opening = packs::get(language.raw()).is_some_and(|l| l.opening_punctuation);
+    let opening = crate::typography::of(language).opening_signs;
     let trimmed = text.trim();
     let skipped_at_start = if opening { "«(\"“ ¿¡" } else { "«(\"“ " };
     let Some(first) = trimmed.chars().find(|c| !skipped_at_start.contains(*c)) else { return false };

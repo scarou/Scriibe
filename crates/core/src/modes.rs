@@ -68,23 +68,17 @@ impl Gender {
         }
     }
 
-    /// Ligne ajoutée au prompt d'un mode qui réécrit ; `None` quand le genre n'est pas précisé.
+    /// Ligne ajoutée au prompt français d'un mode qui réécrit ; `None` quand le genre n'est pas précisé.
     pub fn prompt_line(self) -> Option<&'static str> {
-        match self {
-            Self::Unspecified => None,
-            Self::Masculine => Some("- La personne qui dicte est un homme : accorde au masculin ce qui la concerne (« je suis ravi », « je me sens délaissé »)."),
-            Self::Feminine => Some("- La personne qui dicte est une femme : accorde au féminin ce qui la concerne (« je suis ravie », « je me sens délaissée »)."),
-        }
+        self.prompt_line_in(crate::packs::default_prompts())
     }
-}
 
-impl Gender {
-    /// Ligne du genre dans la consigne espagnole (`docs/CADRAGE_ESPAGNOL.md` § 2).
-    pub fn prompt_line_es(self) -> Option<&'static str> {
+    /// La même ligne, dans la langue des consignes (`genreMasculin` et `genreFeminin` du pack).
+    pub fn prompt_line_in(self, prompts: &'static crate::packs::Prompts) -> Option<&'static str> {
         match self {
             Self::Unspecified => None,
-            Self::Masculine => Some(crate::prompt_text_es::GENDER_MASCULINE_ES),
-            Self::Feminine => Some(crate::prompt_text_es::GENDER_FEMININE_ES),
+            Self::Masculine => Some(&prompts.genre_masculin),
+            Self::Feminine => Some(&prompts.genre_feminin),
         }
     }
 }
@@ -188,30 +182,14 @@ impl RewriteMode {
         !matches!(self, Self::Literal | Self::Simple | Self::Playful)
     }
 
-    /// Consigne de style ajoutée au prompt ; `None` pour Simple (la consigne de base suffit) et Littéral (pas de modèle).
+    /// Consigne de style ajoutée au prompt (la phrase française de `langues/fr/consignes.json`) ; `None` pour Simple (la consigne de base
+    /// suffit) et Littéral (pas de modèle).
     pub fn style(self) -> Option<&'static str> {
         match self {
             Self::Literal | Self::Simple | Self::Playful => None,
-            Self::Calm => Some("Réécris en communication non violente : décris les faits sans jugement ni généralisation (« toujours » et « jamais » deviennent le fait précis) ; dis le ressenti et le besoin à la première personne, sans accuser l'autre ; change les reproches et les ordres en une demande claire et réalisable, posée comme une question à laquelle l'autre peut répondre non ; garde un ton naturel et chaleureux, sans jargon ni formule toute faite, et reste aussi court que la dictée ; n'invente aucun fait, ressenti ou besoin que la dictée ne laisse pas entendre."),
-            Self::Formal => Some("Écris dans un français soutenu et élégant : reformule les tournures familières, choisis des mots plus recherchés."),
-            Self::Wellness => Some("Écris en professionnel de la sophrologie et du bien-être : ton posé, chaleureux et bienveillant, vocabulaire juste du métier (séance, protocole, respiration, relaxation dynamique, visualisation, verbalisation)."),
-            Self::Tech => Some("Écris en professionnel de l'informatique et de l'IA : ton précis et concis ; garde en anglais les termes techniques d'usage (prompt, build, merge, commit, pipeline, API)."),
-            Self::Letter => Some("Écris en style de courrier administratif : ton neutre, poli et clair, phrases complètes ; vouvoie le destinataire."),
-            Self::Sales => Some("Écris en style commercial : ton engageant, positif et clair, orienté vers le client, phrases courtes."),
-        }
-    }
-
-    /// Phrase de style de la consigne espagnole ; `None` comme [`style`](Self::style).
-    pub fn style_es(self) -> Option<&'static str> {
-        use crate::prompt_text_es::*;
-        match self {
-            Self::Literal | Self::Simple | Self::Playful => None,
-            Self::Calm => Some(STYLE_CALM_ES),
-            Self::Formal => Some(STYLE_FORMAL_ES),
-            Self::Wellness => Some(STYLE_WELLNESS_ES),
-            Self::Tech => Some(STYLE_TECH_ES),
-            Self::Letter => Some(STYLE_LETTER_ES),
-            Self::Sales => Some(STYLE_SALES_ES),
+            Self::Calm | Self::Formal | Self::Wellness | Self::Tech | Self::Letter | Self::Sales => {
+                crate::packs::default_prompts().styles.get(self.raw()).map(String::as_str)
+            }
         }
     }
 
@@ -235,11 +213,7 @@ impl RewriteMode {
             examples: if !self.rewrites_freely() {
                 Examples::Faithful
             } else if self == Self::Calm {
-                Examples::Own(vec![
-                    ModeExample::new("t'es jamais là quand j'ai besoin de toi franchement t'en as rien à faire de moi", "Plusieurs fois, quand j'avais besoin de toi, tu n'étais pas là. Ça me rend triste, parce que j'ai besoin de pouvoir compter sur toi. Est-ce qu'on peut en parler ?"),
-                    ModeExample::new("n'importe quoi cet article faut vraiment être idiot pour croire des trucs pareils", "Je ne suis pas d'accord avec cet article : ses arguments ne me convainquent pas, et sur ce sujet j'ai besoin de sources fiables. Sur quelles sources s'appuie-t-il ?"),
-                    ModeExample::new("arrête de me dire comment élever mes enfants c'est mon problème pas le tien", "Quand tu me dis comment élever mes enfants, ça me pèse, parce que j'ai besoin qu'on me fasse confiance comme parent. Est-ce que tu accepterais de me laisser décider sur ce point ?"),
-                ])
+                Examples::Own(crate::packs::default_prompts().exemples.apaise.iter().map(|(d, e)| ModeExample::new(d, e)).collect())
             } else if self == Self::Letter {
                 Examples::None
             } else {

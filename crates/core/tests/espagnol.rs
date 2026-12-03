@@ -32,8 +32,8 @@ fn espagnol_002_the_french_fingerprint_does_not_move_with_the_language_set_to_sp
 fn espagnol_003_everything_before_the_dictation_is_the_same_in_spanish() {
     let words = vec!["Claude Code".to_string()];
     for mode in RewriteMode::ALL {
-        let a = messages_for_mode_in("eh primera dictada", &words, mode, PromptLanguage::Es);
-        let b = messages_for_mode_in("segunda dictada muy distinta de la primera", &words, mode, PromptLanguage::Es);
+        let a = messages_for_mode_in("eh primera dictada", &words, mode, PromptLanguage::ES);
+        let b = messages_for_mode_in("segunda dictada muy distinta de la primera", &words, mode, PromptLanguage::ES);
         assert_eq!(a.len(), b.len(), "{mode:?}");
         assert_eq!(a[..a.len() - 1], b[..b.len() - 1], "{mode:?}");
         assert_ne!(a.last(), b.last());
@@ -43,10 +43,10 @@ fn espagnol_003_everything_before_the_dictation_is_the_same_in_spanish() {
 /// espagnol-007 : « plusieurs langues » garde la consigne française, octet pour octet, et le préchauffage la lit.
 #[test]
 fn espagnol_007_multi_keeps_the_french_prompt() {
-    assert_eq!(PromptLanguage::of(DictationLanguage::MULTI), PromptLanguage::Fr);
-    assert_eq!(PromptLanguage::of(DictationLanguage::FR), PromptLanguage::Fr);
-    assert_eq!(PromptLanguage::of(DictationLanguage::EN), PromptLanguage::Fr);
-    assert_eq!(PromptLanguage::of(DictationLanguage::ES), PromptLanguage::Es);
+    assert_eq!(PromptLanguage::of(DictationLanguage::MULTI), PromptLanguage::FR);
+    assert_eq!(PromptLanguage::of(DictationLanguage::FR), PromptLanguage::FR);
+    assert_eq!(PromptLanguage::of(DictationLanguage::EN), PromptLanguage::FR);
+    assert_eq!(PromptLanguage::of(DictationLanguage::ES), PromptLanguage::ES);
     let multi = AppSettings { language: DictationLanguage::MULTI, ..AppSettings::default() };
     let fr = AppSettings::default();
     assert_eq!(warm_up_messages(&multi, &[], None), warm_up_messages(&fr, &[], None));
@@ -81,27 +81,27 @@ fn espagnol_022_a_translation_left_in_spanish_is_refused() {
 
 #[test]
 fn a_built_in_style_is_written_in_spanish_but_a_personal_sentence_stays_as_written() {
-    let formal = messages_for_mode_in("dictado", &[], RewriteMode::Formal, PromptLanguage::Es);
+    let formal = messages_for_mode_in("dictado", &[], RewriteMode::Formal, PromptLanguage::ES);
     assert!(formal[0].content.contains("- Estilo: Escribe en un español culto y elegante"), "{}", formal[0].content);
     assert!(!formal[0].content.contains("Écris"));
     let mut custom = CustomMode::new("Mío", "Escribe como un pirata.", Fidelity::Reformulated).profile();
     custom.examples = scriibe_core::modes::Examples::None;
-    let sent = messages_in("dictado", &[], &custom, PromptLanguage::Es);
+    let sent = messages_in("dictado", &[], &custom, PromptLanguage::ES);
     assert!(sent[0].content.contains("- Estilo: Escribe como un pirata. Puedes reformular"), "{}", sent[0].content);
     // Un mode fidèle avec une consigne en plus : « Indicación adicional », puis la ligne de fidélité.
     let faithful = CustomMode::new("Fiel", "Tutea siempre.", Fidelity::Light).profile();
-    let sent = messages_in("dictado", &[], &faithful, PromptLanguage::Es);
+    let sent = messages_in("dictado", &[], &faithful, PromptLanguage::ES);
     assert!(sent[0].content.contains("- Indicación adicional: Tutea siempre.\n- Conserva el sentido"), "{}", sent[0].content);
     assert!(sent[0].content.contains("- Elimina solo las vacilaciones"));
 }
 
 #[test]
 fn calm_mode_gets_its_spanish_examples_and_the_french_ones_stay_french() {
-    let es = messages_for_mode_in("dictado", &[], RewriteMode::Calm, PromptLanguage::Es);
+    let es = messages_for_mode_in("dictado", &[], RewriteMode::Calm, PromptLanguage::ES);
     assert_eq!(es.len(), 2 + 3 * 2);
     assert!(es[1].content.contains("nunca estás cuando te necesito"), "{}", es[1].content);
     assert!(es[0].content.contains("comunicación no violenta"));
-    let fr = messages_for_mode_in("dictée", &[], RewriteMode::Calm, PromptLanguage::Fr);
+    let fr = messages_for_mode_in("dictée", &[], RewriteMode::Calm, PromptLanguage::FR);
     assert!(fr[1].content.contains("t'es jamais là"));
 }
 
@@ -109,20 +109,20 @@ fn calm_mode_gets_its_spanish_examples_and_the_french_ones_stay_french() {
 fn spanish_gets_the_gender_line_before_the_language_line_only_in_a_mode_that_rewrites() {
     let mut profile = RewriteMode::Tech.profile();
     profile.speaker = scriibe_core::modes::Gender::Masculine;
-    let prompt = cleaner::system_prompt_in(&[], &profile, PromptLanguage::Es);
+    let prompt = cleaner::system_prompt_in(&[], &profile, PromptLanguage::ES);
     assert!(prompt.contains("es un hombre: concuerda en masculino"), "{prompt}");
     let mut simple = RewriteMode::Simple.profile();
     simple.speaker = scriibe_core::modes::Gender::Feminine;
-    assert!(!cleaner::system_prompt_in(&[], &simple, PromptLanguage::Es).contains("una mujer"));
+    assert!(!cleaner::system_prompt_in(&[], &simple, PromptLanguage::ES).contains("una mujer"));
 }
 
 #[test]
 fn spanish_vocabulary_and_wrapping() {
     let words = vec!["Claude Code".to_string(), String::new()];
-    let sent = messages_for_mode_in("hola", &words, RewriteMode::Simple, PromptLanguage::Es);
+    let sent = messages_for_mode_in("hola", &words, RewriteMode::Simple, PromptLanguage::ES);
     assert!(sent[0].content.contains("escríbelo exactamente así: Claude Code. Nunca añadas un término que no esté en el dictado."));
     assert!(sent.last().unwrap().content.starts_with("<dictado>\nhola\n</dictado>\nReescribe este dictado de forma limpia."));
-    let styled = messages_for_mode_in("hola", &[], RewriteMode::Sales, PromptLanguage::Es);
+    let styled = messages_for_mode_in("hola", &[], RewriteMode::Sales, PromptLanguage::ES);
     assert!(styled.last().unwrap().content.contains("Reescribe este dictado con el estilo pedido, sin añadir nada."));
 }
 

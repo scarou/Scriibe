@@ -113,7 +113,7 @@ enum Out {
 
 fn run_step(name: &str, args: &Value, input: &str) -> Option<Out> {
     Some(match name {
-        "french_typography" => Out::Text(typography::french_typography(input)),
+        "french_typography" => Out::Text(typography::apply_for(DictationLanguage::FR, input)),
         "known_hallucination" => Out::Flag(text::known_hallucination(input).is_some()),
         "spoken_signs_apply" => Out::Text(spoken_signs::apply(input, bullet_arg(args), true)),
         // Espagnol (tâche 15) : les signes de la langue de dictée `args.language` (listes françaises coupées en `en` et `es`).
@@ -208,7 +208,7 @@ fn system_prompt_es(args: &Value, expected: &Value) -> Result<(), String> {
     };
     let vocabulary: Vec<String> =
         args["vocabulary"].as_array().map(|a| a.iter().filter_map(|w| w.as_str().map(str::to_string)).collect()).unwrap_or_default();
-    let prompt = cleaner::system_prompt_in(&vocabulary, &profile, PromptLanguage::Es);
+    let prompt = cleaner::system_prompt_in(&vocabulary, &profile, PromptLanguage::ES);
     if let Some(head) = expected["starts_with"].as_str() {
         if !prompt.starts_with(head) {
             return Err(format!("ne commence pas par {head:?} : {prompt}"));

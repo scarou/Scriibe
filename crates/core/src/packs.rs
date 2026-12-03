@@ -9,7 +9,9 @@
 
 use crate::re::compile_checked;
 use crate::spoken_signs::{Kind, Sign, Words};
+use crate::typography::{Quotes, Typography};
 use fancy_regex::Regex;
+use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -54,8 +56,11 @@ pub struct Language {
     pub search_leads_everywhere: bool,
     /// Ce pack donne les listes des langues qui n'en disent rien (`listesParDefaut`).
     pub default_lists: bool,
-    /// « ¿ » et « ¡ » ouvrent une phrase (`ponctuationOuvrante`) : ils ne comptent pas comme début de phrase ni de mot.
-    pub opening_punctuation: bool,
+    /// Les trois paramètres de typographie (`typographie` de `langue.json`) ; `signesOuvrants` (« ¿ », « ¡ ») fait qu'ils ne comptent pas
+    /// comme début de phrase ni de mot.
+    pub typography: Typography,
+    /// Les consignes de mise au propre du pack (`consignes.json`, facultatif : absent, c'est la consigne française, [`prompts`]).
+    pub prompts: Option<&'static Prompts>,
     /// Les listes de mots (voir [`Lists`]), complétées par celles du pack par défaut.
     pub word_lists: Lists,
     /// Phrases inventées par Whisper : (phrases entières, fragments).
@@ -290,7 +295,12 @@ fn read(code: &str) -> Result<Language, String> {
     }
     // Paramètres de la dictée : un pack qui n'en dit rien reçoit le comportement neutre (aucun signe commun, ni liste, ni « à la ligne »).
     let flag = |key: &str| identity["dictee"][key].as_bool().unwrap_or(false);
+    let typography = read_typography(&identity["typographie"])?;
     let code: &'static str = leak(code);
+    let prompts = match text(&format!("{code}/consignes.json")) {
+        None => None,
+        Some(raw) => Some(read_prompts(&raw)?),
+    };
     let d = match text(&format!("{code}/dictee.json")) {
         None => Dictation::default(),
         Some(raw) => read_dictation(code, &raw)?,
@@ -304,7 +314,8 @@ fn read(code: &str) -> Result<Language, String> {
         lone_line: flag("aLaLigneSeul"),
         search_leads_everywhere: flag("amorcesPartout"),
         default_lists: flag("listesParDefaut"),
-        opening_punctuation: flag("ponctuationOuvrante"),
+        typography,
+        prompts,
         word_lists: d.lists,
         hallucinations: d.hallucinations,
         signs: d.signs,
@@ -316,6 +327,102 @@ fn read(code: &str) -> Result<Language, String> {
         pivots: d.pivots,
         quotes: d.quotes,
     })
+}
+
+/// Les trois paramètres de `typographie` ; une clé absente est neutre, une valeur de guillemets inconnue écarte le pack.
+fn read_typography(raw: &Value) -> Result<Typography, String> {
+    let flag = |key: &str| raw[key].as_bool().unwrap_or(false);
+    let quotes = match raw["guillemets"].as_str() {
+        None => Quotes::Free,
+        Some(style) => {
+            Quotes::from_raw(style).ok_or_else(|| format!("langue.json : guillemets « {style} » inconnu (libre, espaces ou colles)"))?
+        }
+    };
+    Ok(Typography { nbsp_before: flag("espaceInsecableAvant"), quotes, opening_signs: flag("signesOuvrants") })
+}
+
+/// Les consignes de mise au propre d'une langue (`consignes.json`) : les lignes de la consigne au modèle, dans l'ordre où l'assemblage les
+/// pose, les phrases de style des modes, les exemples. Une seule fonction d'assemblage (`cleaner::system_prompt_in`) les lit : le pack
+/// donne les mots, jamais l'ordre ni la logique (« seulement » avant la fin, tutoiement ou vouvoiement, genre, vocabulaire).
+/// Le gabarit de la dictée porte `{dictation}` et `{how}`. Tous les champs sont obligatoires, sauf `styles` (une phrase absente reste celle
+/// du français) et `exemples.apaise` (absent : les exemples du mode Apaisé restent ceux du français).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Prompts {
+    pub tete: String,
+    pub question: String,
+    pub supprime_debut: String,
+    pub supprime_seulement: String,
+    pub supprime_fin: String,
+    pub personnes_debut: String,
+    pub personnes_vouvoiement: String,
+    pub personnes_tutoiement: String,
+    pub garde_reecriture: String,
+    pub garde_fidele: String,
+    pub reprise: String,
+    pub ponctuation: String,
+    pub signes: String,
+    pub typographie: String,
+    pub langue: String,
+    pub genre_masculin: String,
+    pub genre_feminin: String,
+    pub vocabulaire_debut: String,
+    pub vocabulaire_fin: String,
+    pub fin: String,
+    pub ligne_fidele: String,
+    pub style_reecrit_debut: String,
+    pub style_reecrit_fin: String,
+    pub style_fidele_debut: String,
+    pub comment_reecrit: String,
+    pub comment_fidele: String,
+    pub gabarit: String,
+    /// Phrase de style de chaque mode livré qui en a une (clé = identifiant du mode : `formal`, `wellness`, `tech`, `letter`, `sales`, `calm`).
+    #[serde(default)]
+    pub styles: BTreeMap<String, String>,
+    pub exemples: PromptExamples,
+}
+
+/// Les exemples de la consigne : paires (dictée, texte attendu).
+#[derive(Debug, Deserialize)]
+pub struct PromptExamples {
+    /// Mises au propre fidèles (modes Simple, Littéral et personnels fidèles).
+    pub fideles: Vec<(String, String)>,
+    /// Modes de style.
+    pub style: Vec<(String, String)>,
+    /// Mode Apaisé ; vide : ceux du français.
+    #[serde(default)]
+    pub apaise: Vec<(String, String)>,
+}
+
+fn read_prompts(raw: &str) -> Result<&'static Prompts, String> {
+    let prompts: Prompts = serde_json::from_str(raw).map_err(|e| format!("consignes.json illisible ({e})"))?;
+    if !prompts.gabarit.contains("{dictation}") || !prompts.gabarit.contains("{how}") {
+        return Err("consignes.json : le gabarit doit contenir {dictation} et {how}".into());
+    }
+    if prompts.exemples.fideles.is_empty() || prompts.exemples.style.is_empty() {
+        return Err("consignes.json : exemples.fideles et exemples.style ne peuvent pas être vides".into());
+    }
+    Ok(Box::leak(Box::new(prompts)))
+}
+
+/// Les consignes de cette langue ; celles du français quand son pack n'en a pas (`en`, `multi`, un code sans pack, une langue ajoutée
+/// sans `consignes.json`).
+pub fn prompts(code: &str) -> &'static Prompts {
+    get(code).and_then(|l| l.prompts).unwrap_or_else(default_prompts)
+}
+
+/// La langue des consignes pour ce code : lui-même si son pack en a, sinon le pack par défaut (le français).
+pub fn prompts_code(code: &str) -> &'static str {
+    get(code).filter(|l| l.prompts.is_some()).map_or_else(|| default_language().code, |l| l.code)
+}
+
+fn default_language() -> &'static Language {
+    all().iter().find(|l| l.default_lists).or_else(|| all().first()).expect("aucun pack de langue valide")
+}
+
+/// Les consignes du pack par défaut (`listesParDefaut` : le français).
+pub fn default_prompts() -> &'static Prompts {
+    default_language().prompts.expect("le pack par défaut doit avoir un consignes.json")
 }
 
 fn read_dictation(code: &'static str, raw: &str) -> Result<Dictation, String> {
@@ -644,7 +751,7 @@ mod tests {
             assert_eq!(slice(lists(code).openers), slice(lists("fr").openers), "{code}");
         }
         assert_ne!(slice(lists("es").openers), slice(lists("fr").openers));
-        assert!(get("es").unwrap().opening_punctuation && !get("fr").unwrap().opening_punctuation);
+        assert!(get("es").unwrap().typography.opening_signs && !get("fr").unwrap().typography.opening_signs);
     }
 
     #[test]
@@ -657,5 +764,66 @@ mod tests {
     #[test]
     fn one_table_folds_the_accents_of_every_language() {
         assert_eq!(crate::text::fold_accents("Ça va, œuvre, Pingüino, ÑANDÚ, straße"), "ca va, oeuvre, pinguino, nandu, strasse");
+    }
+    #[test]
+    fn a_pack_without_prompts_takes_the_french_prompt() {
+        // Le français et l'espagnol ont leurs consignes ; l'anglais, `multi` et un code sans pack prennent celles du français (D6).
+        assert_eq!((prompts_code("fr"), prompts_code("es")), ("fr", "es"));
+        for code in ["en", "multi", "xx"] {
+            assert_eq!(prompts_code(code), "fr", "{code}");
+            assert!(std::ptr::eq(prompts(code), prompts("fr")), "{code}");
+        }
+        assert!(!std::ptr::eq(prompts("es"), prompts("fr")));
+        assert!(get("en").unwrap().prompts.is_none());
+    }
+
+    #[test]
+    fn the_prompts_of_fr_and_es_have_the_same_shape() {
+        for code in ["fr", "es"] {
+            let p = prompts(code);
+            assert_eq!(
+                p.styles.keys().map(String::as_str).collect::<Vec<_>>(),
+                ["calm", "formal", "letter", "sales", "tech", "wellness"],
+                "{code}"
+            );
+            assert_eq!((p.exemples.fideles.len(), p.exemples.style.len(), p.exemples.apaise.len()), (6, 3, 3), "{code}");
+            assert!(p.gabarit.contains("{dictation}") && p.gabarit.contains("{how}"), "{code}");
+        }
+    }
+
+    #[test]
+    fn the_typography_parameters_of_each_pack_are_those_of_the_code_they_replace() {
+        let t = |code: &str| get(code).unwrap().typography;
+        assert_eq!(t("fr"), Typography { nbsp_before: true, quotes: Quotes::Free, opening_signs: false });
+        assert_eq!(t("es"), Typography { nbsp_before: false, quotes: Quotes::Free, opening_signs: true });
+        assert_eq!(t("en"), Typography::default());
+        // `multi` (plusieurs langues dans un texte) et un code sans pack : aucune retouche.
+        assert_eq!(crate::typography::of(crate::settings::DictationLanguage::MULTI), Typography::default());
+    }
+
+    #[test]
+    fn a_bad_prompts_or_typography_file_rejects_the_whole_pack() {
+        let good: Value = serde_json::from_str(&text("fr/consignes.json").unwrap()).unwrap();
+        let without = |key: &str| {
+            let mut v = good.clone();
+            v.as_object_mut().unwrap().remove(key);
+            read_prompts(&v.to_string()).err().unwrap_or_default()
+        };
+        assert!(without("tete").contains("tete"));
+        assert!(without("exemples").contains("exemples"));
+        assert!(read_prompts("pas du json").err().unwrap().contains("illisible"));
+        let mut template = good.clone();
+        template["gabarit"] = "sans marques".into();
+        assert!(read_prompts(&template.to_string()).err().unwrap().contains("gabarit"));
+        let mut empty = good.clone();
+        empty["exemples"]["fideles"] = Value::Array(Vec::new());
+        assert!(read_prompts(&empty.to_string()).err().unwrap().contains("exemples"));
+        // Les phrases de style et les exemples d'Apaisé sont facultatifs : le français les fournit.
+        let mut partial = good.clone();
+        partial.as_object_mut().unwrap().remove("styles");
+        partial["exemples"].as_object_mut().unwrap().remove("apaise");
+        assert!(read_prompts(&partial.to_string()).is_ok());
+        assert!(read_typography(&serde_json::json!({"guillemets": "gothiques"})).err().unwrap().contains("gothiques"));
+        assert_eq!(read_typography(&Value::Null).unwrap(), Typography::default());
     }
 }

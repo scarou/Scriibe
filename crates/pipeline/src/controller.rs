@@ -8,7 +8,6 @@ use scriibe_core::microphone::MicLevel;
 use scriibe_core::settings::{AppSettings, TranscriptionEngine};
 use scriibe_core::text::{join_spelled_code, known_hallucination, word_count};
 use scriibe_core::translation::TranslationLanguage;
-use scriibe_core::typography::french_typography;
 use scriibe_engines::http::{HttpRequest, Method};
 use scriibe_engines::runtime::{Clock, Log};
 use scriibe_engines::services::{Cleaner, Transcriber};
@@ -1576,8 +1575,8 @@ impl Controller {
             slow_cleanup = translate_to.is_none().then_some(spent);
         }
 
-        if settings.language == scriibe_core::settings::DictationLanguage::FR && translated.is_none() {
-            text = french_typography(&text);
+        if translated.is_none() {
+            text = scriibe_core::typography::apply_for(settings.language, &text);
         }
         // Une sélection active sera remplacée par le texte : il s'écrit alors au milieu d'une phrase, sans majuscule ni point final.
         let selection = deps.paster.selection();

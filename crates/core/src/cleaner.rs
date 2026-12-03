@@ -3,9 +3,8 @@
 
 use crate::lang::LanguageGuesser;
 use crate::modes::{Examples, Fidelity, ModeProfile, RewriteMode};
-use crate::packs::{self, slice};
+use crate::packs::{self, slice, Prompts};
 use crate::prompt_text::*;
-use crate::prompt_text_es as es;
 use crate::re::regex;
 use crate::settings::{AppSettings, DictationLanguage};
 use crate::text::{looks_clean_in, overlap, overlap_without, word_count};
@@ -278,7 +277,7 @@ fn leading_words(text: &str, count: usize) -> Vec<String> {
 fn leading_words_in(text: &str, count: usize, language: DictationLanguage) -> Vec<String> {
     let lists = packs::lists(language.raw());
     let skipped = slice(lists.leading_skipped);
-    let opening = packs::get(language.raw()).is_some_and(|l| l.opening_punctuation);
+    let opening = crate::typography::of(language).opening_signs;
     let lowered = text.to_lowercase();
     let lowered = if opening { lowered.replace(['¿', '¡'], "") } else { lowered };
     lowered
@@ -358,61 +357,71 @@ fn fill(template: &str, replacements: &[(&str, &str)]) -> String {
     replacements.iter().fold(template.to_string(), |acc, (key, value)| acc.replace(key, value))
 }
 
-/// Langue des consignes de mise au propre. Français pour fr, en et plusieurs langues (consigne de Scribe, empreinte `4ed86f0c1c154918`) ;
-/// espagnol pour `es` (propre à Scriibe, `docs/CADRAGE_ESPAGNOL.md` D4 et D5).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum PromptLanguage {
-    #[default]
-    Fr,
-    Es,
-}
+/// Langue des consignes de mise au propre : le code d'un pack qui a un `consignes.json`, sinon le français (consigne de Scribe, empreinte
+/// `4ed86f0c1c154918` : `en`, `multi` et une langue ajoutée sans consignes l'ont, `docs/CADRAGE_LANGUES.md` D6). L'espagnol a la sienne
+/// (propre à Scriibe, empreinte `803836907f9c19e9`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PromptLanguage(&'static str);
 
 impl PromptLanguage {
+    pub const FR: Self = Self("fr");
+    pub const ES: Self = Self("es");
+
+    /// La langue des consignes pour cette langue de dictée.
     pub fn of(language: DictationLanguage) -> Self {
-        if language == DictationLanguage::ES {
-            Self::Es
-        } else {
-            Self::Fr
-        }
+        Self(packs::prompts_code(language.raw()))
+    }
+
+    /// Le code du pack dont viennent les consignes.
+    pub fn code(self) -> &'static str {
+        self.0
+    }
+
+    fn prompts(self) -> &'static Prompts {
+        packs::prompts(self.0)
+    }
+}
+
+impl Default for PromptLanguage {
+    fn default() -> Self {
+        Self::FR
     }
 }
 
 /// Les modes livrés envoient exactement leur consigne d'avant ; un mode personnel fidèle ajoute sa consigne à celle de Simple.
 pub fn system_prompt(vocabulary: &[String], profile: &ModeProfile) -> String {
-    system_prompt_in(vocabulary, profile, PromptLanguage::Fr)
+    system_prompt_in(vocabulary, profile, PromptLanguage::FR)
 }
 
-/// La phrase de style en espagnol : celle d'un mode livré non modifié est remplacée par sa version espagnole ; une phrase écrite par la
-/// personne (mode personnel, phrase modifiée) reste telle qu'elle l'a écrite.
-fn spanish_style(style: &str) -> String {
-    RewriteMode::ALL.iter().find(|m| m.style() == Some(style)).and_then(|m| m.style_es()).unwrap_or(style).to_string()
+/// La phrase de style dans la langue des consignes : celle d'un mode livré non modifié est remplacée par sa version du pack ; une phrase
+/// écrite par la personne (mode personnel, phrase modifiée) reste telle qu'elle l'a écrite.
+fn localized_style<'a>(style: &'a str, prompts: &'a Prompts) -> &'a str {
+    RewriteMode::ALL.iter().find(|m| m.style() == Some(style)).and_then(|m| prompts.styles.get(m.raw())).map_or(style, String::as_str)
 }
 
-/// Comme [`system_prompt`], dans la langue de la consigne : même ordre de lignes, même logique.
+/// Comme [`system_prompt`], dans la langue de la consigne : une seule assemblée pour toutes les langues, les mots viennent du pack.
 pub fn system_prompt_in(vocabulary: &[String], profile: &ModeProfile, language: PromptLanguage) -> String {
-    if language == PromptLanguage::Es {
-        return system_prompt_es(vocabulary, profile);
-    }
+    let p = language.prompts();
     let rewrites = profile.rewrites;
     let style_line = match &profile.style {
-        None => FAITHFUL_LINE.to_string(),
-        Some(style) if rewrites => format!("- Style : {style} Tu peux reformuler les phrases pour respecter ce style, en gardant le sens."),
-        Some(style) => format!("- Consigne en plus : {style}\n{FAITHFUL_LINE}"),
+        None => p.ligne_fidele.clone(),
+        Some(style) if rewrites => format!("{}{}{}", p.style_reecrit_debut, localized_style(style, p), p.style_reecrit_fin),
+        Some(style) => format!("{}{}\n{}", p.style_fidele_debut, localized_style(style, p), p.ligne_fidele),
     };
     // Le genre de la personne qui dicte ne sert qu'à un mode qui réécrit (un mode fidèle garde ses mots) ; sans lui, le prompt est inchangé.
-    let speaker_line = if rewrites { profile.speaker.prompt_line() } else { None };
+    let speaker_line = if rewrites { profile.speaker.prompt_line_in(p) } else { None };
     let mut lines = vec![
-        SYSTEM_HEAD.to_string(),
-        SYSTEM_QUESTION.to_string(),
-        format!("{SYSTEM_REMOVE_PREFIX}{}{SYSTEM_REMOVE_SUFFIX}", if rewrites { "" } else { "seulement " }),
-        format!("{SYSTEM_PERSONS_PREFIX}{}", if profile.vouvoie { SYSTEM_PERSONS_VOUVOIE } else { SYSTEM_PERSONS_TUTOIE }),
-        (if rewrites { SYSTEM_KEEP_REWRITES } else { SYSTEM_KEEP_FAITHFUL }).to_string(),
-        SYSTEM_REPRISE.to_string(),
-        SYSTEM_PUNCTUATION.to_string(),
-        SYSTEM_SIGNS.to_string(),
-        SYSTEM_TYPOGRAPHY.to_string(),
+        p.tete.clone(),
+        p.question.clone(),
+        format!("{}{}{}", p.supprime_debut, if rewrites { "" } else { &p.supprime_seulement }, p.supprime_fin),
+        format!("{}{}", p.personnes_debut, if profile.vouvoie { &p.personnes_vouvoiement } else { &p.personnes_tutoiement }),
+        (if rewrites { &p.garde_reecriture } else { &p.garde_fidele }).clone(),
+        p.reprise.clone(),
+        p.ponctuation.clone(),
+        p.signes.clone(),
+        p.typographie.clone(),
         style_line,
-        SYSTEM_LANGUAGE.to_string(),
+        p.langue.clone(),
     ];
     if let Some(line) = speaker_line {
         lines.insert(lines.len() - 1, line.to_string());
@@ -420,61 +429,20 @@ pub fn system_prompt_in(vocabulary: &[String], profile: &ModeProfile, language: 
     let mut prompt = lines.join("\n");
     let terms: Vec<&str> = vocabulary.iter().map(String::as_str).filter(|t| !t.is_empty()).collect();
     if !terms.is_empty() {
-        prompt.push_str(&format!("{VOCABULARY_PREFIX}{}{VOCABULARY_SUFFIX}", terms.join(", ")));
+        prompt.push_str(&format!("{}{}{}", p.vocabulaire_debut, terms.join(", "), p.vocabulaire_fin));
     }
-    prompt.push_str(SYSTEM_TAIL);
-    prompt
-}
-
-fn system_prompt_es(vocabulary: &[String], profile: &ModeProfile) -> String {
-    let rewrites = profile.rewrites;
-    let style_line = match &profile.style {
-        None => es::FAITHFUL_LINE_ES.to_string(),
-        Some(style) if rewrites => {
-            format!("{}{}{}", es::STYLE_LINE_REWRITES_PREFIX_ES, spanish_style(style), es::STYLE_LINE_REWRITES_SUFFIX_ES)
-        }
-        Some(style) => format!("{}{}\n{}", es::STYLE_LINE_FAITHFUL_PREFIX_ES, spanish_style(style), es::FAITHFUL_LINE_ES),
-    };
-    let speaker_line = if rewrites { profile.speaker.prompt_line_es() } else { None };
-    let mut lines = vec![
-        es::SYSTEM_HEAD_ES.to_string(),
-        es::SYSTEM_QUESTION_ES.to_string(),
-        format!("{}{}{}", es::SYSTEM_REMOVE_PREFIX_ES, if rewrites { "" } else { es::SYSTEM_REMOVE_ONLY_ES }, es::SYSTEM_REMOVE_SUFFIX_ES),
-        format!(
-            "{}{}",
-            es::SYSTEM_PERSONS_PREFIX_ES,
-            if profile.vouvoie { es::SYSTEM_PERSONS_VOUVOIE_ES } else { es::SYSTEM_PERSONS_TUTOIE_ES }
-        ),
-        (if rewrites { es::SYSTEM_KEEP_REWRITES_ES } else { es::SYSTEM_KEEP_FAITHFUL_ES }).to_string(),
-        es::SYSTEM_REPRISE_ES.to_string(),
-        es::SYSTEM_PUNCTUATION_ES.to_string(),
-        es::SYSTEM_SIGNS_ES.to_string(),
-        es::SYSTEM_TYPOGRAPHY_ES.to_string(),
-        style_line,
-        es::SYSTEM_LANGUAGE_ES.to_string(),
-    ];
-    if let Some(line) = speaker_line {
-        lines.insert(lines.len() - 1, line.to_string());
-    }
-    let mut prompt = lines.join("\n");
-    let terms: Vec<&str> = vocabulary.iter().map(String::as_str).filter(|t| !t.is_empty()).collect();
-    if !terms.is_empty() {
-        prompt.push_str(&format!("{}{}{}", es::VOCABULARY_PREFIX_ES, terms.join(", "), es::VOCABULARY_SUFFIX_ES));
-    }
-    prompt.push_str(es::SYSTEM_TAIL_ES);
+    prompt.push_str(&p.fin);
     prompt
 }
 
 fn wrap(dictation: &str, rewrites: bool, language: PromptLanguage) -> String {
-    if language == PromptLanguage::Es {
-        let how = if rewrites { es::WRAP_HOW_REWRITES_ES } else { es::WRAP_HOW_FAITHFUL_ES };
-        return fill(es::WRAP_TEMPLATE_ES, &[("{dictation}", dictation), ("{how}", how)]);
-    }
-    let how = if rewrites { WRAP_HOW_REWRITES } else { WRAP_HOW_FAITHFUL };
-    fill(WRAP_TEMPLATE, &[("\\(dictation)", dictation), ("\\(how)", how)])
+    let p = language.prompts();
+    let how = if rewrites { &p.comment_reecrit } else { &p.comment_fidele };
+    // `{how}` d'abord : une dictée qui contiendrait « {how} » reste intacte.
+    p.gabarit.replace("{how}", how).replace("{dictation}", dictation)
 }
 
-/// Les exemples du mode d'Apaisé (CNV) tels que le profil les livre : reconnus pour les remplacer par leur version espagnole.
+/// Les exemples du mode d'Apaisé (CNV) tels que le profil les livre : reconnus pour les remplacer par leur version de la langue.
 fn is_calm_examples(own: &[crate::modes::ModeExample]) -> bool {
     match RewriteMode::Calm.profile().examples {
         Examples::Own(calm) => {
@@ -488,31 +456,25 @@ fn is_calm_examples(own: &[crate::modes::ModeExample]) -> bool {
 /// Sans les balises ni les exemples, les petits modèles prennent une question dictée pour une question qu'on leur pose.
 /// Pas de nom d'appli : tout ce qui précède la dictée est identique d'une dictée à l'autre, et le serveur le reprend de sa mémoire.
 pub fn messages(text: &str, vocabulary: &[String], profile: &ModeProfile) -> Vec<Message> {
-    messages_in(text, vocabulary, profile, PromptLanguage::Fr)
+    messages_in(text, vocabulary, profile, PromptLanguage::FR)
 }
 
 /// Comme [`messages`], dans la langue de la consigne (même ordre : consigne, exemples, dictée encadrée). Ne passe pas par `ModeProfile` :
 /// son `Debug` sert d'empreinte de mode au banc.
 pub fn messages_in(text: &str, vocabulary: &[String], profile: &ModeProfile, language: PromptLanguage) -> Vec<Message> {
-    let spanish = language == PromptLanguage::Es;
-    let pairs = |list: &[(&str, &str)]| -> Vec<(String, String)> { list.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect() };
-    let faithful = || if spanish { pairs(&es::FAITHFUL_EXAMPLES_ES) } else { pairs(&FAITHFUL_EXAMPLES) };
+    let p = language.prompts();
+    let pairs = |list: &[(String, String)]| -> Vec<(String, String)> { list.to_vec() };
+    let faithful = || pairs(&p.exemples.fideles);
     let mut list = vec![message("system", system_prompt_in(vocabulary, profile, language))];
     let shots: Vec<(String, String)> = match &profile.examples {
         Examples::Faithful => faithful(),
-        Examples::Style => {
-            if spanish {
-                pairs(&es::STYLE_EXAMPLES_ES)
-            } else {
-                pairs(&STYLE_EXAMPLES)
-            }
-        }
+        Examples::Style => pairs(&p.exemples.style),
         Examples::None => Vec::new(),
         // Un mode fidèle garde les exemples de Simple (reprises, questions) et ajoute les siens après ; un mode qui
         // reformule ne prend que les siens (ceux de Soutenu tireraient vers un autre style).
         Examples::Own(own) => {
-            if spanish && is_calm_examples(own) {
-                pairs(&es::CALM_EXAMPLES_ES)
+            if is_calm_examples(own) && !p.exemples.apaise.is_empty() {
+                pairs(&p.exemples.apaise)
             } else {
                 let base: Vec<(String, String)> = if profile.rewrites { Vec::new() } else { faithful() };
                 base.into_iter().chain(own.iter().map(|e| (e.dictation.clone(), e.expected.clone()))).collect()
@@ -538,13 +500,13 @@ pub fn messages_for_mode_in(text: &str, vocabulary: &[String], mode: RewriteMode
 }
 
 /// Les exemples de la mise au propre en mode Simple (dictée, texte attendu).
-pub fn examples() -> &'static [(&'static str, &'static str)] {
-    &FAITHFUL_EXAMPLES
+pub fn examples() -> &'static [(String, String)] {
+    &packs::default_prompts().exemples.fideles
 }
 
 /// Les exemples des modes de style (dictée, texte attendu).
-pub fn style_examples() -> &'static [(&'static str, &'static str)] {
-    &STYLE_EXAMPLES
+pub fn style_examples() -> &'static [(String, String)] {
+    &packs::default_prompts().exemples.style
 }
 
 /// Les dictées d'exemple de la traduction (leurs traductions sont dans [`TranslationLanguage::examples`]).
@@ -581,7 +543,7 @@ pub fn translation_prompt(language: TranslationLanguage, vocabulary: &[String]) 
     let mut prompt = lines.join("\n");
     let terms: Vec<&str> = vocabulary.iter().map(String::as_str).filter(|t| !t.is_empty()).collect();
     if !terms.is_empty() {
-        prompt.push_str(&format!("{TRANSLATION_VOCABULARY_PREFIX}{}{VOCABULARY_SUFFIX}", terms.join(", ")));
+        prompt.push_str(&format!("{TRANSLATION_VOCABULARY_PREFIX}{}{}", terms.join(", "), packs::default_prompts().vocabulaire_fin));
     }
     prompt.push_str(TRANSLATION_TAIL);
     prompt
@@ -623,7 +585,7 @@ pub fn built_in_prompts_fingerprint_es() -> String {
     let mut hash: u64 = 0xcbf29ce484222325;
     let vocabulary = vec!["Claude Code".to_string()];
     for mode in RewriteMode::ALL.into_iter().filter(|m| *m != RewriteMode::Calm) {
-        for m in messages_for_mode_in("dictado de prueba", &vocabulary, mode, PromptLanguage::Es) {
+        for m in messages_for_mode_in("dictado de prueba", &vocabulary, mode, PromptLanguage::ES) {
             for byte in format!("{}|{}\n", m.role, m.content).bytes() {
                 hash = (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3);
             }
