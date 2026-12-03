@@ -67,6 +67,9 @@
 
   let u = $state<UpdateState | null>(null);
   let found = $state<Found | null>(null);
+  /** « Hors ligne strict » : les boutons qui vont sur GitHub portent la mention « en ligne » (D2). */
+  let strictOffline = $derived(!!settings.value?.strictOffline);
+  const online = (label: string) => (strictOffline ? t('{label} (en ligne)', { label }) : label);
   let searching = $state(false);
   /** La liste des versions qu’on peut choisir (vérifiées), une fois demandée. */
   let versions = $state<VersionEntry[] | null>(null);
@@ -193,10 +196,11 @@
         <button onclick={noticeSeen}>{t('J’ai lu')}</button>
       </div>
     {/if}
+    {#if strictOffline}<p class="muted">{t('Hors ligne strict : « Chercher une nouvelle version » va sur GitHub, seulement quand tu cliques. Rien ne se vérifie tout seul.')}</p>{/if}
     <div class="row">
-      <button onclick={check} disabled={searching}>{t('Chercher une nouvelle version')}</button>
-      {#if u.installs}<button onclick={reinstall} disabled={searching} title={t('Remet la même version, par exemple si un fichier est abîmé. Tes réglages et ton historique ne changent pas.')}>{t('Réinstaller la version {version}', { version: u.current })}</button>{/if}
-      {#if u.installs}<button onclick={listVersions} disabled={searching} title={t('Liste les versions publiées que Scriibe peut vérifier, pour en installer une autre que la dernière (par exemple revenir de deux versions en arrière).')}>{t('Choisir une version')}</button>{/if}
+      <button onclick={check} disabled={searching}>{online(t('Chercher une nouvelle version'))}</button>
+      {#if u.installs}<button onclick={reinstall} disabled={searching} title={t('Remet la même version, par exemple si un fichier est abîmé. Tes réglages et ton historique ne changent pas.')}>{online(t('Réinstaller la version {version}', { version: u.current }))}</button>{/if}
+      {#if u.installs}<button onclick={listVersions} disabled={searching} title={t('Liste les versions publiées que Scriibe peut vérifier, pour en installer une autre que la dernière (par exemple revenir de deux versions en arrière).')}>{online(t('Choisir une version'))}</button>{/if}
       {#if u.installs && u.previous}<button onclick={revert} disabled={searching} title={t('Remet la version gardée par la dernière mise à jour, sans rien télécharger.')}>{t('Revenir à la version précédente ({version})', { version: u.previous })}</button>{/if}
     </div>
     {#if searching}<span class="muted">{t('Recherche…')}</span>{/if}

@@ -296,6 +296,15 @@ Les programmes que Scriibe installe lui-même sont **gérés** : chaque version 
 - Historique, carte « Confidentialité de l’historique » : décoche « Garder le texte des dictées » pour ne garder que les statistiques (date, appli, mots, durée, temps), ou « Ne garder que les derniers jours » : les dictées plus anciennes sont supprimées, il n’en reste que des totaux par jour, sans texte, pour l’Accueil. Un aperçu du nombre de dictées touchées s’affiche avant toute suppression. Cela ne change pas ce que reçoivent Deepgram ou OpenRouter pendant la dictée.
 - Les clés de Deepgram et d’OpenRouter ne sont jamais affichées ni écrites dans le journal ; {{if mac}}elles sont rangées dans le trousseau du Mac.{{/if}}{{if linux}}sous Linux, elles sont rangées dans le trousseau du bureau (Secret Service, paquet libsecret-tools) ; sans trousseau, rien n’est enregistré et tu les donnes par des variables d’environnement, avant de lancer Scriibe.{{/if}}{{if windows}}elles sont rangées dans le Gestionnaire d’identifiants de Windows.{{/if}}
 
+### Hors ligne strict
+
+La case « Hors ligne strict » (Réglages → Moteurs) garantit que rien de ce qui part tout seul ne sort de cet ordinateur.
+
+- **Refusé** : Deepgram et OpenRouter (la dictée est refusée avec un message, jamais de repli silencieux sur un autre moteur), LM Studio ou Ollama à une adresse qui n’est pas `localhost`, `127.0.0.1` ou `::1`, la vérification automatique de version et la mise en service automatique des moteurs au lancement.
+- **Permis quand tu cliques**, avec la mention « en ligne » : chercher une nouvelle version (sur GitHub), choisir ou réinstaller une version, installer, télécharger un modèle ou un moteur, chercher sur Hugging Face.
+- **Pas concerné** : les commandes vocales qui ouvrent une recherche (Google, Amazon, YouTube, Wikipédia) ou un nouveau mail. Scriibe n’envoie rien : il ouvre ton navigateur ou ta messagerie, à ta demande.
+- Si Deepgram est ton moteur de transcription, choisis d’abord Whisper : la case ne change pas de moteur toute seule.
+
 [→ Les moteurs](tab:engines#moteurs) [→ Confidentialité de l’historique](tab:history#conservation)
 
 ## Profil {#profile}

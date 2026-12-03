@@ -4,6 +4,7 @@
   import { percent } from '../lib/format';
   import { compte, taille } from '../lib/display.svelte';
   import { t } from '../lib/i18n.svelte';
+  import { settings } from '../lib/settings.svelte';
   import Card from './Card.svelte';
 
   interface Props {
@@ -19,6 +20,9 @@
   let query = $state('');
   let busy = $state(false);
   let answer = $state<HubAnswer | null>(null);
+  /** « Hors ligne strict » : la recherche et le téléchargement vont sur Hugging Face, sur clic seulement : mention « en ligne » (D3). */
+  let strictOffline = $derived(!!settings.value?.strictOffline);
+  const online = (label: string) => (strictOffline ? t('{label} (en ligne)', { label }) : label);
 
   async function look(text = query) {
     if (!text.trim()) return;
@@ -45,8 +49,9 @@
       <option value="whisper">{t('Transcription (Whisper)')}</option>
     </select>
     <input class="wide" type="text" bind:value={query} placeholder={t('qwen3 instruct   ou   Qwen/Qwen3-4B-GGUF')} onkeydown={(e) => e.key === 'Enter' && look()} />
-    <button class="primary" onclick={() => look()} disabled={busy || !query.trim()}>{busy ? t('Recherche…') : t('Chercher')}</button>
+    <button class="primary" onclick={() => look()} disabled={busy || !query.trim()}>{busy ? t('Recherche…') : online(t('Chercher'))}</button>
   </div>
+  {#if strictOffline}<p class="muted">{t('Hors ligne strict : une recherche ou un téléchargement va sur Internet (Hugging Face, GitHub), seulement quand tu cliques.')}</p>{/if}
   <div class="row">
     <span class="muted">{t('Classer les résultats :')}</span>
     <label><input type="radio" bind:group={sort} value="popular" /> {t('les plus téléchargés')}</label>
@@ -86,7 +91,7 @@
           {:else if p?.state === 'done'}
             <span class="ok">{t('✔ installé')}</span>
           {:else}
-            <button onclick={() => download(f.id)} disabled={!f.downloadable}>{t('Télécharger')}</button>
+            <button onclick={() => download(f.id)} disabled={!f.downloadable}>{online(t('Télécharger'))}</button>
             {#if p?.state === 'failed'}<div class="bad">{t('Échec : {error}', { error: p.error ?? '' })}</div>{/if}
           {/if}
         </div>
