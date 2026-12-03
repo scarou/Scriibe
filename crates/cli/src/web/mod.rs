@@ -259,6 +259,19 @@ fn handle(ctx: &Context, mut request: Request) {
         (Method::Get, "api/status") => ok(request, status(ctx)),
         // Les packs de langue livrés : la liste (code, nom), puis la traduction de l'interface d'un pack (« texte français » → traduction).
         (Method::Get, "api/langues") => ok(request, crate::langues::list()),
+        // La carte « Langues » des Réglages : packs livrés, packs ajoutés (acceptés ou écartés, avec la raison), dossier où les poser.
+        (Method::Get, "api/langues/etat") => ok(request, crate::langues::status()),
+        // « Ouvrir le dossier des langues » : le crée au besoin, puis l'ouvre dans le gestionnaire de fichiers du système.
+        (Method::Post, "api/langues/dossier") => match scriibe_core::packs::added_folder() {
+            Some(folder) => match std::fs::create_dir_all(folder) {
+                Ok(()) => {
+                    scriibe_platform::open::open(&folder.to_string_lossy());
+                    ok(request, json!({"ok": true}))
+                }
+                Err(e) => fail(request, 500, &format!("impossible de créer le dossier des langues ({e})")),
+            },
+            None => fail(request, 500, "dossier des langues inconnu"),
+        },
         (Method::Get, p) if p.starts_with("api/langues/") && p.ends_with("/interface") => {
             let code = &p["api/langues/".len()..p.len() - "/interface".len()];
             match crate::langues::pack(code) {

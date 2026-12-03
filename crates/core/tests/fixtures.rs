@@ -188,6 +188,39 @@ fn check_fields(view: &Value, expected: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// Vérifie un pack de langue ajouté (fichiers en texte dans `files`) comme le fait le lancement : `accepted`, `prompts_code` (la langue dont
+/// il prend la consigne), `coverage_percent`, puis `ok_contains`, `missing_contains`, `blocking_contains` (textes que le rapport doit contenir)
+/// et `blocking_empty`.
+fn check_pack(args: &Value, expected: &Value) -> Result<(), String> {
+    let files: std::collections::BTreeMap<String, String> = args["files"]
+        .as_object()
+        .ok_or("files")?
+        .iter()
+        .map(|(name, text)| (name.clone(), text.as_str().map(str::to_string).unwrap_or_else(|| text.to_string())))
+        .collect();
+    let (report, prompts) = scriibe_core::packs::check_files(args["code"].as_str().ok_or("code")?, &files);
+    let view = serde_json::json!({
+        "accepted": report.accepted(),
+        "prompts_code": prompts,
+        "coverage_percent": report.coverage.map(|c| c.percent()),
+        "blocking_empty": report.blocking.is_empty(),
+    });
+    let plain: Value = expected
+        .as_object()
+        .map(|o| o.iter().filter(|(k, _)| !k.ends_with("_contains")).map(|(k, v)| (k.clone(), v.clone())).collect())
+        .unwrap_or_default();
+    check_fields(&view, &plain)?;
+    for (key, list) in [("ok_contains", &report.ok), ("missing_contains", &report.missing), ("blocking_contains", &report.blocking)] {
+        let text = list.join("\n");
+        for part in expected[key].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            if !text.contains(part) {
+                return Err(format!("{key} : {part:?} absent de {text:?}"));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn language_arg(args: &Value) -> TranslationLanguage {
     serde_json::from_value(args["language"].clone()).unwrap_or_default()
 }
@@ -267,6 +300,7 @@ fn run_special(case: &Value) -> Option<Result<(), String>> {
             let settings = settings_from(&args["settings"]);
             flag(cleaner::skips_cleanup(args["text"].as_str()?, &settings, args["translating"].as_bool()?))
         }
+        "check_pack" => check_pack(args, expected),
         "decode_settings" => match AppSettings::from_json(args["json"].as_str()?) {
             Ok(settings) => check_fields(&settings_view(&settings), expected),
             Err(e) => Err(format!("réglages illisibles : {e}")),

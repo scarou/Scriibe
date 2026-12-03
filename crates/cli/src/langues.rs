@@ -1,4 +1,5 @@
-//! Les packs de langue livrés (dossier `langues/` du dépôt, embarqué comme `ui/dist`) : un dossier par langue, `langue.json` (identité),
+//! Les packs de langue : livrés (dossier `langues/` du dépôt, embarqué comme `ui/dist`) et ajoutés (`<dossier de données>/langues/<code>/`, lus
+//! au lancement par le cœur, `scriibe_core::packs`) : un dossier par langue, `langue.json` (identité),
 //! `interface.json` (texte français → traduction) et `aide.md` (l'Aide, en Markdown). Le français est la clé de l'interface : `fr` n'a pas de
 //! `interface.json`. Repli : une clé absente d'un pack retombe sur l'anglais, une Aide absente aussi (puis le français) ; un pack illisible
 //! (identité absente ou fausse) est écarté entier.
@@ -51,6 +52,16 @@ fn read(code: &str) -> Result<Pack, String> {
     } else if code != "fr" {
         return Err("interface.json absent".into());
     }
+    // Un dossier ajouté qui porte le code d'un pack livré le complète : ses clés absentes du pack livré s'ajoutent, aucune ne le remplace.
+    if let Some(raw) = scriibe_core::packs::interface_completion(code) {
+        if let Ok(extra) = serde_json::from_str::<Map<String, Value>>(raw) {
+            for (french, translation) in extra {
+                if let (false, Some(translation)) = (interface.contains_key(&french), translation.as_str()) {
+                    interface.insert(french, translation.to_string());
+                }
+            }
+        }
+    }
     Ok(Pack { code: code.to_string(), name: name("nom")?, name_fr: name("nomFr")?, interface, help: text(&format!("{code}/aide.md")) })
 }
 
@@ -89,6 +100,62 @@ pub fn list() -> Value {
     let mut all: Vec<&Pack> = packs().values().collect();
     all.sort_by_key(|p| (p.code != "fr", p.code != "en", p.code.clone()));
     json!(all.iter().map(|p| json!({"code": p.code, "name": p.name, "nameFr": p.name_fr})).collect::<Vec<_>>())
+}
+
+/// Ce que la carte « Langues » des Réglages montre : les packs livrés avec leur couverture, ceux que la personne a ajoutés (acceptés ou
+/// écartés, avec les raisons) et le dossier où les poser.
+pub fn status() -> Value {
+    use scriibe_core::packs;
+    let coverage = |c: packs::Coverage| json!({"translated": c.translated, "total": c.total, "percent": c.percent()});
+    let mut shipped: Vec<&Pack> = packs().values().filter(|p| packs::is_shipped(&p.code)).collect();
+    shipped.sort_by_key(|p| (p.code != "fr", p.code != "en", p.code.clone()));
+    let shipped: Vec<Value> = shipped
+        .iter()
+        .map(|p| {
+            // Le français est la source (pas de traduction à couvrir).
+            let cover = (p.code != "fr").then(|| coverage(packs::coverage(&p.interface)));
+            json!({"code": p.code, "name": p.name, "nameFr": p.name_fr, "coverage": cover})
+        })
+        .collect();
+    let added: Vec<Value> = packs::added()
+        .iter()
+        .map(|a| {
+            let name = pack(&a.code).filter(|_| a.report.accepted()).map(|p| p.name.clone());
+            json!({
+                "code": a.code,
+                "kind": a.kind,
+                "name": name,
+                "accepted": a.report.accepted(),
+                "coverage": a.report.coverage.map(coverage),
+                "ok": a.report.ok,
+                "missing": a.report.missing,
+                "blocking": a.report.blocking,
+            })
+        })
+        .collect();
+    json!({"folder": packs::added_folder().map(|f| f.display().to_string()), "shipped": shipped, "added": added})
+}
+
+/// Les lignes du journal sur les packs ajoutés : une par pack accepté, une par raison d'écart (au lancement).
+pub fn journal_lines() -> Vec<String> {
+    use scriibe_core::packs::{self, AddedKind};
+    let mut lines = Vec::new();
+    for a in packs::added() {
+        let code = &a.code;
+        if !a.report.accepted() {
+            let what = if a.kind == AddedKind::Completes { "dossier ignoré" } else { "pack écarté" };
+            lines.push(format!("langues: {what} « {code} »"));
+            lines.extend(a.report.blocking.iter().map(|why| format!("langues: « {code} » : {why}")));
+        } else if a.kind == AddedKind::Completes {
+            lines.push(format!(
+                "langues: « {code} » est un pack livré : ses clés d'interface absentes sont complétées, rien n'est remplacé"
+            ));
+        } else {
+            let cover = a.report.coverage.map_or(String::new(), |c| format!(", interface traduite à {} %", c.percent()));
+            lines.push(format!("langues: pack ajouté « {code} » accepté{cover}, {} remarque(s)", a.report.missing.len()));
+        }
+    }
+    lines
 }
 
 /// La langue réellement affichée pour ce choix et la langue du système.
@@ -166,5 +233,19 @@ mod tests {
     fn a_pack_with_a_wrong_identity_is_refused() {
         assert!(read("fr").is_ok());
         assert!(read("zz").is_err());
+    }
+
+    #[test]
+    fn the_status_card_lists_the_shipped_packs_with_their_coverage() {
+        let status = status();
+        let shipped = status["shipped"].as_array().unwrap();
+        assert_eq!(shipped.iter().map(|p| p["code"].as_str().unwrap()).collect::<Vec<_>>(), ["fr", "en", "es"]);
+        // Le français est la source : rien à couvrir ; l'anglais et l'espagnol traduisent tout.
+        assert!(shipped[0]["coverage"].is_null());
+        assert_eq!(shipped[1]["coverage"]["percent"], 100);
+        assert_eq!(shipped[2]["coverage"]["percent"], 100);
+        // Aucun dossier posé dans les essais : rien d'ajouté, rien au journal.
+        assert!(status["added"].as_array().unwrap().is_empty());
+        assert!(journal_lines().is_empty());
     }
 }

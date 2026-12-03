@@ -6,6 +6,7 @@
   import { base } from '../lib/format';
   import { onMount, untrack } from 'svelte';
   import KeyPicker from '../components/KeyPicker.svelte';
+  import LanguePacks from '../components/LanguePacks.svelte';
   import { colors, positions, styles } from '../lib/appearance';
   import { nav } from '../lib/nav.svelte';
   import { i18n, keyName, t, tx } from '../lib/i18n.svelte';
@@ -26,12 +27,14 @@
   let urlDraft = $state<string | null>(null);
   let local = $state<{ models: string[]; status: string }>({ models: [], status: '' });
 
-  const languages = [
-    { id: 'fr', label: tx('Français') },
-    { id: 'en', label: tx('Anglais') },
-    { id: 'es', label: tx('Espagnol') },
-    { id: 'multi', label: tx('Plusieurs langues') },
-  ];
+  /** Les langues dictées : les trois livrées, celles que la personne a ajoutées (dossier des langues : leur nom est écrit dans leur langue), puis « plusieurs langues ». */
+  let languages = $derived([
+    { id: 'fr', label: tx('Français'), native: false },
+    { id: 'en', label: tx('Anglais'), native: false },
+    { id: 'es', label: tx('Espagnol'), native: false },
+    ...i18n.languages.filter((l) => !['fr', 'en', 'es'].includes(l.code)).map((l) => ({ id: l.code, label: l.name, native: true })),
+    { id: 'multi', label: tx('Plusieurs langues'), native: false },
+  ]);
   const translations = [
     { id: 'en', label: tx('Anglais') },
     { id: 'es', label: tx('Espagnol') },
@@ -141,6 +144,8 @@
       </select>
     </label>
   </Card>
+
+  <LanguePacks />
   {/if}
 
   {#if section === 'engines'}
@@ -278,7 +283,7 @@
     <div class="setting">
       <label>{t('Langue dictée :')}
         <select value={v.language} onchange={(e) => settings.change({ language: e.currentTarget.value as never })}>
-          {#each languages as l (l.id)}<option value={l.id}>{t(l.label)}</option>{/each}
+          {#each languages as l (l.id)}<option value={l.id}>{l.native ? l.label : t(l.label)}</option>{/each}
         </select>
       </label>
     </div>

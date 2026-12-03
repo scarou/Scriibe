@@ -1,0 +1,7 @@
+{
+  "code": "it",
+  "nom": "Italiano",
+  "nomFr": "italien",
+  "dictee": { "multi": false, "signesCommuns": false, "listesDictees": false, "aLaLigneSeul": false, "motAMot": false, "amorcesPartout": false },
+  "typographie": { "espaceInsecableAvant": false, "guillemets": "libre", "signesOuvrants": false }
+}
