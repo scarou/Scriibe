@@ -1,4 +1,29 @@
 {
+  "commandes": {
+    "format.gras": ["make it bold", "make bold", "put in bold", "in bold"],
+    "format.italique": ["make it italic", "make italic", "put in italics", "in italics"],
+    "format.souligne": ["make it underlined", "underline it", "underline this", "put in underline"],
+    "entourer.parentheses": ["in parentheses", "put in parentheses", "put it in parentheses", "wrap in parentheses", "put between parentheses"],
+    "entourer.guillemets": ["in quotes", "put in quotes", "put it in quotes", "wrap in quotes", "in quotation marks", "put in quotation marks"],
+    "entourer.crochets": ["in brackets", "put in brackets", "put it in brackets", "in square brackets", "put in square brackets", "wrap in brackets"],
+    "entourer.accolades": ["in curly brackets", "put in curly brackets", "put it in curly brackets", "in braces", "put in braces", "wrap in braces"],
+    "dictionnaire.ajouter": ["add to dictionary", "add to the dictionary", "add this to dictionary", "add this to the dictionary", "add that to the dictionary", "add this word to the dictionary"],
+    "mail.nouveau": ["new email", "new mail", "new e-mail"],
+    "recherche.1": ["new search google", "new search on google"],
+    "recherche.2": ["new search youtube", "new search you tube", "new search on youtube", "new search on you tube"],
+    "recherche.3": ["new search wikipedia", "new search wiki pedia", "new search on wikipedia", "new search on wiki pedia"],
+    "recherche.4": ["new search duckduckgo", "new search duck duck go", "new search on duckduckgo", "new search on duck duck go"]
+  },
+  "sites": {
+    "recherche.1": "https://www.google.com/search?q={q}",
+    "recherche.2": "https://www.youtube.com/results?search_query={q}",
+    "recherche.3": "https://en.wikipedia.org/w/index.php?search={q}",
+    "recherche.4": "https://duckduckgo.com/?q={q}"
+  },
+  "amorcesRecherche": ["new search"],
+  "objetsCourriel": ["subject"],
+  "pivots": ["bold", "italic", "italics", "underline", "underlined", "parenthesis", "parentheses", "quote", "quotes", "bracket", "brackets", "brace", "braces", "dictionary"],
+  "guillemets": {"ouvrant": "\"", "fermant": "\""},
   "signes": [
     {"dit": "exclamation mark", "motif": "exclamation\\s+(?:mark|point)", "ecrit": "!", "nature": "fermant", "rang": 13, "mots": "fr"},
     {"dit": "question mark", "motif": "question\\s+mark", "ecrit": "?", "nature": "fermant", "rang": 15, "mots": "fr"},

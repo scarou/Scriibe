@@ -128,9 +128,7 @@ fn free_id(settings: &AppSettings) -> String {
 pub fn evaluate(settings: &AppSettings, incoming: &CustomCommand) -> Candidate {
     let defs = all_defs(settings);
     let usable = |phrase: &str| {
-        [Lang::Fr, Lang::En, Lang::Es]
-            .iter()
-            .all(|lang| validate_phrase(phrase, "perso.nouveau", *lang, &defs, &settings.voice_commands).is_ok())
+        Lang::all().iter().all(|lang| validate_phrase(phrase, "perso.nouveau", *lang, &defs, &settings.voice_commands).is_ok())
     };
     let mut seen = Vec::new();
     let (mut kept, mut dropped) = (Vec::new(), Vec::new());

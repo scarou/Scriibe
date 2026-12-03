@@ -75,15 +75,7 @@ pub fn defs(settings: &AppSettings) -> Vec<CommandDef> {
     settings
         .voice_apps
         .iter()
-        .map(|a| CommandDef {
-            scope: Scope::UnderKey,
-            id: a.id.clone(),
-            needs: Needs::Nothing,
-            argument: Argument::None,
-            phrases_fr: a.phrases.clone(),
-            phrases_en: a.phrases.clone(),
-            phrases_es: a.phrases.clone(),
-        })
+        .map(|a| CommandDef::same_everywhere(a.id.clone(), Scope::UnderKey, Needs::Nothing, Argument::None, &a.phrases))
         .collect()
 }
 
@@ -237,12 +229,12 @@ mod tests {
         let settings = with(vec![app("appli.1", "Safari", "com.apple.Safari", &["ouvre le navigateur"])]);
         let defs = crate::commands::all_defs(&settings);
         let none = crate::commands::VoicePhrases::default();
-        assert_eq!(validate_phrase("ouvre le navigateur", NEW, Lang::Fr, &defs, &none), Err(PhraseError::Taken("appli.1".into())));
-        assert_eq!(validate_phrase("nouveau mail", NEW, Lang::Fr, &defs, &none), Err(PhraseError::Taken(crate::mail::ID.into())));
-        assert_eq!(validate_phrase("mettre en gras", NEW, Lang::Fr, &defs, &none), Err(PhraseError::Taken("format.gras".into())));
-        assert!(validate_phrase("navigateur", NEW, Lang::Fr, &defs, &none).is_ok());
-        assert!(validate_phrase("ouvre le navigateur", "appli.1", Lang::Fr, &defs, &none).is_ok(), "sa propre phrase");
-        assert_eq!(validate_phrase("x", "appli.9", Lang::Fr, &defs, &none), Err(PhraseError::UnknownCommand));
+        assert_eq!(validate_phrase("ouvre le navigateur", NEW, Lang::FR, &defs, &none), Err(PhraseError::Taken("appli.1".into())));
+        assert_eq!(validate_phrase("nouveau mail", NEW, Lang::FR, &defs, &none), Err(PhraseError::Taken(crate::mail::ID.into())));
+        assert_eq!(validate_phrase("mettre en gras", NEW, Lang::FR, &defs, &none), Err(PhraseError::Taken("format.gras".into())));
+        assert!(validate_phrase("navigateur", NEW, Lang::FR, &defs, &none).is_ok());
+        assert!(validate_phrase("ouvre le navigateur", "appli.1", Lang::FR, &defs, &none).is_ok(), "sa propre phrase");
+        assert_eq!(validate_phrase("x", "appli.9", Lang::FR, &defs, &none), Err(PhraseError::UnknownCommand));
     }
 
     /// `voiceApps` est un champ **d'ordinateur** : rangé côté ordinateur, jamais dans le fichier de l'utilisateur, ni dans ce qu'une

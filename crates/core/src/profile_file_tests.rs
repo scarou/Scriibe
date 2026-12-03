@@ -45,7 +45,7 @@ fn dictionary() -> UserDictionary {
 /// Un utilisateur complet, avec des valeurs reconnaissables dans les champs de l'ordinateur et de l'historique.
 fn full_user() -> AppSettings {
     let mut voice_commands = VoicePhrases::default();
-    voice_commands.fr.insert("bold".into(), vec!["gras".into()]);
+    voice_commands.for_language_mut(crate::commands::Lang::FR).insert("bold".into(), vec!["gras".into()]);
     AppSettings {
         first_name: "Léa".into(),
         language: DictationLanguage::EN,

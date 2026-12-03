@@ -3,11 +3,36 @@
     "descriptifs": ["je", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "un", "une", "le", "la", "les", "ce", "cet", "cette", "du", "de", "des", "au", "aux", "à", "mon", "ton", "son", "notre", "votre", "leur", "pour", "sans", "quel", "quelle", "tel", "telle", "faut", "dois", "doit", "peux", "peut", "veux", "veut", "vais", "vas", "va", "pouvez", "devez", "voulez", "allez", "faudra", "faudrait", "pourrait", "voudrais", "pas", "jamais", "i", "you", "he", "she", "we", "they", "the", "a", "an", "my", "your", "his", "her", "our", "their", "to", "will", "can", "must", "should", "need", "want", "have", "has", "this", "that", "of"],
     "gardeVirgule": "(?:mais|puis|et|donc|car|alors|ou|qui|que|qu'|quand|si|parce|lorsque)"
   },
+  "commandes": {
+    "format.gras": ["mettre en gras", "mets en gras", "met en gras", "mais en gras", "mettez en gras", "passe en gras", "en gras"],
+    "format.italique": ["mettre en italique", "mets en italique", "met en italique", "mais en italique", "mettez en italique", "passe en italique", "en italique"],
+    "format.souligne": ["mettre en souligné", "mets en souligné", "met en souligné", "mais en souligné", "mettez en souligné", "mettre en souligner", "mets en souligner", "mais en souligner", "souligne le texte", "souligne ça"],
+    "entourer.parentheses": ["mettre entre parenthèses", "mets entre parenthèses", "entre parenthèses", "mettez entre parenthèses", "entoure de parenthèses", "entourer de parenthèses"],
+    "entourer.guillemets": ["mettre entre guillemets", "mets entre guillemets", "entre guillemets", "mettez entre guillemets", "entoure de guillemets", "entourer de guillemets"],
+    "entourer.crochets": ["mettre entre crochets", "mets entre crochets", "entre crochets", "mettez entre crochets", "entoure de crochets", "entourer de crochets"],
+    "entourer.accolades": ["mettre entre accolades", "mets entre accolades", "entre accolades", "mettez entre accolades", "entoure d'accolades", "entourer d'accolades"],
+    "dictionnaire.ajouter": ["ajouter au dictionnaire", "ajoute au dictionnaire", "ajoutez au dictionnaire", "ajouter ça au dictionnaire", "ajoute ça au dictionnaire", "ajouter ce mot au dictionnaire", "ajoute ce mot au dictionnaire"],
+    "mail.nouveau": ["nouveau mail", "nouveau courriel", "nouvel email", "nouveau email", "nouveau e-mail"],
+    "recherche.1": ["nouvelle recherche google", "nouvelle recherche sur google"],
+    "recherche.2": ["nouvelle recherche youtube", "nouvelle recherche you tube", "nouvelle recherche sur youtube", "nouvelle recherche sur you tube"],
+    "recherche.3": ["nouvelle recherche wikipédia", "nouvelle recherche wiki pédia", "nouvelle recherche sur wikipédia", "nouvelle recherche sur wiki pédia"],
+    "recherche.4": ["nouvelle recherche duckduckgo", "nouvelle recherche duck duck go", "nouvelle recherche sur duckduckgo", "nouvelle recherche sur duck duck go"]
+  },
+  "sites": {
+    "recherche.1": "https://www.google.com/search?q={q}",
+    "recherche.2": "https://www.youtube.com/results?search_query={q}",
+    "recherche.3": "https://fr.wikipedia.org/w/index.php?search={q}",
+    "recherche.4": "https://duckduckgo.com/?q={q}"
+  },
+  "amorcesRecherche": ["nouvelle recherche"],
+  "objetsCourriel": ["objet", "sujet"],
+  "pivots": ["gras", "italique", "souligne", "parenthese", "parentheses", "guillemet", "guillemets", "crochet", "crochets", "accolade", "accolades", "dictionnaire"],
+  "guillemets": {"ouvrant": "«\u00a0", "fermant": "\u00a0»"},
   "signes": [
     {"dit": "ouvrez la parenthèse", "motif": "(?:ouvre|ouvrez|ouvrir)(?:\\s+la)?\\s+parenth[eè]ses?", "ecrit": "(", "nature": "ouvrant", "rang": 1, "commun": true},
     {"dit": "fermez la parenthèse", "motif": "(?:ferme|fermez|fermer)(?:\\s+la)?\\s+parenth[eè]ses?", "ecrit": ")", "nature": "fermant", "rang": 2, "commun": true},
-    {"dit": "ouvrez les guillemets", "motif": "(?:ouvre|ouvrez|ouvrir)(?:\\s+les)?\\s+guillemets?", "ecrit": "« ", "nature": "ouvrant", "rang": 3, "commun": true},
-    {"dit": "fermez les guillemets", "motif": "(?:ferme|fermez|fermer)(?:\\s+les)?\\s+guillemets?", "ecrit": " »", "nature": "fermant", "rang": 4, "commun": true},
+    {"dit": "ouvrez les guillemets", "motif": "(?:ouvre|ouvrez|ouvrir)(?:\\s+les)?\\s+guillemets?", "ecrit": "«\u00a0", "nature": "ouvrant", "rang": 3, "commun": true},
+    {"dit": "fermez les guillemets", "motif": "(?:ferme|fermez|fermer)(?:\\s+les)?\\s+guillemets?", "ecrit": "\u00a0»", "nature": "fermant", "rang": 4, "commun": true},
     {"dit": "ouvrez le crochet", "motif": "(?:ouvre|ouvrez|ouvrir)(?:\\s+le)?\\s+crochets?", "ecrit": "[", "nature": "ouvrant", "rang": 5, "commun": true},
     {"dit": "fermez le crochet", "motif": "(?:ferme|fermez|fermer)(?:\\s+le)?\\s+crochets?", "ecrit": "]", "nature": "fermant", "rang": 6, "commun": true},
     {"dit": "points de suspension", "motif": "points\\s+de\\s+suspension", "ecrit": "…", "nature": "fermant", "rang": 7, "commun": true},

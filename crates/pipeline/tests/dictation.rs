@@ -1536,7 +1536,10 @@ fn commands_105_the_english_phrase_works_with_the_english_language() {
 #[test]
 fn commands_106_custom_phrase_and_the_general_switch() {
     let mut settings = local_settings();
-    settings.voice_commands.fr.insert("dictionnaire.ajouter".into(), vec!["mémorise ça".into()]);
+    settings
+        .voice_commands
+        .for_language_mut(scriibe_core::commands::Lang::FR)
+        .insert("dictionnaire.ajouter".into(), vec!["mémorise ça".into()]);
     let r = rig_with(settings.clone(), "Mémorise ça.", "x", true);
     r.paster.set_selected(FakeSelected::Text("cri be".into()));
     r.dictate();
@@ -1765,7 +1768,10 @@ fn commands_209_no_trace_of_the_selection_outside_the_paste() {
 #[test]
 fn commands_210_custom_phrase_replaces_the_default_for_a_wrapping_command() {
     let mut settings = local_settings();
-    settings.voice_commands.fr.insert("entourer.parentheses".into(), vec!["parenthèse autour".into()]);
+    settings
+        .voice_commands
+        .for_language_mut(scriibe_core::commands::Lang::FR)
+        .insert("entourer.parentheses".into(), vec!["parenthèse autour".into()]);
     let r = rig_with(settings.clone(), "Parenthèse autour.", "x", true);
     r.paster.set_selected(FakeSelected::Text("cri be".into()));
     r.dictate();

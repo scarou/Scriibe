@@ -5,7 +5,7 @@
 
 use chrono::{NaiveDateTime, Utc};
 use scriibe_core::cleaner::PromptLanguage;
-use scriibe_core::commands::{self, Context, Lang};
+use scriibe_core::commands::{self, Context};
 use scriibe_core::dictionary::{self, Correction, UserDictionary};
 use scriibe_core::history::{self, retention_calc, Calendar, DayTotal, Dictation};
 use scriibe_core::hotkey::{HotkeyMonitor, Key};
@@ -311,11 +311,7 @@ fn run_special(case: &Value) -> Option<Result<(), String>> {
             match commands::recognize_for(args["text"].as_str()?, &settings, context) {
                 None => check_fields(&serde_json::json!({ "recognized": false }), expected),
                 Some(found) => {
-                    let lang = match found.lang {
-                        Lang::Fr => "fr",
-                        Lang::En => "en",
-                        Lang::Es => "es",
-                    };
+                    let lang = found.lang.code();
                     let subject =
                         scriibe_core::mail::is_mail(&found.id).then(|| scriibe_core::mail::clean_subject(found.argument.as_deref()));
                     let view =
