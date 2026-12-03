@@ -4,8 +4,8 @@ use scriibe_core::bench_archive::{self, BenchRun, BenchSetup, ComparisonRow};
 use scriibe_core::cleaner;
 use scriibe_core::dictionary::{self, UserDictionary};
 use scriibe_core::history::Cleanup;
-use scriibe_core::settings::{AppSettings, DictationLanguage, TranscriptionEngine};
-use scriibe_core::typography::french_typography;
+use scriibe_core::settings::{AppSettings, TranscriptionEngine};
+use scriibe_core::typography::apply_for as typography_for;
 use serde_json::{json, Value};
 
 /// Le nom d'un fichier de modèle sans dossier ni extension (« ggml-base »).
@@ -84,7 +84,7 @@ pub fn judge(settings: &AppSettings, dictionary: &UserDictionary, raw: &str, tra
     let cleanup_input = dictionary::apply(dictionary, raw, settings.list_bullet, settings.lists_on()).text;
     let with_option = AppSettings { skip_when_clean: true, ..settings.clone() };
     let would_skip = cleaner::skips_cleanup(&cleanup_input, &with_option, translating);
-    let without_model = if settings.language == DictationLanguage::FR { french_typography(&cleanup_input) } else { cleanup_input.clone() };
+    let without_model = typography_for(settings.language, &cleanup_input);
     Judgement { cleanup_input, would_skip, without_model }
 }
 
@@ -162,7 +162,7 @@ pub fn comparison(older: &BenchRun, newer: &BenchRun) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use scriibe_core::settings::{CleanupEngine, TranscriptionEngine};
+    use scriibe_core::settings::{CleanupEngine, DictationLanguage, TranscriptionEngine};
 
     #[test]
     fn the_setup_names_the_models_modes_and_microphone_as_they_are_read() {

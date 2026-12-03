@@ -1379,9 +1379,7 @@ fn bench_model(ctx: &Context, input: &Value) -> Value {
     match ctx.app.cleaner.cleanup(text, &settings, &dictionary.words) {
         Ok(cleaned) => {
             let mut out = scriibe_core::dictionary::apply(&dictionary, &cleaned, settings.list_bullet, settings.lists_on()).text;
-            if settings.language == scriibe_core::settings::DictationLanguage::FR {
-                out = scriibe_core::typography::french_typography(&out);
-            }
+            out = scriibe_core::typography::apply_for(settings.language, &out);
             json!({"text": out, "seconds": start.elapsed().as_secs_f64()})
         }
         Err(e) => json!({"error": bench_view::model_error(e.message == scriibe_core::cleaner::REWRITE_REJECTED, &e.to_string())}),

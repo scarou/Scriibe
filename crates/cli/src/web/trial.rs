@@ -6,7 +6,7 @@ use super::Context;
 use scriibe_core::dictionary;
 use scriibe_core::modes::RewriteMode;
 use scriibe_core::settings::{AppSettings, CleanupEngine, DictationLanguage};
-use scriibe_core::typography::french_typography;
+use scriibe_core::typography::apply_for as typography_for;
 use serde_json::{json, Value};
 use std::time::Instant;
 
@@ -63,9 +63,7 @@ pub fn sample(ctx: &Context, input: &Value) -> Value {
     let overlap = scriibe_core::text::overlap(&line, &raw);
     let dictionary = ctx.app.config.dictionary();
     let mut out = dictionary::apply(&dictionary, &raw, settings.list_bullet, true).text;
-    if settings.language == DictationLanguage::FR {
-        out = french_typography(&out);
-    }
+    out = typography_for(settings.language, &out);
     // Les contrôles jugent le texte tel qu'il serait collé (typographie comprise : « 11h » → « 11 h »).
     let checks: Vec<Value> = scriibe_core::clean_test::checks_for_sample_in(index, language)
         .iter()
@@ -108,7 +106,7 @@ pub fn candidate(ctx: &Context, input: &Value) -> Value {
     match ctx.app.cleaner.cleanup(&line, &settings, &words) {
         Ok(text) => {
             let seconds = start.elapsed().as_secs_f64();
-            let text = if settings.language == DictationLanguage::FR { french_typography(&text) } else { text };
+            let text = typography_for(settings.language, &text);
             json!({"ok": true, "text": text, "seconds": seconds})
         }
         Err(e) => json!({"ok": false, "error": e.message}),
