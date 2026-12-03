@@ -76,6 +76,25 @@ Découpage : `decoupage-2026-12-02-packs-langue.md` (vault IA-OS). Cadrage : `do
 - **Pièges** : 
 - **Relais** : 
 
+## Tâche 11b (ajoutée le 03/12 : retours du testeur)
+
+- **Glossaire espagnol retenu** : limpieza → corrección ; píldora → indicador (flotante) ; salvaguarda → protección ; Mediciones y pruebas → Pruebas de rendimiento ; mode Apaisé (CNV) : « Conciliador (CNV) » proposé, à confirmer par le testeur (« Natural » et « Neutro » écartés : ils ne disent pas l'apaisement) ; « tú » et noms de touches inchangés ; exemples dictés de l'Aide en espagnol. Les tâches 12 et 13 écrivent leurs textes es avec ce glossaire.
+- **Fait** : 
+- **Pièges** : « tono sereno » dans `prompt_text_es.rs` (mode Bien-être) ne change pas : empreinte `803836907f9c19e9`.
+- **Relais** : 
+
+## Tâche 11c (ajoutée le 03/12)
+
+- **Fait** : 
+- **Pièges** : le cadrage D7 interdit d'ajouter un « ¿ » par le code, pas d'en retirer un orphelin.
+- **Relais** : 
+
+## Tâche 11d (ajoutée le 03/12)
+
+- **Fait** : 
+- **Pièges** : cause probable à confirmer : la 0.16.1 avait deux serveurs Whisper sur deux ports, `orphan_needles` ne vise que le port actuel.
+- **Relais** : 
+
 ## Tâche 12
 
 - **Fait** : 
