@@ -131,14 +131,28 @@ Déclencheur : **auto** = sans geste de l'auteur ; **dictée** = déclenché par
   - **« Tester la clé »** : il n'existe aucun bouton de ce nom (voir § Tâche 2) : rien à griser ; les gardes de `deepgram::test` et `openrouter::test` (tâche 3) couvrent un futur bouton.
   - Les mentions « en ligne » ne s'affichent qu'option cochée ; les autres boutons de téléchargement (guide d'installation, essai d'une mise à jour) n'existent pas dans la page ; « Revenir à la version précédente » ne télécharge rien (non marqué).
   - Le grisage est visuel : le refus réel reste dans le Rust (tâche 3), un réglage poussé par `POST api/settings` est refusé de la même façon à la dictée.
-  - Le refus de `local-models` sur adresse distante s'affiche déjà dans `local.status` (message de la tâche 3), l'avertissement de la page s'y ajoute.
+  - ~~Le refus de `local-models` sur adresse distante s'affiche déjà dans `local.status`~~ : **faux**, corrigé en tâche 6 (la page disait « ne répond pas »).
 - **Relais** : tâche 6 : relecture sécurité par un sous-agent ; entrée = ce § et les commits des tâches 3 à 5.
 
 ## Tâche 6 — Relecture sécurité
 
-- **Fait** :
-- **Pièges** :
-- **Relais** :
+- **Fait** : relecture par un sous-agent Sonnet (lecture seule, sans git ni exécution : relecture de l'état final de l'arbre). Aucune sortie réseau oubliée, aucun chemin de dictée qui contourne le refus (profils, modes, banc, essai, `OfflineGuard`, fils automatiques : conformes). Détail complet : rapport du relecteur (fichier temporaire de la session, non gardé) ; synthèse ci-dessous.
+  - **Corrigé, avec test** :
+    1. **Restaurer une sauvegarde décochait l'option** (`backup.rs`, `restored_settings`) : du même système, `settings.json` de la sauvegarde remplaçait tout, et une sauvegarde d'avant la 0.21.0 n'a pas la clé (= décochée) ; un fichier fabriqué faisait de même. Désormais **une restauration ne peut que cocher, jamais décocher** (valeur actuelle vraie = gardée, même système ou non). Test `restoring_a_backup_never_unchecks_strict_offline` ; l'assertion de `strict_offline_is_off_by_default_reads_a_scribe_file_and_is_kept` qui figeait l'ancien comportement (même système → `false`) est inversée (seul test existant modifié ; aucune fixture).
+    2. **Message faux** (`web/mod.rs`, `local_models`) : adresse LM Studio/Ollama distante → la page affichait « LM Studio ne répond pas » au lieu du refus. Nouvelle `local_models_failure` ; la page passe le statut par `t()` (le refus est traduit en et es). Test `strict_offline_remote_address_shows_the_refusal_not_a_silent_server`. La note § Tâche 5 qui l'affirmait déjà est corrigée.
+    3. **Case « Chercher automatiquement… » restée active** : elle reste cochée (réglage inchangé, voulu) mais porte « Sans effet tant que « Hors ligne strict » est coché. » (fr, en, es).
+    4. **« Installer et redémarrer », « Réessayer… », « Revenir à cette version… »** (téléchargent la Release) portent maintenant « (en ligne) » option cochée.
+    5. **Traductions** : en « Check for a new version » (au lieu de « Look for ») ; es « Sin conexión estricta » (accord) dans `interface.json` et `aide.md`.
+  - **Écarté, avec la raison** :
+    - **Assistant de premier lancement** (`assistant.rs`) : propose OpenRouter / accepte Deepgram malgré l'option. Pas de fuite (la première dictée est refusée avec le message, aucun repli), l'assistant n'est pas dans l'inventaire ni dans D4 (« choix grisés dans les Réglages ») ; le toucher change un parcours de premier lancement sans décision de l'auteur. **À dire à l'auteur** (ligne de carnet possible : griser les chaînes en ligne de l'assistant quand l'option est cochée).
+    - **Refus d'une dictée dont la mise au propre aurait été sautée** (≤ 3 mots, déjà propre) et **Maj ajoutée en cours de prise** (refus au relâchement) : conformes à D4 (« une dictée avec un moteur en ligne est refusée »), plus stricts que nécessaire, sans fuite.
+    - **Lecture de `settings.json` illisible → défauts de premier lancement** (Whisper + local) : pas de fuite par ce chemin ; `OfflineGuard` relit le même fichier.
+    - **`is_loopback_address` plus strict que l'Aide** (`127.0.0.2`, `localhost.`) : sans danger.
+    - **Test des gestes sur clic par le code source** (fragile si un commentaire de ces fichiers contenait `strict_offline`) : voulu, il échoue dans le bon sens ; l'essai de la tâche 7 est la vraie preuve.
+  - **Incertitude non levée** : le message composé « Reformulation impossible — {refus} » (`controller.rs:1074`) n'est pas suivi jusqu'à l'écran en en/es ; à regarder à l'essai.
+- **Mesuré** : `cargo fmt`, `clippy --workspace --all-targets -D warnings`, `cargo test --workspace` (1264 réussis, 5 ignorés : 1262 + 2), `cd ui && npm run check` (0 erreur), `npm test` (240, `i18n.test.ts` et `aide.test.ts` inclus), build ok.
+- **Pièges** : le relecteur n'a pas pu lancer git ni les tests (permissions) : il n'a pas relu les diffs des commits, seulement l'état final.
+- **Relais** : tâche 7 (essai Mac, Windows, Linux et publication, nouvelle session) : points à regarder à l'écran : case et grisage, mentions « en ligne », message « Reformulation impossible » en en/es, restauration d'une sauvegarde avec l'option cochée.
 
 ## Tâche 7 — Essai et publication 0.21.0
 

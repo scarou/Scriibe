@@ -43,6 +43,9 @@ pub const COMPUTER_FIELDS: [&str; 17] = [
 /// Le champ jamais repris d'une sauvegarde, même du même système : l'accord d'envoi de la sélection (relecture de la tâche 10).
 pub const NEVER_RESTORED: &str = "rewriteConsent";
 
+/// Le réglage « Hors ligne strict » : une restauration le garde coché (voir `restored_settings`).
+const STRICT_OFFLINE: &str = "strictOffline";
+
 /// Les fichiers lus tels quels dans le dossier de données (`None` : fichier absent).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BackupFiles {
@@ -177,6 +180,13 @@ pub fn restored_settings(from_backup: &Value, current: Option<&Value>, same_os: 
             }
         }
     }
+    // Hors ligne strict : une restauration ne peut que le **cocher**, jamais le décocher (une sauvegarde d'avant la 0.21.0 n'a pas la clé :
+    // absente = décochée, et un fichier fabriqué ferait partir la voix sans case cochée). Même du même système.
+    if current.and_then(|c| c.get(STRICT_OFFLINE)).and_then(Value::as_bool) == Some(true) {
+        if let Some(o) = out.as_object_mut() {
+            o.insert(STRICT_OFFLINE.to_string(), Value::Bool(true));
+        }
+    }
     out
 }
 
@@ -257,6 +267,26 @@ mod tests {
         assert!(other.get("microphoneUID").is_none());
         assert_eq!(other["language"], "fr", "le reste vient de la sauvegarde");
         assert_eq!(restored_settings(&backup, None, false).get("hotkey"), None);
+    }
+
+    /// Relecture (tâche 6) : restaurer une sauvegarde (même système ou non, avec ou sans la clé) ne décoche jamais « Hors ligne strict ».
+    #[test]
+    fn restoring_a_backup_never_unchecks_strict_offline() {
+        let before_0_21 = json!({"language": "fr"});
+        let unchecked = json!({"language": "fr", "strictOffline": false});
+        let checked = json!({"strictOffline": true});
+        for same_os in [true, false] {
+            for backup in [&before_0_21, &unchecked] {
+                let kept = restored_settings(backup, Some(&checked), same_os);
+                assert_eq!(kept["strictOffline"], true, "same_os = {same_os}");
+            }
+            // Sauvegarde cochée sur un ordinateur décoché : au même système elle coche (plus strict), sinon la valeur d'ici est gardée.
+            let now_unchecked = json!({"strictOffline": false});
+            assert_eq!(restored_settings(&checked, Some(&now_unchecked), true)["strictOffline"], true);
+            assert_eq!(restored_settings(&checked, Some(&now_unchecked), false)["strictOffline"], false);
+            // Décoché ici et dans la sauvegarde : rien ne change.
+            assert_eq!(restored_settings(&unchecked, Some(&now_unchecked), same_os)["strictOffline"], false);
+        }
     }
 
     #[test]

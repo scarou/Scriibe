@@ -104,12 +104,12 @@ fn strict_offline_is_off_by_default_reads_a_scribe_file_and_is_kept() {
     let broken = AppSettings::from_json(r#"{"strictOffline": "oui", "language": "fr"}"#).unwrap();
     assert!(!broken.strict_offline);
     assert_eq!(owner_of("strictOffline"), Some(Owner::Computer), "propre à l'ordinateur");
-    // La sauvegarde complète le garde (même système) ; d'un autre système, c'est le choix de cet ordinateur qui reste.
+    // Une restauration ne décoche jamais l'option (relecture de la tâche 6), du même système ou d'un autre : le choix de cet ordinateur reste.
     assert!(scriibe_core::backup::COMPUTER_FIELDS.contains(&"strictOffline"));
     let backup = serde_json::json!({"strictOffline": false, "language": "fr"});
     let current = serde_json::json!({"strictOffline": true});
     assert_eq!(scriibe_core::backup::restored_settings(&backup, Some(&current), false)["strictOffline"], true);
-    assert_eq!(scriibe_core::backup::restored_settings(&backup, Some(&current), true)["strictOffline"], false);
+    assert_eq!(scriibe_core::backup::restored_settings(&backup, Some(&current), true)["strictOffline"], true);
     let (computer, user) = on.split();
     assert!(computer.contains_key("strictOffline") && !user.contains_key("strictOffline"));
 }

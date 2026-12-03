@@ -245,7 +245,7 @@
         </label>
         <button onclick={refreshLocal}>{t('Actualiser')}</button>
       </div>
-      <p class="muted">{local.status}</p>
+      <p class="muted">{t(local.status)}</p>
       <div class="row">
         <label>{t('Adresse du serveur :')}
           <input type="text" style="width: 18em" value={urlDraft ?? String(v[localEngine.url] ?? '')} oninput={(e) => (urlDraft = e.currentTarget.value)}

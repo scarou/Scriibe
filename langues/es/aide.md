@@ -296,9 +296,9 @@ Los programas que Scriibe instala él mismo están **gestionados**: cada versió
 - Historial, tarjeta «Privacidad del historial»: desmarca «Guardar el texto de los dictados» para conservar solo las estadísticas (fecha, aplicación, palabras, duración, tiempos), o «Conservar solo los últimos días»: los dictados más antiguos se eliminan, solo quedan totales por día, sin texto, para el Inicio. Antes de cualquier eliminación se muestra una vista previa del número de dictados afectados. Esto no cambia lo que reciben Deepgram u OpenRouter durante el dictado.
 - Las claves de Deepgram y de OpenRouter nunca se muestran ni se escriben en el registro; {{if mac}}se guardan en el llavero del Mac.{{/if}}{{if linux}}en Linux, se guardan en el llavero del escritorio (Secret Service, paquete libsecret-tools); sin llavero, no se guarda nada y las das mediante variables de entorno, antes de iniciar Scriibe.{{/if}}{{if windows}}se guardan en el Administrador de credenciales de Windows.{{/if}}
 
-### Sin conexión estricto
+### Sin conexión estricta
 
-La casilla «Sin conexión estricto» (Ajustes → Motores) garantiza que nada de lo que arranca solo sale de este ordenador.
+La casilla «Sin conexión estricta» (Ajustes → Motores) garantiza que nada de lo que arranca solo sale de este ordenador.
 
 - **Rechazado**: Deepgram y OpenRouter (el dictado se rechaza con un mensaje, nunca con un cambio silencioso a otro motor), LM Studio u Ollama en una dirección que no sea `localhost`, `127.0.0.1` ni `::1`, la comprobación automática de versión y la puesta en marcha automática de los motores al arrancar.
 - **Permitido cuando haces clic**, con la mención «en línea»: buscar una versión nueva (en GitHub), elegir o reinstalar una versión, instalar, descargar un modelo o un motor, buscar en Hugging Face.
