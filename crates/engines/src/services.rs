@@ -85,8 +85,11 @@ pub mod deepgram {
             .ok_or_else(|| ServiceError::new("Réponse Deepgram illisible"))
     }
 
-    /// Vérifie une clé (bouton « Tester » des Réglages).
-    pub fn test(http: &dyn Http, key: &str) -> Result<(), ServiceError> {
+    /// Vérifie une clé (aucun bouton ne l'appelle aujourd'hui). Hors ligne strict : refusée avant toute requête (D5).
+    pub fn test(http: &dyn Http, key: &str, settings: &AppSettings) -> Result<(), ServiceError> {
+        if settings.strict_offline {
+            return Err(ServiceError::new(scriibe_core::offline::DEEPGRAM));
+        }
         let request = HttpRequest::get("https://api.deepgram.com/v1/projects", Duration::from_secs(15))
             .header("Authorization", format!("Token {key}"));
         send(http, request, "Deepgram", false).map(|_| ())
@@ -96,8 +99,11 @@ pub mod deepgram {
 pub mod openrouter {
     use super::*;
 
-    /// Vérifie une clé (bouton « Tester » des Réglages).
-    pub fn test(http: &dyn Http, key: &str) -> Result<(), ServiceError> {
+    /// Vérifie une clé (aucun bouton ne l'appelle aujourd'hui). Hors ligne strict : refusée avant toute requête (D5).
+    pub fn test(http: &dyn Http, key: &str, settings: &AppSettings) -> Result<(), ServiceError> {
+        if settings.strict_offline {
+            return Err(ServiceError::new(scriibe_core::offline::OPENROUTER));
+        }
         let request =
             HttpRequest::get("https://openrouter.ai/api/v1/key", Duration::from_secs(15)).header("Authorization", format!("Bearer {key}"));
         send(http, request, "OpenRouter", false).map(|_| ())
@@ -116,6 +122,10 @@ pub struct Transcriber {
 
 impl Transcriber {
     pub fn transcribe(&self, wav: &[u8], settings: &AppSettings, vocabulary: &[String]) -> Result<String, ServiceError> {
+        // Hors ligne strict : refusé avant de lire la clé et avant toute requête, sans repli sur Whisper (D4).
+        if let Some(message) = scriibe_core::offline::transcription_refusal(settings) {
+            return Err(ServiceError::new(message));
+        }
         match settings.transcription_engine {
             TranscriptionEngine::Deepgram => {
                 let key = self.secrets.get(KeyKind::Deepgram).ok_or_else(|| ServiceError::new("Clé Deepgram manquante — voir Profil"))?;
@@ -214,6 +224,11 @@ impl Drop for WarmUpGuard<'_> {
 
 impl Cleaner {
     fn endpoint(&self, settings: &AppSettings) -> Result<Endpoint, ServiceError> {
+        // Hors ligne strict : passage obligé de la mise au propre, de la traduction, de la reformulation et du préchauffage. OpenRouter, ou
+        // LM Studio / Ollama à une adresse qui n'est pas cet ordinateur : refusé avant de lire une clé ou d'ouvrir une connexion (D4, D6).
+        if let Some(message) = scriibe_core::offline::cleanup_refusal(settings) {
+            return Err(ServiceError::new(message));
+        }
         Ok(match settings.cleanup_engine {
             CleanupEngine::OpenRouter => {
                 let key = self.secrets.get(KeyKind::OpenRouter).ok_or_else(|| ServiceError::new("Clé OpenRouter manquante"))?;
@@ -508,6 +523,10 @@ impl Cleaner {
             CleanupEngine::Ollama => &settings.ollama_url,
             _ => return Ok(Vec::new()),
         };
+        // Hors ligne strict : la page demande cette liste d'elle-même à l'affichage ; une adresse qui n'est pas cet ordinateur est refusée (D6).
+        if let Some(message) = scriibe_core::offline::engine_refusal(settings, engine) {
+            return Err(ServiceError::new(message));
+        }
         let request = HttpRequest::get(format!("{base}/v1/models"), Duration::from_secs(3));
         let data = send(self.http.as_ref(), request, engine.name(), true)?;
         let json: Value = serde_json::from_slice(&data).unwrap_or(Value::Null);

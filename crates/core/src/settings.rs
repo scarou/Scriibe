@@ -527,6 +527,12 @@ pub struct AppSettings {
     /// Chercher toutes les 6 heures s'il existe une nouvelle version (S12) ; faux (par défaut, décision de l'auteur en S13) : seulement le bouton de l'onglet « Mise à jour ». Propre à Scriibe.
     #[serde(rename = "checkUpdates")]
     pub check_updates: bool,
+    /// Hors ligne strict (chantier menu et hors ligne, D4 à D6) : rien ne part de l'ordinateur sans geste de la personne. Deepgram et
+    /// OpenRouter sont refusés avec un message (jamais de repli silencieux), LM Studio et Ollama aussi s'ils sont réglés sur une adresse
+    /// qui n'est pas cet ordinateur. Faux (par défaut) ; absent d'un fichier de Scribe, qui n'a pas cette option (`docs/ECARTS.md`).
+    /// Propre à Scriibe, à l'ordinateur.
+    #[serde(rename = "strictOffline")]
+    pub strict_offline: bool,
     /// Réglage avancé « moteurs du système » (lot 3 des mises à jour, docs/CADRAGE_MISES_A_JOUR.md § 4.4) : `whisper-server` et
     /// `llama-server` installés hors de Scriibe (Homebrew, `/usr/bin`, `PATH`) passent avant les moteurs gérés, pour qui les installe ou
     /// les compile lui-même. Faux (par défaut) : le moteur géré d'abord. Pris en compte au lancement de Scriibe. Propre à Scriibe, à
@@ -616,6 +622,7 @@ impl Default for AppSettings {
             ui_language: UiLanguage::default(),
             theme: Theme::default(),
             check_updates: false,
+            strict_offline: false,
             use_system_engines: false,
             animated_logo: true,
             animated_wave: true,
@@ -704,6 +711,7 @@ pub const COMPUTER_KEYS: &[&str] = &[
     "trialCandidates",
     "trialText",
     "checkUpdates",
+    "strictOffline",
     "useSystemEngines",
     "setupDone",
     "activeProfile",
@@ -881,6 +889,7 @@ impl AppSettings {
                 ui_language: get(o, "uiLanguage").unwrap_or(d.ui_language),
                 theme: get(o, "theme").unwrap_or(d.theme),
                 check_updates: get(o, "checkUpdates").unwrap_or(d.check_updates),
+                strict_offline: get(o, "strictOffline").unwrap_or(d.strict_offline),
                 use_system_engines: get(o, "useSystemEngines").unwrap_or(d.use_system_engines),
                 animated_logo: get(o, "animatedLogo").unwrap_or(d.animated_logo),
                 animated_wave: get(o, "animatedWave").unwrap_or(d.animated_wave),

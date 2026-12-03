@@ -675,6 +675,18 @@ impl Controller {
             }
         }
         let settings = deps.config.settings();
+        // Hors ligne strict : un moteur en ligne est refusé dès l'appui, avant d'ouvrir le micro (D4). Sous la touche de commande, seule la
+        // transcription compte ; la traduction (Maj, ajoutée plus tard) est contrôlée au traitement, `process`.
+        let refusal = if command_first {
+            scriibe_core::offline::transcription_refusal(&settings)
+        } else {
+            scriibe_core::offline::dictation_refusal(&settings, false)
+        };
+        if let Some(message) = refusal {
+            deps.log.write("dictée: refusée au départ (hors ligne strict)");
+            self.fail_dictation(message);
+            return;
+        }
         let app = deps.apps.current();
         let info = match deps.recorder.start(&settings.microphone_uid) {
             Ok(info) => info,
@@ -768,6 +780,8 @@ impl Controller {
                     if let Err(e) = transcriber.whisper.warm_up(&model, for_transcription.language) {
                         log.write(&format!("préchauffage: Whisper pas prêt ({e})"));
                     }
+                } else if scriibe_core::offline::transcription_refusal(&for_transcription).is_some() {
+                    // Hors ligne strict : pas de connexion préparée vers Deepgram (D4).
                 } else {
                     let mut request = HttpRequest::get("https://api.deepgram.com/v1/listen", Duration::from_secs(5));
                     request.method = Method::Head;
@@ -1438,6 +1452,19 @@ impl Controller {
         let dictionary = deps.config.dictionary();
         let elapsed_since = |start: Duration| deps.clock.now().saturating_sub(start);
         let weak = MicLevel::assess(job.level) == MicLevel::Weak;
+
+        // Hors ligne strict : réglages relus à la fin de la prise (ils ont pu changer pendant qu'on parlait) ; la dictée est refusée en
+        // entier, jamais collée à moitié (pas de texte brut collé faute de mise au propre, pas de repli sur un autre moteur) (D4).
+        let refusal = match intent {
+            Intent::Command => scriibe_core::offline::transcription_refusal(settings),
+            Intent::Translation(_) => scriibe_core::offline::dictation_refusal(settings, true),
+            Intent::Dictation => scriibe_core::offline::dictation_refusal(settings, false),
+        };
+        if let Some(message) = refusal {
+            deps.log.write("dictée: refusée (hors ligne strict)");
+            self.fail_dictation(message);
+            return;
+        }
 
         let raw = match deps.transcriber.transcribe(&job.wav, settings, &dictionary.words) {
             Ok(text) => text.trim().to_string(),

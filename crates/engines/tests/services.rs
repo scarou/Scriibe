@@ -142,7 +142,7 @@ fn deepgram_errors_are_explained() {
     for (status, message) in [(402, "Crédit Deepgram épuisé"), (429, "Deepgram : trop de requêtes"), (500, "Deepgram : erreur 500")] {
         let world = FakeWorld::new();
         world.route_fixed("deepgram.com", status, "");
-        assert_eq!(deepgram::test(world.as_ref(), "k").unwrap_err().message, message);
+        assert_eq!(deepgram::test(world.as_ref(), "k", &AppSettings::default()).unwrap_err().message, message);
     }
 }
 
