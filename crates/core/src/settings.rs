@@ -267,6 +267,7 @@ pub struct UiLang(Cow<'static, str>);
 impl UiLang {
     pub const FR: Self = Self(Cow::Borrowed("fr"));
     pub const EN: Self = Self(Cow::Borrowed("en"));
+    pub const ES: Self = Self(Cow::Borrowed("es"));
 
     pub fn code(&self) -> &str {
         &self.0

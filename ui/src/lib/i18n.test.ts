@@ -125,6 +125,21 @@ describe('langue de l’interface', () => {
     }
   });
 
+  it('tient le pack espagnol à 100 % de l’anglais, avec les mêmes {valeurs} et le tutoiement', () => {
+    const es = Object.entries(packFiles).find(([file]) => file.includes('/es/'))![1];
+    const missing = Object.keys(en).filter((key) => !(key in es));
+    expect(missing, 'textes du pack anglais sans traduction espagnole').toEqual([]);
+    for (const [french, spanish] of Object.entries(es)) {
+      expect(spanish.trim(), french).not.toBe('');
+      expect(placeholders(spanish), french).toEqual(placeholders(french));
+    }
+    // Les textes propres à l'espagnol (le menu de l'icône, que Rust traduit) existent bien dans le Rust.
+    const rust = rustSources();
+    const own = Object.keys(es).filter((key) => !(key in en));
+    expect(own.filter((key) => !key.split(/\{\w+\}/).filter((p) => p.length > 2).every((p) => rust.includes(p))), 'textes espagnols que le Rust n’utilise pas').toEqual([]);
+    expect(Object.entries(es).filter(([, spanish]) => /\b(usted|ustedes)\b/i.test(spanish) && !/trata|trato|de usted/i.test(spanish)).map(([key]) => key.slice(0, 60))).toEqual([]);
+  });
+
   it('traduit tous les textes de la page, sans traduction orpheline', () => {
     const used = usedKeys();
     expect(used.size, 'la lecture des textes de la page ne trouve rien').toBeGreaterThan(30);

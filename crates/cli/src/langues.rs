@@ -98,12 +98,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_shipped_packs_are_french_and_english() {
-        assert_eq!(codes(), ["en", "fr"]);
+    fn the_shipped_packs_are_french_english_and_spanish() {
+        assert_eq!(codes(), ["en", "es", "fr"]);
         assert_eq!(pack("fr").unwrap().name, "Français");
         assert_eq!(pack("en").unwrap().name_fr, "anglais");
         assert!(pack("fr").unwrap().interface.is_empty());
         assert_eq!(pack("en").unwrap().interface["Historique"], "History");
+        assert_eq!(pack("es").unwrap().name, "Español");
+        assert_eq!(pack("es").unwrap().interface["Historique"], "Historial");
     }
 
     #[test]
@@ -126,6 +128,10 @@ mod tests {
         assert_eq!(resolve(&auto, "fr-FR"), UiLang::FR);
         assert_eq!(resolve(&auto, "fr_FR.UTF-8"), UiLang::FR);
         assert_eq!(resolve(&auto, "en-US"), UiLang::EN);
+        assert_eq!(resolve(&auto, "es-MX"), UiLang::ES);
+        assert_eq!(resolve(&auto, "es_ES.UTF-8"), UiLang::ES);
+        assert_eq!(resolve(&UiLanguage::from_code("es").unwrap(), "fr-FR"), UiLang::ES);
+        assert_eq!(translate(&UiLang::ES, "Ouvrir Scriibe", "Open Scriibe"), "Abrir Scriibe");
         assert_eq!(resolve(&auto, "de-DE"), UiLang::EN);
         assert_eq!(resolve(&auto, ""), UiLang::EN);
         assert_eq!(resolve(&UiLanguage::FR, "en-US"), UiLang::FR);

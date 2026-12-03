@@ -16,9 +16,9 @@ Découpage : `decoupage-2026-12-02-packs-langue.md` (vault IA-OS). Cadrage : `do
 
 ## Tâche 2
 
-- **Fait** : 
-- **Pièges** : 
-- **Relais** : 
+- **Fait** : pack `langues/es/` (`langue.json` « Español » ; `interface.json` : les 1 449 clés de `en` + 12 textes du menu de l'icône, soit 1 461). Traduit par 4 sous-agents Sonnet (un quart chacun), tutoiement, `{valeurs}` identiques vérifiées par script puis par test. Le choix de langue de l'interface vient de la liste des packs (Español apparaît tout seul). `UiLang::ES` ; tests : `auto` sous `es-MX` / `es_ES.UTF-8` → `es` (Rust), menu de l'icône en espagnol, `i18n.test.ts` vérifie `es` (100 % des clés de `en`, `{valeurs}`, textes propres à `es` présents dans le Rust, pas de « usted »). `cargo fmt`, `clippy`, `cargo test --workspace`, `npm check/test/build` verts.
+- **Pièges** : traduction **brouillon non relue** par un locuteur natif (ROADMAP n°47 : relecture par le bêta-testeur) ; non confrontée à `prompt_text_es.rs` (greps ciblés seulement). Les agents ont gardé en français les phrases d'exemple dictées (« bon ben », « dix heures »…) comme dans l'anglais. Noms de touches : « Mayús », « Bloq Despl », « Re Pág / Av Pág », « Intro ». Vocabulaire choisi : « limpieza », « Nube » (Cloud), « píldora » (pastille), « Inicio » (Accueil), « Sereno » / « Formal » pour deux modes : à confirmer par le relecteur. Non essayé dans une vraie fenêtre (ni route, ni affichage).
+- **Relais** : tâche 3 (session B, lot 2 : Aide en Markdown). L'Aide non-fr montre encore `HelpEn` ; `format.ts` donne à `es` le format français des nombres et « Mo ». Essai à faire à l'écran avant la release 0.19.0 (tâche 5).
 
 ## Tâche 3
 
