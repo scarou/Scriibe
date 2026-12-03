@@ -164,17 +164,35 @@ pub fn start(
 /// qu'une dictée est en cours (au plus un quart d'heure) ; hors ligne, rien n'est noté et le démarrage suivant réessaie. Sans effet si
 /// ce n'est pas attendu.
 fn spawn_first_start(ctx: &Arc<Context>) {
-    use scriibe_engines::engine_update::FirstStart;
     let app = ctx.app.clone();
     let _ = std::thread::Builder::new().name("scriibe-moteurs-demarrage".into()).spawn(move || {
         for _ in 0..15 {
             std::thread::sleep(Duration::from_secs(60));
-            match engines_step::first_start(&app) {
-                FirstStart::Busy => continue,
-                FirstStart::NotDue | FirstStart::Offline(_) | FirstStart::Failed(_) | FirstStart::Done(_) => return,
+            if first_start_tick(&app.config.settings(), || engines_step::first_start(&app)) == FirstStartTick::Stop {
+                return;
             }
         }
     });
+}
+
+/// Ce que fait un tour de la mise en service des moteurs au premier démarrage : continuer (un tour plus tard) ou s'arrêter.
+#[derive(Debug, PartialEq, Eq)]
+enum FirstStartTick {
+    Again,
+    Stop,
+}
+
+/// Un tour de `spawn_first_start`. **Hors ligne strict** : rien ne part (`run`, qui télécharge, n'est pas appelé) et l'état « dû » n'est pas
+/// touché : la mise en service reste due pour un démarrage sans l'option, ou pour un tour suivant si l'option est décochée entre-temps.
+fn first_start_tick(settings: &AppSettings, run: impl FnOnce() -> scriibe_engines::engine_update::FirstStart) -> FirstStartTick {
+    use scriibe_engines::engine_update::FirstStart;
+    if settings.strict_offline {
+        return FirstStartTick::Again;
+    }
+    match run() {
+        FirstStart::Busy => FirstStartTick::Again,
+        FirstStart::NotDue | FirstStart::Offline(_) | FirstStart::Failed(_) | FirstStart::Done(_) => FirstStartTick::Stop,
+    }
 }
 
 /// Le délai entre deux vérifications automatiques de nouvelle version.
@@ -188,25 +206,43 @@ fn spawn_update_checker(ctx: &Arc<Context>) {
         std::thread::sleep(Duration::from_secs(30));
         let mut last: Option<Instant> = None;
         loop {
-            if ctx.app.config.settings().check_updates && last.is_none_or(|t| t.elapsed() >= UPDATE_CHECK_EVERY) {
-                last = Some(Instant::now());
-                match update::latest() {
-                    Ok(latest) => {
-                        // Une version déjà refusée (elle n'a pas démarré) n'est plus proposée d'elle-même, ni une plus ancienne ; seule une
-                        // version plus récente l'est. « Chercher » à la main la montre toujours : « réessayer ».
-                        let skipped = scriibe_platform::pending_update::auto_check_skips(ctx.app.config.folder(), &latest.version);
-                        let found = (latest.is_newer() && !skipped).then(|| latest.available());
-                        if let Some(v) = &found {
-                            ctx.app.log.write(&format!("mise à jour: nouvelle version disponible ({})", v.version));
-                        }
-                        update::set_available(found);
-                    }
-                    Err(e) => ctx.app.log.write(&format!("mise à jour: vérification impossible ({e})")),
-                }
-            }
+            update_check_tick(&ctx.app.config.settings(), ctx.app.config.folder(), ctx.app.log.as_ref(), &mut last, &update::latest);
             std::thread::sleep(Duration::from_secs(60));
         }
     });
+}
+
+/// La vérification automatique est-elle due ? Réglage `check_updates` actif **et** pas de hors ligne strict (D2 : la vérification d'elle-même
+/// est coupée ; « Chercher » / « Vérifier maintenant » reste, c'est un clic), et six heures passées depuis la précédente.
+fn auto_check_due(settings: &AppSettings, last: Option<Instant>) -> bool {
+    settings.check_updates && !settings.strict_offline && last.is_none_or(|t| t.elapsed() >= UPDATE_CHECK_EVERY)
+}
+
+/// Un tour (chaque minute) du vérificateur automatique : `latest` n'est appelé que si la vérification est due (donc jamais en hors ligne strict).
+fn update_check_tick(
+    settings: &AppSettings,
+    folder: &std::path::Path,
+    log: &dyn Log,
+    last: &mut Option<Instant>,
+    latest: &dyn Fn() -> Result<update::Latest, String>,
+) {
+    if !auto_check_due(settings, *last) {
+        return;
+    }
+    *last = Some(Instant::now());
+    match latest() {
+        Ok(latest) => {
+            // Une version déjà refusée (elle n'a pas démarré) n'est plus proposée d'elle-même, ni une plus ancienne ; seule une
+            // version plus récente l'est. « Chercher » à la main la montre toujours : « réessayer ».
+            let skipped = scriibe_platform::pending_update::auto_check_skips(folder, &latest.version);
+            let found = (latest.is_newer() && !skipped).then(|| latest.available());
+            if let Some(v) = &found {
+                log.write(&format!("mise à jour: nouvelle version disponible ({})", v.version));
+            }
+            update::set_available(found);
+        }
+        Err(e) => log.write(&format!("mise à jour: vérification impossible ({e})")),
+    }
 }
 
 fn header(name: &str, value: &str) -> Header {
@@ -1857,6 +1893,114 @@ fn validate_command_phrase(settings: &scriibe_core::settings::AppSettings, input
 #[cfg(test)]
 mod tests {
     use super::*;
+    use scriibe_engines::engine_update::FirstStart;
+    use scriibe_engines::runtime::MemoryLog;
+    use std::cell::Cell;
+
+    fn strict() -> AppSettings {
+        AppSettings { strict_offline: true, check_updates: true, ..AppSettings::default() }
+    }
+
+    fn checking() -> AppSettings {
+        AppSettings { check_updates: true, ..AppSettings::default() }
+    }
+
+    /// D2, ligne 11 de l'inventaire : option cochée, la vérification automatique ne part jamais (faux réseau : aucun appel), même réglage
+    /// « vérifier les mises à jour » actif et même après six heures simulées ; elle ne note rien non plus.
+    #[test]
+    fn strict_offline_automatic_update_check_sends_nothing() {
+        let calls = Cell::new(0);
+        let fake = || {
+            calls.set(calls.get() + 1);
+            Err::<update::Latest, String>("faux réseau".into())
+        };
+        let log = MemoryLog::default();
+        let mut last = None;
+        for _ in 0..3 {
+            update_check_tick(&strict(), std::path::Path::new("."), &log, &mut last, &fake);
+        }
+        last = Some(Instant::now() - UPDATE_CHECK_EVERY - Duration::from_secs(1));
+        update_check_tick(&strict(), std::path::Path::new("."), &log, &mut last, &fake);
+        assert_eq!(calls.get(), 0, "aucune requête vers GitHub");
+        assert!(log.lines().is_empty(), "rien n'est tenté, rien n'est noté");
+        assert!(!auto_check_due(&strict(), None));
+    }
+
+    /// Option décochée : le comportement d'avant (une vérification au premier tour, puis une par six heures ; réglage `check_updates` respecté).
+    #[test]
+    fn unchecked_strict_offline_leaves_the_automatic_update_check_as_before() {
+        let calls = Cell::new(0);
+        let fake = || {
+            calls.set(calls.get() + 1);
+            Err::<update::Latest, String>("faux réseau".into())
+        };
+        let log = MemoryLog::default();
+        let mut last = None;
+        update_check_tick(&checking(), std::path::Path::new("."), &log, &mut last, &fake);
+        update_check_tick(&checking(), std::path::Path::new("."), &log, &mut last, &fake);
+        assert_eq!(calls.get(), 1, "une vérification, pas deux de suite");
+        assert_eq!(log.lines(), vec!["mise à jour: vérification impossible (faux réseau)".to_string()]);
+        last = Some(Instant::now() - UPDATE_CHECK_EVERY - Duration::from_secs(1));
+        update_check_tick(&checking(), std::path::Path::new("."), &log, &mut last, &fake);
+        assert_eq!(calls.get(), 2, "six heures plus tard");
+        let off = AppSettings::default();
+        let mut never = None;
+        update_check_tick(&off, std::path::Path::new("."), &log, &mut never, &fake);
+        assert_eq!(calls.get(), 2, "réglage « vérifier » décoché : rien");
+    }
+
+    /// D3, ligne 12 : option cochée, la mise en service des moteurs au premier démarrage ne télécharge rien (la fonction qui télécharge n'est pas
+    /// appelée, son état « dû » reste donc intact) et le fil continue ; décochée, chaque issue se comporte comme avant.
+    #[test]
+    fn strict_offline_first_start_of_the_engines_downloads_nothing_and_stays_due() {
+        let calls = Cell::new(0);
+        let counter = &calls;
+        let run = |outcome: FirstStart| {
+            move || {
+                counter.set(counter.get() + 1);
+                outcome
+            }
+        };
+        assert_eq!(first_start_tick(&strict(), run(FirstStart::Done(Vec::new()))), FirstStartTick::Again);
+        assert_eq!(first_start_tick(&strict(), run(FirstStart::NotDue)), FirstStartTick::Again);
+        assert_eq!(calls.get(), 0, "ni téléchargement, ni lecture du manifeste");
+        let off = AppSettings::default();
+        assert_eq!(first_start_tick(&off, run(FirstStart::Busy)), FirstStartTick::Again);
+        assert_eq!(first_start_tick(&off, run(FirstStart::NotDue)), FirstStartTick::Stop);
+        assert_eq!(first_start_tick(&off, run(FirstStart::Offline("x".into()))), FirstStartTick::Stop);
+        assert_eq!(first_start_tick(&off, run(FirstStart::Failed("x".into()))), FirstStartTick::Stop);
+        assert_eq!(first_start_tick(&off, run(FirstStart::Done(Vec::new()))), FirstStartTick::Stop);
+        assert_eq!(calls.get(), 5);
+    }
+
+    /// Le texte d'une fonction de ce fichier (de « fn nom » jusqu'à la fonction suivante).
+    fn body_of(source: &str, signature: &str) -> String {
+        let start = source.find(signature).unwrap_or_else(|| panic!("{signature} introuvable"));
+        let rest = &source[start + signature.len()..];
+        let end = rest.find("\nfn ").or_else(|| rest.find("\npub fn ")).unwrap_or(rest.len());
+        rest[..end].to_string()
+    }
+
+    /// D2 et D3 : les gestes sur clic (vérifier maintenant, choisir ou réinstaller une version, installer, chercher sur Hugging Face, télécharger)
+    /// ne lisent pas l'option : le code des mises à jour et des téléchargements n'en dépend pas, donc ils restent permis. Un garde ajouté là
+    /// par erreur fait échouer ce test.
+    #[test]
+    fn strict_offline_manual_update_and_download_gestures_stay_allowed() {
+        for (name, source) in [
+            ("update.rs", include_str!("update.rs")),
+            ("downloads.rs", include_str!("downloads.rs")),
+            ("engines_step.rs", include_str!("engines_step.rs")),
+        ] {
+            assert!(!source.contains("strict_offline"), "{name} ne doit pas lire hors ligne strict (gestes sur clic permis)");
+        }
+        let mod_rs = include_str!("mod.rs");
+        for signature in
+            ["fn check_update(", "fn check_reinstall(", "fn list_versions(", "fn check_chosen(", "fn install_update(", "fn hub_look("]
+        {
+            let body = body_of(mod_rs, signature);
+            assert!(!body.contains("strict_offline"), "{signature} (geste sur clic) ne doit pas lire hors ligne strict");
+        }
+    }
 
     /// La page contrôle la phrase d'un extrait (créé ou en projet) : un mot seul est permis, une phrase déjà prise est refusée dans les deux langues.
     #[test]

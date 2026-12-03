@@ -105,9 +105,18 @@ Déclencheur : **auto** = sans geste de l'auteur ; **dictée** = déclenché par
 
 ## Tâche 4 — Hors ligne : mises à jour et téléchargements
 
-- **Fait** :
+- **Fait** (lignes 11 et 12 du tableau de la tâche 2 ; tout est dans `crates/cli/src/web/mod.rs`) :
+  - **Ligne 11** (vérification automatique de version, 30 s après le lancement puis toutes les 6 h) : le corps de `spawn_update_checker` est extrait en `update_check_tick(settings, dossier, journal, last, latest)` ; `auto_check_due` = `check_updates` **et pas** `strict_offline` **et** six heures passées. Option cochée : `latest()` n'est jamais appelé, rien n'est noté ; le réglage `check_updates` n'est pas modifié (décoché, l'option ne change rien à ce que l'auteur avait choisi).
+  - **Ligne 12** (mise en service des moteurs au premier démarrage, 1 min après le lancement, 15 tours) : `first_start_tick(settings, run)` ; option cochée, `run` (`engines_step::first_start`, qui lit le manifeste et télécharge) n'est pas appelé et l'état « dû » n'est pas touché : la mise en service reste due pour un démarrage sans l'option (ou pour un tour suivant si l'option est décochée pendant les 15 minutes). Choix : le fil **continue** (au lieu de s'arrêter), pour que décocher l'option reprenne la mise en service sans relancer Scriibe ; recommandé parce que « dû » est conservé de toute façon.
+  - **Autres sorties automatiques de l'inventaire** : aucune autre (lignes 1 à 9 faites en tâche 3 ; 20 à 26 non concernées). `engine_update.rs` ne fait aucun appel réseau (déjà noté) : rien à y couper. Relu : `update::latest`, `installed_once`, `download` n'ont pas d'autre appelant automatique (grep) ; la page n'appelle les routes `api/update/*`, `api/hub/*`, `api/downloads/*` que sur clic.
+  - **Gestes sur clic inchangés** (D2, D3) : « Vérifier maintenant », réinstaller, choisir une version, installer (confirmation), télécharger un modèle ou un moteur, chercher sur Hugging Face : aucun de ces chemins ne lit l'option. Lot 2 des mises à jour (9 mineurs, n°34) non touché.
+- **Tests** (4, `web::tests` de `mod.rs`) : `strict_offline_automatic_update_check_sends_nothing` (faux réseau : 0 appel sur 3 tours puis après 6 h simulées, journal vide) ; `unchecked_strict_offline_leaves_the_automatic_update_check_as_before` (1 appel au premier tour, pas deux de suite, un de plus après 6 h, rien si `check_updates` décoché) ; `strict_offline_first_start_of_the_engines_downloads_nothing_and_stays_due` (0 appel de `run` cochée, 5 issues inchangées décochée) ; `strict_offline_manual_update_and_download_gestures_stay_allowed` (garde de non-régression par le code source : `update.rs`, `downloads.rs`, `engines_step.rs` ne contiennent pas `strict_offline`, et les six fonctions de route sur clic de `mod.rs` non plus). Aucun test existant modifié.
+- **Mesuré** : `cargo fmt`, `clippy --workspace --all-targets -D warnings`, `cargo test --workspace` (1262 réussis, 5 ignorés : 1258 + 4), `cd ui && npm test` (236, 34 fichiers). `crates/platform` inchangé : clippy `x86_64-pc-windows-gnu` non lancé. `fixtures/` non touché, empreinte de prompt inchangée.
 - **Pièges** :
-- **Relais** :
+  - Le test des gestes sur clic est un contrôle de code source (pas de requête simulée) : `update::latest` & co. utilisent `ureq` en direct, sans `Http` injectable. Il prouve l'absence de garde, pas le comportement réseau ; la preuve réelle viendra de l'essai de la tâche 7.
+  - Le filet de `OfflineGuard` (tâche 3) ne couvre pas ces `ureq` : c'est voulu (gestes sur clic permis).
+  - Il n'y a pas encore de mention « en ligne » ni de ligne « va sur GitHub » sur « Vérifier maintenant » : c'est la tâche 5.
+- **Relais** : tâche 5 : l'option coupe maintenant les deux fils automatiques ; reste la case dans la carte des moteurs (`strictOffline` à ajouter au type TS `Settings`), le grisage, les mentions « en ligne » (lignes 13 à 19) et l'Aide fr, en, es.
 
 ## Tâche 5 — Réglage dans l'interface
 
