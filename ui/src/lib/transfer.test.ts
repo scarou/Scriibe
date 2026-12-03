@@ -47,17 +47,6 @@ describe('carte « Sauvegarder et transférer » : demandes de transfert', () =>
     }
   });
 
-  it('l’Aide : la phrase « jamais écrasé » reste dans la condition Linux ; la touche de traduction vide ne laisse pas de phrase trouée', () => {
-    for (const f of ['tabs/Help.svelte', 'tabs/HelpEn.svelte']) {
-      const src = source(f);
-      for (const m of src.matchAll(/never overwritten|jamais écrasé/g)) {
-        const before = src.slice(0, m.index);
-        expect(before.lastIndexOf('{#if linux}'), f).toBeGreaterThan(before.lastIndexOf('{/if}'));
-      }
-      expect(src, f).toMatch(/\{#if translate\}/);
-    }
-  });
-
   it('le rapport n’écrit pas « (traduction : ) » quand la touche de traduction est vide', () => {
     const status = { version: '0', hotkey: 'x', dictation_label: 'Alt', translate_label: '', transcription: 'local', cleanup_label: 'c', whisper: { binary: false, models: [] }, llama: { binary: false, models: [] }, microphones: [], llama_device: '', llama_log: { bytes: 0, hints: [], head: [] } };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -932,7 +932,6 @@
   "Aucun résultat pour « {q} »": "Ningún resultado para «{q}»",
   "Adresse copiée.": "Dirección copiada.",
   "Copie refusée : sélectionne l’adresse ci-dessous.": "Copia rechazada: selecciona la dirección de abajo.",
-  "À propos": "Acerca de",
   "dictée vocale pour Windows, macOS et Linux : tu maintiens une touche, tu parles, tu relâches, et le texte transcrit, mis au propre, se colle dans l’appli ouverte. Scriibe est la suite de Scribe, l’appli de dictée du Mac.": "dictado por voz para Windows, macOS y Linux: mantienes una tecla, hablas, sueltas, y el texto transcrito y puesto en limpio se pega en la aplicación abierta. Scriibe es la continuación de Scribe, la aplicación de dictado para Mac.",
   "Version": "Versión",
   "Créé par": "Creado por",
@@ -1459,5 +1458,6 @@
   "Copier la dernière dictée": "Copiar el último dictado",
   "Ouvrir le dossier des données": "Abrir la carpeta de datos",
   "Ouvrir le journal": "Abrir el registro",
-  "Nouvelle version disponible ({version})": "Nueva versión disponible ({version})"
+  "Nouvelle version disponible ({version})": "Nueva versión disponible ({version})",
+  "Ouvrir : {label}": "Abrir: {label}"
 }

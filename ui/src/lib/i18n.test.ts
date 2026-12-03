@@ -98,26 +98,6 @@ describe('langue de l’interface', () => {
     expect(translate('llama.cpp n\'a pas pu démarrer (modèle illisible ? voir essai-llama.log)', 'en')).toBe('llama.cpp could not start (unreadable model? see essai-llama.log)');
   });
 
-  it('tient l’Aide anglaise à la structure de l’Aide française', () => {
-    const shape = (name: string) => {
-      const text = Object.entries(files).find(([file]) => file.endsWith('/tabs/' + name))?.[1] ?? '';
-      const count = (pattern: RegExp) => (text.match(pattern) ?? []).length;
-      return {
-        sections: [...text.matchAll(/data-help="(\w+)"/g)].map((m) => m[1]),
-        h2: count(/<h2>/g),
-        h3: count(/<h3>/g),
-        links: count(/\{@render go\(/g),
-        examples: count(/\{@render example\(/g),
-        tips: count(/\{@render tip\(/g),
-        questions: count(/\{@render question\(/g),
-        lists: count(/<li>/g),
-      };
-    };
-    const french = shape('Help.svelte');
-    expect(french.sections.length, 'les rubriques de l’Aide française (« À propos » est un composant)').toBe(13);
-    expect(shape('HelpEn.svelte')).toEqual(french);
-  });
-
   it('garde dans chaque traduction les mêmes valeurs insérées que le texte français', () => {
     for (const [french, english] of Object.entries(en)) {
       expect(english.trim(), french).not.toBe('');
@@ -171,11 +151,5 @@ describe('tutoiement (tâche 9)', () => {
     for (const key of usedKeys()) if (vous.test(clean(key))) found.push(key.slice(0, 80));
     for (const key of Object.keys(en)) if (vous.test(clean(key))) found.push(key.slice(0, 80));
     expect(found).toEqual([]);
-  });
-
-  it('l’Aide française est au tutoiement', () => {
-    const help = Object.entries(files).find(([f]) => f.endsWith('/tabs/Help.svelte'))![1];
-    const lines = help.split('\n').filter((l) => vous.test(clean(l)));
-    expect(lines.map((l) => l.trim().slice(0, 80))).toEqual([]);
   });
 });

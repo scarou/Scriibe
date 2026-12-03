@@ -1,0 +1,487 @@
+# Aide
+
+Comment se servir de Scriibe, et à quoi sert chaque chose. Les boutons **→** ouvrent le bon réglage ; le **?** de chaque carte ouvre l’explication qui la concerne.
+
+## Premiers pas {#start}
+
+Scriibe écrit à ta place dans n’importe quelle appli : tu maintiens une touche, tu parles, tu relâches, et le texte, propre et ponctué, se colle là où est ton curseur.
+
+1. **Installe ce qu’il faut.** Pour tout faire sur cet ordinateur, il faut **whisper-server** et un modèle Whisper (la transcription), puis, si tu veux une mise au propre sans Internet, **llama-server** et un modèle. Les cartes d’installation (Moteurs et modèles) disent ce qui manque et, avant tout téléchargement, montre le nom, la taille réelle et la source : rien ne se télécharge sans ton accord.{{if mac}} Sur Mac, la mise à jour de Scriibe installe les deux programmes ; pour les avoir sans attendre, installe-les avec Homebrew (« brew install whisper-cpp » puis « brew install llama.cpp », dans le Terminal) ; les cartes proposent ensuite les modèles.{{/if}}
+2. **Choisis tes moteurs.** Whisper et llama.cpp font tout sur cet ordinateur, sans Internet ; Deepgram et OpenRouter passent par des services en ligne et demandent une clé : ils servent de dépannage quand l’ordinateur est trop lent. Au premier lancement, l’assistant de premier lancement (il s’ouvre sur l’Accueil) mesure ton ordinateur et propose la chaîne qui lui convient.
+3. **Dicte.** Clique dans un document, maintiens **{{dictate}}**, dis une phrase, relâche : elle s’écrit.
+
+[→ Installer les programmes et modèles](tab:engines#install-les-programmes) [→ Les moteurs](tab:engines#moteurs) [→ La touche et le micro](tab:dictate#dictee) [→ Accueil](tab:dashboard)
+
+La fenêtre a onze pages, rangées en quatre groupes dans le menu de gauche : **Utiliser** (Accueil, Historique), **Ma dictée** (Dicter, Style d’écriture, Dictionnaire, Commandes vocales), **Configurer** (Moteurs et modèles, Profil, Apparence, Données et système) et **Avancé** (Mesures et essais) ; l’**Aide** est en bas. Chaque carte se replie d’un clic sur son titre (le pli est retenu) et son bouton « ? » ouvre la section de l’Aide qui la concerne. Apparence : thème clair, sombre ou automatique (celui du système), langue de l’interface, et cases « Logo animé » et « Onde animée de l’Accueil » (carte « Animations » : le curseur du logo clignote lentement, l’onde de l’Accueil ondule ; décochées, ou si le système réduit les animations, ils restent fixes). L’Accueil te salue par ton prénom : par défaut celui du compte de l’ordinateur (sous Windows, le nom de connexion), modifiable dans Profil, carte « Prénom et genre » (laisse vide pour reprendre celui du compte).
+
+> Pour vérifier le micro et voir ce que Whisper entend, lis une phrase du banc de dictée (Mesures et essais) : elle montre le niveau du micro avant d’aller dicter dans une vraie appli.
+
+[→ Relancer l’assistant de premier lancement](action:assistant)
+
+## Dicter {#dictate}
+
+Maintiens **{{dictate}}** tout le temps où tu parles ; au relâchement, Scriibe transcrit, met au propre et colle. Parle naturellement : les « euh », les reprises et les répétitions sont retirés pour toi (sauf en mode Littéral, ou si le moteur de mise au propre est « Aucune »).
+
+::: example
+Tu dis :: *« euh, le rendez-vous est à dix heures, non pardon, à onze heures »*
+Scriibe colle :: **Le rendez-vous est à 11 h.**
+Une reprise (« non pardon », « enfin ») ne garde que la version corrigée.
+:::
+
+::: example
+Tu dis :: *« est-ce que tu peux m’envoyer le devis avant vendredi midi »*
+Scriibe colle :: **Est-ce que tu peux m’envoyer le devis avant vendredi midi ?**
+Une question ou une demande reste une question : Scriibe l’écrit, il n’y répond pas (voir « Problèmes fréquents » si cela arrive).
+:::
+
+### Traduire en dictant
+
+{{if translate}}Ajoute **{{translate}}** pendant la dictée{{/if}}{{if !translate}}Sur ce système, aucune touche de traduction n’est réglée d’office : choisis-la dans Dicter (« Touche tenue en plus pour traduire »), puis maintiens-la pendant la dictée{{/if}} : tu parles en français, le texte est collé en **{{language}}**. La langue se choisit dans Dicter (« Traduire vers »), la touche aussi (« Touche tenue en plus pour traduire »).
+
+::: example
+Tu dis :: *« tu peux me rappeler demain matin »*
+Scriibe colle :: **Can you call me back tomorrow morning?**
+Ici en anglais.
+:::
+
+La traduction passe toujours par le moteur de mise au propre, même en Littéral : avec OpenRouter, le texte part alors en ligne. Sans moteur (« Aucune »), {{if translate}}{{translate}} ne traduit pas{{/if}}{{if !translate}}la traduction ne marche pas{{/if}} : le texte reste en français. *Pourquoi :* c’est le modèle qui traduit, en un seul appel avec la mise au propre ; sans modèle, rien ne peut le faire.
+
+> Langue de l’interface et langue dictée sont deux réglages différents. La première change les textes de Scriibe ; la seconde (Dicter → « Langue dictée ») dit en quelle langue tu parles : c’est celle que Whisper écoute, et celle des phrases du Banc d’essai et de l’essai d’un mode. Si tu dictes en français avec une interface en anglais, laisse « Français » ; pour essayer le banc en anglais, choisis « Anglais », puis remets « Français » ensuite, sinon Whisper transcrira ta voix en anglais. Si tu dictes en espagnol, choisis « Espagnol » : Whisper écoute l’espagnol et la mise au propre suit une consigne en espagnol (« ¿ » et « ¡ » compris) ; « Plusieurs langues » garde la consigne en français. Les phrases du banc restent en français.
+
+### Mains libres
+
+Pour dicter sans tenir la touche : Dicter → « Mains libres » (coché, c’est coupé au départ). Un **appui court** sur **{{dictate}}** (moins de 0,4 s) lance l’écoute et tu peux relâcher ; un **second appui** l’arrête, et Scriibe transcrit, met au propre et colle comme d’habitude. **Échap** annule l’écoute en cours : rien n’est transcrit ni collé. L’appui maintenu marche comme avant, que le mode soit coché ou non.
+
+Pendant l’écoute mains libres, tu peux taper ou changer de fenêtre : la dictée est collée là où tu es au second appui. Pour traduire, tiens la touche de traduction pendant le premier appui (court). Le mode ne s’applique pas à une combinaison de touches de modification seules (Maj gauche, Ctrl + Alt…), qui attend déjà un instant avant d’écouter pour ne pas gêner les raccourcis. *Pourquoi 0,4 s :* un appui maintenu de moins de 0,3 s est déjà ignoré comme un effleurement, donc un appui court ne coûte aucune dictée tenue.
+
+> Une dictée mains libres n’a pas de fin toute seule : pense au second appui (ou à Échap) avant de t’éloigner du micro.
+
+### Choisir ses touches
+
+Par défaut : **{{if mac}}Option droite{{/if}}{{if linux,windows}}Ctrl droit{{/if}}** pour dicter, **{{if mac}}⌘{{/if}}{{if linux,windows}}Maj{{/if}}** en plus pour traduire. Pour changer : Dicter → « Changer… », puis **appuie directement** sur la touche ou la combinaison voulue (par exemple {{if mac}}Option gauche + F9{{/if}}{{if linux,windows}}Ctrl gauche + F9, ou la touche Windows{{/if}}) et relâche tout : Scriibe la retient, et « Tester ma touche » vérifie qu’elle est bien reconnue.
+
+- {{if mac}}Possibles : Option, Commande (⌘), Fn, Ctrl, Maj, les touches de fonction (F1 à F20), Début, Fin, Page préc. et Page suiv. Pas possibles : les lettres, les chiffres, Espace, Entrée et les flèches. Sur la plupart des Mac, F1 à F12 demandent Fn en plus, sauf si les « touches de fonction standard » sont activées.{{/if}}{{if linux,windows}}Possibles : Ctrl, Alt gauche, Maj, la touche Windows, les touches de fonction, « < > » (à gauche de W), Pause, Inser… Pas possibles : les lettres, les chiffres, Espace et Entrée. Les flèches (sous Windows seulement : ailleurs elles défont la sélection visée par la commande) et AltGr (il sert à taper « @ » ou « € » sur un clavier AZERTY) sont possibles pour traduire et commander, pas pour lancer la dictée : on ne tape rien pendant une dictée. La touche de commande peut aussi être une combinaison de trois touches au plus (par exemple Ctrl droit + AltGr : la touche de dictée est déjà tenue, cela revient à AltGr).{{/if}}
+- {{if keys}}**La liste complète sur cet ordinateur :** {{keys}}. Dans « Changer… », une touche absente de cette liste est refusée ; une touche déjà prise (la dictée, la traduction) l’est aussi, avec le motif.{{/if}}
+- {{if mac}}**Des touches de modification seules** : Ctrl et Maj demandent de les tenir une fraction de seconde (0,3 s) avant que l’écoute commence ; Option, ⌘ et Fn écoutent tout de suite. *Pourquoi :* les raccourcis clavier (⌘C, Maj+lettre) appuient aussi sur Ctrl et Maj, et ne doivent pas ouvrir le micro.{{/if}}{{if linux,windows}}**Des touches de modification seules** (Maj gauche, Windows, Ctrl + Alt…) : il faut les tenir une fraction de seconde (0,3 s) avant que l’écoute commence. *Pourquoi :* les raccourcis clavier (Ctrl+C, Maj+lettre, Windows+E) les appuient aussi, et ne doivent pas ouvrir le micro.{{/if}}
+- {{if linux,windows}}**Alt gauche et Windows** ouvriraient d’ordinaire le menu de l’appli ou le menu Démarrer au relâchement, et le collage perdrait le focus : Scriibe glisse une touche sans effet pendant l’appui pour l’éviter.{{/if}}
+- Une touche ordinaire de la combinaison (F9, « < > ») n’écrit rien dans l’appli pendant la dictée.
+- {{if mac}}**La touche Fn** est proposée sur Mac, mais n’a pas encore été essayée comme touche de dictée : si « Changer… » ne reçoit rien en l’appuyant, choisis une autre touche.{{/if}}{{if linux,windows}}**La touche Fn** n’est pas vue par {{if linux}}Linux{{/if}}{{if windows}}Windows{{/if}} sur la plupart des portables : le clavier la gère lui-même. Si « Changer… » ne reçoit rien en l’appuyant, c’est le cas ; choisis une autre touche.{{/if}}
+
+### Bon à savoir
+
+- Une **autre touche** pendant l’appui (par exemple {{dictate}} + une lettre) annule la dictée : c’est un raccourci, pas une dictée. *Pourquoi :* {{if mac}}⌘C{{/if}}{{if linux,windows}}Ctrl+C{{/if}} ne doit pas ouvrir le micro pour rien.
+- Une dictée de **trois mots ou moins** est collée sans passer par le modèle, en mode Simple (hors traduction) : c’est plus rapide, mais un « euh » y reste.
+- Ce que tu avais copié **revient dans le presse-papiers** après le collage (réglable). *Pourquoi :* Scriibe passe par le presse-papiers pour coller, et ne doit pas te le prendre. Seul le texte est remis : une image ou des fichiers copiés avant la dictée sont perdus.
+- **« Mettre en pause la musique ou la vidéo »** (Dicter, coupé au départ) : une vidéo ou une musique qui joue s’arrête quand tu maintiens la touche et reprend quand tu relâches. Scriibe regarde quelles applis sortent du son. Un lecteur qui a sa fenêtre (VLC, Spotify…) reçoit la commande Lecture/Pause directement ; les navigateurs la reçoivent par la touche Lecture/Pause du clavier. {{if mac}}**Avec Chrome**, Chrome garde le son « ouvert » une dizaine de secondes après la pause d’une vidéo : pour ne pas relancer une vidéo déjà arrêtée, Scriibe demande à Chrome si une page lit vraiment quelque chose, puis arrête et relance lui-même la vidéo par la page (la touche du clavier n’arrête pas toujours YouTube). Pour cela, une fois : dans Chrome, menu Présentation → Développeur → « Autoriser JavaScript provenant d’Apple Events », puis accepter la demande de macOS « Scriibe veut contrôler Google Chrome ». Sans cela, une vidéo mise en pause depuis moins de dix secondes peut repartir pendant la dictée. {{/if}}Si cette touche lance une autre appli que celle qui jouait, Scriibe l’annule. Pendant un appel (Teams, Meet, Zoom…), Scriibe ne touche à rien, et si tu lances autre chose pendant la dictée, il ne relance pas l’ancien média. *Pourquoi :* interrompre un appel ou relancer le mauvais lecteur serait pire que de laisser jouer.
+- {{if linux}}Sous Linux, il n’y a pas encore d’icône : la page de Scriibe s’ouvre dans le navigateur, et « Quitter Scriibe » (dans la page) arrête le programme.{{/if}}{{if mac,windows}}Le **menu de l’icône**, {{if mac}}dans la barre des menus{{/if}}{{if linux,windows}}près de l’horloge{{/if}}, ouvre la fenêtre, le dossier des données et le journal, ou quitte Scriibe.{{/if}}
+- **Une sélection** est remplacée par la dictée : si un mot ou un groupe de mots est sélectionné quand tu relâches la touche, le texte dicté prend sa place **sans majuscule au début ni point, virgule ou point-virgule à la fin**, puisqu’il s’insère au milieu d’une phrase (le « ? », le « ! » et les points de suspension restent ; les noms de ton dictionnaire et les sigles gardent leur majuscule). *Pourquoi :* Whisper met une majuscule et un point à chaque dictée, ce qui ne va pas au milieu d’une phrase. {{if mac}}Scriibe envoie un ⌘C pour savoir si un texte est sélectionné et remet aussitôt ton presse-papiers.{{/if}}{{if linux,windows}}Cela ne marche pour le moment que sur Mac.{{/if}}
+
+[→ Dicter](tab:dictate#dictee)
+
+## Style d’écriture {#modes}
+
+Le mode décide de ce que devient ton texte. Tous gardent tes informations et tes questions, et ne doivent jamais répondre à ce que tu dictes (un garde-fou y veille) ; les modes qui reformulent changent le ton, et Courrier vouvoie le destinataire.
+
+::: example
+Tu dis :: *« bon ben j’ai regardé le devis que tu m’as envoyé et franchement ça me va sauf le prix de la livraison »*
+Scriibe colle :: **J’ai regardé le devis que tu m’as envoyé et franchement ça me va, sauf le prix de la livraison.**
+Simple : retire les « euh », ponctue, garde tes mots.
+:::
+
+::: example
+Tu dis :: *« bon ben j’ai regardé le devis que tu m’as envoyé et franchement ça me va sauf le prix de la livraison »*
+Scriibe colle :: **J’ai examiné le devis que tu m’as adressé et, franchement, cela me convient, à l’exception du coût de la livraison.**
+Soutenu : reformule dans un français soigné.
+:::
+
+::: example
+Tu dis :: *« est-ce que tu as pensé à réserver le restaurant pour l’anniversaire de maman »*
+Scriibe colle :: **Tu as pensé à réserver le resto pour l’anniv de maman ?**
+Un mode personnel « SMS », avec trois exemples.
+:::
+
+- **Littéral** : aucun modèle, seulement les signes dictés, le dictionnaire et la typographie.
+- **Simple** (par défaut), **Soutenu**, et quatre modes professionnels : sophrologie, informatique et IA, courrier administratif, commercial.
+- **Apaisé (CNV)** : pour les échanges tendus (WhatsApp, réseaux sociaux). Il réécrit en communication non violente : les faits sans jugement, ton ressenti et ton besoin à la première personne, puis une demande claire posée comme une question. Il réécrit librement : relis le texte avant d’envoyer, et vérifie qu’il n’invente rien que tu n’as pas dit.
+
+### La fidélité à ta dictée
+
+Après la réponse du modèle, un garde-fou vérifie qu’il est resté fidèle à tes mots ; sinon, ton texte brut est collé et le message « Reformulation écartée » s’affiche. Chaque mode a un cran de fidélité, et tu peux le choisir pour Simple (Style d’écriture) et pour tes modes personnels :
+
+- **Littéral** : au moins 90 % de tes mots gardés. Seules la ponctuation et de petites corrections passent.
+- **Léger** (Simple par défaut) : au moins 75 % de tes mots gardés sur une dictée de huit mots ou plus. Les mots de commande dictés (« parenthèse », « deux points », « retour à la ligne ») ne comptent pas.
+- **Reformulé** : le texte doit rester proche de ta dictée, mais les mots peuvent changer (modes Soutenu et professionnels). Pour Simple, ce cran desserre seulement le contrôle : la consigne reste « garde tes mots ».
+- **Libre** : la part de mots gardés n’est plus contrôlée (mode Apaisé). La longueur, la question qui reste une question, les signes dictés et l’absence de « Oui, » ou « Voici » en tête restent contrôlés.
+
+Pour que les modes qui réécrivent accordent ce qui te concerne (« je me sens délaissé » ou « délaissée »), indique ton genre dans Dicter : « Masculin » ou « Féminin ». Par défaut (« Non précisé »), rien n’est demandé au modèle, qui devine. Simple et Littéral gardent tes mots et n’en tiennent pas compte.
+
+### Créer ton mode
+
+1. Style d’écriture → « Mes modes » : un nom, une consigne (« Écris comme un SMS court et amical »).
+2. Choisis la fidélité à ta dictée : Littéral et Léger gardent tes mots avec la consigne en plus ; Reformulé et Libre réécrivent dans le style, comme les modes métiers.
+3. Ajoute deux ou trois **exemples** : une dictée telle que tu la dirais, et le texte que tu attends. Ce sont eux qui donnent vraiment le style.
+4. Choisis-le dans la liste, puis dicte un texte pour vérifier que les questions restent des questions et que les reprises sont corrigées.
+
+> Avec un petit modèle sur un ordinateur ordinaire, une consigne seule change peu le texte : mesuré sur Mac, un mode « SMS » sans exemples écrivait comme Simple, et avec trois exemples il écrivait « resto » et « anniv ». Les exemples comptent plus que la consigne.
+
+### Exporter un mode
+
+Pour sauvegarder un mode personnel ou le donner à quelqu’un : Style d’écriture → « Mes modes » → « Exporter » sur la ligne du mode. Scriibe montre ce qui va partir (le mode, sa consigne, son cran de fidélité, ses exemples), te laisse retirer les exemples en décochant « Inclure les exemples », puis ouvre la boîte « Enregistrer sous » du système pour que tu choisisses le dossier et le nom. {{if linux}}Sous Linux, où cette boîte n’existe pas encore, le fichier est placé dans le dossier Documents (ou à défaut ton dossier personnel) et son emplacement est affiché. Un fichier qui existe déjà n’est jamais écrasé.{{/if}}
+
+Le fichier a l’extension **.scriibe.json**. C’est du texte lisible, que tu peux ouvrir dans un éditeur. **Il n’est pas chiffré** et la consigne ou les exemples peuvent contenir du texte personnel (noms, adresses, phrases réellement dictées) : relis-le avant de l’envoyer. Il ne contient jamais tes clés d’accès, ton historique ni tes autres réglages. Le nom du fichier ne reprend que le nom du mode et le jour, sans l’heure.
+
+### Importer un mode
+
+Pour reprendre un mode exporté (le tien, ou celui de quelqu’un d’autre) : Style d’écriture → « Mes modes » → « Importer un mode… », puis choisis le fichier **.scriibe.json** dans la boîte qui s’ouvre. Sous Linux, où cette boîte n’existe pas encore, Scriibe te demande d’écrire le chemin du fichier.
+
+Scriibe contrôle le fichier avant tout : taille (1 Mo au plus), format, version, nombre de modes (50 au plus), longueur des textes, cran de fidélité valide. Un fichier refusé est expliqué par un message clair et **ne change rien**. Sinon, un aperçu liste les modes du fichier, avec leur cran et leur nombre d’exemples ; tu peux en décocher. **Rien n’est modifié tant que tu n’as pas cliqué sur « Importer ».**
+
+Un import **ajoute** : il n’écrase jamais un de tes modes sans que tu le demandes. Si un mode porte déjà le même nom, l’aperçu te laisse choisir, mode par mode : « l’ajouter sous le nom… » (par défaut, avec un numéro : « SMS 2 », puis « SMS 3 »…) ou « remplacer le mode existant » (la consigne, le cran et les exemples actuels sont alors remplacés ; le mode garde sa place, et reste choisi s’il l’était). Les modes importés n’en changent aucun autre réglage, et ne deviennent jamais le mode en cours tout seuls.
+
+> La consigne d’un mode importé n’est qu’un texte donné au modèle : elle n’exécute rien. Mais si le fichier vient de quelqu’un d’autre, relis la consigne et les exemples avant de t’en servir.
+
+### Choisir les modes du menu de l’icône
+
+Dans Style d’écriture, chaque mode a une case « Afficher dans le menu de l’icône ». Au départ, tous sont cochés. Décoche un mode pour le retirer du menu de l’icône, y compris s’il est en cours : il reste alors le mode utilisé, sans coche dans le menu, jusqu’à ce que tu en choisisses un autre. Le mode n’est ni supprimé ni caché ailleurs : tu le retrouves dans cette page et tu peux le choisir ici. Au moins un mode reste toujours affiché (la dernière case ne se décoche pas). Ce choix est gardé quand tu quittes Scriibe.
+
+### Dictées longues
+
+Plus tu parles longtemps, plus l’attente après le relâchement s’allonge : la transcription, puis la mise au propre par le modèle. Sur un ordinateur sans carte graphique, avec un petit modèle, une dictée d’une demi-minute peut mettre plus de dix secondes à se mettre au propre.
+
+Trois leviers. Le **mode Littéral** colle ce que Whisper a entendu, sans appeler le modèle (le dictionnaire, les signes dictés et la typographie s’appliquent quand même). Le réglage **« Sauter la mise au propre au-delà de »** (Style d’écriture, sous « Sauter la mise au propre quand Whisper rend déjà un texte propre ») fait la même chose, mais seulement pour les prises plus longues que 20, 30, 45 ou 60 secondes, et jamais pour une traduction ; « Jamais » est le choix de départ. Enfin les moteurs (Moteurs et modèles) : llama.cpp avec Vulkan accélère la mise au propre, whisper.cpp avec CUDA (bêta) la transcription, quand la carte graphique le permet.
+
+> Quand une mise au propre dure 8 secondes ou plus, la pastille te le dit une fois par lancement et indique où régler.
+
+[→ Les modes](tab:style#modes-groupe-0)
+
+## Dictionnaire {#dictionary}
+
+Le dictionnaire apprend à Scriibe tes mots à toi, et les signes se dictent à voix haute.
+
+### Signes dictés
+
+::: example
+Tu dis :: *« le colis ouvrez la parenthèse le gros fermez la parenthèse est arrivé point à la ligne merci encore »*
+Scriibe colle :: **Le colis (le gros) est arrivé.\nMerci encore.**
+Les variantes sont reconnues : « ouvre » ou « ouvrez », « ferme » ou « fermez », « retour à la ligne », « nouveau paragraphe »…
+:::
+
+« À la ligne » dit seul coupe aussi la ligne (« merci beaucoup, à la ligne, cordialement »), à condition d’être isolé par de la ponctuation : au début de la dictée, ou entre virgules ou points, ce que Whisper écrit quand tu marques une pause. Dans une phrase, il reste du texte : « aller à la ligne 5 », « arrivé à la ligne d’arrivée ». Devant un début de liste (« ma liste à la ligne tiret du lait »), « à la ligne » compte aussi sans ponctuation. Ailleurs, « retour à la ligne » est plus sûr : il marche même sans pause. *Pourquoi :* « à la ligne » est aussi une expression ordinaire ; sans ces règles, Scriibe couperait tes phrases au mauvais endroit.
+
+> Les signes dépendent de ce que Whisper entend. Un modèle plus petit ou un micro faible entend parfois « ouvrait » à la place de « ouvrez » : la conversion ne se déclenche alors pas. Dis les signes distinctement, ou ajoute une correction automatique pour la variante entendue.
+
+::: example
+Tu dis :: *« El precio abre paréntesis sin IVA cierra paréntesis es bajo punto y aparte gracias »*
+Scriibe colle :: **El precio (sin IVA) es bajo.\nGracias**
+En espagnol (langue dictée « Espagnol » ou « Plusieurs langues »), les signes se disent en espagnol : « abre » et « cierra » paréntesis, comillas, corchete, llave, interrogación, exclamación ; « punto y aparte », « punto y seguido », « punto y coma », « dos puntos », « puntos suspensivos » ; « nueva línea », « nuevo párrafo » ; « arroba », « punto com », « barra diagonal », « guion bajo ».
+:::
+
+Les signes espagnols ne marchent qu’en dictée « Espagnol » ou « Plusieurs langues » ; la liste est dans Dictionnaire, carte « Signes dictés ». « guion » en début de ligne met une puce ; entre deux mots, c’est un trait d’union (« franco guion alemán » → franco-alemán) ; « el guion de la película » reste du texte. *Pourquoi :* « punto », « coma » ou « barra » seuls ne sont jamais des signes, car Whisper met la ponctuation lui-même.
+
+### Listes
+
+::: example
+Tu dis :: *« les courses retour à la ligne tiret du lait retour à la ligne tiret du pain »*
+Scriibe colle :: **Les courses\n- du lait\n- du pain**
+« tiret » ou « puce » en début de ligne donne un tiret. Pour une liste numérotée : « point 1 », « point 2 »… (en lettres, « point un, » avec une pause) ou « numéro suivant » pour passer au numéro d’après.
+:::
+
+Ces mots ne comptent qu’au début d’une ligne, c’est-à-dire au début de la dictée ou après un saut de ligne (« retour à la ligne », « point à la ligne », « nouveau paragraphe ») : « il a mis un tiret entre les deux mots » reste une phrase ordinaire. Mais une ligne qui commence par « Point 3 du contrat » devient « 3. du contrat » : c’est le prix de la dictée à la voix. « Tirer », « tirez », « tiré » ou « tirée », que Whisper entend parfois à la place de « tiret », comptent aussi, mais seulement après un saut de ligne. Pas en dictée anglaise ni après une traduction.
+
+### Mes mots
+
+Noms, marques, jargon (« Claude Code », le nom d’un client) : ajoutés ici, ils sont donnés comme **indices** à la transcription et au modèle, et donc mieux reconnus. Pour une écriture certaine, ajoute aussi une correction automatique : un indice aide, il ne garantit rien.
+
+### Corrections automatiques
+
+Un mot entendu est remplacé par celui que tu choisis : utile pour un mot toujours mal entendu (« cloud code » → « Claude Code »), ou pour un signe à toi (« trois points d’exclamation » → !!!). La correction s’applique toujours, à chaque dictée.
+
+### Ajouter une liste d’un coup
+
+Carte « Mots à écrire exactement » → « Ajouter une liste de noms ou de termes… » : colle ta liste, un nom ou un terme par ligne (ou séparés par des points-virgules ; sur une seule ligne, des virgules suffisent). Les puces et les numéros de tête sont retirés. Scriibe compte ce qui va être ajouté et **ignore** les doublons (ceux de ta liste et ceux qui sont déjà dans ton dictionnaire, majuscules et espaces ignorés), les entrées de plus de 100 signes et ce qui dépasserait 1 000 mots. Rien n’est ajouté avant que tu cliques sur « Ajouter la liste ». *Pourquoi :* les mots sont donnés au modèle de mise au propre à chaque dictée, une liste trop longue l’alourdirait.
+
+### Corriger aussi le mot d’origine
+
+Sélectionne un mot dans n’importe quelle appli et dis « ajouter au dictionnaire » : la carte « Corrections » s’ouvre avec ce mot dans « Entendu ». La case « Corriger aussi le mot dans le texte d’origine » (cochée au départ) remplace aussi le mot là où tu l’avais sélectionné, dès que tu valides « Écrit ». Scriibe revient à cette appli, relit la sélection et ne colle que si c’est **toujours le même texte** : si tu as cliqué ailleurs, tapé, changé de sélection ou fermé l’appli, rien n’est collé et la raison s’affiche (la pastille la dit aussi). Le remplacement est un collage : un seul {{if mac}}⌘Z{{/if}}{{if linux,windows}}Ctrl+Z{{/if}} le défait. Le mot reste dans le dictionnaire dans tous les cas, et la demande expire au bout de 10 minutes. {{if linux}}**Non disponible sous Linux** : Scriibe ne sait pas encore y lire la sélection.{{/if}}
+
+### Exporter et importer le dictionnaire
+
+Pour sauvegarder ton vocabulaire, le reprendre sur un autre ordinateur ou le donner à quelqu’un : page Dictionnaire → carte « Exporter et importer le dictionnaire » → « Exporter… ». Scriibe montre ce qui va partir (tes mots et tes corrections, que tu peux relire et décocher par catégorie), puis ouvre la boîte « Enregistrer sous » du système. {{if linux}}Sous Linux, où cette boîte n’existe pas encore, le fichier est placé dans le dossier Documents (ou à défaut ton dossier personnel). Un fichier qui existe déjà n’est jamais écrasé.{{/if}} Le fichier **.scriibe.json** n’est pas chiffré : relis-le avant de le partager.
+
+Pour reprendre un fichier : « Importer… », puis choisis-le dans la boîte qui s’ouvre (sous Linux, écris son chemin). Scriibe refuse ce qui n’est pas un dictionnaire Scriibe ou qui est trop gros, puis montre un aperçu : ce qui est nouveau (coché), ce qui est déjà dans ton dictionnaire, et les corrections dont le « entendu » existe déjà avec un autre « écrit ». **Un import ajoute et ne remplace jamais** : tes mots et tes corrections en place restent tels quels, et rien n’est modifié avant que tu cliques sur « Importer ». Relis les corrections d’un fichier venu de quelqu’un d’autre : une correction remplace un mot par un autre dans toutes tes dictées.
+
+### Corriger ou nettoyer le dictionnaire
+
+Chaque mot et chaque correction se modifie sur place (clique dans la ligne, change le texte, un champ vidé retire l’entrée) ; le × retire la ligne. Les champs « Filtrer » cherchent dans la liste et les boutons de tri la rangent de A à Z. Pour travailler beaucoup d’entrées d’un coup (filtres, tris, regroupements), carte « Modifier dans un tableur » : « Exporter en CSV… » donne un fichier à ouvrir dans Excel, Numbers ou LibreOffice (colonnes Catégorie, Entendu, Écrit) ; une fois modifié et enregistré en CSV, « Reprendre le CSV modifié… » montre ce qui change (retiré, modifié, ajouté) et **remplace** ton dictionnaire seulement après ton accord.
+
+### Adresses e-mail : règle ton dictionnaire
+
+Whisper entend mal les adresses : il efface souvent « arobase » et « gmail », ou écrit ton nom autrement (« jean point dupont point com »). Les signes ne peuvent pas le deviner. Dicte en détachant bien chaque mot (« jean arobase gmail point com »), et pour **ta propre adresse**, ajoute une correction : « Entendu » ce que Whisper écrit (relis-le dans l’historique), « Écrit » ton adresse complète. Ajoute de la même façon plusieurs « Entendu » pour « @ » (« arobase », « aro base », « a rond »…) et, si Whisper écrit ton nom autrement, une correction pour ton nom : le dictionnaire se règle au fil de l’eau, avec tes propres erreurs d’écoute.
+
+[→ Ouvrir le dictionnaire](tab:dictionary)
+
+## Commandes vocales {#commands}
+
+Quand du texte est sélectionné, une phrase dite seule (rien d’autre dans la dictée) agit sur lui au lieu d’être collée. Sans sélection, ou avec d’autres mots autour, la phrase reste du texte ordinaire. Ni le texte sélectionné ni la commande ne sont gardés dans l’historique.
+
+**La touche de commande.** Tiens **{{if command}}{{command}}{{/if}}{{if !command}}une touche de commande (aucune n’est réglée : à choisir dans Dicter){{/if}}** en plus de la touche de dictée : ce que tu dis est alors une commande, **jamais du texte collé**. Elle marche même si l’interrupteur des commandes est coupé, et les commandes ci-dessous marchent aussi sous cette touche. Si ce que tu dis n’est pas une commande, Scriibe le dit sur la pastille et **ne colle rien** : « Commande inconnue », « Commande non reconnue » (la phrase ressemble à une commande : essaie de la redire), « Commande trop longue » (plus de 25 mots) ou « Aucune sélection ». Une dictée prise par mégarde sous cette touche disparaît donc sans trace, et rien n’entre dans l’historique. La commande l’emporte sur la traduction. Pour changer la touche : Commandes vocales, « Touche tenue en plus pour dicter une commande ».{{if linux}} Sous GNOME (Wayland), c’est un troisième raccourci de GNOME, au même endroit que les deux autres.{{/if}} *Pourquoi :* une touche à part évite qu’une phrase dictée normalement déclenche une action par erreur.
+
+- **Ajouter au dictionnaire** : « ajouter au dictionnaire » ouvre la page Dictionnaire avec le texte sélectionné (un mot ou une expression, sur une ligne, 80 signes au plus) dans « Entendu » ; la case « Corriger aussi le mot dans le texte d’origine » le remplace aussi dans l’appli où tu l’avais sélectionné (voir « Corriger aussi le mot d’origine » dans Dictionnaire).
+- **Caractères autour** : « entre parenthèses », « entre guillemets » (« » en français, " " en anglais), « entre crochets » ou « entre accolades » entourent la sélection ; un seul ⌘Z l’annule (sur Mac, dans Chrome et ses dérivés, où le texte est tapé, il en faut plusieurs). Sans sélection lisible (l’appli ne la rend pas, ou elle a disparu après un ⌘Z), la commande porte sur la **dernière dictée collée** si elle date de moins de 2 minutes et que tu es dans la même appli : Scriibe l’annule d’un ⌘Z puis colle le texte entouré. N’annule donc pas toi-même avant, et sélectionne à la main si tu as tapé entre-temps.
+- **Gras, italique, souligné** : « mettre en gras », « mettre en italique », « mettre en souligné » appuient le raccourci de l’appli (⌘B, ⌘I, ⌘U sur Mac, modifiables). Scriibe n’écrit pas de Markdown : il se sert de l’appli.
+- **Mes commandes** : dans la page « Commandes vocales », donne un titre, une phrase et un raccourci de l’appli (par exemple ⌘⇧X) : dire la phrase appuie ce raccourci, avec ou sans texte sélectionné selon ton choix. « Exporter mes commandes… » les enregistre dans un fichier **.scriibe.json** (non chiffré) ; « Importer des commandes… » montre d’abord un aperçu et **ajoute sans jamais remplacer** : un titre déjà pris reçoit un numéro, une phrase déjà utilisée par une autre commande est écartée, et une commande au raccourci illisible n’est pas importée. Relis un fichier venu de quelqu’un d’autre : une commande appuie un raccourci de l’appli.
+- **Recherches sur internet** : **sous la touche de commande seulement**, « nouvelle recherche Google », « … YouTube », « … Wikipédia » ou « … DuckDuckGo » suivi de ce que tu cherches ouvre la recherche dans ton navigateur (Wikipédia s’ouvre en français, en anglais ou en espagnol selon la langue de la phrase dite ; en espagnol : « nueva búsqueda en Google »…). Dite sans la touche, la phrase reste du texte collé. Dans la page « Commandes vocales », carte « Commandes intégrées », tu peux changer les phrases et ajouter tes propres sites : une adresse en **https://** avec **{q}** à l’endroit où va le texte cherché ; le nom du site doit être fixe (pas de **{q}** avant le premier /). Scriibe n’envoie rien lui-même : l’adresse s’ouvre dans ton navigateur par défaut, et ce qui est dit n’y entre qu’encodé. Ni le texte cherché ni le nom du site ne sont gardés dans l’historique ni dans le journal. Si la phrase n’est pas comprise, la pastille dit « Site de recherche inconnu » ou « Rien à chercher ». Tes sites partent avec l’utilisateur (case « Sites de recherche vocale ») mais sont **décochés à l’import** : relis l’hôte de chacun, car un site importé s’ouvre quand tu dis sa phrase.
+- **Extraits** : **sous la touche de commande seulement**, une phrase que tu as choisie (par exemple « insérer mon adresse email ») colle un texte que tu as écrit (plusieurs lignes permises, 5 000 signes au plus). Dans la page « Commandes vocales », carte « Mes extraits » : un nom, une ou plusieurs phrases, le texte. La phrase doit être **toute** ce que tu dis (un mot seul suffit). L’extrait est collé **tel quel** : ni modèle, ni dictionnaire, ni typographie ; il n’entre **jamais** dans l’historique ni dans les statistiques, et le journal n’en garde que le numéro et la longueur. Ton presse-papiers d’avant est **toujours remis** (même si « Remettre le presse-papiers d’avant après le collage » est décoché) et l’extrait est marqué « à ne pas garder » pour l’historique du presse-papiers de Windows (Win+V) et les gestionnaires de presse-papiers du Mac. Si le collage échoue (par exemple l’autorisation Accessibilité manque), l’extrait reste dans le presse-papiers et la pastille te le dit. Dite sans la touche, la phrase reste du texte collé. Tes extraits partent avec l’utilisateur (case « Extraits vocaux »), mais ils sont **décochés à l’export comme à l’import** : un extrait peut contenir une adresse ou un IBAN, et le fichier le contiendrait en clair ; à l’import, la page montre le texte de chacun avant que tu le coches.
+- **Applications** : **sous la touche de commande seulement**, une phrase que tu as choisie (par exemple « ouvre le navigateur ») ouvre une application installée sur cet ordinateur. Dans la page « Commandes vocales », carte « Mes applications » : tu choisis l’application dans la liste de celles qui sont installées, puis ta phrase (un mot seul suffit ; elle doit être **toute** ce que tu dis). **Seules les applications de cette liste** peuvent s’ouvrir, et rien d’autre : aucune commande, aucun script, aucune option. À chaque fois, Scriibe relit la liste des applications installées et n’ouvre que celle-là ; une application désinstallée depuis le choix donne « Application introuvable ». La pastille dit « Ouverture de l’application » ; le journal n’en garde que le numéro (jamais le nom). Cette liste **reste sur cet ordinateur** : elle n’est ni exportée avec l’utilisateur ni restaurée depuis une sauvegarde d’un autre système. Sous Windows, ce sont les raccourcis du menu Démarrer (les applications du Store sans raccourci n’y sont pas). Dite sans la touche, la phrase reste du texte collé.
+- **Nouveau mail** : **sous la touche de commande seulement**, « nouveau mail » (ou « nouveau courriel », « new email ») ouvre un message vierge dans ta messagerie par défaut ; « nouveau mail réunion de lundi » préremplit l’**objet** (un « objet » ou « sujet » en tête est ôté). Rien n’est envoyé, et il n’y a **pas de destinataire** : Scriibe ne lit pas tes contacts, donc « nouveau mail à Marie » met « à Marie » en objet. L’objet fait 200 signes au plus, sur une seule ligne ; il n’entre jamais dans l’historique ni dans le journal. Dite sans la touche, la phrase reste du texte collé.
+- **Reformuler la sélection** : **sous la touche de commande seulement**, sélectionne un texte puis dis en quelques mots (25 au plus) ce que tu veux en faire : « cherche les fautes », « rends ça plus amical », « raccourcis », « traduis en anglais ». Une phrase qui n’est ni une commande ni proche d’une commande devient la **consigne** : le texte reformulé remplace la sélection, et un seul {{if mac}}⌘Z{{/if}}{{if linux,windows}}Ctrl+Z{{/if}} rend l’original (il est collé, jamais tapé). La sélection ne part **que vers un moteur de mise au propre sur cet ordinateur** : llama.cpp, ou LM Studio et Ollama à l’adresse 127.0.0.1, localhost ou [::1]. Pour un moteur en ligne (OpenRouter) ou sur une autre machine (un LM Studio de la maison), coche « Autoriser l’envoi de la sélection à ce moteur » dans Commandes vocales, carte « Reformulation de la sélection » : cet accord vaut pour ce moteur, ce modèle et cette adresse, et **tombe dès que l’un des trois change**. Sans accord, rien n’est envoyé ni remplacé, et la pastille te renvoie au réglage. Si tu changes d’application avant que Scriibe ait lu la sélection, rien n’est lu ni envoyé. Si tu en changes pendant que le modèle travaille, le texte n’est pas collé dans la nouvelle : il est seulement copié (sans entrer dans l’historique du presse-papiers), et la pastille le dit. Reste dans la même fenêtre jusqu’au collage : Scriibe vérifie l’application, pas l’onglet ni le document. Si le modèle répond au lieu de réécrire (« Voici… », « Aucune faute », ou une adresse web, un courriel ou un numéro absents de ta sélection), rien n’est remplacé : « Reformulation impossible ». « Rien à changer » : le modèle a rendu le texte tel quel. La sélection fait 3 000 signes au plus. Ni la sélection, ni la consigne, ni le texte reformulé n’entrent dans l’historique ou le journal (seulement les longueurs, le moteur et la durée), et ton presse-papiers d’avant est remis, comme pour un extrait. Sans sélection, la consigne donne « Commande inconnue ». *Limite :* dans un éditeur de code, la copie sans sélection prend la ligne entière ; Scriibe la croit alors sélectionnée et la remplace.{{if linux}} **Non disponible sous Linux** : Scriibe ne sait pas encore y lire la sélection (la pastille le dit).{{/if}}
+- **Désactiver une commande** : dans la page « Commandes vocales », chaque commande a son interrupteur « Active ». Décochée, elle n’est plus reconnue : **sans la touche de commande**, sa phrase redevient du texte collé ; **sous la touche**, la pastille dit « Commande désactivée » et rien n’est fait. Les phrases, les raccourcis et la commande elle-même restent là (tu peux toujours les modifier ou la supprimer) : il suffit de recocher pour la retrouver. L’interrupteur de toutes les commandes reste au-dessus et garde son rôle ; les interrupteurs de chaque commande sont conservés quand il est coupé. Ils suivent l’utilisateur (changer d’utilisateur change le jeu de commandes) et partent avec lui à l’export pour les commandes intégrées ; un ancien utilisateur sans ce réglage a toutes ses commandes actives.
+
+> Les phrases se changent dans la page « Commandes vocales » : deux mots au moins, et une phrase ne peut pas servir à deux commandes. Un interrupteur coupe toutes les commandes. Elles ne marchent pour l’instant que sur Mac.
+
+[→ Ouvrir les commandes vocales](tab:commands)
+
+## Moteurs et modèles {#engines}
+
+### Ce qui se passe entre ta voix et le texte
+
+Quand tu relâches la touche, ta phrase passe par plusieurs étapes, chacune faite par quelqu’un (ou quelque chose) de différent :
+
+1. **Le micro** enregistre ce que tu dis pendant que tu maintiens la touche. Rien d’autre : c’est un simple fichier de son.
+2. **La transcription** (Whisper, ou Deepgram en ligne) écoute ce son et écrit les mots. C’est comme un sous-titreur : il entend, il n’interprète pas. Il écrit ce qu’il croit entendre, avec une ponctuation approximative, et il peut se tromper sur un nom propre ou un mot rare.
+3. **Les corrections de texte** appliquent des règles fixes, sans modèle et sans attente : les signes dictés (« point à la ligne », « ouvrez la parenthèse »), les listes, et ton dictionnaire (« cloud code » → « Claude Code »).
+4. **La mise au propre** est faite par un **modèle de langage** (llama.cpp sur cet ordinateur, ou OpenRouter en ligne). Lui comprend le sens : il retire les « euh » et les reprises, corrige la ponctuation, reformule si le mode le demande, et traduit si tu tiens la touche de traduction. Il suit la consigne du mode choisi, et un garde-fou vérifie qu’il n’a pas répondu à ta place ou inventé du texte.
+5. **La typographie française** met les espaces avant « ? » ou « : », les « » et les apostrophes comme il faut, puis Scriibe **colle** le résultat là où est ton curseur.
+
+> Deux modèles différents travaillent donc l’un après l’autre : celui qui écoute (Whisper) et celui qui rédige (le modèle de mise au propre). Ils ne servent pas à la même chose, et on peut choisir l’un en local et l’autre en ligne.
+
+> Deux mots à ne pas confondre : la « mise au propre » est le nettoyage automatique qui suit chaque dictée (l’étape ci-dessus, avec le mode choisi) ; la « reformulation » est la commande vocale sur une sélection, sous la touche de commande (« reformule en plus court »). Ce sont deux fonctions différentes.
+
+### Un programme, un modèle : à quoi sert le choix ?
+
+Chaque étape a deux morceaux. Le **programme** (*whisper-server*, *llama-server*) est le moteur : petit, il sait faire tourner un modèle. Le **modèle** est un gros fichier qui contient tout ce que l’intelligence artificielle a appris : c’est lui qui fait la qualité. Un même programme peut faire tourner des modèles très différents, d’où le choix.
+
+Choisir un modèle, c’est choisir un compromis entre quatre choses :
+
+- **La qualité.** Un gros modèle entend mieux (Whisper « small » plus que « base ») ou rédige mieux (un modèle de 3 milliards de paramètres plus qu’un de 0,5 milliard). Un petit modèle se trompe plus : un mot mal entendu, une phrase mal reformulée, une reprise « non pardon » non corrigée.
+- **La vitesse.** Un gros modèle fait plus de calculs, donc il met plus longtemps. Sur un portable sans vraie carte graphique, Whisper « small » prend plusieurs fois plus de temps que « base », et un modèle de rédaction de 3 milliards de paramètres met une dizaine de secondes par phrase. Un service en ligne répond en deux secondes environ, parce qu’il tourne sur des machines puissantes.
+- **La place et la mémoire.** Un modèle prend de quelques centaines de Mo à plusieurs Go sur le disque, et autant en mémoire quand il travaille. Une carte graphique de 2 Go ne tient pas un modèle de 2 Go : Scriibe bascule alors tout seul sur le processeur.
+- **La confidentialité et le coût.** En local, ta voix et ton texte restent sur l’ordinateur, et c’est gratuit. En ligne (Deepgram, OpenRouter), c’est rapide, mais ta voix ou ton texte part chez le service, et il faut une clé (souvent payante).
+
+Sans idée précise, laisse l’assistant choisir : il mesure ton ordinateur et propose la combinaison qui convient, avec les temps qu’on a vraiment mesurés. Tu peux le **relancer quand tu veux** (bouton ci-dessus, ou Moteurs et modèles) si tu changes d’ordinateur, de carte graphique ou d’avis. L’assistant ne se termine pas tant qu’un moteur et un modèle de transcription ne sont pas installés (sauf moteur en ligne avec sa clé) : il te dit ce qui manque. Si ton système est en espagnol, la langue de dictée est réglée sur « Espagnol » ; s’il n’est ni en français, ni en anglais, ni en espagnol, sur « multi » ; sur une machine puissante (carte graphique, 12 Go de mémoire), il propose le modèle Whisper « turbo ».
+
+### À quoi sert le champ « Carte graphique » ?
+
+Il ne concerne que la **mise au propre avec llama.cpp** (il n’apparaît pas pour les autres moteurs, et ne change rien à la transcription de Whisper). Il dit à *llama-server* sur quel matériel faire tourner le modèle. **Automatique** laisse llama.cpp décider, et Scriibe repasse seul sur le processeur si le modèle ne tient pas dans la mémoire de la carte. **Processeur seulement** force le processeur. « Lister les cartes » montre celles que *llama-server* sait utiliser. C’est utile sur un portable qui a deux cartes (une intégrée, une dédiée) quand le choix automatique tombe mal, ou quand le modèle est trop gros pour la carte.{{if mac}} Sur Mac, llama.cpp utilise la carte du Mac (Metal) de lui-même : le réglage Automatique suffit presque toujours.{{/if}}{{if linux}} Sous Linux, le programme proposé par Scriibe est la version processeur : le champ n’a d’effet qu’avec un *llama-server* compilé pour une carte.{{/if}}
+
+### Quelle version des programmes ?
+
+Les programmes que Scriibe installe lui-même sont **gérés** : chaque version de Scriibe fixe la version de *whisper-server* et de *llama-server* qu’elle a essayée, vérifiée par la signature de l’auteur. La page Installation montre cette version (« b8123 (vulkan), géré par Scriibe »). Un programme installé autrement (Homebrew, gestionnaire de paquets) est un **moteur du système** : Scriibe ne le prend que s’il n’a pas de moteur géré, sauf si tu coches « Utiliser d’abord les moteurs du système » dans Installation (réglage avancé, pour qui compile llama.cpp lui-même ; pris en compte au prochain lancement).
+
+**Revenir à la version précédente d’un programme.** Scriibe garde la version qui servait avant la dernière installation d’un programme (celle de la mise à jour, d’un bouton ou du premier démarrage). Si la nouvelle te pose problème, la carte « État de l’installation » propose « Revenir à la version précédente » à côté du programme concerné. Avant de rien changer, Scriibe *essaie* la version précédente avec tes modèles, comme il l’a fait pour la nouvelle : si elle ne les lit plus (un modèle récent peut demander un programme récent), elle n’est pas rétablie, la page dit pourquoi et rien ne change. Si elle passe l’essai, elle sert dès la prochaine dictée, jamais au milieu d’une, et la version quittée devient la « précédente » : tu peux y retourner de la même façon. Ce retour ne concerne qu’un programme géré par Scriibe ; le retour de Scriibe lui-même (onglet Mise à jour) est un autre bouton.
+
+[→ Choisir les moteurs](tab:engines#moteurs) [→ Installer un modèle](tab:engines#install-modeles-recommandes) [→ Comparer avec le banc de dictée](tab:measures#bench-banc-de-dictee-les-17-phrases-de-scribe)
+
+## Sur cet ordinateur ou en ligne {#privacy}
+
+{{if settings}}Avec tes réglages actuels, {{if whisper}}ta voix reste sur cet ordinateur{{/if}}{{if deepgram}}l’enregistrement de chaque dictée part chez Deepgram{{/if}}, et {{if cleanup-none}}aucun modèle ne met le texte au propre (la traduction est alors indisponible){{/if}}{{if cleanup-local}}le texte est mis au propre sur cet ordinateur{{/if}}{{if cleanup-online}}le texte part chez OpenRouter pour être mis au propre{{/if}}.{{if all-local}} Ta voix et ton texte restent sur cet ordinateur.{{/if}}{{/if}}
+
+- **Whisper** (transcription) et **llama.cpp** (mise au propre) tournent sur cet ordinateur : ta voix et ton texte restent sur l’ordinateur.
+- **Deepgram** reçoit l’enregistrement de chaque dictée, une fois la touche relâchée (rien en dehors de tes dictées) ; **OpenRouter** reçoit le texte transcrit pour le mettre au propre.
+- **Mémoire** : Whisper s’arrête après 10 minutes sans dictée et revient à l’appui de la touche, pendant que tu parles ; le modèle de mise au propre de llama.cpp se libère après 30 minutes par défaut (réglable, pour l’un comme pour l’autre : de 1 minute à 1 heure, ou « Jamais »). *Pourquoi :* ils occupent plusieurs Go de mémoire. Après une libération, la première dictée est plus lente : sur un ordinateur sans carte graphique, compte 15 à 45 s pour le modèle local ; le préchargement au lancement l’évite pour la première.
+- Les mots de « Mes mots » accompagnent la dictée : vers Deepgram et OpenRouter si tu les utilises.
+- La traduction passe toujours par le moteur de mise au propre, même en Littéral.
+- Choisis « Aucune » comme mise au propre pour ne charger aucun modèle : le texte est transcrit tel quel (signes dictés, dictionnaire, typographie). Les modes et la traduction sont alors indisponibles.
+- L’historique, le dictionnaire, les réglages et les passages du banc restent sur cet ordinateur, dans le dossier de données (Données et système).
+- Historique, carte « Confidentialité de l’historique » : décoche « Garder le texte des dictées » pour ne garder que les statistiques (date, appli, mots, durée, temps), ou « Ne garder que les derniers jours » : les dictées plus anciennes sont supprimées, il n’en reste que des totaux par jour, sans texte, pour l’Accueil. Un aperçu du nombre de dictées touchées s’affiche avant toute suppression. Cela ne change pas ce que reçoivent Deepgram ou OpenRouter pendant la dictée.
+- Les clés de Deepgram et d’OpenRouter ne sont jamais affichées ni écrites dans le journal ; {{if mac}}elles sont rangées dans le trousseau du Mac.{{/if}}{{if linux}}sous Linux, elles sont rangées dans le trousseau du bureau (Secret Service, paquet libsecret-tools) ; sans trousseau, rien n’est enregistré et tu les donnes par des variables d’environnement, avant de lancer Scriibe.{{/if}}{{if windows}}elles sont rangées dans le Gestionnaire d’identifiants de Windows.{{/if}}
+
+[→ Les moteurs](tab:engines#moteurs) [→ Confidentialité de l’historique](tab:history#conservation)
+
+## Profil {#profile}
+
+### Plusieurs utilisateurs
+
+Si plusieurs personnes dictent sur le même ordinateur (ou si tu veux séparer deux usages), chacune a son **utilisateur** : son dictionnaire, ses modes personnels, ses commandes, son historique et ses statistiques, et ses réglages de personne (prénom, genre, langues, mode choisi, conservation de l’historique). Les touches, le micro, les sons, les moteurs, l’apparence et les clés d’API restent ceux de l’ordinateur, communs à tous. Tout est rangé dans le dossier de données, sous « utilisateurs ». Une personne seule n’a qu’un utilisateur (« Principal ») et ne voit presque rien de ce chapitre.
+
+- **Gérer les utilisateurs.** Profil, carte « Utilisateurs » : « Créer un utilisateur » (vide, ou copié de l’utilisateur actif : ses réglages de personne et son dictionnaire, jamais l’historique ni les statistiques), « Renommer », « Utiliser » pour passer à un autre, « Mettre de côté ».
+- **Passer de l’un à l’autre.** Par la carte « Utilisateurs » ou, dès qu’il y a deux utilisateurs, par le sous-menu « Utilisateur » de l’icône {{if mac}}dans la barre des menus{{/if}}{{if linux,windows}}près de l’horloge{{/if}}, qui coche l’utilisateur actif. Il n’y a pas de raccourci clavier, pour ne pas changer sans le voir. Le changement est refusé pendant une dictée. La page se recharge ; l’Accueil te salue par le nom de l’utilisateur actif (si ton prénom est vide) et montre ses statistiques. Le début de la consigne du modèle change (mots, mode, genre) : le modèle est préchargé de nouveau et la première dictée qui suit peut être un peu plus lente.
+- **Mettre de côté.** (Le bouton remplace « Supprimer » : rien n’est effacé.) Après confirmation, le dossier de l’utilisateur est déplacé dans « utilisateurs-supprimes », dans le dossier de données : Scriibe ne l’efface jamais. Pour le reprendre, remets son dossier dans « utilisateurs » à la main, puis relance Scriibe. L’utilisateur actif ne se met pas de côté : passe d’abord à un autre.
+- **Deux fenêtres, ou l’icône pendant que la page est ouverte.** Si l’utilisateur change pendant que la page est ouverte, elle s’en aperçoit en quelques secondes et se recharge. Si tu enregistres juste avant, Scriibe refuse d’écrire chez l’autre utilisateur, recharge la page et te le dit : rien n’est mélangé, mais ce que tu venais de faire est à refaire.
+
+La sauvegarde complète (Données et système) contient l’utilisateur actif et les réglages de l’ordinateur : pour sauvegarder tout le monde, fais-la pour chaque utilisateur, en passant de l’un à l’autre.
+
+[→ Gérer les utilisateurs](tab:profile#utilisateurs)
+
+### Exporter et importer un utilisateur
+
+Pour reprendre sa configuration sur un autre ordinateur, la sauvegarder ou la donner à quelqu’un : Profil, carte « Utilisateurs », « Exporter… » sur la ligne de l’utilisateur (l’actif ou un autre : on peut ainsi exporter avant de mettre un utilisateur de côté). Scriibe montre ce qui va partir, par catégorie, avec une case chacune et la liste en un clic, puis ouvre la boîte « Enregistrer sous » du système{{if linux}} (sous Linux, où elle n’existe pas encore, le fichier est placé dans le dossier Documents). Un fichier qui existe déjà n’est jamais écrasé{{/if}}. Le fichier **.scriibe.json** n’est pas chiffré : relis-le avant de le partager.
+
+- **Ce qui part.** Les réglages de personne (langues, genre, mode choisi, fidélité de Simple, modes masqués du menu, puce des listes, commandes vocales et leurs phrases), les mots, les corrections, les modes personnels (avec ou sans leurs exemples), les consignes modifiées des modes livrés, les commandes perso et leurs phrases. Le **prénom et le nom affiché** sont décochés par défaut.
+- **Ce qui ne part jamais.** Les clés d’API, l’historique, les statistiques (et les réglages qui règlent leur conservation), le banc d’essai et les réglages de l’ordinateur (touches, micro, sons, moteurs, apparence). Pour tout sauvegarder, il y a la sauvegarde complète.
+- **Importer.** « Importer un utilisateur… », puis choisis le fichier (sous Linux, écris son chemin). Scriibe refuse ce qui n’est pas un fichier d’utilisateur ou qui est trop gros, puis montre un aperçu : un nom à donner et une case par catégorie. **Un import crée toujours un nouvel utilisateur**, qui ne devient pas actif d’office, et ne touche à aucun de ceux en place ; un nom déjà pris reçoit un numéro. Mêmes limites et mêmes règles que les imports du dictionnaire et des commandes : identifiants neufs, titres numérotés, raccourcis illisibles écartés. Relis un fichier venu de quelqu’un d’autre : une correction remplace un mot dans toutes tes dictées, une consigne est donnée au modèle, une commande appuie un raccourci de l’appli.
+
+### Les utilisateurs et les versions précédentes de Scriibe
+
+Au premier lancement qui range les données par utilisateur, Scriibe fait d’abord une **sauvegarde** de tes fichiers dans « sauvegarde-avant-utilisateurs-*date* » (dans le dossier de données), puis crée l’utilisateur « Principal » avec ton prénom, ton dictionnaire, ton historique et tes statistiques. Scriibe n’efface jamais ce dossier : supprime-le toi-même quand tu es sûr de ne pas revenir en arrière. Il garde ton historique tel qu’il était, textes dictés compris, même si tu règles ensuite « Garder le texte » sur non ; la désinstallation l’envoie à la Corbeille avec le reste.
+
+- **Revenir à une version antérieure de Scriibe.** Elle ne connaît pas les utilisateurs : elle lit le dossier de données sans erreur, mais ton dictionnaire, tes modes et ton historique y paraîtront vides. Pour les retrouver, quitte Scriibe, puis remets à la main, à la racine du dossier de données, les fichiers du dossier de sauvegarde (settings.json, dictionary.json, history.json, history-totals.json). Si tu relances plus tard la nouvelle version, elle reprend l’utilisateur existant au lieu d’en refaire un.
+- **Copier le dossier de Scribe par-dessus.** Si tu copies le dossier de données de Scribe dans un dossier déjà rangé par utilisateur, Scriibe garde ton utilisateur tel quel et ne fusionne rien : les fichiers copiés sont mis de côté dans une nouvelle sauvegarde. Pour reprendre les données de Scribe, copie son dossier avant le premier lancement de cette version de Scriibe.
+- **Si le rangement échoue.** Scriibe garde l’ancien rangement pour ce lancement et réessaie au suivant ; le journal en dit la raison, et la carte « Utilisateurs » prévient que les utilisateurs ne sont pas disponibles.
+
+## Apparence {#indicator}
+
+Pendant la dictée, une petite pastille en bas de l’écran montre où en est Scriibe, sans que tu aies à regarder ailleurs. Elle ne prend jamais le focus : ce que tu tapes continue d’aller dans ton appli. *Pourquoi :* sans cela, tu ne saurais pas si Scriibe t’entend, avant d’avoir parlé dans le vide.
+
+::: samples
+Écoute
+Mise au propre
+Collé
+:::
+
+- **Écoute** : « J’écoute… », ou un point ou une courbe qui suit ta voix selon le style. « Je n’entends rien… » ou « Je t’entends à peine… » si le micro est trop faible.
+- **Mise au propre** : un arc qui tourne (avec « Mise au propre… » dans la pastille), le temps de transcrire et de mettre au propre. Pour une traduction, la langue est annoncée.
+- **Collé** : un ✓ confirme que le texte est arrivé.
+- {{if linux}}Sous Linux, il n’y a pas encore d’icône : l’état se lit dans la barre latérale de la page.{{/if}}{{if mac,windows}}**{{if mac}}L’icône de la barre des menus{{/if}}{{if linux,windows}}L’icône près de l’horloge{{/if}}** change toujours de couleur : **gris** au repos, **rouge** pendant l’écoute, **orange** pendant le traitement, **vert** une fois le texte collé, **bleu** pour un message. Elle sert quand la pastille est coupée.{{/if}}
+- **Erreur** : quand une commande n’est pas reconnue ou ne se fait pas, ou quand la dictée échoue (micro, transcription), la pastille reste affichée avec ce qui s’est passé, jusqu’à un clic sur sa croix ✕ ou jusqu’à ta dictée suivante. Pour une commande, un court son grave l’accompagne (sauf si tu as coupé les sons). Cliquer la croix est conçu pour ne pas prendre le focus (ton appli le garde) ; si, sur ton système, la frappe ne va plus dans ton appli après un clic, reclique dans ton appli.
+- **Commande et traduction** : pendant une dictée de commande, la pastille prend une couleur à elle (rose par défaut) et montre un repère « ›_ » ; pendant une traduction, elle devient orange par défaut avec « A→ ». Ainsi tu vois du premier coup d’œil quel mode tu as lancé, sans dépendre de la seule couleur. Les deux couleurs se choisissent dans Apparence (« Couleur en commande », « Couleur en traduction »). Le style « point », trop petit pour un repère, change seulement de couleur. La commande l’emporte sur la traduction, comme à la dictée.
+- Trois styles (pastille, point sobre, vumètre), trois positions, douze couleurs et une transparence réglable. La pastille est active par défaut ; elle se coupe dans les réglages. L’apparence de la fenêtre (claire, sombre ou celle du système) se règle au même endroit, dans Apparence.
+
+[→ Régler l’indicateur](tab:appearance#indicateur)
+
+## Données et système {#data}
+
+### Lancer Scriibe à l’ouverture de session
+
+Données et système, carte « Lancer au démarrage » : coche la case et Scriibe se lance tout seul quand tu ouvres ta session, **sans fenêtre** : l’icône {{if mac}}dans la barre des menus{{/if}}{{if linux,windows}}près de l’horloge{{/if}} est là et la touche de dictée est prête. C’est décoché par défaut ; décocher retire l’entrée. {{if mac}}L’entrée est visible dans Réglages Système → Général → Ouverture (macOS peut afficher une notification « élément d’arrière-plan ajouté », c’est normal). Si tu déplaces Scriibe.app, lance-la une fois à la main : l’entrée se met à jour. Si tu l’as désactivée dans les Réglages Système, la case est décochée ; la recocher la réactive.{{/if}}{{if linux}}L’entrée est un fichier dans ~/.config/autostart, visible dans « Applications au démarrage » de ton environnement de bureau. Si tu déplaces Scriibe, lance-la une fois à la main : l’entrée se met à jour.{{/if}}{{if windows}}L’entrée est visible dans le Gestionnaire des tâches, onglet « Applications de démarrage » ; si tu l’y désactives, la case est décochée, et la recocher la réactive. Si tu déplaces scriibe.exe, lance-le une fois à la main : l’entrée se met à jour. Au démarrage, aucune fenêtre noire ne s’ouvre.{{/if}}
+
+### Sauvegarder et restaurer tes données
+
+Données et système, carte « Sauvegarder et transférer », en haut (sauvegarde complète) : « Enregistrer une sauvegarde » écrit un seul fichier (.scriibe.json) avec tes réglages et tes modes, ton dictionnaire, ton historique et tes statistiques. Scriibe le relit avant de dire « fait ». Le fichier est en clair et l’historique contient tes textes dictés : range-le où tu veux, pas dans le dossier de Scriibe. Les clés d’API, les modèles téléchargés, les bancs d’essai et les journaux n’en font pas partie. « Restaurer une sauvegarde » montre d’abord ce qui sera remplacé, demande ton accord, garde une copie de l’état actuel dans le dossier de données (avant-import-…) puis redémarre Scriibe. Si la sauvegarde vient d’un autre système, les touches, le micro, les sons et les chemins de modèles de cet ordinateur sont gardés. Plus bas, la même carte a une ligne par export et import d’une partie (utilisateur, dictionnaire, modes, commandes vocales) : chaque bouton ouvre, sur sa page, la carte d’export ou d’import que tu y trouves aussi ; la conservation de l’historique y est un lien vers sa carte.
+
+### Désinstaller Scriibe
+
+Données et système, carte « Désinstaller Scriibe » (ou, en dépannage, la commande « scriibe desinstaller », qui montre la liste exacte avec « --liste » sans rien toucher). Scriibe montre d’abord **la liste exacte** de ce qui part, avec les tailles, et de ce qui reste ; propose une **sauvegarde** (cochée) ; puis demande une dernière confirmation. Si la sauvegarde échoue ou est annulée, rien n’est supprimé. Tout part **à la Corbeille** ({{if mac}}celle du Mac{{/if}}{{if linux}}celle de ton bureau{{/if}}{{if windows}}celle de Windows{{/if}}), donc récupérable tant que tu ne la vides pas : tes réglages, ton dictionnaire, ton historique, les moteurs téléchargés, les caches de la fenêtre et le programme lui-même. La case « Garder mes modèles téléchargés » laisse le dossier des modèles en place pour une réinstallation. Les modèles rangés ailleurs (LM Studio, par exemple) ne sont jamais touchés ; un lien vers un modèle est retiré sans toucher au modèle. Les clés d’API sont effacées {{if mac}}du trousseau (macOS peut redemander l’accès, jusqu’à une fois par clé ; sinon : Trousseaux d’accès, recherche « Scriibe »){{/if}}{{if linux}}du trousseau du bureau (« secret-tool clear service Scriibe account openrouter » si besoin) ; retire aussi DEEPGRAM_API_KEY et OPENROUTER_API_KEY de ton profil de shell si tu les y avais mises{{/if}}{{if windows}}du Gestionnaire d’identifiants (Informations d’identification Windows, « Scriibe »){{/if}}, et l’entrée de démarrage est retirée. {{if mac}}Les autorisations de Scriibe sont retirées aussi (si besoin : Réglages Système → Confidentialité et sécurité) : après une réinstallation, macOS les redemande, Surveillance de l’entrée (la touche), Accessibilité (le collage) et Micro, et Scriibe doit être relancée après chacune. Si tu retires Scriibe d’une de ces listes avec le « − », le « + » la retrouve avec ⌘ + Maj + G, en tapant ~/Applications. {{/if}}Pour finir, Scriibe se ferme, un assistant fait le travail et un dernier message dit ce qui est parti et ce qui reste. Le bouton est grisé si la variable SCRIIBE_DATA est définie (essais), et un programme compilé ou partagé n’est pas supprimé.
+
+## Mesures et essais {#measures}
+
+Ces outils ne servent pas au quotidien : ils répondent à une question précise. Choisis-les selon ce que tu veux savoir.
+
+#### Scriibe marche-t-il bien chez moi, en vrai ?
+
+Le Banc d’essai (Mesures et essais) : tu lis 17 phrases pièges (hésitations, reprises, questions, signes dictés), et chacune est contrôlée automatiquement. Il montre ce que Whisper a entendu, ce qui serait collé, les temps de chaque étape, et le niveau du micro.
+
+#### Les phrases du banc ne sont pas dans la bonne langue.
+
+Elles suivent la langue dictée (Dicter → « Langue dictée »), pas la langue de l’interface : Whisper transcrit dans la langue choisie, donc on lit des phrases de cette langue. Pour lire les 17 phrases en anglais, choisis « Anglais », puis remets « Français » quand tu as fini. Le test de frappe, lui, suit la langue de l’interface.
+
+#### Qu’est-ce qu’un changement a modifié ?
+
+Chaque passage du banc est gardé avec ses réglages (version, moteurs, modèles, micro). Refais un passage après avoir changé un réglage ou installé une mise à jour, puis « Comparer deux passages » : les mots changés, et les contrôles gagnés ou perdus. C’est ainsi qu’on juge Whisper « small » contre « base », ou le cloud contre le local.
+
+#### Quel moteur choisir sur mon ordinateur ?
+
+L’assistant de l’Accueil propose une chaîne selon les cœurs, la mémoire et la carte graphique, avec les temps mesurés sur un portable ordinaire. Un passage du banc dit ensuite si elle te convient. Attention : un seul passage de 17 phrases donne une tendance, pas une mesure ferme ; relire les phrases change aussi ce que Whisper entend.
+
+#### Comment retrouver les dictées que le modèle a retouchées ?
+
+Dans l’Historique, coche « Dictées reformulées » : seules restent les dictées dont la mise au propre a changé le texte (la pastille « Reformulée » les marque aussi), quel que soit le mode, Simple compris. Le filtre se combine avec la période, l’appli et les mots cherchés. Ne comptent pas : une dictée que le garde-fou a écartée (ton texte brut a été collé), une dictée sautée ou trop courte pour le modèle, ou dont le texte n’a pas bougé. Si le texte des dictées n’est pas gardé, on ne peut pas comparer : la dictée compte dès que le modèle a répondu.
+
+#### Combien de temps j’attends ?
+
+L’Historique donne, pour chaque dictée, le temps de transcription, de mise au propre et le total depuis le relâchement de la touche. Le Journal garde une ligne par étape (jamais le texte).
+
+#### Quel modèle a servi à mettre ma dictée au propre ?
+
+L’Historique l’indique sous chaque dictée où le modèle a travaillé : « Modèle utilisé : … » (mise au propre, traduction, ou réponse écartée par le garde-fou, et aussi un échec du modèle). Rien n’est écrit pour une dictée courte, sautée ou sans mise au propre, puisque aucun modèle n’a été appelé. Les dictées faites avant cette fonction n’ont pas cette information.
+
+#### Combien de temps ai-je gagné chaque jour ?
+
+Le titre de chaque carte de l’Historique donne, à la suite du nombre de dictées et de mots, le temps gagné ce jour-là (par exemple « 12 dictées · 340 mots · 14 min gagnés »). Le calcul est celui de l’Accueil, dictée par dictée, à ta vitesse au clavier.
+
+#### Comment est calculé le temps gagné de l’Accueil ?
+
+Pour chaque dictée, Scriibe compare le temps passé à parler au temps qu’il t’aurait fallu pour taper le même texte, à ta vitesse au clavier (réglée à {{typingWPM}} mots par minute dans « Ma vitesse au clavier », pour tout l’historique, jours purgés compris : il n’en reste que les totaux du jour).
+
+#### Quelle est ma vraie vitesse de frappe ?
+
+Dans Mesures et essais, « Ma vitesse au clavier » : tu recopies un texte de quelques lignes, le chrono part à ta première lettre, les fautes passent en rouge, et l’essai s’arrête quand le texte est identique (ou avec « Terminer »). Le résultat est net (mots du texte × part de lettres justes ÷ minutes). Ne sont pas retenus : un essai sous 90 % de lettres justes, plus court que 12 s, plus long que 10 min ou au-delà de 200 mots/min. « Utiliser » reporte la moyenne des essais retenus dans ta vitesse au clavier ; le temps gagné est alors recalculé pour tout l’historique.
+
+#### Le rapport, à quoi sert-il ?
+
+Mesures et essais → « Rapport à me coller » → « Copier le rapport » met dans le presse-papiers l’état de l’installation, le dernier passage du banc et les dernières lignes du journal : c’est ce qu’il faut coller pour qu’on t’aide à comprendre un problème.
+
+[→ Mesures et essais](tab:measures#bench-banc-de-dictee-les-17-phrases-de-scribe) [→ Rapport et journal](tab:measures#journal-rapport-a-me-coller)
+
+## Problèmes fréquents {#problems}
+
+#### Scriibe n’entend rien.
+
+Le niveau du micro se voit dans le banc d’essai (Mesures et essais). {{if mac}}Sur Mac, vérifie « Microphone » dans Réglages Système → Confidentialité et sécurité : l’interrupteur de Scriibe doit être activé ; quitte ensuite Scriibe et relance-le.{{/if}}{{if linux}}Vérifie le volume d’entrée dans les réglages son du système.{{/if}}{{if windows}}Sous Windows, vérifie Paramètres → Confidentialité → Microphone : l’accès au micro doit être autorisé.{{/if}} Vérifie aussi le micro choisi (Dicter → Micro).
+
+#### Rien ne se colle, ou une phrase manque.
+
+Regarde le journal (Mesures et essais, en bas de la page) : chaque dictée y laisse une ligne « collage: … signes envoyés à … ». Si la ligne dit « copié seulement », le texte est dans le presse-papiers : {{if mac}}⌘V{{/if}}{{if linux,windows}}Ctrl+V{{/if}} le colle. {{if mac}}Le plus souvent, c’est l’autorisation « Contrôle de l’appareil et accès aux données » (« Accessibilité » selon la version de macOS) qui manque, dans Réglages Système → Confidentialité et sécurité : active l’interrupteur de Scriibe, puis quitte Scriibe et relance-le.{{/if}}{{if linux}}Dans un terminal, c’est Ctrl+Maj+V qui colle.{{/if}}{{if windows}}Le collage est bloqué par Windows dans une fenêtre lancée en administrateur.{{/if}} Si la ligne dit que le texte a été envoyé mais que rien n’apparaît, l’appli n’a pas lu le presse-papiers : essaie dans {{if mac}}TextEdit{{/if}}{{if linux}}un éditeur de texte{{/if}}{{if windows}}le Bloc-notes{{/if}} pour voir si le problème vient de l’appli, et copie le rapport.
+
+#### Ma touche ne fait rien.
+
+Dicter → « Tester ma touche », puis maintiens la touche : si Scriibe ne passe pas en écoute, un autre programme la capte peut-être (outil de macros, logiciel du clavier). Choisis une autre touche ou une combinaison. {{if mac}}Sur Mac, vérifie surtout que Scriibe a l’autorisation « Surveillance de l’entrée » (Réglages Système → Confidentialité et sécurité), puis quitte Scriibe et relance-le : sans elle, le journal dit que macOS refuse la touche globale.{{/if}}{{if windows}}Si le journal parle d’un crochet clavier refusé, relance Scriibe.{{/if}}
+
+#### La pastille reste bloquée en attente alors que j’ai relâché la touche.
+
+Le plus souvent, il suffit d’appuyer de nouveau sur la touche de dictée, puis de la relâcher : la pastille se débloque. Si elle reste bloquée malgré cela, ouvre le journal (Mesures et essais, en bas de la page) pour voir la dernière étape notée, ou quitte Scriibe et relance-le.
+
+#### Le début de ma phrase est perdu.
+
+Avec un casque Bluetooth, le système bascule en mode « mains libres » à l’ouverture du micro (1 à 3 s) : attends que la pastille affiche « J’écoute… » avant de parler, ou mieux, choisis un micro filaire ou USB dans Dicter → Micro. Un micro de portable est souvent faible : le Banc d’essai montre son niveau.
+
+#### La première phrase après une longue pause est lente.
+
+Pour rendre de la mémoire, Whisper s’arrête après 10 minutes sans dictée et le modèle de mise au propre de llama.cpp après la durée réglée (« Garder le modèle chargé »). Ils reviennent à l’appui de la touche : Whisper en une seconde environ, le modèle local en 15 à 45 s sans carte graphique. Choisis « tant que Scriibe tourne » pour le garder chargé.
+
+#### Il manque un programme ou un modèle.
+
+Moteurs et modèles (cartes d’installation) : whisper-server, un modèle Whisper (ggml-base.bin pour commencer), et pour une mise au propre locale llama-server et un modèle GGUF. Chaque téléchargement montre sa taille et sa source avant de demander ton accord ; une connexion coupée reprend là où elle s’était arrêtée.{{if mac}} Sur Mac, la mise à jour de Scriibe les installe ; pour les avoir sans attendre, passe par Homebrew : « brew install whisper-cpp » et « brew install llama.cpp ».{{/if}}
+
+#### Avec llama.cpp, la mise au propre ne démarre pas.
+
+Il faut llama-server et un fichier modèle .gguf (Moteurs et modèles, cartes d’installation, qui disent ce qui manque). Si le journal du moteur parle de mémoire, essaie « Processeur seulement » dans Moteurs et modèles → Carte graphique : sur une carte de 2 Go, le modèle ne tient pas toujours.
+
+#### Ma question a reçu une réponse au lieu d’être écrite.
+
+Le garde-fou écarte la plupart de ces sorties : un mode qui reformule réessaie en Simple, sinon le texte est collé sans mise au propre. S’il en laisse passer une avec un mode personnel, ajoute à ce mode un exemple de question.
+
+#### Whisper écrit « Mardi » ou « Vendredi » avec une majuscule.
+
+En français les jours s’écrivent sans majuscule, mais Whisper les écrit parfois à l’anglaise. Ce n’est qu’une question de présentation : le sens ne change pas. Quand un modèle de mise au propre est actif, il corrige ce défaut ; sans lui (mode Littéral, mise au propre « Aucune »), la majuscule reste. Pour l’éviter, ajoute dans le Dictionnaire une correction automatique « mardi » → « mardi » (une par jour) : elle remplace toute écriture par la tienne, majuscule comprise. Attention, elle met aussi le jour en minuscule en début de phrase.
+
+#### Un mot est toujours mal écrit.
+
+Ajoute-le dans « Mes mots », ou une correction automatique (ce que Whisper entend → ce qu’il doit écrire). Un modèle Whisper plus gros entend mieux mais prend plus de temps : le Banc d’essai permet de le mesurer sur tes phrases.
+
+#### La musique ou la vidéo ne s’arrête pas.
+
+Vérifie que « Mettre en pause la musique ou la vidéo » est cochée (Dicter). Le journal dit ce que Scriibe voit : « rien ne joue » liste les applis audio et leur niveau, « pause demandée » dit à qui la commande est partie. Pendant un appel, rien n’est mis en pause, exprès.
+
+#### La fenêtre est vide ou ne s’ouvre pas.
+
+{{if mac}}Clique sur l’icône dans la barre des menus → « Ouvrir Scriibe ». Fermer la fenêtre ne quitte pas Scriibe : pour l’arrêter, « Quitter Scriibe ».{{/if}}{{if linux}}Cherche « Scriibe » dans la liste des applications, ou clique sur son icône en haut à droite → « Ouvrir Scriibe ». Fermer la fenêtre ne quitte pas Scriibe : pour l’arrêter, « Quitter Scriibe ».{{/if}}{{if windows}}Clic droit sur l’icône près de l’horloge → « Ouvrir Scriibe ». Si WebView2 manque, la même interface s’ouvre dans ton navigateur. Fermer la fenêtre ne quitte pas Scriibe : pour l’arrêter, « Quitter Scriibe ».{{/if}}
+
+#### Comment mettre à jour ?
+
+Données et système : « Chercher une nouvelle version » dit si une version plus récente que la tienne est publiée (version, date, source) ; aucun compte ni jeton n’est nécessaire. {{if mac}}« Installer et redémarrer » demande confirmation, télécharge la nouvelle version, remplace l’application Scriibe.app et la relance, en gardant l’ancienne à côté.{{/if}}{{if linux}}« Installer et redémarrer » demande confirmation, télécharge la nouvelle version, remplace le programme scriibe et relance Scriibe, en gardant l’ancien à côté (scriibe.old).{{/if}}{{if windows}}« Installer et redémarrer » demande confirmation, télécharge la nouvelle version, remplace scriibe.exe et relance Scriibe, en gardant l’ancien à côté (scriibe.exe.old).{{/if}} La recherche automatique (toutes les 6 heures) est décochée au départ. Cette page explique aussi ce qui part sur Internet, c’est-à-dire rien de personnel.
+
+#### Comment choisir une autre version, ou en remettre une d’avant la 0.14.0 ?
+
+Dans Données et système → Mise à jour, « Choisir une version » liste les versions publiées que Scriibe peut vérifier (signées par l’auteur, depuis la 0.14.0) : plus récentes, la même ou plus anciennes. Pour une plus ancienne, Scriibe demande ce que tu veux faire de tes réglages : garder les actuels, ou reprendre ceux que tu avais en quittant cette version (proposé d’office quand cette version ne sait pas lire tes réglages actuels). Tes réglages actuels sont sauvegardés avant ; l’historique, le dictionnaire et les utilisateurs ne sont jamais touchés ; la version quittée n’est plus proposée toute seule. Une version d’avant la 0.14.0 n’a pas de signature : Scriibe ne l’installe pas. Pour en remettre une quand même : sauvegarde tes données, télécharge le fichier de ton système sur https://github.com/scarou/Scriibe/releases ({{if mac}}Scriibe-…-macos.zip{{/if}}{{if linux}}scriibe-linux-x64.zip{{/if}}{{if windows}}scriibe-windows-x64.zip{{/if}}), ferme Scriibe, {{if mac}}remplace Scriibe.app du dossier Applications par celle du zip{{/if}}{{if linux}}remplace scriibe par celui du zip (chmod +x scriibe), en gardant l’ancien à côté{{/if}}{{if windows}}remplace scriibe.exe par celui du zip, en gardant l’ancien à côté{{/if}}, puis relance Scriibe. Ces anciennes versions n’ont ni « Revenir », ni la surveillance du démarrage, ni la vérification des fichiers, et affichent sans pouvoir les changer les réglages récents.
+
+#### Comment revenir à la version précédente, ou réparer à la main ?
+
+Après une mise à jour, l’ancienne version est gardée à côté de la nouvelle. Dans Données et système → Mise à jour, « Revenir à la version précédente » la remet en place (rien n’est téléchargé) et redémarre Scriibe. Si Scriibe ne démarre plus, ferme-le puis tape dans un terminal {{if mac}}/Applications/Scriibe.app/Contents/MacOS/Scriibe revenir (Scriibe.app doit être dans Applications ; ailleurs, remplace le début par son chemin ; la relance se fait par « open », comme un double-clic){{/if}}{{if linux}}~/scriibe/scriibe revenir (ou le chemin où tu as mis scriibe){{/if}}{{if windows}}C:\scriibe\scriibe.exe revenir (ou le chemin du dossier où tu as mis scriibe.exe ; scriibe n’est pas dans le PATH){{/if}}. Si le programme a disparu (coupure de courant pendant une mise à jour) mais que l’ancien est encore à côté : {{if mac}}dans Applications, renomme Scriibe.app.old en Scriibe.app (retire « .old »), puis ouvre Scriibe. Scriibe.app.old est l’ancienne application, gardée telle quelle ; son nom finit par .old, donc macOS ne la prend pas pour une application et n’en fait pas une seconde Scriibe. Ne la lance pas et ne la supprime pas.{{/if}}{{if linux}}dans le dossier de Scriibe, mv scriibe.old scriibe, chmod +x scriibe, puis lance-le.{{/if}}{{if windows}}dans le dossier de Scriibe, renomme scriibe.exe.old en scriibe.exe, puis lance-le.{{/if}}
+
+[→ Installation](tab:engines#install-etat-de-linstallation) [→ Rapport et journal](tab:measures#journal-rapport-a-me-coller) [→ Mise à jour](tab:data#update-version)
+
+## À propos {#about}
+
+::: about
+:::

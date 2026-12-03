@@ -1,4 +1,4 @@
-/** Les rubriques de l'Aide, dans l'ordre du menu de gauche (une par page, sauf « Premiers pas », « Sur cet ordinateur ou en ligne », « Problèmes fréquents » et « À propos ») ; la première est ouverte par défaut. */
+/** Les rubriques de l'Aide, dans l'ordre du menu de gauche (leurs identifiants sont ceux de `## Titre {#identifiant}` dans `langues/<code>/aide.md` : `aide.test.ts` les compare ; les titres affichés viennent du fichier de la langue) (une par page, sauf « Premiers pas », « Sur cet ordinateur ou en ligne », « Problèmes fréquents » et « À propos ») ; la première est ouverte par défaut. */
 export const helpSections = [
   { id: 'start', title: 'Premiers pas' },
   { id: 'dictate', title: 'Dicter' },

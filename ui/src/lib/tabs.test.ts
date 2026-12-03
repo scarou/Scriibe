@@ -17,8 +17,7 @@ import enginesPage from '../tabs/EnginesPage.svelte?raw';
 import dataPage from '../tabs/Data.svelte?raw';
 import measuresPage from '../tabs/Measures.svelte?raw';
 import benchTab from '../tabs/Bench.svelte?raw';
-import help from '../tabs/Help.svelte?raw';
-import helpEn from '../tabs/HelpEn.svelte?raw';
+import helpPage from '../tabs/HelpPage.svelte?raw';
 import helpSearchBox from '../components/HelpSearchBox.svelte?raw';
 
 describe('structure de l’interface', () => {
@@ -87,7 +86,7 @@ describe('en-tête de page fixe', () => {
 });
 
 describe('Aide : sommaire fixe', () => {
-  for (const [f, src] of [['Help', help], ['HelpEn', helpEn]] as const) {
+  for (const [f, src] of [['HelpPage', helpPage]] as const) {
     it(`${f} : le sommaire reste visible (sticky, sans retour à la ligne), seule la carte de texte défile`, () => {
       const css = (sel: string) => new RegExp(`\\n\\s*${sel.replace('.', '\\.')} \\{([^}]*)\\}`).exec(src)?.[1] ?? '';
       expect(css('.toc')).toMatch(/position:\s*sticky/);
@@ -181,7 +180,7 @@ describe('finitions de mise en page (chantier 2, tâche 1)', () => {
   it('la recherche de l’Aide reste en haut sous l’en-tête, et le sommaire et les ancres comptent sa hauteur', () => {
     expect(helpSearchBox).toMatch(/\.search \{[^}]*position:\s*sticky[^}]*top:\s*var\(--page-head/);
     expect(helpSearchBox).toContain("setProperty('--help-search'");
-    for (const src of [help, helpEn]) expect(src).toMatch(/\.toc \{[^}]*top: calc\(var\(--page-head, 0px\) \+ var\(--help-search, 0px\)/);
+    for (const src of [helpPage]) expect(src).toMatch(/\.toc \{[^}]*top: calc\(var\(--page-head, 0px\) \+ var\(--help-search, 0px\)/);
   });
 
   it('le défilement au clavier s’arrête sous l’en-tête fixe (scroll-padding-top)', () => {
