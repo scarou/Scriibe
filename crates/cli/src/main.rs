@@ -48,6 +48,8 @@ Usage : scriibe [commande]\n\n\
   aide                       ce message\n";
 
 fn main() -> ExitCode {
+    // Les packs de langue ajoutés (`<dossier de données>/langues/<code>/`) se lisent avec le registre : le dire avant sa première lecture.
+    scriibe_core::packs::set_added_folder(scriibe_platform::storage::data_folder().join("langues"));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         None | Some("lancer") => commands::run(),

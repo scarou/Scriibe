@@ -23,7 +23,7 @@ Cas de test tirés des vérifications automatiques de **Scribe** (`Sources/Scrib
 | `ui_logic.json` | petites logiques d'interface | 18 |
 | `bench_checks.json` | contrôles du banc de dictée (`BenchCheck`, 17 phrases de `ReadingBench`) | 34 |
 | `espagnol.json` | langue de dictée espagnole : consigne, garde-fous, réglage (**propre à Scriibe**, hors Scribe ; `tools/verifier_litteraux.py` le saute) | 24 |
-| `langues.json` | packs de langue : langue de dictée validée par code, phrases perso des commandes rangées par code, listes dictées (**propre à Scriibe**, `fn` `decode_settings`, comme `settings.json`) | 13 |
+| `langues.json` | packs de langue : langue de dictée validée par code, phrases perso des commandes rangées par code, listes dictées (**propre à Scriibe**, `fn` `decode_settings`, comme `settings.json` ; lot 5 : `fn` `check_pack`, vérification d'un pack ajouté) | 28 |
 | `playful_schtroumpf.json` | mode Amusant — **abandonné** en S05 (`status: deferred`, jamais rejoués) | 9 |
 
 Ce qui n'est pas encore repris est listé dans [`A_FAIRE.md`](A_FAIRE.md).

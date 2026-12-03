@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "suite": "langues",
-  "description": "Packs de langue (chantier packs, lot 3) : la langue de dictée est un code validé contre les packs livrés, les phrases perso des commandes vocales sont rangées par code, les listes dictées sont un paramètre du pack. Cas propres à Scriibe, sans équivalent dans Scribe.",
+  "description": "Packs de langue (chantier packs, lots 3 et 5) : la langue de dictée est un code validé contre les packs livrés, les phrases perso des commandes vocales sont rangées par code, les listes dictées sont un paramètre du pack. Cas propres à Scriibe, sans équivalent dans Scribe. Lot 5 : vérification d'un pack ajouté (fonction `check_pack`, fichiers en texte dans `files`).",
   "source": {
     "repo": "scarou/scriibe",
     "file": "docs/CADRAGE_LANGUES.md"
   },
   "notes": [
-    "Propre à Scriibe. `line` : ligne du lot 3 dans la table « Cas de référence à créer » de docs/CADRAGE_LANGUES.md (§ 9). Fonction `decode_settings` : voir settings.json. Complété à chaque lot (les cas des lots 1, 4 et 5 sont des tests vitest et Rust : le format de ce dossier ne sait pas les dire)."
+    "Propre à Scriibe. `line` : ligne du lot 3 dans la table « Cas de référence à créer » de docs/CADRAGE_LANGUES.md (§ 9). Fonction `decode_settings` : voir settings.json. Complété à chaque lot (les cas des lots 1 et 4 sont des tests vitest et Rust : le format de ce dossier ne sait pas les dire ; ceux du lot 5 sont des cas `check_pack`)."
   ],
   "cases": [
     {
@@ -216,6 +216,320 @@
       },
       "expected": {
         "listsOn": true
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-014",
+      "name": "pack minimal (identité et interface) : accepté, consigne française, ce qui manque est dit",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "it",
+        "files": {
+          "langue.json": "{\"code\": \"it\", \"nom\": \"Italiano\", \"nomFr\": \"italien\", \"dictee\": {\"multi\": false}}",
+          "interface.json": "{\"Accueil\": \"Home page\"}"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "prompts_code": "fr",
+        "missing_contains": [
+          "pas encore traduits",
+          "aide.md absent",
+          "dictee.json absent",
+          "consignes.json absent"
+        ],
+        "ok_contains": [
+          "langue.json lisible"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-015",
+      "name": "langue.json illisible : pack écarté entier, message",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "it",
+        "files": {
+          "langue.json": "pas du json",
+          "interface.json": "{}"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "prompts_code": null,
+        "blocking_contains": [
+          "langue.json illisible"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-016",
+      "name": "interface.json illisible : pack écarté",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "it",
+        "files": {
+          "langue.json": "{\"code\": \"it\", \"nom\": \"Italiano\", \"nomFr\": \"italien\", \"dictee\": {\"multi\": false}}",
+          "interface.json": "[1, 2"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "blocking_contains": [
+          "interface.json illisible"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-017",
+      "name": "motif de signe invalide : pack écarté",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "it",
+        "files": {
+          "langue.json": "{\"code\": \"it\", \"nom\": \"Italiano\", \"nomFr\": \"italien\", \"dictee\": {\"multi\": false}}",
+          "interface.json": "{}",
+          "dictee.json": "{\"signes\": [{\"dit\": \"virgola\", \"motif\": \"(\", \"ecrit\": \",\", \"nature\": \"fermant\"}]}"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "blocking_contains": [
+          "motif invalide"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-018",
+      "name": "consignes.json incomplet : pack écarté (une consigne mal écrite dégrade toutes les dictées)",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "it",
+        "files": {
+          "langue.json": "{\"code\": \"it\", \"nom\": \"Italiano\", \"nomFr\": \"italien\", \"dictee\": {\"multi\": false}}",
+          "interface.json": "{}",
+          "consignes.json": "{\"tete\": \"x\"}"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "blocking_contains": [
+          "consignes.json illisible"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-019",
+      "name": "code livré (es) : ne remplace rien, seul interface.json complète",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "es",
+        "files": {
+          "langue.json": "{\"code\": \"es\", \"nom\": \"Autre\", \"nomFr\": \"autre\"}",
+          "dictee.json": "{\"signes\": []}",
+          "interface.json": "{\"texte absent du pack livré\": \"Nuevo\"}"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "prompts_code": null,
+        "blocking_empty": true,
+        "ok_contains": [
+          "pack livré : il n'est jamais remplacé",
+          "1 texte(s) absent(s)"
+        ],
+        "missing_contains": [
+          "langue.json ignoré",
+          "dictee.json ignoré"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-020",
+      "name": "code livré (fr) : le français est la source, rien à compléter",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "fr",
+        "files": {
+          "interface.json": "{}"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "missing_contains": [
+          "langue source"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-021",
+      "name": "collision en multi (une phrase de commande déjà prise par une autre commande) : refus",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "it",
+        "files": {
+          "langue.json": "{\"code\": \"it\", \"nom\": \"Italiano\", \"nomFr\": \"italien\", \"dictee\": {\"multi\": true}}",
+          "interface.json": "{}",
+          "dictee.json": "{\"commandes\": {\"format.gras\": [\"entre guillemets\"]}}"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "blocking_contains": [
+          "Plusieurs langues"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-022",
+      "name": "même phrase hors de multi : pas de collision, une langue à la fois",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "it",
+        "files": {
+          "langue.json": "{\"code\": \"it\", \"nom\": \"Italiano\", \"nomFr\": \"italien\", \"dictee\": {\"multi\": false}}",
+          "interface.json": "{}",
+          "dictee.json": "{\"commandes\": {\"format.gras\": [\"entre guillemets\"]}}"
+        }
+      },
+      "expected": {
+        "accepted": true
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-023",
+      "name": "phrase donnée à deux commandes du même pack : refus",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "it",
+        "files": {
+          "langue.json": "{\"code\": \"it\", \"nom\": \"Italiano\", \"nomFr\": \"italien\", \"dictee\": {\"multi\": false}}",
+          "interface.json": "{}",
+          "dictee.json": "{\"commandes\": {\"format.gras\": [\"in grassetto\"], \"format.italique\": [\"In  grassetto\"]}}"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "blocking_contains": [
+          "donnée à deux commandes"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-024",
+      "name": "nom de dossier qui n'est pas un code de langue : refus",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "Italien",
+        "files": {
+          "langue.json": "{\"code\": \"it\", \"nom\": \"Italiano\", \"nomFr\": \"italien\", \"dictee\": {\"multi\": false}}",
+          "interface.json": "{}"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "blocking_contains": [
+          "n'est pas un code de langue"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-025",
+      "name": "code de langue.json différent du dossier : refus",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "pt",
+        "files": {
+          "langue.json": "{\"code\": \"it\", \"nom\": \"Italiano\", \"nomFr\": \"italien\", \"dictee\": {\"multi\": false}}",
+          "interface.json": "{}"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "blocking_contains": [
+          "pas celui du dossier"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-026",
+      "name": "pas d'interface.json : refus",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "it",
+        "files": {
+          "langue.json": "{\"code\": \"it\", \"nom\": \"Italiano\", \"nomFr\": \"italien\", \"dictee\": {\"multi\": false}}"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "blocking_contains": [
+          "interface.json absent"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-027",
+      "name": "pack sans « nom » : refus (la liste des langues de la page en a besoin)",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "it",
+        "files": {
+          "langue.json": "{\"code\": \"it\"}",
+          "interface.json": "{}"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "blocking_contains": [
+          "« nom »"
+        ]
+      },
+      "comparison": "fields"
+    },
+    {
+      "id": "langues-028",
+      "name": "couverture : un texte traduit sur la référence anglaise, le reste s'affiche en anglais",
+      "line": 118,
+      "fn": "check_pack",
+      "args": {
+        "code": "it",
+        "files": {
+          "langue.json": "{\"code\": \"it\", \"nom\": \"Italiano\", \"nomFr\": \"italien\", \"dictee\": {\"multi\": false}}",
+          "interface.json": "{\"Accueil\": \"Home page\", \"Historique\": \"\"}"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "coverage_percent": 0
       },
       "comparison": "fields"
     }

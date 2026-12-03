@@ -224,6 +224,10 @@ pub fn run() -> Result<(), String> {
     #[cfg(feature = "depot-essai")]
     broken_on_purpose();
     let (config, log) = setup_locked()?;
+    // Les packs de langue ajoutés : ce qui a été accepté ou écarté, au journal (la carte « Langues » des Réglages le montre aussi).
+    for line in crate::langues::journal_lines() {
+        log.write(&line);
+    }
     // Scriibe déplacée : l'entrée de démarrage, si elle existe, est réécrite pour viser le nouvel emplacement.
     if scriibe_platform::autostart::refresh() {
         log.write("démarrage: entrée réécrite (Scriibe a changé d'emplacement)");

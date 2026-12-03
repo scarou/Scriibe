@@ -16,19 +16,42 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
+mod added;
+pub use added::{
+    added, added_folder, check_files, check_folder, coverage, interface_completion, set_added_folder, AddedKind, AddedPack, Coverage,
+    Folder, Report, PACK_FILES,
+};
+
 #[derive(rust_embed::RustEmbed)]
 #[folder = "../../langues"]
 #[allow_missing = true]
 struct Embedded;
 
-/// Le texte d'un fichier des packs livrés (`fr/langue.json`), `None` s'il n'existe pas ou n'est pas du texte.
-pub fn text(path: &str) -> Option<String> {
+/// Le texte d'un fichier d'un pack livré (embarqué), `None` s'il n'existe pas ou n'est pas du texte.
+fn embedded_text(path: &str) -> Option<String> {
     Embedded::get(path).and_then(|f| String::from_utf8(f.data.into_owned()).ok())
 }
 
-/// Les chemins de tous les fichiers des packs livrés.
-pub fn paths() -> Vec<String> {
+fn embedded_paths() -> Vec<String> {
     Embedded::iter().map(|p| p.into_owned()).collect()
+}
+
+/// Le texte d'un fichier d'un pack (`fr/langue.json`) : celui du pack livré, sinon celui d'un pack **ajouté et accepté** (dossier de données,
+/// `langues/<code>/`). Un pack ajouté ne remplace jamais un fichier d'un pack livré.
+pub fn text(path: &str) -> Option<String> {
+    embedded_text(path).or_else(|| registry().files.get(path).cloned())
+}
+
+/// Les chemins de tous les fichiers des packs livrés, puis de ceux des packs ajoutés et acceptés.
+pub fn paths() -> Vec<String> {
+    let mut all = embedded_paths();
+    all.extend(registry().files.keys().cloned());
+    all
+}
+
+/// Le code de ce pack est-il livré avec le programme ?
+pub fn is_shipped(code: &str) -> bool {
+    embedded_paths().iter().any(|p| p.split_once('/').is_some_and(|(dir, _)| dir == code))
 }
 
 /// Un code de langue valide : deux ou trois lettres minuscules (« fr », « es », « fil »). Que le pack existe est une autre question ([`get`]).
@@ -201,15 +224,28 @@ struct Dictation {
     quotes: Option<(&'static str, &'static str)>,
 }
 
-/// Les langues livrées et valides : le français, l'anglais, puis les autres par code (c'est l'ordre d'application des signes).
-fn registry() -> &'static (Vec<Language>, BTreeMap<String, String>) {
-    static REGISTRY: OnceLock<(Vec<Language>, BTreeMap<String, String>)> = OnceLock::new();
+/// Les langues valides : le français, l'anglais, les autres packs livrés par code, puis les packs ajoutés par code (c'est l'ordre
+/// d'application des signes).
+struct Registry {
+    languages: Vec<Language>,
+    /// Les packs écartés (livrés ou ajoutés) : code (ou nom du dossier) → pourquoi. Jamais le code d'un pack livré.
+    rejected: BTreeMap<String, String>,
+    /// Ce que la personne a posé dans le dossier des langues, avec le rapport de chacun.
+    added: Vec<AddedPack>,
+    /// Les fichiers des packs ajoutés **acceptés** (`it/langue.json` → texte), servis par [`text`].
+    files: BTreeMap<String, String>,
+    /// `interface.json` d'un pack ajouté qui porte le code d'un pack livré : ses clés absentes complètent le pack livré.
+    completions: BTreeMap<String, String>,
+}
+
+fn registry() -> &'static Registry {
+    static REGISTRY: OnceLock<Registry> = OnceLock::new();
     REGISTRY.get_or_init(load)
 }
 
 /// Les langues valides.
 pub fn all() -> &'static [Language] {
-    &registry().0
+    &registry().languages
 }
 
 /// La langue de ce code, si son pack est valide.
@@ -219,7 +255,7 @@ pub fn get(code: &str) -> Option<&'static Language> {
 
 /// Les packs écartés : code → pourquoi.
 pub fn rejected() -> &'static BTreeMap<String, String> {
-    &registry().1
+    &registry().rejected
 }
 
 /// Les codes des langues de `multi`, dans l'ordre du registre.
@@ -242,9 +278,9 @@ fn leak(text: &str) -> &'static str {
     Box::leak(text.to_string().into_boxed_str())
 }
 
-fn load() -> (Vec<Language>, BTreeMap<String, String>) {
+fn load() -> Registry {
     let mut codes: Vec<String> =
-        paths().iter().filter_map(|p| p.split_once('/').map(|(dir, _)| dir.to_string())).filter(|c| is_language_code(c)).collect();
+        embedded_paths().iter().filter_map(|p| p.split_once('/').map(|(dir, _)| dir.to_string())).filter(|c| is_language_code(c)).collect();
     codes.sort_by_key(|c| (c != "fr", c != "en", c.clone()));
     codes.dedup();
     let mut languages = Vec::new();
@@ -257,10 +293,17 @@ fn load() -> (Vec<Language>, BTreeMap<String, String>) {
             }
         }
     }
-    // Un signe qui cite expressément les mots d'une autre langue (`mots`) : cette langue doit exister et en avoir.
+    check_words(&mut languages, &mut rejected);
+    let (added, files, completions) = added::load_added(&mut languages, &mut rejected);
+    complete_default_lists(&mut languages);
+    Registry { languages, rejected, added, files, completions }
+}
+
+/// Un signe qui cite expressément les mots d'une autre langue (`mots`) : cette langue doit exister et en avoir. Sinon le pack est écarté entier.
+fn check_words(languages: &mut Vec<Language>, rejected: &mut BTreeMap<String, String>) {
     let has_words: Vec<&str> = languages.iter().filter(|l| l.words.is_some()).map(|l| l.code).collect();
     let mut invalid = Vec::new();
-    for language in &languages {
+    for language in languages.iter() {
         if let Some(sign) = language.signs.iter().find(|s| s.words != language.code && !has_words.contains(&s.words)) {
             invalid.push((
                 language.code,
@@ -275,11 +318,14 @@ fn load() -> (Vec<Language>, BTreeMap<String, String>) {
         }
         bad.is_none()
     });
+}
+
+/// Les listes qu'un pack n'écrit pas sont celles du pack par défaut (`listesParDefaut`, le français).
+fn complete_default_lists(languages: &mut [Language]) {
     let default = languages.iter().find(|l| l.default_lists).or_else(|| languages.first()).map(|l| l.word_lists).unwrap_or_default();
-    for language in &mut languages {
+    for language in languages.iter_mut() {
         language.word_lists = language.word_lists.or(&default);
     }
-    (languages, rejected)
 }
 
 fn nature(raw: &str) -> Option<Kind> {
@@ -294,9 +340,15 @@ fn nature(raw: &str) -> Option<Kind> {
     })
 }
 
+/// Lit un pack livré (embarqué).
 fn read(code: &str) -> Result<Language, String> {
-    let identity: Value = serde_json::from_str(&text(&format!("{code}/langue.json")).ok_or("langue.json absent")?)
-        .map_err(|e| format!("langue.json illisible ({e})"))?;
+    read_with(code, &|name| embedded_text(&format!("{code}/{name}")))
+}
+
+/// Lit un pack dont `get` donne les fichiers (`langue.json`…) : un pack livré, ou le dossier d'un pack ajouté, déjà lu en mémoire.
+fn read_with(code: &str, get: &dyn Fn(&str) -> Option<String>) -> Result<Language, String> {
+    let identity: Value =
+        serde_json::from_str(&get("langue.json").ok_or("langue.json absent")?).map_err(|e| format!("langue.json illisible ({e})"))?;
     if identity["code"].as_str() != Some(code) {
         return Err("le code de langue.json n'est pas celui du dossier".into());
     }
@@ -304,11 +356,11 @@ fn read(code: &str) -> Result<Language, String> {
     let flag = |key: &str| identity["dictee"][key].as_bool().unwrap_or(false);
     let typography = read_typography(&identity["typographie"])?;
     let code: &'static str = leak(code);
-    let prompts = match text(&format!("{code}/consignes.json")) {
+    let prompts = match get("consignes.json") {
         None => None,
         Some(raw) => Some(read_prompts(&raw)?),
     };
-    let d = match text(&format!("{code}/dictee.json")) {
+    let d = match get("dictee.json") {
         None => Dictation::default(),
         Some(raw) => read_dictation(code, &raw)?,
     };

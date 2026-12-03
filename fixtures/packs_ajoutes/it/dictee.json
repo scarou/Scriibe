@@ -1,0 +1,13 @@
+{
+  "commandes": {
+    "format.gras": ["metti in grassetto", "in grassetto"],
+    "format.italique": ["metti in corsivo", "in corsivo"],
+    "entourer.guillemets": ["tra virgolette", "metti tra virgolette"]
+  },
+  "guillemets": { "ouvrant": "«", "fermant": "»" },
+  "signes": [
+    { "dit": "virgola", "motif": "virgola", "ecrit": ",", "nature": "fermant" },
+    { "dit": "punto interrogativo", "motif": "punto\\s+interrogativo", "ecrit": "?", "nature": "fermant" },
+    { "dit": "a capo", "motif": "a\\s+capo", "ecrit": "\n", "nature": "ligne" }
+  ]
+}
