@@ -261,9 +261,47 @@ impl Spawner for RealSpawner {
         let own = std::process::id();
         for process in system.processes().values() {
             let command_line = process.cmd().iter().map(|a| a.to_string_lossy()).collect::<Vec<_>>().join(" ");
-            if process.pid().as_u32() != own && !needles.is_empty() && needles.iter().all(|n| command_line.contains(n.as_str())) {
+            if process.pid().as_u32() != own && command_matches(&command_line, needles) {
                 process.kill();
             }
         }
+    }
+}
+
+/// Vrai si chacun des morceaux se trouve dans la ligne de commande (jamais pour une liste vide).
+pub fn command_matches(command_line: &str, needles: &[String]) -> bool {
+    !needles.is_empty() && needles.iter().all(|n| command_line.contains(n.as_str()))
+}
+
+#[cfg(test)]
+mod command_tests {
+    use super::command_matches;
+    use crate::server::models_folder_needles;
+
+    #[test]
+    fn a_server_on_another_port_with_a_model_of_our_folder_is_closed_and_a_foreign_one_is_left() {
+        let needles = models_folder_needles("whisper-server", "/data/scriibe/models/ggml-large.bin").unwrap();
+        let ours_other_port =
+            "/data/scriibe/engines/whisper-server -m /data/scriibe/models/ggml-base.bin --host 127.0.0.1 --port 8179 -l auto";
+        let foreign = "/opt/bin/whisper-server -m /home/me/modeles/ggml-large.bin --host 127.0.0.1 --port 8178 -l auto";
+        let lookalike_folder = "/opt/bin/whisper-server -m /data/scriibe/models2/ggml-base.bin --port 8178";
+        let other_program = "/opt/bin/llama-server -m /data/scriibe/models/qwen.gguf --port 8180";
+        assert!(command_matches(ours_other_port, &needles));
+        assert!(!command_matches(foreign, &needles));
+        assert!(!command_matches(lookalike_folder, &needles), "un dossier au nom voisin n'est pas le nôtre");
+        assert!(!command_matches(other_program, &needles));
+    }
+
+    #[test]
+    fn windows_paths_use_their_own_separator() {
+        let needles = models_folder_needles("whisper-server", r"C:\Users\me\AppData\Scriibe\models\ggml-large.bin").unwrap();
+        assert_eq!(needles[1], r"C:\Users\me\AppData\Scriibe\models\");
+        assert!(command_matches(r"C:\e\whisper-server.exe -m C:\Users\me\AppData\Scriibe\models\ggml-base.bin --port 8179", &needles));
+    }
+
+    #[test]
+    fn a_model_without_a_folder_sweeps_nothing() {
+        assert!(models_folder_needles("whisper-server", "ggml-base.bin").is_none());
+        assert!(!command_matches("whisper-server", &[]));
     }
 }

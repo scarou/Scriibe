@@ -27,8 +27,26 @@ pub struct ServerConfig {
     pub poll: Duration,
     /// Morceaux de la ligne de commande d'un serveur resté d'une session précédente.
     pub orphan_needles: Vec<String>,
+    /// Nom du programme (« whisper-server », « llama-server ») : sert à fermer ceux lancés avec le dossier de modèles de Scriibe.
+    pub process_name: &'static str,
+    /// Au lancement, ferme aussi tout serveur de ce programme lancé avec un modèle du même dossier, quel que soit son port
+    /// (un serveur resté d'une version qui en lançait deux, sur deux ports). Faux pour l'essai d'un moteur sur un port de réserve :
+    /// il fermerait le serveur en service.
+    pub sweep_models_folder: bool,
     /// Fichier où garder la sortie d'erreur du serveur.
     pub log_file: Option<PathBuf>,
+}
+
+/// Les morceaux de ligne de commande d'un serveur lancé avec un modèle du même dossier que `model` : le programme, et le dossier
+/// suivi de son séparateur (le dossier `/m/modeles` ne prend pas `/m/modeles2`). `None` si le modèle n'est pas dans un dossier.
+pub fn models_folder_needles(process_name: &str, model: &str) -> Option<Vec<String>> {
+    // À la main, pour ne pas dépendre du système qui compile : le chemin vient de celui qui lance le serveur.
+    let cut = model.rfind(['/', '\\'])?;
+    let folder = &model[..=cut];
+    if folder.trim_matches(['/', '\\']).is_empty() {
+        return None;
+    }
+    Some(vec![process_name.to_string(), folder.to_string()])
 }
 
 /// Comment lancer un serveur en particulier.
@@ -352,6 +370,11 @@ impl<L: Launcher> EngineServer<L> {
             return Err(StartError::Failed(ServiceError::new(self.launcher.missing_model())));
         }
         self.rt.spawner.kill_matching(&cfg.orphan_needles);
+        if cfg.sweep_models_folder {
+            if let Some(needles) = models_folder_needles(cfg.process_name, model) {
+                self.rt.spawner.kill_matching(&needles);
+            }
+        }
 
         let refused = self.lock().assistant_refused.contains(model);
         let (args, used_assistant) = self.launcher.args(model, use_assistant && !refused);

@@ -221,7 +221,9 @@ impl LlamaLauncher {
         prefer_system: bool,
     ) -> Self {
         let found = search(fs.as_ref(), "llama-server", &places(), path_var, prefer_system);
-        Self::with_binary(fs, port, log_file, Binary::new(found))
+        let mut launcher = Self::with_binary(fs, port, log_file, Binary::new(found));
+        launcher.config.sweep_models_folder = true;
+        launcher
     }
 
     /// Avec un programme donné : l'essai d'un moteur avant bascule (sur un port de réserve), ou un programme partagé.
@@ -236,6 +238,8 @@ impl LlamaLauncher {
                 max_polls: 480,
                 poll: Duration::from_millis(250),
                 orphan_needles: vec!["llama-server".into(), "-m ".into(), format!("--port {port} ")],
+                process_name: "llama-server",
+                sweep_models_folder: false,
                 log_file,
             },
             fs,
