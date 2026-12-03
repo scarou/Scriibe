@@ -2,6 +2,6 @@
   "code": "es",
   "nom": "Español",
   "nomFr": "espagnol",
-  "dictee": { "multi": true, "signesCommuns": false, "listesDictees": false, "aLaLigneSeul": false, "amorcesPartout": false },
+  "dictee": { "multi": true, "signesCommuns": false, "listesDictees": false, "aLaLigneSeul": false, "motAMot": false, "amorcesPartout": false },
   "typographie": { "espaceInsecableAvant": false, "guillemets": "libre", "signesOuvrants": true }
 }

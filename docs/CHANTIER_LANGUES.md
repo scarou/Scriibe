@@ -75,9 +75,9 @@ Découpage : `decoupage-2026-12-02-packs-langue.md` (vault IA-OS). Cadrage : `do
 
 ## Tâche 11
 
-- **Fait** : 
-- **Pièges** : 
-- **Relais** : 
+- **Fait** (03/12/2026, session E) : relecture des tâches 7 à 10 (`git diff 38d8a90..HEAD`) par un sous-agent Sonnet · Moyen qui n'avait pas écrit le code ; détail dans son relevé (scratchpad de la session, non conservé). Résultat : aucun comportement changé en fr, en, es, multi ; `fixtures/` : ajouts seulement (`langues.json` +223, README +1, 0 suppression) ; aucune assertion affaiblie. **Corrigé** : le contrôle mot à mot (`services.rs`, `!= ES` en dur) devient le paramètre `motAMot` de `dictee` (fr et en vrai, es faux ; `multi` et un code sans pack vrai ; **faux par défaut pour une langue ajoutée** : `word_guard` est français) via `packs::word_check` ; 1 test. `cargo fmt`, `clippy -D warnings`, `cargo test --workspace`, `npm test` verts.
+- **Pièges** (écarts notés, non corrigés, avec leur raison) : (1) `word_guard` replie `œ` en « oe » (avant : « o ») : écart minime déjà noté en tâche 9, sans effet constaté. (2) `cleaner::leading_words_in` remplace « ouais » par « oui » en dur, pour toutes les langues : mot français tout seul, sans effet dans les autres langues ; à mettre dans les listes du pack si une langue ajoutée en a besoin. (3) Le motif français de « à la ligne » reste dans `spoken_signs.rs` (moteur) : le signe lui-même est une donnée du pack, seul le cas « dit seul » est dans le code (`aLaLigneSeul`). (4) `packs::default_prompts` / `default_language` font un `expect` : ils paniqueraient si le pack par défaut (`listesParDefaut`, fr) était écarté ; impossible avec les packs livrés (embarqués, testés), et un pack ajouté ne remplace pas fr (D4-D5) ; au lot 5, `scriibe langue verifier` ne doit pas laisser un pack ajouté porter `listesParDefaut`. (5) Un pack sans `guillemets` (dictee) rend la commande « entre guillemets » sans effet : voulu (aucun repli), à dire dans le guide du lot 5. (6) `VoicePhrases` ignore sans bruit une langue sans pack : les phrases personnelles de cette langue sont perdues à la réécriture des réglages ; documenté en tâche 8, à reprendre si une langue ajoutée peut disparaître. (7) Restent hors packs, voulu : `first_launch_language`, `GUION_NOUN_FOLLOWERS`, traduction et réécriture de la sélection (D10).
+- **Relais** : fait : tâches 10 et 11 (commit local, rien de poussé). Prochain pas : tâche 11b (si pas déjà faite : la ROADMAP la dit faite au commit 61ab02e), puis lot 5 (tâche 12).
 
 ## Tâche 11b (ajoutée le 03/12 : retours du testeur)
 
