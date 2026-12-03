@@ -2,5 +2,5 @@
   "code": "fr",
   "nom": "Français",
   "nomFr": "français",
-  "dictee": { "multi": true, "signesCommuns": true, "listesDictees": true, "aLaLigneSeul": true, "amorcesPartout": true }
+  "dictee": { "multi": true, "signesCommuns": true, "listesDictees": true, "aLaLigneSeul": true, "amorcesPartout": true, "listesParDefaut": true }
 }

@@ -489,7 +489,7 @@ fn words(text: &str) -> Vec<(String, usize)> {
     let mut end = 0;
     for (i, c) in text.char_indices() {
         if c.is_alphanumeric() {
-            fold_char(c, &mut cur);
+            crate::text::fold_char(c, &mut cur);
             end = i + c.len_utf8();
         } else if !cur.is_empty() {
             out.push((std::mem::take(&mut cur), end));
@@ -499,26 +499,6 @@ fn words(text: &str) -> Vec<(String, usize)> {
         out.push((cur, end));
     }
     out
-}
-
-/// Minuscule sans accent (œ → oe, æ → ae, ß → ss) ; les autres caractères restent tels quels, en minuscules.
-fn fold_char(c: char, out: &mut String) {
-    for l in c.to_lowercase() {
-        match l {
-            'à' | 'â' | 'ä' | 'á' | 'ã' | 'å' => out.push('a'),
-            'ç' => out.push('c'),
-            'é' | 'è' | 'ê' | 'ë' => out.push('e'),
-            'î' | 'ï' | 'í' | 'ì' => out.push('i'),
-            'ñ' => out.push('n'),
-            'ô' | 'ö' | 'ó' | 'ò' | 'õ' => out.push('o'),
-            'ù' | 'û' | 'ü' | 'ú' => out.push('u'),
-            'ÿ' | 'ý' => out.push('y'),
-            'œ' => out.push_str("oe"),
-            'æ' => out.push_str("ae"),
-            'ß' => out.push_str("ss"),
-            other => out.push(other),
-        }
-    }
 }
 
 /// Forme comparée : minuscules, accents retirés, ponctuation, apostrophes, tirets et espaces ramenés à un seul espace.

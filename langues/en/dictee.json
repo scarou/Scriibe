@@ -48,5 +48,9 @@
     {"dit": "ellipsis", "motif": "ellipsis|dot\\s+dot\\s+dot", "ecrit": "…", "nature": "fermant", "rang": 54, "mots": "fr"},
     {"dit": "new paragraph", "motif": "new\\s+paragraph", "ecrit": "\n\n", "nature": "ligne", "rang": 55, "mots": "fr"},
     {"dit": "new line", "motif": "new\\s+line", "ecrit": "\n", "nature": "ligne", "rang": 56, "mots": "fr"}
-  ]
+  ],
+  "hallucinations": {
+    "exactes": ["www.sign.org", "sign.org", "thank you for watching", "thanks for watching"],
+    "fragments": []
+  }
 }

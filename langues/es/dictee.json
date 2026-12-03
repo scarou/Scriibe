@@ -62,5 +62,21 @@
     {"dit": "asterisco", "motif": "asterisco", "ecrit": "*", "nature": "collé", "rang": 87},
     {"dit": "almohadilla", "motif": "almohadilla|hashtag", "ecrit": "#", "nature": "ouvrant", "rang": 88},
     {"dit": "ampersand", "motif": "ampersand", "ecrit": "&", "nature": "espacé", "rang": 89}
-  ]
+  ],
+  "listes": {
+    "hesitations": "^(e+h+|e+m+|m{2,}|h+m+)$",
+    "hesitationsMots": [],
+    "reprises": [],
+    "repetitionsPermises": ["sí", "no", "muy", "nos"],
+    "questionsAvecPoint": "(^|[.!?…]\\s+)(qué|cómo|cuándo|dónde|por qué|cuál|puedes|podrías|me puedes)[^.?!…]*\\.",
+    "debutMalDecoupe": "([.?!][ \\x{00A0}]+|\\n[ \\x{00A0}]*)[a-záéíóúñüàâçèêëîïôûùÿœ]",
+    "remplissagesCourts": ["euh", "heu", "hum", "bah", "ben", "eh", "ehh", "em", "emm", "mmm", "hmm"],
+    "ignoresEnTete": ["euh", "heu", "hum", "bah", "ben", "bon", "alors", "ah", "eh", "oh", "donc", "ehh", "em", "emm", "mmm", "hmm"],
+    "ouvertures": ["sí", "no", "claro", "aquí", "vale", "perfecto", "entendido"],
+    "motsSignes": ["ouvrez", "ouvre", "ouvrir", "fermez", "ferme", "fermer", "parenthèse", "parenthèses", "guillemet", "guillemets", "deux", "points", "point", "virgule", "ligne", "retour", "numéro", "suivant", "puce", "tirer", "crochet", "crochets", "accolades", "slash", "arobase", "open", "close", "parenthesis", "bracket", "quote", "colon", "comma", "newline", "line", "new", "dash", "bullet", "punto", "puntos", "coma", "dos", "aparte", "seguido", "suspensivos", "nueva", "nuevo", "línea", "linea", "párrafo", "parrafo", "salto", "abre", "abra", "abrir", "cierra", "cierre", "cerrar", "paréntesis", "parentesis", "comillas", "corchete", "corchetes", "llave", "llaves", "interrogación", "interrogacion", "exclamación", "exclamacion", "signo", "guion", "guión", "bajo", "arroba", "barra", "diagonal", "inclinada", "invertida", "asterisco", "almohadilla", "hashtag", "ampersand", "com", "org", "net"]
+  },
+  "hallucinations": {
+    "exactes": ["gracias por ver", "gracias por ver el video", "gracias por ver el vídeo", "música", "suscríbete", "suscríbete al canal"],
+    "fragments": ["subtítulos realizados por", "subtítulos por la comunidad"]
+  }
 }

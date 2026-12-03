@@ -62,5 +62,23 @@
     {"dit": "hashtag", "motif": "hashtag|croisillon|(?:hash|pound|number)\\s+sign", "ecrit": "#", "nature": "ouvrant", "rang": 43, "commun": true},
     {"dit": "ouvrez l'accolade", "motif": "(?:ouvre|ouvrez|ouvrir)(?:\\s+l['’]|\\s+la\\s+|\\s+les\\s+|\\s+)accolades?", "ecrit": "{", "nature": "ouvrant", "rang": 44},
     {"dit": "fermez l'accolade", "motif": "(?:ferme|fermez|fermer)(?:\\s+l['’]|\\s+la\\s+|\\s+les\\s+|\\s+)accolades?", "ecrit": "}", "nature": "fermant", "rang": 45}
-  ]
+  ],
+  "listes": {
+    "hesitations": "^(e+u+h+|h+e+u+|h+m+|m+h+|hum+|bah|ben|hein|pff+)$",
+    "hesitationsMots": ["enfin"],
+    "reprises": ["non pardon", "pardon non", ", pardon", "pardon,", ", non,", "enfin non", ", enfin", "ou plutôt", "non plutôt", ", plutôt", "je me reprends", "je recommence", "bon ben", ", je veux dire", ", je voulais dire", ", tu vois"],
+    "repetitionsPermises": ["oui", "non", "si", "très", "nous", "vous"],
+    "debutMalDecoupe": "([.?!][ \\x{00A0}]+|\\n[ \\x{00A0}]*)[a-zàâçéèêëîïôûùüÿœ]",
+    "questionsAvecPoint": "(^|[.!?…]\\s+)(est-ce qu|qu'est-ce qu|pourquoi|combien|tu peux|peux-tu|pourrais-tu|tu pourrais|vous pouvez|pouvez-vous)[^.?!…]*\\.",
+    "remplissages": ["euh", "heu", "hum", "bah", "ben", "bon"],
+    "nombres": ["une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "vingt", "vingts", "trente", "quarante", "cinquante", "soixante", "cent", "cents", "mille", "million", "millions", "milliard", "milliards", "heure", "heures"],
+    "remplissagesCourts": ["euh", "heu", "hum", "bah", "ben"],
+    "ignoresEnTete": ["euh", "heu", "hum", "bah", "ben", "bon", "alors", "ah", "eh", "oh", "donc"],
+    "ouvertures": ["oui", "non", "voici", "bien", "certainement", "certes", "d'accord"],
+    "motsSignes": ["ouvrez", "ouvre", "ouvrir", "fermez", "ferme", "fermer", "parenthèse", "parenthèses", "guillemet", "guillemets", "deux", "points", "point", "virgule", "ligne", "retour", "numéro", "suivant", "puce", "tirer", "crochet", "crochets", "accolades", "slash", "arobase", "open", "close", "parenthesis", "bracket", "quote", "colon", "comma", "newline", "line", "new", "dash", "bullet"]
+  },
+  "hallucinations": {
+    "exactes": ["merci d'avoir regardé", "merci d'avoir regardé cette vidéo", "sous-titrage st' 501", "musique"],
+    "fragments": ["amara.org", "sous-titres réalisés par", "sous-titrage société radio-canada"]
+  }
 }

@@ -13,21 +13,8 @@ struct Word {
     norm: String,
 }
 
-fn fold(c: char) -> Option<char> {
-    let c = c.to_lowercase().next()?;
-    Some(match c {
-        'à' | 'â' | 'ä' => 'a',
-        'é' | 'è' | 'ê' | 'ë' => 'e',
-        'î' | 'ï' => 'i',
-        'ô' | 'ö' | 'œ' => 'o',
-        'ù' | 'û' | 'ü' => 'u',
-        'ç' => 'c',
-        other => other,
-    })
-}
-
 fn norm(word: &str) -> String {
-    word.chars().filter_map(fold).collect()
+    crate::text::fold_accents(word)
 }
 
 /// Les mots (suites de lettres et de chiffres) ; l'apostrophe et le trait d'union séparent, comme dans la mesure du banc.
