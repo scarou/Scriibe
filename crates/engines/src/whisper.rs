@@ -175,7 +175,9 @@ impl WhisperLauncher {
     /// `prefer_system` : réglage avancé « moteurs du système » (le moteur du système avant le moteur géré).
     pub fn searched(fs: Arc<dyn FileSystem>, port: u16, path_var: Option<&std::ffi::OsStr>, prefer_system: bool) -> Self {
         let found = search(fs.as_ref(), "whisper-server", &places(), path_var, prefer_system);
-        Self::with_binary(fs, port, Binary::new(found))
+        let mut launcher = Self::with_binary(fs, port, Binary::new(found));
+        launcher.config.sweep_models_folder = true;
+        launcher
     }
 
     /// Avec un programme donné : l'essai d'un moteur avant bascule (sur un port de réserve), ou un programme partagé.
@@ -191,6 +193,8 @@ impl WhisperLauncher {
                 max_polls: 120,
                 poll: Duration::from_millis(250),
                 orphan_needles: vec!["whisper-server".into(), format!("--port {port} ")],
+                process_name: "whisper-server",
+                sweep_models_folder: false,
                 log_file: None,
             },
             fs,

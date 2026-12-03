@@ -62,7 +62,26 @@ fn whisper_starts_once_and_is_reused() {
     assert!(spawns[0].args.contains(&"-l".to_string()) && spawns[0].args.contains(&"auto".to_string()));
     assert!(server.is_ready_for("/m/ggml-large-v3-turbo.bin"));
     // Un serveur d'une session précédente est retiré avant le lancement.
-    assert_eq!(world.kill_requests(), vec![vec!["whisper-server".to_string(), "--port 8178 ".to_string()]]);
+    assert_eq!(
+        world.kill_requests(),
+        vec![vec!["whisper-server".to_string(), "--port 8178 ".to_string()], vec!["whisper-server".to_string(), "/m/".to_string()],],
+        "d'abord le serveur du même port, puis tout serveur lancé avec un modèle du dossier (autre port)"
+    );
+}
+
+#[test]
+fn a_trial_server_never_sweeps_the_models_folder() {
+    let world = FakeWorld::new();
+    let launcher = WhisperLauncher::with_binary(
+        files(&["/m/ggml-base.bin"]),
+        8190,
+        scriibe_engines::managed::Binary::new(Some((
+            std::path::PathBuf::from("/e/whisper-server"),
+            scriibe_engines::managed::Origin::Managed,
+        ))),
+    );
+    EngineServer::new(launcher, world.runtime()).ensure_running("/m/ggml-base.bin").unwrap();
+    assert_eq!(world.kill_requests(), vec![vec!["whisper-server".to_string(), "--port 8190 ".to_string()]]);
 }
 
 #[test]

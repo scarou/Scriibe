@@ -90,13 +90,15 @@ Découpage : `decoupage-2026-12-02-packs-langue.md` (vault IA-OS). Cadrage : `do
 
 ## Tâche 11c (ajoutée le 03/12)
 
-- **Fait** : 
+- **Fait** : rien. La tâche demande les exemples réels du testeur (texte dicté et texte corrigé) ; l'auteur n'en a pas collé, et le dépôt n'en contient pas (ROADMAP n°47 : « à lui demander »). Passée après la 11d, comme la consigne le prévoit.
 - **Pièges** : le cadrage D7 interdit d'ajouter un « ¿ » par le code, pas d'en retirer un orphelin.
-- **Relais** : 
+- **Relais** : prochain pas, dès que les exemples arrivent : retirer par le code (après la mise au propre en `es`, là où la typographie du pack s'applique) un « ¿ » sans « ? » avant la fin de la phrase ou du texte ; ne jamais en ajouter ; cas dans `fixtures/` (exemples du testeur, questions légitimes, multi-phrases). Piège : `cleaner.rs:282` et `text.rs:86-96` lisent déjà « ¿ » (mots d'ouverture, contrôle `?`/`¿`).
 
 ## Tâche 11d (ajoutée le 03/12)
 
-- **Fait** : 
+- **Cause confirmée** : `orphan_needles` = « whisper-server » + `--port {port} ` (l'espace final est correct : `--port` n'est jamais le dernier argument, `-l auto -t N` suit) ; seul le port actuel était visé. `git log -S orphan_needles` : le commit 5f735de lançait deux serveurs Whisper (court et long), le 96d7cb5 (tâche 10 de la 0.17) n'en garde qu'un. Un serveur de l'ancienne version, sur l'autre port, n'était donc jamais fermé. Même cause pour `llama-server` (une seule instance aujourd'hui, mais même aiguille).
+- **Fait** : `ServerConfig` reçoit `process_name` et `sweep_models_folder` ; `launch` ferme, après la fermeture par port, tout serveur du même programme lancé avec un modèle du dossier du modèle demandé (`server::models_folder_needles`, dossier suivi du séparateur : `modeles` ne prend pas `modeles2`). Actif pour les serveurs principaux (`searched`), pas pour l'essai d'un moteur (`with_binary`, port de réserve : il fermerait le serveur en service). Tests : requêtes de fermeture de `FakeWorld` (principal : port puis dossier ; essai : port seul) et `command_matches` (autre port fermé, serveur étranger et dossier voisin laissés, chemins Windows). `docs/PIEGES.md` mis à jour.
+- **Limite** : un essai de moteur en cours qui utiliserait le même dossier de modèles serait fermé par un lancement du serveur principal ; rare, non traité. Non essayé sur le PC Windows (tâche 14).
 - **Pièges** : cause probable à confirmer : la 0.16.1 avait deux serveurs Whisper sur deux ports, `orphan_needles` ne vise que le port actuel.
 - **Relais** : 
 
