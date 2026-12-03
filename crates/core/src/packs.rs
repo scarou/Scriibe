@@ -54,6 +54,8 @@ pub struct Language {
     /// Les amorces de recherche de cette langue (« nouvelle recherche ») comptent même quand elle n'est pas la langue dictée (Scribe : le
     /// français et l'anglais) ; sinon seulement quand elle l'est.
     pub search_leads_everywhere: bool,
+    /// Le contrôle mot à mot de la sortie (`word_guard`, règles françaises) s'applique à une dictée dans cette langue (`motAMot`).
+    pub word_check: bool,
     /// Ce pack donne les listes des langues qui n'en disent rien (`listesParDefaut`).
     pub default_lists: bool,
     /// Les trois paramètres de typographie (`typographie` de `langue.json`) ; `signesOuvrants` (« ¿ », « ¡ ») fait qu'ils ne comptent pas
@@ -138,6 +140,11 @@ impl Lists {
 /// La liste (vide si absente) d'une clé de [`Lists`].
 pub fn slice(list: Option<&'static [&'static str]>) -> &'static [&'static str] {
     list.unwrap_or(&[])
+}
+
+/// Le contrôle mot à mot s'applique-t-il à cette langue ? Oui pour `multi` et un code sans pack (comme avant) ; sinon selon son pack.
+pub fn word_check(code: &str) -> bool {
+    get(code).is_none_or(|l| l.word_check)
 }
 
 /// Les listes de cette langue (ou celles du pack par défaut pour `multi` et un code sans pack).
@@ -314,6 +321,7 @@ fn read(code: &str) -> Result<Language, String> {
         lone_line: flag("aLaLigneSeul"),
         search_leads_everywhere: flag("amorcesPartout"),
         default_lists: flag("listesParDefaut"),
+        word_check: flag("motAMot"),
         typography,
         prompts,
         word_lists: d.lists,
@@ -825,5 +833,11 @@ mod tests {
         assert!(read_prompts(&partial.to_string()).is_ok());
         assert!(read_typography(&serde_json::json!({"guillemets": "gothiques"})).err().unwrap().contains("gothiques"));
         assert_eq!(read_typography(&Value::Null).unwrap(), Typography::default());
+    }
+
+    #[test]
+    fn the_word_check_follows_the_pack_and_defaults_to_yes_without_one() {
+        assert!(word_check("fr") && word_check("en") && !word_check("es"));
+        assert!(word_check("multi") && word_check("xx"));
     }
 }

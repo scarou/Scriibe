@@ -2,6 +2,6 @@
   "code": "fr",
   "nom": "Français",
   "nomFr": "français",
-  "dictee": { "multi": true, "signesCommuns": true, "listesDictees": true, "aLaLigneSeul": true, "amorcesPartout": true, "listesParDefaut": true },
+  "dictee": { "multi": true, "signesCommuns": true, "listesDictees": true, "aLaLigneSeul": true, "motAMot": true, "amorcesPartout": true, "listesParDefaut": true },
   "typographie": { "espaceInsecableAvant": true, "guillemets": "libre", "signesOuvrants": false }
 }
