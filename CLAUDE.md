@@ -23,7 +23,7 @@ Dictée vocale multiplateforme (Windows, macOS, Linux), suite de Scribe (macOS, 
 - Tout code propre à un système vit derrière l'interface de `crates/platform`, jamais dans le cœur.
 - `cargo fmt`, `cargo clippy -- -D warnings` et `cargo test` sans erreur avant tout commit.
 - Le prompt envoyé au modèle doit rester identique d'une dictée à l'autre jusqu'à la dictée elle-même (mémoire du serveur) : rien de variable avant elle.
-- Textes de l'interface et documentation en français ; identifiants du code en anglais. **Interface en deux langues** : tout texte de la page passe par `t('texte français')` et a sa traduction dans `ui/src/lib/locales/en.ts` (`en-server.ts` pour un texte venu de Rust) ; `i18n.test.ts` échoue sinon. **Lire `docs/I18N.md`** avant de modifier un texte de l'interface, `Help.svelte` (à reporter dans `HelpEn.svelte`) ou un guide d'installation (à reporter dans son `.en.md`).
+- Textes de l'interface et documentation en français ; identifiants du code en anglais. **Interface en packs de langue** (depuis la tâche 1 du chantier packs) : tout texte de la page passe par `t('texte français')` et a sa traduction dans `langues/en/interface.json` (le même fichier porte les textes venus de Rust) ; `i18n.test.ts` échoue sinon. **Lire `docs/I18N.md`** avant de modifier un texte de l'interface, `Help.svelte` (à reporter dans `HelpEn.svelte`) ou un guide d'installation (à reporter dans son `.en.md`).
 - Depuis S07 les sessions se font surtout en local sur le PC de l'auteur (`C:\scriibe-dev`) ; tout ce qui compte doit être poussé sur GitHub avant la fin de la session. Pièges déjà rencontrés : `docs/PIEGES.md` (à consulter quand quelque chose résiste).
 
 ## Tests

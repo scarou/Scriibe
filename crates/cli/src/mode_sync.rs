@@ -38,7 +38,7 @@ fn tray(dir: &std::path::Path, config: &Arc<FileConfig>) -> TraySource {
 
 /// Les modes cochés dans le menu pour ces réglages.
 fn checked_in_menu(config: &FileConfig) -> Vec<String> {
-    menu_view_in(&config.settings(), "0.0.0", UiLang::Fr).groups.iter().flatten().filter(|m| m.checked).map(|m| m.id.clone()).collect()
+    menu_view_in(&config.settings(), "0.0.0", &UiLang::FR).groups.iter().flatten().filter(|m| m.checked).map(|m| m.id.clone()).collect()
 }
 
 #[test]
@@ -94,7 +94,7 @@ fn two_users(busy: bool) -> (PathBuf, Arc<FileConfig>, TraySource, String, Strin
         .save_settings(&AppSettings {
             cleanup_engine: CleanupEngine::LlamaCpp,
             cleanup_enabled: true,
-            ui_language: UiLanguage::Fr,
+            ui_language: UiLanguage::FR,
             ..AppSettings::default()
         })
         .unwrap();

@@ -14,24 +14,24 @@ use std::sync::Arc;
 
 /// Le menu pour ces réglages, dans la langue de l'interface (le choix, ou celle du système).
 pub fn menu_view(settings: &AppSettings, version: &str) -> MenuView {
-    let lang = settings.ui_language.resolve(&scriibe_platform::locale::system_language());
-    let mut view = menu_view_in(settings, version, lang);
-    view.update = crate::web::update::available().map(|v| update_text(&v.version, lang));
+    let lang = crate::langues::resolve(&settings.ui_language, &scriibe_platform::locale::system_language());
+    let mut view = menu_view_in(settings, version, &lang);
+    view.update = crate::web::update::available().map(|v| update_text(&v.version, &lang));
     view
 }
 
 /// L'entrée du menu qui annonce une nouvelle version.
-fn update_text(version: &str, lang: UiLang) -> String {
-    if lang == UiLang::En {
-        format!("New version available ({version})")
-    } else {
-        format!("Nouvelle version disponible ({version})")
-    }
+fn update_text(version: &str, lang: &UiLang) -> String {
+    let model = crate::langues::translate(lang, "Nouvelle version disponible ({version})", "New version available ({version})");
+    model.replace("{version}", version)
 }
 
 /// Le menu pour ces réglages et cette langue. Hors Windows, la touche par défaut est celle du système (voir `docs/ECARTS.md`).
-pub fn menu_view_in(settings: &AppSettings, version: &str, lang: UiLang) -> MenuView {
-    let english = lang == UiLang::En;
+pub fn menu_view_in(settings: &AppSettings, version: &str, lang: &UiLang) -> MenuView {
+    // Les touches et les noms de modes ont une forme française et une forme anglaise ; toute autre langue prend l'anglaise, ses textes viennent du pack.
+    let english = *lang != UiLang::FR;
+    // Le texte français est la clé du pack ; une clé absente retombe sur l'anglais écrit ici.
+    let tr = |french: &str, fallback: &str| crate::langues::translate(lang, french, fallback);
     let name = |label: String| if english { scriibe_platform::keys::english_label(&label) } else { label };
     let dictation = name(if settings.dictation_keys.is_empty() {
         scriibe_platform::keys::default_dictation_label().to_string()
@@ -66,7 +66,7 @@ pub fn menu_view_in(settings: &AppSettings, version: &str, lang: UiLang) -> Menu
                 .map(|mode| {
                     entry(
                         mode.raw().to_string(),
-                        (if english { mode.label_en() } else { mode.label() }).to_string(),
+                        if english { tr(mode.label(), mode.label_en()) } else { mode.label().to_string() },
                         mode.summary().to_string(),
                     )
                 })
@@ -79,37 +79,43 @@ pub fn menu_view_in(settings: &AppSettings, version: &str, lang: UiLang) -> Menu
         .custom_modes
         .iter()
         .filter(|m| !settings.is_hidden_in_menu(&m.id))
-        .map(|m| entry(m.id.clone(), m.label(), (if english { "Custom mode" } else { "Mode personnel" }).to_string()))
+        .map(|m| entry(m.id.clone(), m.label(), if english { tr("Mode personnel", "Custom mode") } else { "Mode personnel".to_string() }))
         .collect();
     if !custom.is_empty() {
         groups.push(custom);
     }
     let mode_label = RewriteMode::from_raw(&settings.mode_choice())
         .filter(|_| english)
-        .map_or_else(|| settings.active_mode_label(), |m| m.label_en().to_string());
+        .map_or_else(|| settings.active_mode_label(), |m| tr(m.label(), m.label_en()));
     let (dictation_hint, translate_hint, mode_title, labels) = if english {
         (
-            format!("Hold {dictation} to dictate"),
+            tr("Maintiens {dictation} pour dicter", "Hold {dictation} to dictate").replace("{dictation}", &dictation),
             if has_engine {
-                format!("Hold {dictation} + {translate} to translate into {}", settings.translation_language.name_en())
+                tr(
+                    "Maintiens {dictation} + {translate} pour traduire en {language}",
+                    "Hold {dictation} + {translate} to translate into {language}",
+                )
+                .replace("{dictation}", &dictation)
+                .replace("{translate}", &translate)
+                .replace("{language}", &tr(settings.translation_language.name(), settings.translation_language.name_en()))
             } else {
-                "Translation unavailable: no cleanup engine".to_string()
+                tr("Traduction indisponible : aucun moteur de mise au propre", "Translation unavailable: no cleanup engine")
             },
             if !has_engine {
-                "Mode: no engine (literal transcription)".to_string()
+                tr("Mode : aucun moteur (transcription littérale)", "Mode: no engine (literal transcription)")
             } else if settings.rewriting_on() {
-                format!("Mode: {mode_label}")
+                tr("Mode : {mode}", "Mode: {mode}").replace("{mode}", &mode_label)
             } else {
-                "Mode: rewriting off".to_string()
+                tr("Mode : reformulation coupée", "Mode: rewriting off")
             },
             MenuLabels {
-                open_page: "Open Scriibe".into(),
-                copy_last: "Copy the last dictation".into(),
-                mode: "Mode".into(),
-                user: "User".into(),
-                open_data: "Open the data folder".into(),
-                open_log: "Open the log".into(),
-                quit: "Quit Scriibe".into(),
+                open_page: tr("Ouvrir Scriibe", "Open Scriibe"),
+                copy_last: tr("Copier la dernière dictée", "Copy the last dictation"),
+                mode: tr("Mode", "Mode"),
+                user: tr("Utilisateur", "User"),
+                open_data: tr("Ouvrir le dossier des données", "Open the data folder"),
+                open_log: tr("Ouvrir le journal", "Open the log"),
+                quit: tr("Quitter Scriibe", "Quit Scriibe"),
             },
         )
     } else {
@@ -239,7 +245,7 @@ mod tests {
 
     #[test]
     fn the_menu_lists_the_eight_modes_in_groups_and_checks_the_current_one() {
-        let view = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", UiLang::Fr);
+        let view = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", &UiLang::FR);
         let ids: Vec<Vec<&str>> = view.groups.iter().map(|g| g.iter().map(|m| m.id.as_str()).collect()).collect();
         assert_eq!(ids, vec![vec!["literal", "simple", "formal", "calm"], vec!["wellness", "tech", "letter", "sales"]]);
         let checked: Vec<&str> = view.groups.iter().flatten().filter(|m| m.checked).map(|m| m.id.as_str()).collect();
@@ -255,7 +261,7 @@ mod tests {
     fn unchecked_modes_leave_the_menu_even_the_current_one_and_empty_groups_vanish() {
         let mut s = settings(CleanupEngine::LlamaCpp);
         s.hidden_modes = vec!["simple".into(), "wellness".into(), "tech".into(), "letter".into(), "sales".into()];
-        let view = menu_view_in(&s, "0.1.0", UiLang::Fr);
+        let view = menu_view_in(&s, "0.1.0", &UiLang::FR);
         let ids: Vec<Vec<&str>> = view.groups.iter().map(|g| g.iter().map(|m| m.id.as_str()).collect()).collect();
         assert_eq!(ids, vec![vec!["literal", "formal", "calm"]]);
         assert!(view.groups.iter().flatten().all(|m| !m.checked), "le mode actif (Simple) est masqué : aucune coche");
@@ -269,9 +275,9 @@ mod tests {
             &serde_json::json!({"id": "4F6D1B7E-0C1A-4E55-9C0B-2A7F3C9D8E11", "name": "SMS", "style": "Court."}),
         )
         .unwrap()];
-        assert_eq!(menu_view_in(&s, "0.1.0", UiLang::Fr).groups.len(), 3);
+        assert_eq!(menu_view_in(&s, "0.1.0", &UiLang::FR).groups.len(), 3);
         s.hidden_modes = vec!["4F6D1B7E-0C1A-4E55-9C0B-2A7F3C9D8E11".into()];
-        assert_eq!(menu_view_in(&s, "0.1.0", UiLang::Fr).groups.len(), 2);
+        assert_eq!(menu_view_in(&s, "0.1.0", &UiLang::FR).groups.len(), 2);
     }
 
     fn user(id: &str, name: &str) -> ProfileInfo {
@@ -280,11 +286,11 @@ mod tests {
 
     #[test]
     fn a_single_user_sees_no_user_submenu_but_the_menu_still_knows_who_is_active() {
-        let mut view = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", UiLang::Fr);
+        let mut view = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", &UiLang::FR);
         with_profiles(&mut view, Some("AAAA"), &[user("AAAA", "Anne")]);
         assert!(view.profiles.is_empty() && view.profile_title.is_empty(), "une personne seule ne voit aucun changement");
         assert_eq!(view.profile_id, "AAAA", "l'identifiant part quand même avec un clic sur un mode");
-        let mut bare = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", UiLang::Fr);
+        let mut bare = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", &UiLang::FR);
         with_profiles(&mut bare, None, &[]);
         assert_eq!((bare.profile_id.as_str(), bare.profiles.len()), ("", 0), "aucun utilisateur rangé : rien");
     }
@@ -292,30 +298,30 @@ mod tests {
     #[test]
     fn from_two_users_the_submenu_checks_the_active_one_and_is_titled_in_the_interface_language() {
         let users = [user("AAAA", "Anne"), user("BBBB", "Bruno")];
-        let mut view = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", UiLang::Fr);
+        let mut view = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", &UiLang::FR);
         with_profiles(&mut view, Some("bbbb"), &users);
         assert_eq!(view.profile_title, "Utilisateur : Bruno");
         let checked: Vec<(&str, bool)> = view.profiles.iter().map(|p| (p.id.as_str(), p.checked)).collect();
         assert_eq!(checked, vec![("AAAA", false), ("BBBB", true)], "les majuscules de l'identifiant ne comptent pas");
-        let mut english = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", UiLang::En);
+        let mut english = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", &UiLang::EN);
         with_profiles(&mut english, Some("AAAA"), &users);
         assert_eq!(english.profile_title, "User: Anne");
         // Deux vues qui ne diffèrent que par l'utilisateur coché sont différentes : le menu se met à jour.
-        let mut other = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", UiLang::En);
+        let mut other = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", &UiLang::EN);
         with_profiles(&mut other, Some("BBBB"), &users);
         assert_ne!(english, other);
     }
 
     #[test]
     fn the_update_entry_names_the_new_commit_in_the_interface_language() {
-        assert_eq!(update_text("0.2.0", UiLang::Fr), "Nouvelle version disponible (0.2.0)");
-        assert_eq!(update_text("0.2.0", UiLang::En), "New version available (0.2.0)");
-        assert_eq!(menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", UiLang::Fr).update, None);
+        assert_eq!(update_text("0.2.0", &UiLang::FR), "Nouvelle version disponible (0.2.0)");
+        assert_eq!(update_text("0.2.0", &UiLang::EN), "New version available (0.2.0)");
+        assert_eq!(menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", &UiLang::FR).update, None);
     }
 
     #[test]
     fn without_an_engine_the_modes_are_off_and_translation_is_unavailable() {
-        let view = menu_view_in(&settings(CleanupEngine::None), "0.1.0", UiLang::Fr);
+        let view = menu_view_in(&settings(CleanupEngine::None), "0.1.0", &UiLang::FR);
         assert!(!view.modes_enabled);
         assert_eq!(view.mode_title, "Mode : aucun moteur (transcription littérale)");
         assert_eq!(view.translate_hint, "Traduction indisponible : aucun moteur de mise au propre");
@@ -326,7 +332,7 @@ mod tests {
     fn a_switched_off_rewrite_checks_no_mode() {
         let mut s = settings(CleanupEngine::OpenRouter);
         s.cleanup_enabled = false;
-        let view = menu_view_in(&s, "0.1.0", UiLang::Fr);
+        let view = menu_view_in(&s, "0.1.0", &UiLang::FR);
         assert_eq!(view.mode_title, "Mode : reformulation coupée");
         assert!(view.groups.iter().flatten().all(|m| !m.checked));
     }
@@ -336,7 +342,7 @@ mod tests {
         let mut s = settings(CleanupEngine::OpenRouter);
         s.dictation_keys = vec!["left_control".into(), "f9".into()];
         s.translate_keys = vec!["left_shift".into()];
-        let view = menu_view_in(&s, "0.1.0", UiLang::Fr);
+        let view = menu_view_in(&s, "0.1.0", &UiLang::FR);
         assert_eq!(view.dictation_hint, "Maintiens Ctrl gauche + F9 pour dicter");
         assert_eq!(view.translate_hint, "Maintiens Ctrl gauche + F9 + Maj gauche pour traduire en anglais");
     }
@@ -344,7 +350,7 @@ mod tests {
     #[test]
     fn the_menu_speaks_english_when_the_interface_does() {
         let mut s = settings(CleanupEngine::LlamaCpp);
-        let view = menu_view_in(&s, "0.1.0", UiLang::En);
+        let view = menu_view_in(&s, "0.1.0", &UiLang::EN);
         assert!(view.english);
         assert_eq!(view.mode_title, "Mode: Simple");
         let (key, translate) = if cfg!(target_os = "macos") { ("Right Option", "⌘") } else { ("Right Ctrl", "Shift") };
@@ -354,21 +360,9 @@ mod tests {
         let labels: Vec<&str> = view.groups.iter().flatten().map(|m| m.label.as_str()).collect();
         assert_eq!(labels[..3], ["Literal", "Simple", "Formal"]);
         s.cleanup_engine = CleanupEngine::None;
-        assert_eq!(menu_view_in(&s, "0.1.0", UiLang::En).mode_title, "Mode: no engine (literal transcription)");
-        let french = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", UiLang::Fr);
+        assert_eq!(menu_view_in(&s, "0.1.0", &UiLang::EN).mode_title, "Mode: no engine (literal transcription)");
+        let french = menu_view_in(&settings(CleanupEngine::LlamaCpp), "0.1.0", &UiLang::FR);
         assert!(!french.english);
         assert_eq!(french.labels.quit, "Quitter Scriibe");
-    }
-
-    #[test]
-    fn automatic_follows_the_system_language_and_defaults_to_english() {
-        use scriibe_core::settings::UiLanguage;
-        assert_eq!(UiLanguage::Auto.resolve("fr-FR"), UiLang::Fr);
-        assert_eq!(UiLanguage::Auto.resolve("fr_FR.UTF-8"), UiLang::Fr);
-        assert_eq!(UiLanguage::Auto.resolve("en-US"), UiLang::En);
-        assert_eq!(UiLanguage::Auto.resolve("de-DE"), UiLang::En);
-        assert_eq!(UiLanguage::Auto.resolve(""), UiLang::En);
-        assert_eq!(UiLanguage::Fr.resolve("en-US"), UiLang::Fr);
-        assert_eq!(UiLanguage::En.resolve("fr-FR"), UiLang::En);
     }
 }

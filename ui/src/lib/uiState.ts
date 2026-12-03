@@ -10,7 +10,13 @@ import { api } from './api';
  * ses états jusqu'à sa fermeture).
  */
 
-export type UiLanguageChoice = 'fr' | 'en' | 'auto';
+/** `auto` ou le code d'un pack de langue (`fr`, `en`, `es`…). */
+export type UiLanguageChoice = string;
+
+/** Un choix de langue bien formé : `auto` ou deux ou trois lettres minuscules (que le pack existe est vu au moment de l'afficher). */
+export function isLanguageChoice(value: unknown): value is UiLanguageChoice {
+  return value === 'auto' || (typeof value === 'string' && /^[a-z]{2,3}$/.test(value));
+}
 
 export interface UiState {
   /** Carte repliée (`true`) ou dépliée (`false`), par identifiant de carte ; absente : jamais touchée. */
@@ -40,7 +46,7 @@ export function cleanUiState(raw: unknown): UiState {
   }
   if (typeof r.benchCompare === 'boolean') state.benchCompare = r.benchCompare;
   if (typeof r.dictionaryHeight === 'number' && Number.isFinite(r.dictionaryHeight)) state.dictionaryHeight = r.dictionaryHeight;
-  if (r.uiLanguage === 'fr' || r.uiLanguage === 'en' || r.uiLanguage === 'auto') state.uiLanguage = r.uiLanguage;
+  if (isLanguageChoice(r.uiLanguage)) state.uiLanguage = r.uiLanguage;
   return state;
 }
 

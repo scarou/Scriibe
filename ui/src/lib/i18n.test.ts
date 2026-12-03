@@ -1,10 +1,23 @@
-import { describe, expect, it } from 'vitest';
-import { fill, placeholders, resolveLanguage, translate } from './i18n';
-import { en } from './locales/en';
-import { enServer } from './locales/en-server';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { clearPacks, fill, placeholders, resolveLanguage, setPack, translate } from './i18n';
+
+// Les packs de langue livrés (dossier `langues/` du dépôt, que le programme sert par `api/langues/<code>/interface`), lus tels quels.
+const packFiles = import.meta.glob('../../../langues/*/interface.json', { import: 'default', eager: true }) as Record<string, Record<string, string>>;
+const en = Object.entries(packFiles).find(([file]) => file.includes('/en/'))![1];
+
+// Les sources Rust du dépôt (et les données JSON de `crates/*/data`), en un seul texte, pour y chercher les textes envoyés à la page.
+const rustFiles = import.meta.glob(['../../../crates/**/*.rs', '../../../crates/**/data/*.json'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+// Un texte coupé par `\` en fin de ligne se recolle.
+const rustText = Object.values(rustFiles).join('\n').replace(/\\\n\s*/g, '');
+const rustSources = (): string => rustText;
+
+beforeAll(() => {
+  clearPacks();
+  setPack('en', en);
+});
 
 // Le texte de tous les fichiers de la page (sauf les tests et les traductions), lu tel quel.
-const files = import.meta.glob(['../**/*.svelte', '../**/*.ts', '!../**/*.test.ts', '!../lib/locales/*'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const files = import.meta.glob(['../**/*.svelte', '../**/*.ts', '!../**/*.test.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 /** Les textes français passés à `t('…')` dans la page, plus les libellés et descriptions des onglets (`label: '…'`, `description: '…'`, traduits par `t(tab.label)`). */
 function usedKeys(): Set<string> {
@@ -16,6 +29,22 @@ function usedKeys(): Set<string> {
   return keys;
 }
 
+/**
+ * Textes du pack anglais que la recherche littérale ne retrouve pas dans le Rust (relevé du 03/12/2026) : les deux premiers sont bien écrits en
+ * Rust mais assemblés (`format!("Collé{language} — …")`, `{MAX_NAME}`) ; les six autres sont **à trancher** (probablement orphelins ou assemblés
+ * ailleurs : voir `docs/CHANTIER_LANGUES.md` § Tâche 1). Une traduction orpheline nouvelle, elle, fait échouer le test.
+ */
+const UNMATCHED = [
+  "Collé — micro faible : rapproche-toi ou monte le volume d'entrée",
+  'Le nom est trop long (40 caractères au plus).',
+  'désinstallation impossible',
+  'restauration impossible',
+  'Texte refusé',
+  'Adresse refusée',
+  'la liste des modes masqués du fichier est mal formée',
+  "trop d'éléments dans la liste des modes masqués du fichier : 100 au maximum",
+];
+
 describe('langue de l’interface', () => {
   it('choisit la langue demandée, sinon celle du système, sinon l’anglais', () => {
     expect(resolveLanguage('fr', ['en-US'])).toBe('fr');
@@ -24,6 +53,23 @@ describe('langue de l’interface', () => {
     expect(resolveLanguage('auto', ['de-DE', 'en-GB'])).toBe('en');
     expect(resolveLanguage('auto', ['de-DE', 'ja'])).toBe('en');
     expect(resolveLanguage(undefined, [])).toBe('en');
+  });
+
+  it('ouvre la langue à tout code qui a un pack : le choix, le système, repli sur l’anglais', () => {
+    const available = ['fr', 'en', 'es'];
+    expect(resolveLanguage('es', ['en-US'], available)).toBe('es');
+    expect(resolveLanguage('auto', ['es-MX', 'en'], available)).toBe('es');
+    expect(resolveLanguage('auto', ['de-DE'], available)).toBe('en');
+    expect(resolveLanguage('es', ['es-MX'])).toBe('en');
+    expect(resolveLanguage('de', ['de-DE'], available)).toBe('en');
+  });
+
+  it('retombe sur l’anglais quand une clé manque à la langue, puis sur le français', () => {
+    setPack('xx', { 'Historique': 'Historia' });
+    expect(translate('Historique', 'xx')).toBe('Historia');
+    expect(translate('Dictionnaire', 'xx')).toBe('Dictionary');
+    expect(translate('Une phrase pas encore traduite', 'xx')).toBe('Une phrase pas encore traduite');
+    expect(translate('{n} mots', 'xx', { n: 2 })).toBe('2 words');
   });
 
   it('traduit en anglais, laisse le français tel quel et garde le français d’une phrase sans traduction', () => {
@@ -73,7 +119,7 @@ describe('langue de l’interface', () => {
   });
 
   it('garde dans chaque traduction les mêmes valeurs insérées que le texte français', () => {
-    for (const [french, english] of Object.entries({ ...en, ...enServer })) {
+    for (const [french, english] of Object.entries(en)) {
       expect(english.trim(), french).not.toBe('');
       expect(placeholders(english), french).toEqual(placeholders(french));
     }
@@ -82,10 +128,22 @@ describe('langue de l’interface', () => {
   it('traduit tous les textes de la page, sans traduction orpheline', () => {
     const used = usedKeys();
     expect(used.size, 'la lecture des textes de la page ne trouve rien').toBeGreaterThan(30);
-    const missing = [...used].filter((k) => !(k in en) && !(k in enServer));
-    const orphans = Object.keys(en).filter((k) => !used.has(k));
-    expect(missing, 'textes de la page sans traduction (à ajouter dans locales/en.ts)').toEqual([]);
-    expect(orphans, 'traductions que la page n’utilise plus').toEqual([]);
+    const missing = [...used].filter((k) => !(k in en));
+    expect(missing, 'textes de la page sans traduction (à ajouter dans langues/en/interface.json)').toEqual([]);
+  });
+
+  it('n’a aucune traduction orpheline : chaque clé est un texte de la page ou un texte écrit en Rust', () => {
+    const used = usedKeys();
+    const rust = rustSources();
+    // Le texte tel qu'on l'écrit entre guillemets en Rust ; les `{valeurs}` et le raccourci de collage (« Ctrl+V » ou « ⌘V », choisi par Rust) coupent la clé en morceaux, cherchés un par un.
+    const inRust = (key: string) =>
+      key
+        .split(/\{\w+\}|Ctrl\+V|⌘V/)
+        .filter((piece) => piece.length > 2)
+        .every((piece) => rust.includes(piece.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')));
+    const orphans = Object.keys(en).filter((key) => !used.has(key) && !inRust(key) && !UNMATCHED.includes(key));
+    expect(UNMATCHED.filter((key) => !(key in en)), 'texte de UNMATCHED qui n’est plus dans le pack : le retirer de la liste').toEqual([]);
+    expect(orphans, 'traductions que ni la page ni le programme n’utilisent plus').toEqual([]);
   });
 });
 
@@ -96,7 +154,7 @@ describe('tutoiement (tâche 9)', () => {
   it('aucun texte français de l’interface ne contient « vous », « votre » ou « vos »', () => {
     const found: string[] = [];
     for (const key of usedKeys()) if (vous.test(clean(key))) found.push(key.slice(0, 80));
-    for (const key of [...Object.keys(en), ...Object.keys(enServer)]) if (vous.test(clean(key))) found.push(key.slice(0, 80));
+    for (const key of Object.keys(en)) if (vous.test(clean(key))) found.push(key.slice(0, 80));
     expect(found).toEqual([]);
   });
 

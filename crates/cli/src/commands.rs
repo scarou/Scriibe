@@ -240,7 +240,8 @@ pub fn run() -> Result<(), String> {
     let menu_source: Arc<Mutex<Option<Arc<dyn scriibe_platform::tray_menu::TrayMenuSource>>>> = Arc::new(Mutex::new(None));
     #[cfg(windows)]
     let (host, real_indicator): (_, Arc<dyn Indicator>) = {
-        let english = settings.ui_language.resolve(&scriibe_platform::locale::system_language()) == scriibe_core::settings::UiLang::En;
+        let english = crate::langues::resolve(&settings.ui_language, &scriibe_platform::locale::system_language())
+            != scriibe_core::settings::UiLang::FR;
         let tip = if english {
             "Scriibe — hold Right Ctrl to dictate (+ Shift: translate)"
         } else {
@@ -258,7 +259,8 @@ pub fn run() -> Result<(), String> {
     // macOS : l'icône est créée par Tauri sur le fil principal, plus tard ; l'indicateur et elle se partagent `tray_state`.
     #[cfg(target_os = "macos")]
     let (tray_state, real_indicator): (_, Arc<dyn Indicator>) = {
-        let english = settings.ui_language.resolve(&scriibe_platform::locale::system_language()) == scriibe_core::settings::UiLang::En;
+        let english = crate::langues::resolve(&settings.ui_language, &scriibe_platform::locale::system_language())
+            != scriibe_core::settings::UiLang::FR;
         let tip = if english {
             "Scriibe — hold Right Option to dictate (+ ⌘: translate)"
         } else {
@@ -270,7 +272,8 @@ pub fn run() -> Result<(), String> {
     // Linux : comme macOS, l'icône (barre du haut, AppIndicator) est créée par Tauri sur le fil principal.
     #[cfg(target_os = "linux")]
     let (tray_state, real_indicator): (_, Arc<dyn Indicator>) = {
-        let english = settings.ui_language.resolve(&scriibe_platform::locale::system_language()) == scriibe_core::settings::UiLang::En;
+        let english = crate::langues::resolve(&settings.ui_language, &scriibe_platform::locale::system_language())
+            != scriibe_core::settings::UiLang::FR;
         let tip = if english { "Scriibe — voice dictation" } else { "Scriibe — dictée vocale" };
         let (state, indicator) = crate::mac_tray::indicator(tip);
         (state, Arc::new(indicator))

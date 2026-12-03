@@ -196,7 +196,7 @@ fn prepare_inner(
 
 // --- Retour manuel d'un moteur (lot 4, tâche 4) ---
 
-/// Les messages du retour manuel, **avec leurs valeurs** : la page les reconnaît par ces modèles (`locales/en-server.ts`, même texte).
+/// Les messages du retour manuel, **avec leurs valeurs** : la page les reconnaît par ces modèles (`langues/en/interface.json`, même texte).
 pub const NO_PREVIOUS: &str = "{engine} : aucune version précédente gardée";
 pub const BACK_REFUSED: &str = "{engine} {previous} ne passe pas l'essai ({why}) : pas de retour, {current} reste en service";
 pub const BACK_CHANGED: &str = "{engine} a changé pendant l'essai : pas de retour";
@@ -264,7 +264,7 @@ pub fn go_back(engines: &Path, id: &str, label: &str, program: &str, io: &BackIo
 /// version : `fait` et `rate` ne se rejouent pas ; `attente` (réseau absent, dictée en cours) se réessaie au démarrage suivant.
 pub const FIRST_START_FILE: &str = "premier-demarrage.json";
 
-/// Le message d'un essai raté au premier démarrage, **avec sa valeur** : la page le reconnaît par ce modèle (`locales/en-server.ts`, même
+/// Le message d'un essai raté au premier démarrage, **avec sa valeur** : la page le reconnaît par ce modèle (`langues/en/interface.json`, même
 /// texte).
 pub const FIRST_START_NOTICE: &str =
     "Au premier démarrage, les moteurs n'ont pas pu être mis en service ({why}) : les moteurs actuels sont gardés, les boutons de programmes ci-dessous les installent à la main";

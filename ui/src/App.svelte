@@ -134,7 +134,7 @@
       {:else if nav.tab === 'appearance'}<AppearancePage />
       {:else if nav.tab === 'data'}<Data />
       {:else if nav.tab === 'measures'}<Measures />
-      {:else if nav.tab === 'help'}{#if i18n.lang === 'en'}<HelpEn />{:else}<Help />{/if}
+      {:else if nav.tab === 'help'}{#if i18n.lang === 'fr'}<Help />{:else}<HelpEn />{/if}
       {/if}
     </main>
   </div>
