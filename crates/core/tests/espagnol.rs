@@ -257,7 +257,7 @@ fn the_remaining_spanish_signs_say_what_they_write() {
         ("web punto es.", "web.es."),
         ("Salto de línea más", "\nMás"),
         ("abre las comillas hola cierra las comillas", "«hola»"),
-        // L'exemple de l'Aide (`Help.svelte`, « Signes dictés »).
+        // L'exemple de l'Aide (`langues/fr/aide.md`, « Signes dictés »).
         ("El precio abre paréntesis sin IVA cierra paréntesis es bajo punto y aparte gracias", "El precio (sin IVA) es bajo.\nGracias"),
     ] {
         assert_eq!(signs(said, es), written, "{said}");

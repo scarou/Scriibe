@@ -37,7 +37,7 @@ Principe : reste dans le `CLAUDE.md` ce qui sert à chaque session ou ce qu'on v
 
 | Contenu | Fichier | Quand le lire |
 |---|---|---|
-| Règle i18n complète : `t()`, `tx()`, `en.ts`, `en-server.ts`, `i18n.test.ts`, `HelpEn.svelte`, menu de l'icône (`tray_source.rs`), `README.en.md` et guides `INSTALLATION_*.en.md` | `docs/I18N.md` | en modifiant un texte de l'interface, `Help.svelte` ou un guide d'installation |
+| Règle i18n complète : `t()`, `tx()`, `langues/<code>/interface.json`, `i18n.test.ts`, `langues/<code>/aide.md`, menu de l'icône (`tray_source.rs`), `README.en.md` et guides `INSTALLATION_*.en.md` | `docs/I18N.md` | en modifiant un texte de l'interface, l'Aide (`aide.md`) ou un guide d'installation |
 | Tests d'interface (npm, Playwright, captures) ; `Path::join` ; clippy Windows (cible `x86_64-pc-windows-gnu`) ; crochet clavier Windows et relais des touches ; machine à états des touches ; extraction du banc et des textes de frappe ; empreinte des prompts `4ed86f0c1c154918` ; `verifier_fixtures.py` et `verifier_litteraux.py` | `docs/TESTS.md` | avant de tester ou de compiler, ou en touchant aux touches, au code Windows, aux prompts ou aux fixtures |
 | Minutes GitHub Actions et CI ; compilation sur le PC ; publier une version ; détail de la clôture ; mises à jour de `scriibe.exe` par la fenêtre ; essais sur le PC de l'auteur ; essais chiffrés ; sessions sur le Mac (`Scriibe.app`, journal, autorisations) ; `attendre_ci.sh` | `docs/CLOTURE.md` | en clôturant une session, en publiant une version, ou en faisant un essai sur le PC ou le Mac de l'auteur |
 

@@ -25,6 +25,12 @@ for (const [file, src] of files) {
   for (const m of src.matchAll(/\{@render go\('[^']*',\s*'([a-z]+)'(?:,\s*'([^']+)')?\)/g)) links.push({ file, page: m[1], anchor: m[2] });
 }
 
+// L'Aide en Markdown de chaque langue : `[→ libellé](tab:page#carte)`.
+const aides = import.meta.glob('../../../langues/*/aide.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+for (const [file, src] of Object.entries(aides)) {
+  for (const m of src.matchAll(/\]\(tab:([a-z]+)(?:#([A-Za-z0-9_-]+))?\)/g)) links.push({ file, page: m[1], anchor: m[2] });
+}
+
 describe('liens vers une page ou une carte', () => {
   it('le test trouve bien des liens (Aide, Accueil, assistant, cartes)', () => {
     expect(links.length).toBeGreaterThan(30);

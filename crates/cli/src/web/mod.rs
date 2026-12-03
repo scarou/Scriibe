@@ -266,6 +266,14 @@ fn handle(ctx: &Context, mut request: Request) {
                 None => fail(request, 404, "langue inconnue"),
             }
         }
+        // L'Aide d'un pack (Markdown) : celle de la langue, sinon l'anglaise, sinon la française ; `code` dit laquelle est servie.
+        (Method::Get, p) if p.starts_with("api/langues/") && p.ends_with("/aide") => {
+            let code = &p["api/langues/".len()..p.len() - "/aide".len()];
+            match crate::langues::help(code) {
+                Some((served, text)) => ok(request, json!({"code": served, "text": text})),
+                None => fail(request, 404, "aide introuvable"),
+            }
+        }
         // Les états d'affichage gardés (lus une fois avant d'afficher la page) et leur mise à jour par fragment. Jamais d'erreur côté page : sans réponse, elle garde ses états en mémoire.
         (method @ (Method::Get | Method::Post), "api/ui-state") => {
             match scriibe_platform::ui_state::route(&ctx.ui_state, method == Method::Post, &input) {

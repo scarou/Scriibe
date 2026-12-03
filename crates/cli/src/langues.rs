@@ -1,6 +1,7 @@
-//! Les packs de langue livrés (dossier `langues/` du dépôt, embarqué comme `ui/dist`) : un dossier par langue, `langue.json` (identité) et
-//! `interface.json` (texte français → traduction). Le français est la clé de l'interface : `fr` n'a pas de `interface.json`.
-//! Repli : une clé absente d'un pack retombe sur l'anglais ; un pack illisible (identité absente ou fausse) est écarté entier.
+//! Les packs de langue livrés (dossier `langues/` du dépôt, embarqué comme `ui/dist`) : un dossier par langue, `langue.json` (identité),
+//! `interface.json` (texte français → traduction) et `aide.md` (l'Aide, en Markdown). Le français est la clé de l'interface : `fr` n'a pas de
+//! `interface.json`. Repli : une clé absente d'un pack retombe sur l'anglais, une Aide absente aussi (puis le français) ; un pack illisible
+//! (identité absente ou fausse) est écarté entier.
 
 use scriibe_core::settings::{is_language_code, UiLang, UiLanguage};
 use serde_json::{json, Map, Value};
@@ -21,6 +22,8 @@ pub struct Pack {
     /// Le nom en français (« espagnol »).
     pub name_fr: String,
     pub interface: BTreeMap<String, String>,
+    /// L'Aide en Markdown (`aide.md`), absente tant que la langue n'a pas la sienne.
+    pub help: Option<String>,
 }
 
 fn text(path: &str) -> Option<String> {
@@ -48,7 +51,7 @@ fn read(code: &str) -> Result<Pack, String> {
     } else if code != "fr" {
         return Err("interface.json absent".into());
     }
-    Ok(Pack { code: code.to_string(), name: name("nom")?, name_fr: name("nomFr")?, interface })
+    Ok(Pack { code: code.to_string(), name: name("nom")?, name_fr: name("nomFr")?, interface, help: text(&format!("{code}/aide.md")) })
 }
 
 /// Les packs livrés et valides, par code (le français d'abord dans `list`).
@@ -71,6 +74,11 @@ pub fn codes() -> Vec<String> {
 /// Le pack de cette langue.
 pub fn pack(code: &str) -> Option<&'static Pack> {
     packs().get(code)
+}
+
+/// L'Aide de cette langue, avec le code de la langue dont elle vient : celle du pack, sinon l'anglaise, sinon la française.
+pub fn help(code: &str) -> Option<(&'static str, &'static str)> {
+    [code, "en", "fr"].into_iter().find_map(|c| pack(c).and_then(|p| p.help.as_deref().map(|h| (p.code.as_str(), h))))
 }
 
 /// La liste pour la page : un élément par pack valide, le français puis l'anglais puis les autres par code.
@@ -106,6 +114,17 @@ mod tests {
         assert_eq!(pack("en").unwrap().interface["Historique"], "History");
         assert_eq!(pack("es").unwrap().name, "Español");
         assert_eq!(pack("es").unwrap().interface["Historique"], "Historial");
+    }
+
+    #[test]
+    fn the_help_falls_back_to_english_then_french() {
+        let (code, text) = help("fr").unwrap();
+        assert_eq!(code, "fr");
+        assert!(text.starts_with("# Aide"));
+        assert_eq!(help("en").unwrap().0, "en");
+        // Tant qu'une langue n'a pas son Aide, elle montre l'anglaise ; un code inconnu aussi.
+        assert_eq!(help("zz").unwrap().0, "en");
+        assert!(text.contains("{#start}") && help("en").unwrap().1.contains("{#start}"));
     }
 
     #[test]

@@ -19,8 +19,7 @@
   import Dictionary from './tabs/Dictionary.svelte';
   import History from './tabs/History.svelte';
   import Dashboard from './tabs/Dashboard.svelte';
-  import Help from './tabs/Help.svelte';
-  import HelpEn from './tabs/HelpEn.svelte';
+  import HelpPage from './tabs/HelpPage.svelte';
   import { logotype, shouldAnimate } from './lib/logotype';
   import { applyTheme, isDark } from './lib/theme';
   import Dialog from './components/Dialog.svelte';
@@ -134,7 +133,7 @@
       {:else if nav.tab === 'appearance'}<AppearancePage />
       {:else if nav.tab === 'data'}<Data />
       {:else if nav.tab === 'measures'}<Measures />
-      {:else if nav.tab === 'help'}{#if i18n.lang === 'fr'}<Help />{:else}<HelpEn />{/if}
+      {:else if nav.tab === 'help'}<HelpPage />
       {/if}
     </main>
   </div>

@@ -15,7 +15,6 @@
   }
 </script>
 
-<h2>{t('À propos')}</h2>
 <p><b>Scriibe</b> — {t('dictée vocale pour Windows, macOS et Linux : tu maintiens une touche, tu parles, tu relâches, et le texte transcrit, mis au propre, se colle dans l’appli ouverte. Scriibe est la suite de Scribe, l’appli de dictée du Mac.')}</p>
 <ul>
   <li><b>{t('Version')}</b> : {status.value?.version ?? '…'}</li>
