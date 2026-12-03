@@ -23,6 +23,7 @@ pub mod mail;
 pub mod media_pause;
 pub mod microphone;
 pub mod modes;
+pub mod offline;
 pub mod packs;
 pub mod profile_file;
 mod prompt_text;

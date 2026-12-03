@@ -86,6 +86,35 @@ fn the_update_check_is_off_by_default_and_can_be_turned_on() {
 }
 
 #[test]
+fn strict_offline_is_off_by_default_reads_a_scribe_file_and_is_kept() {
+    assert!(!AppSettings::default().strict_offline);
+    assert!(!AppSettings::from_json("{}").unwrap().strict_offline);
+    // Un fichier de réglages de Scribe (Mac) n'a pas cette clé : il se relit sans erreur, option décochée, ses autres réglages gardés.
+    let scribe = AppSettings::from_json(
+        r#"{"transcriptionEngine": "deepgram", "cleanupEngine": "openRouter", "language": "fr", "lmStudioURL": "http://192.168.1.20:1234"}"#,
+    )
+    .unwrap();
+    assert!(!scribe.strict_offline);
+    assert_eq!(scribe.transcription_engine, scriibe_core::settings::TranscriptionEngine::Deepgram);
+    let on = AppSettings::from_json(r#"{"strictOffline": true}"#).unwrap();
+    assert!(on.strict_offline);
+    let back = AppSettings::from_json(&serde_json::to_string(&on).unwrap()).unwrap();
+    assert!(back.strict_offline, "sauvegarde puis relecture");
+    // Une valeur illisible garde le défaut (décoché), sans perdre le reste.
+    let broken = AppSettings::from_json(r#"{"strictOffline": "oui", "language": "fr"}"#).unwrap();
+    assert!(!broken.strict_offline);
+    assert_eq!(owner_of("strictOffline"), Some(Owner::Computer), "propre à l'ordinateur");
+    // La sauvegarde complète le garde (même système) ; d'un autre système, c'est le choix de cet ordinateur qui reste.
+    assert!(scriibe_core::backup::COMPUTER_FIELDS.contains(&"strictOffline"));
+    let backup = serde_json::json!({"strictOffline": false, "language": "fr"});
+    let current = serde_json::json!({"strictOffline": true});
+    assert_eq!(scriibe_core::backup::restored_settings(&backup, Some(&current), false)["strictOffline"], true);
+    assert_eq!(scriibe_core::backup::restored_settings(&backup, Some(&current), true)["strictOffline"], false);
+    let (computer, user) = on.split();
+    assert!(computer.contains_key("strictOffline") && !user.contains_key("strictOffline"));
+}
+
+#[test]
 fn the_system_engines_setting_is_off_by_default_and_kept() {
     assert!(!AppSettings::default().use_system_engines);
     assert!(!AppSettings::from_json("{}").unwrap().use_system_engines);

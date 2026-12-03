@@ -3036,3 +3036,143 @@ fn espagnol_024_french_lists_are_off_in_spanish() {
     r.dictate();
     assert_eq!(r.paster.pasted()[0].0, "Tiret du lait y del pan. ");
 }
+
+// MARK: Hors ligne strict (chantier menu et hors ligne, tâche 3 ; D4 à D6)
+
+const WHISPER_REPLY: &str = r#"{"text": " bonjour tout le monde on commence"}"#;
+
+fn strict_whisper_openrouter() -> AppSettings {
+    AppSettings {
+        transcription_engine: TranscriptionEngine::Whisper,
+        cleanup_engine: CleanupEngine::OpenRouter,
+        strict_offline: true,
+        ..local_settings()
+    }
+}
+
+/// Les adresses demandées qui ne sont pas cet ordinateur.
+fn went_online(r: &Rig) -> Vec<String> {
+    r.world
+        .requests()
+        .iter()
+        .map(|q| q.url.clone())
+        .filter(|u| !(u.starts_with("http://127.0.0.1") || u.starts_with("http://localhost")))
+        .collect()
+}
+
+#[test]
+fn strict_offline_deepgram_dictation_is_refused_at_the_press_and_sends_nothing() {
+    let r = rig_with(AppSettings { strict_offline: true, ..local_settings() }, "bonjour tout le monde", "Bonjour tout le monde.", true);
+    r.key_down();
+    assert!(!r.controller.is_recording(), "le micro ne s'ouvre pas");
+    assert!(r.recorder.starts().is_empty());
+    assert_eq!(r.indicator.last(), Some(message(scriibe_core::offline::DEEPGRAM)));
+    r.key_up();
+    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert!(r.world.requests().is_empty(), "aucune requête : {:?}", r.world.requests());
+    assert!(r.world.spawns().is_empty(), "pas de repli silencieux sur Whisper");
+}
+
+#[test]
+fn strict_offline_deepgram_preload_and_warm_up_send_nothing() {
+    let r = rig_with(AppSettings { strict_offline: true, ..local_settings() }, "x", "x", true);
+    r.controller.preload();
+    r.executor.run_all("");
+    assert_eq!(r.transcription_requests(), 0);
+    assert!(went_online(&r).is_empty(), "rien ne sort de l'ordinateur : {:?}", went_online(&r));
+    assert!(r.world.requests().iter().all(|q| !q.url.contains("deepgram")), "{:?}", r.world.requests());
+}
+
+#[test]
+fn strict_offline_openrouter_dictation_is_refused_and_nothing_is_pasted() {
+    let r = rig_with(strict_whisper_openrouter(), "bonjour tout le monde on commence", "Bonjour tout le monde, on commence.", true);
+    r.world.route_fixed("/inference", 200, WHISPER_REPLY);
+    r.dictate();
+    assert!(r.recorder.starts().is_empty(), "refusée dès l'appui");
+    assert_eq!(r.indicator.last(), Some(message(scriibe_core::offline::OPENROUTER)));
+    assert!(r.paster.pasted().is_empty(), "pas de texte brut collé faute de mise au propre");
+    assert!(r.history.items().is_empty());
+    assert!(r.world.requests().is_empty(), "aucune requête : {:?}", r.world.requests());
+}
+
+#[test]
+fn strict_offline_openrouter_preload_sends_nothing() {
+    let r = rig_with(strict_whisper_openrouter(), "x", "x", true);
+    r.controller.preload();
+    r.executor.run_all("");
+    assert!(went_online(&r).is_empty(), "{:?}", went_online(&r));
+}
+
+#[test]
+fn strict_offline_checked_during_the_take_refuses_the_dictation_at_the_release() {
+    // Réglage coché pendant qu'on parle : les réglages sont relus à la fin de la prise, rien ne part et rien n'est collé.
+    let settings = AppSettings { strict_offline: false, ..strict_whisper_openrouter() };
+    let r = rig_with(settings, "bonjour tout le monde on commence", "Bonjour tout le monde, on commence.", true);
+    r.world.route_fixed("/inference", 200, WHISPER_REPLY);
+    r.key_down();
+    assert!(r.controller.is_recording());
+    let before = r.world.requests().len();
+    r.config.change(|s| s.strict_offline = true);
+    r.key_up();
+    assert_eq!(r.indicator.last(), Some(message(scriibe_core::offline::OPENROUTER)));
+    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert_eq!(r.world.requests().len(), before, "aucune requête après le relâchement");
+}
+
+#[test]
+fn strict_offline_translation_with_an_online_engine_is_refused_even_in_literal_mode() {
+    // Littéral : la mise au propre n'appelle pas le moteur, mais la traduction (Maj) l'appelle : refusée au relâchement.
+    let settings = AppSettings { rewrite_mode: scriibe_core::modes::RewriteMode::Literal, ..strict_whisper_openrouter() };
+    let r = rig_with(settings, "x", "x", true);
+    r.world.route_fixed("/inference", 200, WHISPER_REPLY);
+    r.key_down();
+    assert!(r.controller.is_recording(), "en Littéral, l'appui n'appelle aucun moteur : il est permis");
+    r.shift_down();
+    r.key_up();
+    assert_eq!(r.indicator.last(), Some(message(scriibe_core::offline::OPENROUTER)));
+    assert!(r.paster.pasted().is_empty());
+    assert!(went_online(&r).is_empty(), "{:?}", went_online(&r));
+}
+
+#[test]
+fn strict_offline_with_local_engines_dictates_normally() {
+    let settings = AppSettings {
+        transcription_engine: TranscriptionEngine::Whisper,
+        cleanup_engine: CleanupEngine::LmStudio,
+        strict_offline: true,
+        ..local_settings()
+    };
+    let r = rig_with(settings, "x", "Bonjour tout le monde, on commence.", true);
+    r.world.route_fixed("/inference", 200, WHISPER_REPLY);
+    r.dictate();
+    assert_eq!(r.paster.pasted()[0].0, "Bonjour tout le monde, on commence. ");
+    assert!(went_online(&r).is_empty(), "{:?}", went_online(&r));
+}
+
+#[test]
+fn strict_offline_with_lm_studio_on_another_computer_is_refused_and_sends_nothing() {
+    let settings = AppSettings {
+        transcription_engine: TranscriptionEngine::Whisper,
+        cleanup_engine: CleanupEngine::LmStudio,
+        lm_studio_url: "http://192.168.1.20:1234".into(),
+        strict_offline: true,
+        ..local_settings()
+    };
+    let r = rig_with(settings, "x", "x", true);
+    r.world.route_fixed("/inference", 200, WHISPER_REPLY);
+    r.dictate();
+    assert_eq!(r.indicator.last(), Some(message(scriibe_core::offline::LM_STUDIO_ADDRESS)));
+    assert!(r.paster.pasted().is_empty());
+    assert!(r.world.requests().is_empty(), "{:?}", r.world.requests());
+}
+
+#[test]
+fn unchecked_strict_offline_leaves_every_engine_as_before() {
+    // Option décochée : Deepgram puis LM Studio sur une autre adresse, comme avant.
+    let settings = AppSettings { lm_studio_url: "http://192.168.1.20:1234".into(), ..local_settings() };
+    assert!(!settings.strict_offline);
+    let r = rig_with(settings, "bonjour tout le monde on commence", "Bonjour tout le monde, on commence.", true);
+    r.dictate();
+    assert_eq!(r.paster.pasted()[0].0, "Bonjour tout le monde, on commence. ");
+    assert_eq!(r.transcription_requests(), 1);
+}

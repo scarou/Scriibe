@@ -118,6 +118,36 @@ impl Http for UreqHttp {
     }
 }
 
+/// Dernier rempart du hors ligne strict (D4, D6) : enveloppe un `Http` et, tant que le réglage est coché (relu à **chaque** requête, donc
+/// aussi s'il change pendant une dictée), refuse toute requête dont l'hôte n'est pas cet ordinateur et ne suit plus aucune redirection (un
+/// serveur local ne peut pas renvoyer vers l'extérieur). Les moteurs refusent déjà d'eux-mêmes avec un message précis
+/// (`scriibe_core::offline`) ; cette garde n'existe que pour qu'un chemin oublié ne puisse pas faire partir une requête. Réglage décoché :
+/// transparente.
+pub struct OfflineGuard {
+    inner: std::sync::Arc<dyn Http>,
+    strict: std::sync::Arc<dyn Fn() -> bool + Send + Sync>,
+}
+
+impl OfflineGuard {
+    pub fn new(inner: std::sync::Arc<dyn Http>, strict: std::sync::Arc<dyn Fn() -> bool + Send + Sync>) -> Self {
+        Self { inner, strict }
+    }
+}
+
+impl Http for OfflineGuard {
+    fn send(&self, mut request: HttpRequest) -> Result<HttpResponse, NetworkError> {
+        if (self.strict)() {
+            // La requête (`?…`) ne change pas l'hôte : on ne juge que ce qui précède.
+            let target = request.url.split(['?', '#']).next().unwrap_or("");
+            if !scriibe_core::rewrite::is_loopback_address(target) {
+                return Err(NetworkError(scriibe_core::offline::CONNECTION.to_string()));
+            }
+            request.follow_redirects = false;
+        }
+        self.inner.send(request)
+    }
+}
+
 /// Une erreur d'un service, avec un message prêt à afficher.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServiceError {

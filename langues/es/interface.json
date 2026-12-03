@@ -1475,5 +1475,10 @@
   "Aucune langue ajoutée.": "Ningún idioma añadido.",
   "Ouvrir le dossier des langues": "Abrir la carpeta de idiomas",
   "Dossier : {folder}": "Carpeta: {folder}",
-  "Les langues ne sont pas lisibles pour l’instant.": "Por ahora no se pueden leer los idiomas."
+  "Les langues ne sont pas lisibles pour l’instant.": "Por ahora no se pueden leer los idiomas.",
+  "Hors ligne strict : Deepgram est un service en ligne. Choisis Whisper (sur cet ordinateur) dans Réglages → Moteurs, ou décoche « Hors ligne strict ».": "Sin conexión estricto: Deepgram es un servicio en línea. Elige Whisper (en este ordenador) en Ajustes → Motores, o desmarca «Sin conexión estricto».",
+  "Hors ligne strict : OpenRouter est un service en ligne. Choisis un moteur de mise au propre sur cet ordinateur (llama.cpp, LM Studio ou Ollama) dans Réglages → Moteurs, ou décoche « Hors ligne strict ».": "Sin conexión estricto: OpenRouter es un servicio en línea. Elige un motor de corrección en este ordenador (llama.cpp, LM Studio u Ollama) en Ajustes → Motores, o desmarca «Sin conexión estricto».",
+  "Hors ligne strict : l'adresse de LM Studio n'est pas sur cet ordinateur. Mets 127.0.0.1 ou localhost dans Réglages → Moteurs, ou décoche « Hors ligne strict ».": "Sin conexión estricto: la dirección de LM Studio no está en este ordenador. Pon 127.0.0.1 o localhost en Ajustes → Motores, o desmarca «Sin conexión estricto».",
+  "Hors ligne strict : l'adresse d'Ollama n'est pas sur cet ordinateur. Mets 127.0.0.1 ou localhost dans Réglages → Moteurs, ou décoche « Hors ligne strict ».": "Sin conexión estricto: la dirección de Ollama no está en este ordenador. Pon 127.0.0.1 o localhost en Ajustes → Motores, o desmarca «Sin conexión estricto».",
+  "Hors ligne strict : cette connexion sort de l'ordinateur, elle est refusée. Décoche « Hors ligne strict » pour la permettre.": "Sin conexión estricto: esta conexión sale del ordenador y se rechaza. Desmarca «Sin conexión estricto» para permitirla."
 }

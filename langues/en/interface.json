@@ -1463,5 +1463,10 @@
   "Aucune langue ajoutée.": "No language added.",
   "Ouvrir le dossier des langues": "Open the languages folder",
   "Dossier : {folder}": "Folder: {folder}",
-  "Les langues ne sont pas lisibles pour l’instant.": "The languages cannot be read for now."
+  "Les langues ne sont pas lisibles pour l’instant.": "The languages cannot be read for now.",
+  "Hors ligne strict : Deepgram est un service en ligne. Choisis Whisper (sur cet ordinateur) dans Réglages → Moteurs, ou décoche « Hors ligne strict ».": "Strict offline: Deepgram is an online service. Choose Whisper (on this computer) in Settings → Engines, or untick “Strict offline”.",
+  "Hors ligne strict : OpenRouter est un service en ligne. Choisis un moteur de mise au propre sur cet ordinateur (llama.cpp, LM Studio ou Ollama) dans Réglages → Moteurs, ou décoche « Hors ligne strict ».": "Strict offline: OpenRouter is an online service. Choose a cleanup engine on this computer (llama.cpp, LM Studio or Ollama) in Settings → Engines, or untick “Strict offline”.",
+  "Hors ligne strict : l'adresse de LM Studio n'est pas sur cet ordinateur. Mets 127.0.0.1 ou localhost dans Réglages → Moteurs, ou décoche « Hors ligne strict ».": "Strict offline: the LM Studio address is not on this computer. Use 127.0.0.1 or localhost in Settings → Engines, or untick “Strict offline”.",
+  "Hors ligne strict : l'adresse d'Ollama n'est pas sur cet ordinateur. Mets 127.0.0.1 ou localhost dans Réglages → Moteurs, ou décoche « Hors ligne strict ».": "Strict offline: the Ollama address is not on this computer. Use 127.0.0.1 or localhost in Settings → Engines, or untick “Strict offline”.",
+  "Hors ligne strict : cette connexion sort de l'ordinateur, elle est refusée. Décoche « Hors ligne strict » pour la permettre.": "Strict offline: this connection leaves the computer and is refused. Untick “Strict offline” to allow it."
 }
