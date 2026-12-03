@@ -121,8 +121,18 @@ Déclencheur : **auto** = sans geste de l'auteur ; **dictée** = déclenché par
 ## Tâche 5 — Réglage dans l'interface
 
 - **Fait** :
+  - **Case « Hors ligne strict »** en tête de la carte « Transcription et mise au propre » (`Settings.svelte`, section Moteurs), avec sa phrase d'explication. Option cochée : les choix Deepgram et OpenRouter sont grisés (`disabled`, libellé « … — refusé en hors ligne strict ») ; si l'un d'eux est déjà choisi, un avertissement dit que la dictée ou la mise au propre sera refusée ; LM Studio ou Ollama à une adresse non locale : avertissement sous le champ d'adresse. `strictOffline?` ajouté au type `Settings` (`api.ts`).
+  - **Logique pure** `ui/src/lib/offline.ts` : `isLocalAddress` (même lecture stricte que `rewrite::is_loopback_address`) et `offlineView` (ce qui est grisé ou signalé). Test `offline.test.ts` (4 cas : adresses permises et refusées, option décochée, cochée, adresse distante).
+  - **Mention « en ligne »** (option cochée seulement, `{label} (en ligne)`) sur : « Chercher une nouvelle version », « Réinstaller la version », « Choisir une version » (`Update.svelte`, avec une ligne « va sur GitHub, seulement quand tu cliques ») ; « Voir la taille et la source » et « Télécharger (taille) » (`Install.svelte`) ; « Chercher » et « Télécharger » de la recherche Hugging Face (`HubSearch.svelte`, avec une ligne d'explication).
+  - **Aide fr, en, es** : sous-rubrique « Hors ligne strict » dans « Sur cet ordinateur ou en ligne » (`#privacy`) : refusé, permis sur clic, pas concerné (recherches vocales et nouveau mail qui ouvrent le navigateur ou la messagerie, D7), avertissement sur Deepgram par défaut. `aide.test.ts` vert (même structure dans les trois langues).
+  - **Traductions** : 9 clés nouvelles dans `langues/en/interface.json` et `langues/es/interface.json` (`i18n.test.ts` vert).
+- **Mesuré** : `npm run check` 0 erreur ; Vitest 240 (35 fichiers) ; build ok ; `cargo fmt`, `clippy --workspace --all-targets -D warnings`, `cargo test --workspace` (1262 réussis, 5 ignorés). Non essayé à l'écran (pas de session graphique) : à voir à l'essai de la tâche 7.
 - **Pièges** :
-- **Relais** :
+  - **« Tester la clé »** : il n'existe aucun bouton de ce nom (voir § Tâche 2) : rien à griser ; les gardes de `deepgram::test` et `openrouter::test` (tâche 3) couvrent un futur bouton.
+  - Les mentions « en ligne » ne s'affichent qu'option cochée ; les autres boutons de téléchargement (guide d'installation, essai d'une mise à jour) n'existent pas dans la page ; « Revenir à la version précédente » ne télécharge rien (non marqué).
+  - Le grisage est visuel : le refus réel reste dans le Rust (tâche 3), un réglage poussé par `POST api/settings` est refusé de la même façon à la dictée.
+  - Le refus de `local-models` sur adresse distante s'affiche déjà dans `local.status` (message de la tâche 3), l'avertissement de la page s'y ajoute.
+- **Relais** : tâche 6 : relecture sécurité par un sous-agent ; entrée = ce § et les commits des tâches 3 à 5.
 
 ## Tâche 6 — Relecture sécurité
 

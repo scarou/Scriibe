@@ -30,6 +30,9 @@
 
   let s = $derived(status.value);
   let mac = $derived(status.os === 'macos');
+  /** « Hors ligne strict » : les boutons qui vont sur Internet (Hugging Face, GitHub) portent la mention « en ligne » (D3). */
+  let strictOffline = $derived(!!settings.value?.strictOffline);
+  const online = (label: string) => (strictOffline ? t('{label} (en ligne)', { label }) : label);
   let items = $state<Item[]>([]);
   let chosen = $state<Record<string, DownloadProgress>>({});
   let resolved = $state<Record<string, Resolved>>({});
@@ -177,9 +180,9 @@
       <span class="ok">{t('✔ installé')}</span>
     {:else if r?.ok}
       <div class="muted">{r.name} — <b>{mo(r.size ?? 0)}</b><br />{t('Source : {url}', { url: r.url ?? '' })}<br />{t('Destination : {dest}', { dest: r.dest ?? '' })}</div>
-      <button class="primary" onclick={() => go(it.id)}>{t('Télécharger ({size})', { size: mo(r.size ?? 0) })}</button>
+      <button class="primary" onclick={() => go(it.id)}>{online(t('Télécharger ({size})', { size: mo(r.size ?? 0) }))}</button>
     {:else}
-      <button onclick={() => see(it.id)} disabled={seeing === it.id}>{seeing === it.id ? t('Recherche…') : t('Voir la taille et la source')}</button>
+      <button onclick={() => see(it.id)} disabled={seeing === it.id}>{seeing === it.id ? t('Recherche…') : online(t('Voir la taille et la source'))}</button>
       {#if r && !r.ok}<div class="bad">{r.error}</div>{/if}
       {#if p.state === 'failed'}<div class="bad">{t('Échec : {error}', { error: p.error ?? '' })}</div>{/if}
     {/if}

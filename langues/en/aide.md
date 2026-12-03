@@ -296,6 +296,15 @@ The programs Scriibe installs itself are **managed**: each version of Scriibe pi
 - History, “History privacy” card: uncheck “Keep the text of dictations” to keep only the statistics (date, app, words, duration, times), or “Keep the history” for a number of days: older dictations are deleted, only per-day totals remain, without text, for Home. A preview of the number of dictations affected is shown before any deletion. This does not change what Deepgram or OpenRouter receive during the dictation.
 - The Deepgram and OpenRouter keys are never displayed or written to the log; {{if mac}}they are stored in the Mac’s keychain.{{/if}}{{if linux}}on Linux, they are stored in the desktop keyring (Secret Service, libsecret-tools package); without a keyring nothing is saved and you give them through environment variables, before launching Scriibe.{{/if}}{{if windows}}they are stored in the Windows Credential Manager.{{/if}}
 
+### Strict offline
+
+The “Strict offline” checkbox (Settings → Engines) guarantees that nothing that starts by itself leaves this computer.
+
+- **Refused**: Deepgram and OpenRouter (the dictation is refused with a message, never silently falling back to another engine), LM Studio or Ollama at an address that is not `localhost`, `127.0.0.1` or `::1`, the automatic version check and the automatic setup of the engines at launch.
+- **Allowed when you click**, marked “online”: look for a new version (on GitHub), choose or reinstall a version, install, download a model or an engine, search on Hugging Face.
+- **Not concerned**: the voice commands that open a search (Google, Amazon, YouTube, Wikipedia) or a new mail. Scriibe sends nothing: it opens your browser or your mail app, at your request.
+- If Deepgram is your transcription engine, choose Whisper first: the checkbox does not change the engine by itself.
+
 [→ The engines](tab:engines#moteurs) [→ History privacy](tab:history#conservation)
 
 ## Profile {#profile}

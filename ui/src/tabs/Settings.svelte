@@ -11,6 +11,7 @@
   import { nav } from '../lib/nav.svelte';
   import { i18n, keyName, t, tx } from '../lib/i18n.svelte';
   import { idleOptions } from '../lib/idle';
+  import { offlineView } from '../lib/offline';
   import { settings } from '../lib/settings.svelte';
   import { status } from '../lib/status.svelte';
 
@@ -54,6 +55,15 @@
         : null,
   );
   let localModel = $derived(localEngine && v ? String(v[localEngine.model] ?? '') : '');
+  /** « Hors ligne strict » : ce qui est grisé ou signalé. */
+  let offline = $derived(
+    offlineView(
+      !!v?.strictOffline,
+      v?.transcriptionEngine ?? '',
+      v?.cleanupEngine ?? '',
+      localEngine && v ? String(v[localEngine.url] ?? '') : null,
+    ),
+  );
 
   /** La liste des modèles du serveur (réponse tardive d'un autre moteur : ignorée). */
   async function refreshLocal() {
@@ -153,6 +163,13 @@
     <p class="summary"><b>{t('Ce qui tourne quand tu dictes :')}</b>
       {t('transcription')} {v.transcriptionEngine === 'whisper' ? t('Local') : t('Cloud')}
       · {t('mise au propre')} {v.cleanupEngine === 'none' ? t('aucune') : v.cleanupEngine === 'openRouter' ? t('Cloud') : t('Local')}</p>
+    <div class="setting stack">
+      <label><input type="checkbox" checked={!!v.strictOffline} onchange={(e) => settings.change({ strictOffline: e.currentTarget.checked })} />
+        {t('Hors ligne strict')}</label>
+      <p class="muted">{t('Rien ne sort de cet ordinateur : ni Deepgram ni OpenRouter, ni LM Studio ou Ollama à une adresse qui n’est pas celle de cet ordinateur, ni vérification automatique de version. Les boutons qui vont sur Internet (chercher une version, télécharger un modèle) restent à ta main et portent la mention « en ligne ».')}</p>
+      {#if offline.transcriptionRefused}<p class="warn">{t('Hors ligne strict : Deepgram est un service en ligne, la dictée sera refusée. Choisis Whisper, ou décoche l’option.')}</p>{/if}
+      {#if offline.cleanupRefused}<p class="warn">{t('Hors ligne strict : OpenRouter est un service en ligne, la mise au propre sera refusée. Choisis un moteur local, ou décoche l’option.')}</p>{/if}
+    </div>
     <div class="row">
       <button onclick={() => nav.openAssistant()} title={t('Mesure l’ordinateur et propose les moteurs qui lui conviennent')}>{t('Relancer l’assistant')}</button>
       <button onclick={() => nav.openHelp('start')}>{t('À quoi servent ces choix ?')}</button>
@@ -162,7 +179,7 @@
       <label>{t('Transcription :')}
         <select value={v.transcriptionEngine} onchange={(e) => settings.change({ transcriptionEngine: e.currentTarget.value as never })}>
           <option value="whisper">{t('Whisper (sur cet ordinateur)')}</option>
-          <option value="deepgram">{t('Deepgram (cloud)')}</option>
+          <option value="deepgram" disabled={offline.disableDeepgram}>{offline.disableDeepgram ? t('{label} — refusé en hors ligne strict', { label: t('Deepgram (cloud)') }) : t('Deepgram (cloud)')}</option>
         </select>
       </label>
       {#if v.transcriptionEngine === 'whisper'}
@@ -205,7 +222,7 @@
           <option value="llamaCpp">{t('llama.cpp (sur cet ordinateur)')}</option>
           <option value="lmStudio">{t('LM Studio (sur cet ordinateur)')}</option>
           <option value="ollama">{t('Ollama (sur cet ordinateur)')}</option>
-          <option value="openRouter">{t('OpenRouter (cloud)')}</option>
+          <option value="openRouter" disabled={offline.disableOpenRouter}>{offline.disableOpenRouter ? t('{label} — refusé en hors ligne strict', { label: t('OpenRouter (cloud)') }) : t('OpenRouter (cloud)')}</option>
         </select>
       </label>
       {#if v.cleanupEngine === 'llamaCpp'}
@@ -235,6 +252,7 @@
             onchange={async (e) => { await settings.change({ [localEngine.url]: e.currentTarget.value.trim() }); urlDraft = null; }} />
         </label>
       </div>
+      {#if offline.remoteAddress}<p class="warn">{t('Hors ligne strict : cette adresse n’est pas celle de cet ordinateur, le moteur sera refusé. Utilise localhost ou 127.0.0.1, ou décoche l’option.')}</p>{/if}
     {/if}
     {#if v.cleanupEngine === 'openRouter'}
       <div class="row">

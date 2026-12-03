@@ -185,6 +185,8 @@ export interface Settings {
   theme: 'auto' | 'light' | 'dark';
   /** Chercher toutes les 6 heures s'il existe une nouvelle version. */
   checkUpdates: boolean;
+  /** « Hors ligne strict » : rien de ce qui part tout seul ne sort de cet ordinateur ; les moteurs en ligne sont refusés (absent = décoché). */
+  strictOffline?: boolean;
   /** Réglage avancé « moteurs du système » : les moteurs installés hors de Scriibe passent avant les moteurs gérés (au prochain lancement). */
   useSystemEngines: boolean;
   /** Le curseur du logo de la barre latérale clignote (vrai par défaut) ou reste fixe. */
