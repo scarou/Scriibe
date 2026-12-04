@@ -8,7 +8,7 @@
 
 use crate::portal_files::{globs, uri_to_path};
 use ashpd::desktop::file_chooser::{FileFilter, SelectedFiles};
-use ashpd::desktop::request::ResponseError;
+use ashpd::desktop::ResponseError;
 use ashpd::Error;
 
 const OPEN_FAILED: &str = "la boîte de choix de fichier n'a pas pu s'ouvrir";
