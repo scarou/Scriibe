@@ -400,11 +400,16 @@ impl MediaControl for FakeMedia {
 }
 
 /// L'appli active, que les tests peuvent changer en cours de route.
-pub struct FakeApps(Mutex<AppInfo>);
+pub struct FakeApps(Mutex<AppInfo>, std::sync::atomic::AtomicBool);
 
 impl FakeApps {
     pub fn new(app: AppInfo) -> Self {
-        Self(Mutex::new(app))
+        Self(Mutex::new(app), std::sync::atomic::AtomicBool::new(true))
+    }
+
+    /// Simule un système qui ne sait pas dire l'appli au premier plan (Wayland).
+    pub fn set_blind(&self) {
+        self.1.store(false, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// Fait passer une autre appli au premier plan.
@@ -422,6 +427,10 @@ impl Default for FakeApps {
 impl ForegroundApp for FakeApps {
     fn current(&self) -> AppInfo {
         lock(&self.0).clone()
+    }
+
+    fn can_tell(&self) -> bool {
+        self.1.load(std::sync::atomic::Ordering::SeqCst)
     }
 }
 

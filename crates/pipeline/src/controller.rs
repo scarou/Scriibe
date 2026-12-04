@@ -229,8 +229,10 @@ fn seconds(duration: Duration) -> String {
 
 /// Même application au premier plan que celle de l'appui ? Une application inconnue (d'un côté ou de l'autre) ne l'est jamais : on ne peut
 /// pas vérifier, donc la reformulation n'est ni lue ni collée.
-fn same_app(target: &AppInfo, now: &AppInfo) -> bool {
-    target.id.is_some() && now.id == target.id
+/// Même appli qu'à l'appui ? Une appli inconnue compte comme changée, sauf sur un système qui ne sait pas la dire (Wayland : `can_tell`
+/// faux) : la comparaison n'y a pas de sens, et sans elle la reformulation ne marcherait jamais.
+fn same_app(target: &AppInfo, now: &AppInfo, can_tell: bool) -> bool {
+    !can_tell || (target.id.is_some() && now.id == target.id)
 }
 
 impl Controller {
@@ -1031,7 +1033,7 @@ impl Controller {
         }
         // La sélection lue doit être celle de l'application de l'appui : sinon la reformulation d'un texte d'une autre application
         // pourrait être collée dans celle-ci au retour (relecture de la tâche 10).
-        if !same_app(target, &deps.apps.current()) {
+        if !same_app(target, &deps.apps.current(), deps.apps.can_tell()) {
             deps.log.write("commande: reformulation impossible, l'application au premier plan a changé — rien n'est lu ni collé");
             self.refuse(FailureKind::NotDone, "Reformulation impossible : l'application a changé");
             return;
@@ -1085,7 +1087,7 @@ impl Controller {
                 return;
             }
         };
-        if !same_app(target, &deps.apps.current()) {
+        if !same_app(target, &deps.apps.current(), deps.apps.can_tell()) {
             deps.log.write(&format!(
                 "commande: reformulation copiée, l'application au premier plan a changé ({} signes, {took}) — rien n'est collé",
                 text.char_count()

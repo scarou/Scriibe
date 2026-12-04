@@ -2673,6 +2673,19 @@ fn under_the_command_key_a_rewrite_reads_nothing_when_the_application_is_unknown
     assert_eq!(r.paster.copied_transient().len(), 1);
 }
 
+/// Wayland : le système ne sait pas dire l'application au premier plan (`can_tell` faux), « Inconnue » à l'appui comme au collage :
+/// la reformulation se fait et remplace la sélection (essai du PC Linux, tâche 5 : sans cela elle ne marchait jamais).
+#[test]
+fn under_the_command_key_a_rewrite_works_where_the_system_cannot_tell_the_application() {
+    let r = rewrite_rig("Rends ça plus amical", "Coucou ! La réunion est annulée.", command_settings());
+    r.apps.set(AppInfo::unknown());
+    r.apps.set_blind();
+    r.dictate_under_key();
+    assert_eq!(r.paster.pasted_transient(), vec!["Coucou ! La réunion est annulée.".to_string()]);
+    assert!(r.paster.copied_transient().is_empty());
+    nothing_said_or_selected_in(&r);
+}
+
 /// Copie refusée après un changement d'application : message fixe, rien de collé ; collage refusé par l'application (copié seulement) :
 /// message fixe avec la raison du système.
 #[test]
