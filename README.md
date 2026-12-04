@@ -36,7 +36,7 @@ Tous les guides, pour débutants et pour connaisseurs :
 - **Windows** (10 ou 11, 64 bits) : [pas à pas pour débutants](docs/INSTALLATION_WINDOWS.md) ([English](docs/INSTALLATION_WINDOWS.en.md)) · [guide pour connaisseurs](docs/INSTALLATION_WINDOWS_EXPERT.md) ([English](docs/INSTALLATION_WINDOWS_EXPERT.en.md)).
 - **Linux** (Ubuntu 25.04+ avec GNOME, ou session X11 ; expérimental) : [pas à pas pour débutants](docs/INSTALLATION_LINUX.md) ([English](docs/INSTALLATION_LINUX.en.md)) · [guide pour connaisseurs](docs/INSTALLATION_LINUX_EXPERT.md) ([English](docs/INSTALLATION_LINUX_EXPERT.en.md)) ; l'état de l'essai est dans [docs/ESSAI_LINUX.md](docs/ESSAI_LINUX.md), et on peut aussi compiler soi-même (voir « Pour les développeurs »).
 
-**Dictée sur une sélection** (macOS et Windows ; pas encore sous Linux) : si un mot ou un groupe de mots est sélectionné, le texte dicté le remplace, sans majuscule au début ni point final, pour s'insérer au milieu d'une phrase.
+**Dictée sur une sélection** (macOS, Windows et Linux) : si un mot ou un groupe de mots est sélectionné, le texte dicté le remplace, sans majuscule au début ni point final, pour s'insérer au milieu d'une phrase.
 
 Les moteurs locaux (Whisper, llama.cpp) sont installés ou téléchargés depuis l'application, avec l'accord de l'utilisateur à chaque téléchargement ; les moteurs en ligne (Deepgram, OpenRouter) demandent une clé personnelle.
 

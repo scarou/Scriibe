@@ -29,7 +29,7 @@ Scriibe is the cross-platform successor of [Scribe](https://github.com/scarou/sc
 - **Translation**: add a second key while you hold the dictation key (Shift or ⌘ by default) and the text is pasted translated into English, Spanish, German, Italian or Brazilian Portuguese.
 - **Dictionary**: words to write exactly (names, brands, jargon) and “heard → written” corrections.
 - **Dictated signs and lists**: say “open parenthesis”, “new line”, “new paragraph”, “dash”, “point one”… and get the sign (these signs are French-specific, as in Scribe).
-- **Dictating over a selection** (macOS and Windows; not yet on Linux): if a word or group of words is selected, the dictated text replaces it without a capital letter at the start nor a final period, so it fits in the middle of a sentence.
+- **Dictating over a selection** (macOS, Windows and Linux): if a word or group of words is selected, the dictated text replaces it without a capital letter at the start nor a final period, so it fits in the middle of a sentence.
 - **History** kept only on your computer, with filters (text, app, period), and **privacy controls**: keep only the statistics, or only the last few days.
 - **Dashboard**: words dictated, speed, time saved compared with typing, daily chart, where you dictate.
 - **Bench** to measure the speed and quality of your engines and modes, with comparison between runs.
