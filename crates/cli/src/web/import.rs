@@ -110,7 +110,17 @@ pub(crate) fn choose_file_of(title: &str, filter: (&str, &str)) -> Picked {
             Err(e) => Picked::Failed(e),
         }
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    // Linux : le portail FileChooser ; sans portail, la page demande le chemin (`NoDialog`).
+    #[cfg(target_os = "linux")]
+    {
+        let filter = [filter];
+        match scriibe_platform::linux::file_dialog::try_pick_file(title, &filter) {
+            Ok(Some(path)) => Picked::File(PathBuf::from(path)),
+            Ok(None) => Picked::Cancelled,
+            Err(_) => Picked::NoDialog,
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         Picked::NoDialog
     }

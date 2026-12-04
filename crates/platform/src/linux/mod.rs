@@ -5,6 +5,7 @@
 //! Les parties pures (table des touches, lecture de `pactl`) sont testées partout ; le reste est essayé sur un écran virtuel (Xvfb).
 
 mod evdev;
+pub mod file_dialog;
 mod foreground;
 mod keyboard;
 mod media;

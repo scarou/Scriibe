@@ -22,6 +22,7 @@ pub mod motion;
 pub mod open;
 pub mod paste;
 pub mod pending_update;
+mod portal_files;
 pub mod preserve;
 pub mod profiles;
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]

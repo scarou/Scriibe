@@ -968,7 +968,18 @@ fn pick_file(kind: &str) -> Value {
         };
         json!({"ok": true, "path": scriibe_platform::macos::file_dialog::pick_file(title, filter)})
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(target_os = "linux")]
+    {
+        let (title, filter): (&str, &[(&str, &str)]) = match kind {
+            "whisper" => ("Choisir un modèle Whisper (fichier ggml .bin)", &[("Modèles Whisper (*.bin)", "*.bin")]),
+            _ => return json!({"ok": false, "error": "type de fichier inconnu"}),
+        };
+        match scriibe_platform::linux::file_dialog::try_pick_file(title, filter) {
+            Ok(path) => json!({"ok": true, "path": path}),
+            Err(e) => json!({"ok": false, "error": e}),
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         let _ = kind;
         json!({"ok": false, "error": "le choix d'un fichier n'est pas encore pris en charge sur ce système"})
