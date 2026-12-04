@@ -1,0 +1,14 @@
+# Sondes jetables de la tâche 0 (lecture de la sélection sous Linux). Hors workspace : ne se compile pas avec `cargo build --workspace`.
+[package]
+name = "sonde-selection"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+x11rb = { version = "0.13", default-features = false, features = ["xinput", "xtest"] }
+arboard = { version = "3", default-features = false }
+ashpd = { version = "0.13", default-features = false, features = ["tokio", "remote_desktop", "screencast"] }
+tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
