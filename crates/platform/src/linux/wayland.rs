@@ -38,9 +38,6 @@ const SHORTCUT_COMMAND: &str = "command";
 pub const PREFERRED_TRANSLATE_TRIGGER: &str = "CTRL+Right";
 /// Proposé par défaut pour les commandes : sous Ctrl + ← (dicter) et Ctrl + → (traduire) ; GNOME laisse en choisir un autre.
 pub const PREFERRED_COMMAND_TRIGGER: &str = "CTRL+Down";
-const KEYSYM_CONTROL_L: i32 = 0xFFE3;
-const KEYSYM_V: i32 = 0x76;
-const KEYSYM_C: i32 = 0x63;
 /// La fenêtre d'autorisation de GNOME attend la personne : au-delà, le collage abandonne (le texte reste copié).
 const PERMISSION_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -55,9 +52,10 @@ enum Command {
         done: oneshot::Sender<Result<Triggers, String>>,
     },
     StopListening,
-    /// Ctrl + la lettre de ce symbole (`v` pour coller, `c` pour le Ctrl+C d'essai de la lecture de la sélection).
-    CtrlKey {
-        keysym: i32,
+    /// Une combinaison de touches : Ctrl+V (collage), Ctrl+C (essai de la lecture de la sélection), raccourcis des commandes sur sélection.
+    Chord {
+        steps: Vec<crate::chord::Step>,
+        what: String,
         done: oneshot::Sender<Result<(), String>>,
     },
 }
@@ -186,19 +184,15 @@ async fn open_remote(conn: &ashpd::zbus::Connection) -> Result<Remote, String> {
     Ok(Remote { proxy, session })
 }
 
-async fn send_ctrl_key(remote: &Remote, letter: i32) -> Result<(), String> {
-    let name = char::from_u32(letter as u32).map_or('?', |c| c.to_ascii_uppercase());
-    for (keysym, state) in [
-        (KEYSYM_CONTROL_L, KeyState::Pressed),
-        (letter, KeyState::Pressed),
-        (letter, KeyState::Released),
-        (KEYSYM_CONTROL_L, KeyState::Released),
-    ] {
+/// Rejoue des appuis et relâchements de touches (`chord::chord_steps`) ; `what` nomme la combinaison dans le message d'erreur.
+async fn send_chord(remote: &Remote, steps: &[crate::chord::Step], what: &str) -> Result<(), String> {
+    for (keysym, down) in steps {
+        let state = if *down { KeyState::Pressed } else { KeyState::Released };
         remote
             .proxy
-            .notify_keyboard_keysym(&remote.session, keysym, state, Default::default())
+            .notify_keyboard_keysym(&remote.session, *keysym as i32, state, Default::default())
             .await
-            .map_err(|e| format!("Ctrl+{name} refusé par GNOME ({e})"))?;
+            .map_err(|e| format!("{what} refusé par GNOME ({e})"))?;
     }
     Ok(())
 }
@@ -373,7 +367,7 @@ async fn run(mut rx: mpsc::UnboundedReceiver<Command>) {
                 Command::Listen { done, .. } => {
                     let _ = done.send(Err("bus de session introuvable".into()));
                 }
-                Command::CtrlKey { done, .. } => {
+                Command::Chord { done, .. } => {
                     let _ = done.send(Err("bus de session introuvable".into()));
                 }
                 Command::StopListening => {}
@@ -394,7 +388,7 @@ async fn run(mut rx: mpsc::UnboundedReceiver<Command>) {
                     let _ = stop.send(());
                 }
             }
-            Command::CtrlKey { keysym, done } => {
+            Command::Chord { steps, what, done } => {
                 // Une session gardée peut avoir été fermée par GNOME (veille, verrouillage, nuit : « Invalid session ») : on la rouvre
                 // aussitôt, une fois (le jeton évite de redemander l'autorisation).
                 let mut result = Err(String::new());
@@ -409,7 +403,7 @@ async fn run(mut rx: mpsc::UnboundedReceiver<Command>) {
                         }
                     }
                     result = match &remote {
-                        Some(r) => send_ctrl_key(r, keysym).await,
+                        Some(r) => send_chord(r, &steps, &what).await,
                         None => Err("pas de session RemoteDesktop".into()),
                     };
                     if result.is_ok() {
@@ -518,20 +512,13 @@ impl crate::keys::KeyListener for WaylandKeys {
     }
 }
 
-/// Envoie Ctrl+V à l'appli active par le portail `RemoteDesktop` (ouvre la session, et demande l'autorisation, au premier appel).
-pub fn send_ctrl_v_blocking() -> Result<(), String> {
-    send_ctrl_blocking(KEYSYM_V)
-}
-
-/// Envoie Ctrl+C (l'essai de la lecture de la sélection) par le même portail, avec la même session et la même autorisation.
-pub fn send_ctrl_c_blocking() -> Result<(), String> {
-    send_ctrl_blocking(KEYSYM_C)
-}
-
-fn send_ctrl_blocking(keysym: i32) -> Result<(), String> {
+/// Envoie une combinaison de touches à l'appli active par le portail `RemoteDesktop` (ouvre la session, et demande l'autorisation, au premier
+/// appel) : Ctrl+V du collage, Ctrl+C d'essai de la lecture de la sélection, raccourcis des commandes sur sélection, Entrée. Même session,
+/// même autorisation pour toutes.
+pub fn send_chord_blocking(steps: Vec<crate::chord::Step>, what: &str) -> Result<(), String> {
     let portal = portal()?;
     let (done, wait) = oneshot::channel();
-    portal.tx.send(Command::CtrlKey { keysym, done }).map_err(|_| "fil des portails arrêté".to_string())?;
+    portal.tx.send(Command::Chord { steps, what: what.to_string(), done }).map_err(|_| "fil des portails arrêté".to_string())?;
     wait.blocking_recv().map_err(|_| "fil des portails arrêté".to_string())?
 }
 

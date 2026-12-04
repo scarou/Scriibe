@@ -72,3 +72,9 @@ Supprimés : worktree `~/essai-selection` et branche `essai-selection-linux` de 
 ## Ajouts
 
 Aucune nouvelle demande pendant la session.
+
+## Raccourcis des commandes sur sélection (tâche 2, 04/12/2026)
+
+- `press_shortcut` (gras, italique, souligné, « Mes commandes ») et `press_return` existent sous Linux : X11 par XTest, Wayland par le portail `RemoteDesktop` (même session et même autorisation que le collage). ⌘ se lit Ctrl, comme sous Windows ; Alt et Maj sont pris en charge.
+- `crates/platform/src/chord.rs` (pur, testé partout) : suite d'appuis et de relâchements, modificateurs, symboles de la touche. `wayland.rs` : une seule commande `Chord` remplace l'envoi de Ctrl+V ; `linux/paste.rs` : `send_keys` sert collage, Ctrl+C d'essai, raccourcis et Entrée.
+- Non compilé ni essayé sur Linux (voir plus haut). Le message d'échec (`SHORTCUT_NOT_SENT`) dit encore « macOS » : texte commun à Windows, à rendre général.
