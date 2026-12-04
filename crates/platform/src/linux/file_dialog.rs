@@ -39,12 +39,19 @@ fn outcome(result: Result<SelectedFiles, Error>) -> Result<Option<String>, Strin
     }
 }
 
+/// Une seule boucle `tokio`, gardée pour toute la vie du processus : ashpd garde une connexion D-Bus d'un appel à l'autre, et sa boucle
+/// est celle du premier appel. Avec une boucle jetable par appel, le premier appel (Enregistrer sous) marchait et les suivants
+/// (Restaurer une sauvegarde) restaient muets, sans boîte ni erreur (essai du PC Linux, tâche 5).
+fn runtime() -> Result<&'static tokio::runtime::Runtime, String> {
+    static RUNTIME: std::sync::OnceLock<Option<tokio::runtime::Runtime>> = std::sync::OnceLock::new();
+    RUNTIME
+        .get_or_init(|| tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().ok())
+        .as_ref()
+        .ok_or_else(|| OPEN_FAILED.to_string())
+}
+
 fn block_on<T>(future: impl std::future::Future<Output = T>) -> Result<T, String> {
-    tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(|_| OPEN_FAILED.to_string())
-        .map(|runtime| runtime.block_on(future))
+    runtime().map(|runtime| runtime.block_on(future))
 }
 
 /// Le chemin choisi, ou rien si l'utilisateur annule (ou si la boîte n'a pas pu s'ouvrir).
