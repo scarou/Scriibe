@@ -26,3 +26,59 @@ Fichier écrit le 03/11/2026 par la session « Version Linux » du Mac, pour la 
 ## Pousser le travail
 
 Les commits se font à l'identité de l'auteur (déjà réglée dans Git sur la machine ; ne jamais écrire l'adresse dans un fichier du dépôt), message court en français, ligne `Co-Authored-By`. Pour pousser, il faut que GitHub reconnaisse ce PC : propose à l'auteur `gh auth login` (navigateur, un code à saisir : c'est le seul « copier » qu'il aura à faire) et pousse sur une **branche `linux-pc`**, pas sur `main`. La session du Mac relira cette branche. Si l'auteur préfère ne pas connecter GitHub, laisse les commits en local et résume en quelques lignes, à lui lire à voix haute, ce qui marche et ce qui bloque.
+
+## Sélection (tâche 5 du découpage « recoller Linux », essai du 04/12/2026)
+
+PC : HP ProBook 450 G6, Ubuntu 26.04.1, GNOME 50.1 (Wayland). Code : `main` à `af9994a` (tâches 1 à 4) envoyé par `git bundle` sur la branche `essai-selection-linux` du PC (`main` du PC intact), compilé sur le PC ; build d'essai final `6afb49e`. `fmt`, `clippy -D warnings` et `cargo test --workspace` sur le PC (build `6afb49e`) : réussis (nombre de tests non relevé par `pilote`). Verdicts : ✅ vu à l'écran par l'auteur (et journal), ❌ échec, — non joué.
+
+### Wayland (GNOME, session de l'auteur)
+
+| Cas | Éditeur de texte | LibreOffice Writer | Firefox (zone de texte) |
+|---|---|---|---|
+| Dictée sur sélection (remplacée, sans majuscule ni point final) | ✅ journal « sur une sélection » | ✅ | ✅ |
+| Presse-papiers d'origine rendu (repère copié avant) | ✅ | ✅ (essai propre) | ✅ |
+| Commande « mettre entre guillemets » (sélection de 36 signes lue) | ✅ | — | ✅ |
+| Reformulation (« rends cette phrase plus formelle », llama.cpp Qwen 1,5 Md) | ❌ puis ✅ après correction 1 | ✅ | ✅ |
+| Gras, italique | sans objet (texte brut) | ✅ | — (zone brute, Ctrl+B ouvre les marque-pages) |
+| Souligné | sans objet | ❌ puis ✅ après correction 3 | — |
+| « Mes commandes » (exposant, Ctrl+Maj+P) | — | ✅ | — |
+| Enregistrer une sauvegarde (portail) | ✅ (page ouverte dans Firefox) | | |
+| Restaurer une sauvegarde (sélecteur) | ❌ puis ✅ après correction 4 : boîte ouverte, aperçu « ce que la restauration va remplacer », annulé sans restaurer | | |
+
+### X11 (fenêtre Xephyr + xfwm4 : GNOME 50 n'a plus de session X11, voir `docs/SELECTION_LINUX.md`)
+
+| Cas | Éditeur de texte |
+|---|---|
+| Dictée sur sélection remplacée | ✅ |
+| Presse-papiers rendu après dictée, puis après reformulation | ✅ |
+| Commande « mettre entre guillemets » (touche de commande X11 = Ctrl gauche tenu avec Ctrl droit) | ✅ |
+| Reformulation | ✅ (avec gestionnaire de fenêtres ; sans lui l'appli est « Inconnue » et la reformulation est refusée : limite de l'essai, pas d'une vraie session X11) |
+
+Non joués : Writer et Firefox sous X11 (applis snap, ne s'ouvrent pas sur Xephyr, voir `SELECTION_LINUX.md`) ; Chromium, applis Qt, terminaux ; la restauration n'a pas été confirmée jusqu'au bout (seul le sélecteur et l'aperçu comptaient). Arrêt voulu par l'auteur : pas d'autres variantes.
+
+### Preuves
+
+Journal du PC (jamais le texte) : `collage: … sur une sélection`, `commande: entourer.guillemets (sélection : 36 signes)`, `commande: reformulation collée (…)`, `commande: format.gras/format.italique (…)`. Écran : constaté par l'auteur à chaque étape ; deux captures par sous-agent (`pilote verifier`, effacées) ont montré qu'aucune boîte de fichier n'était ouverte pendant l'échec 4.
+
+### Corrections (commits locaux « Tâche 5 : »)
+
+1. `88446e5` : reformulation refusée sous Wayland (« l'application a changé »), car l'appli y est toujours « Inconnue » ; `ForegroundApp::can_tell()`, test `under_the_command_key_a_rewrite_works_where_the_system_cannot_tell_the_application`. Écart noté dans `docs/ECARTS.md`.
+2. `3a2397c`, `70ca3d9` : le premier build Linux de `file_dialog.rs` ne compilait pas (`ashpd::desktop::ResponseError`).
+3. `eecd5aa` : Whisper small entend « Maître en soulignée » ; phrases de `format.souligne` complétées (« mettre/mets en soulignée », « maître en souligné/soulignée », « en souligné/soulignée »), cas dans `commands_301`.
+4. `6afb49e` : sélecteur de fichier Linux, une seule boucle `tokio` pour tout le processus. Une boucle jetable par appel laissait « Enregistrer sous » marcher et « Restaurer » muet (aucune boîte ni erreur, page figée sur « Lecture… »).
+
+### Ajouts (demandes et constats en cours d'essai)
+
+- « Mettre en barré » n'est pas un préréglage (retiré sur Mac) : rien à porter ; l'essai de « Mes commandes » a utilisé « mettre en exposant ».
+- Remarque de l'auteur : une seule instance de Scriibe et un seul jeu de scripts pendant un essai ; trop de relances ont brouillé deux essais (voir « Pièges »). Aucune nouvelle fonction demandée.
+- Constat, pas de code : un presse-papiers **vide** au départ garde le dernier texte collé (aussi sous Windows : `clear_if_empty` seulement pour les extraits), y compris la sélection entourée de guillemets. Ligne de carnet proposée.
+- Constat : une commande mal entendue par Whisper (consigne de ≤ 25 mots) devient une reformulation qui remplace la sélection (vu : « quatrième » remplacé par 53 signes). Ctrl+Z la retire. Ligne de carnet proposée avec l'essai du modèle `ggml-large-v3-turbo-q8_0` (déjà sur le PC) à la place de `small`.
+
+### Pièges
+
+- Relancer Scriibe vide le presse-papiers (Scriibe le tient) : ne pas relancer entre la copie du repère et son contrôle. Deux « presse-papiers perdus » de cet essai venaient de là.
+- Le build d'essai réécrit `~/.local/share/applications/fr.scriibe.Scriibe.desktop` (Exec vers `target/release`) : copie de sauvegarde avant, remise après, Exec vérifié sur `~/scriibe/scriibe`.
+- Lancement par SSH sous Wayland : variables de `systemctl --user show-environment` plus `XAUTHORITY=/run/user/1000/.mutter-Xwaylandauth.*`, sinon « Failed to initialize gtk ». Éditeur de texte à une instance : pour l'ouvrir dans Xephyr, `dbus-run-session`.
+- X11 : seule la touche de commande par défaut (Ctrl gauche) marche, les touches personnalisées sont lues seulement sous Windows et Mac ; réglage lu au démarrage.
+- Un portable n'envoie pas F9 sans Fn : choisir des touches qui existent.
+- Restes sur le PC : branche `essai-selection-linux` dans `~/Scriibe` (pour la tâche 6, même build), fichier `~/Bureau/scriibe-sauvegarde-2026-12-04.scriibe.json` (contient l'historique de l'essai), historique de dictées d'essai dans Scriibe. Rien d'autre : scripts, fichiers d'essai et sauvegardes supprimés, `.desktop` et réglages (moteur de mise au propre « aucun ») remis.
