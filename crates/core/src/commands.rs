@@ -1175,6 +1175,9 @@ mod tests {
             ("Mais en souligné", "format.souligne"),
             // Whisper écrit aussi « souligner » (essai réel du 07/11/2026, Notes).
             ("Mettre en souligner.", "format.souligne"),
+            // Essai réel du PC Linux (Whisper small, 04/12/2026) : « Maître en soulignée » ; « en souligné » seul, comme « en gras ».
+            ("Maître en soulignée.", "format.souligne"),
+            ("En souligné", "format.souligne"),
         ] {
             assert_eq!(id_of(raw, DictationLanguage::FR), Some((id.to_string(), Lang::FR)), "{raw}");
         }
