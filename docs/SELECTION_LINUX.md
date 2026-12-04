@@ -56,6 +56,15 @@ Pourquoi pas les autres :
 - **`pkill -f motif`** par SSH tue le shell qui porte le motif : utiliser `pgrep -x nom | xargs -r kill`.
 - Non mesuré : texte long ou multiligne, mise en forme riche, Chromium, applis Qt, terminaux, latence avec un gros presse-papiers, présence d'un gestionnaire d'historique du presse-papiers.
 
+## Réalisation (tâche 1, 04/12/2026)
+
+- `crates/platform/src/selection_probe.rs` : la logique de la route (sentinelle, relances, remise), pure, testée sur tous les systèmes avec un faux presse-papiers (12 tests). `crates/platform/src/linux/paste.rs` : le monde réel (`arboard`, Ctrl+C par le portail ou XTest, `X11Foreground`) ; `wayland.rs` : `send_ctrl_c_blocking` (`CtrlKey`, même session et même autorisation que le collage).
+- `selection()` : une lecture à 150 ms (appelée à chaque dictée). `selected_text()` : lectures à 150, 400 puis 1000 ms (commande vocale). `reads_selection()` : vrai.
+- Remise : texte seulement ; presse-papiers d'origine vide ou non texte → vidé (jamais la sélection ni la sentinelle laissées dedans) ; rien n'est remis si autre chose a été copié depuis la lecture. Échec de la touche ou du presse-papiers : `Unreadable::Failed`.
+- **Limite à connaître : terminaux.** Un Ctrl+C y interrompt le programme. Le refus ne joue que si la fenêtre active est vue (X11, processus de la liste `selection_probe.rs`). **Sous Wayland la fenêtre active est inconnue** : une dictée dans un terminal envoie un Ctrl+C d'essai (efface la ligne en cours, interrompt un programme en cours). Parade à décider (réglage, liste d'applis, AT-SPI) — non faite.
+- Non détecté : un presse-papiers qui contient une image ou des fichiers (arboard sans `image-data` ne le distingue pas d'un presse-papiers vide) : il est vidé à la remise, comme le collage de Linux le remplace déjà.
+- Non compilé ni essayé sur Linux à la fin de la tâche 1 (Mac sans cible Linux ; `maj` et `compiler` du PC demandent l'accord de l'auteur) : à compiler sur le PC avant de s'y fier.
+
 ## Restes sur le PC : nettoyés le 04/12 avec l'accord de l'auteur
 
 Supprimés : worktree `~/essai-selection` et branche `essai-selection-linux` de `~/Scriibe`, fichier `.desktop` et jeton de la sonde, profil Firefox d'essai, journaux, bundle de `/tmp`, et l'autorisation « Sonde Scriibe (essai) » du magasin de permissions des portails (table `remote-desktop`, un seul jeton, celui de `fr.scriibe.Sonde` ; les deux de `fr.scriibe.Scriibe` sont intacts). `main` du PC (`2034c90a`, arbre propre) et le navigateur par défaut (Chrome) n'ont pas changé. La branche `essai-selection-linux` existe encore sur le Mac.

@@ -40,6 +40,7 @@ pub const PREFERRED_TRANSLATE_TRIGGER: &str = "CTRL+Right";
 pub const PREFERRED_COMMAND_TRIGGER: &str = "CTRL+Down";
 const KEYSYM_CONTROL_L: i32 = 0xFFE3;
 const KEYSYM_V: i32 = 0x76;
+const KEYSYM_C: i32 = 0x63;
 /// La fenêtre d'autorisation de GNOME attend la personne : au-delà, le collage abandonne (le texte reste copié).
 const PERMISSION_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -49,9 +50,16 @@ pub fn is_wayland() -> bool {
 }
 
 enum Command {
-    Listen { sink: Sender<KeyEvent>, done: oneshot::Sender<Result<Triggers, String>> },
+    Listen {
+        sink: Sender<KeyEvent>,
+        done: oneshot::Sender<Result<Triggers, String>>,
+    },
     StopListening,
-    PasteKeys { done: oneshot::Sender<Result<(), String>> },
+    /// Ctrl + la lettre de ce symbole (`v` pour coller, `c` pour le Ctrl+C d'essai de la lecture de la sélection).
+    CtrlKey {
+        keysym: i32,
+        done: oneshot::Sender<Result<(), String>>,
+    },
 }
 
 struct Portal {
@@ -178,18 +186,19 @@ async fn open_remote(conn: &ashpd::zbus::Connection) -> Result<Remote, String> {
     Ok(Remote { proxy, session })
 }
 
-async fn send_ctrl_v(remote: &Remote) -> Result<(), String> {
+async fn send_ctrl_key(remote: &Remote, letter: i32) -> Result<(), String> {
+    let name = char::from_u32(letter as u32).map_or('?', |c| c.to_ascii_uppercase());
     for (keysym, state) in [
         (KEYSYM_CONTROL_L, KeyState::Pressed),
-        (KEYSYM_V, KeyState::Pressed),
-        (KEYSYM_V, KeyState::Released),
+        (letter, KeyState::Pressed),
+        (letter, KeyState::Released),
         (KEYSYM_CONTROL_L, KeyState::Released),
     ] {
         remote
             .proxy
             .notify_keyboard_keysym(&remote.session, keysym, state, Default::default())
             .await
-            .map_err(|e| format!("Ctrl+V refusé par GNOME ({e})"))?;
+            .map_err(|e| format!("Ctrl+{name} refusé par GNOME ({e})"))?;
     }
     Ok(())
 }
@@ -364,7 +373,7 @@ async fn run(mut rx: mpsc::UnboundedReceiver<Command>) {
                 Command::Listen { done, .. } => {
                     let _ = done.send(Err("bus de session introuvable".into()));
                 }
-                Command::PasteKeys { done } => {
+                Command::CtrlKey { done, .. } => {
                     let _ = done.send(Err("bus de session introuvable".into()));
                 }
                 Command::StopListening => {}
@@ -385,7 +394,7 @@ async fn run(mut rx: mpsc::UnboundedReceiver<Command>) {
                     let _ = stop.send(());
                 }
             }
-            Command::PasteKeys { done } => {
+            Command::CtrlKey { keysym, done } => {
                 // Une session gardée peut avoir été fermée par GNOME (veille, verrouillage, nuit : « Invalid session ») : on la rouvre
                 // aussitôt, une fois (le jeton évite de redemander l'autorisation).
                 let mut result = Err(String::new());
@@ -400,7 +409,7 @@ async fn run(mut rx: mpsc::UnboundedReceiver<Command>) {
                         }
                     }
                     result = match &remote {
-                        Some(r) => send_ctrl_v(r).await,
+                        Some(r) => send_ctrl_key(r, keysym).await,
                         None => Err("pas de session RemoteDesktop".into()),
                     };
                     if result.is_ok() {
@@ -511,9 +520,18 @@ impl crate::keys::KeyListener for WaylandKeys {
 
 /// Envoie Ctrl+V à l'appli active par le portail `RemoteDesktop` (ouvre la session, et demande l'autorisation, au premier appel).
 pub fn send_ctrl_v_blocking() -> Result<(), String> {
+    send_ctrl_blocking(KEYSYM_V)
+}
+
+/// Envoie Ctrl+C (l'essai de la lecture de la sélection) par le même portail, avec la même session et la même autorisation.
+pub fn send_ctrl_c_blocking() -> Result<(), String> {
+    send_ctrl_blocking(KEYSYM_C)
+}
+
+fn send_ctrl_blocking(keysym: i32) -> Result<(), String> {
     let portal = portal()?;
     let (done, wait) = oneshot::channel();
-    portal.tx.send(Command::PasteKeys { done }).map_err(|_| "fil des portails arrêté".to_string())?;
+    portal.tx.send(Command::CtrlKey { keysym, done }).map_err(|_| "fil des portails arrêté".to_string())?;
     wait.blocking_recv().map_err(|_| "fil des portails arrêté".to_string())?
 }
 

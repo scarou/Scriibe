@@ -126,8 +126,9 @@ pub trait Paster: Send + Sync {
     fn selected_text(&self) -> SelectedRead {
         SelectedRead::Unreadable(Unreadable::Failed)
     }
-    /// Le système sait lire la sélection (macOS, Windows) : la reformulation d'une sélection (chantier 6, étape 4) y est possible. Faux
-    /// par défaut, donc sous Linux, où la lecture de la sélection n'existe pas encore (ROADMAP n°3) : « Non disponible sous Linux ».
+    /// Le système sait lire la sélection (macOS, Windows, Linux par le Ctrl+C d'essai : `docs/SELECTION_LINUX.md`) : la reformulation d'une
+    /// sélection (chantier 6, étape 4) y est possible. Faux par défaut (système sans lecture : « Non disponible sous Linux » pour le
+    /// message du contrôleur, texte encore à rendre général).
     fn reads_selection(&self) -> bool {
         false
     }
