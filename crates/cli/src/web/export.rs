@@ -69,7 +69,17 @@ pub(crate) fn choose_target_of(title: &str, name: &str, filter: (&str, &str)) ->
     {
         Ok(scriibe_platform::macos::file_dialog::pick_save(title, name)?.map(|p| Target::File(PathBuf::from(p))))
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    // Linux : le portail FileChooser ; sans portail, le dossier de repli, sans rien écraser.
+    #[cfg(target_os = "linux")]
+    {
+        let filter = [filter];
+        match scriibe_platform::linux::file_dialog::pick_save(title, name, &filter) {
+            Ok(Some(path)) => Ok(Some(Target::File(PathBuf::from(path)))),
+            Ok(None) => Ok(None),
+            Err(_) => Ok(Some(Target::Folder(fallback_folder().ok_or("aucun dossier d’enregistrement trouvé")?))),
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         Ok(Some(Target::Folder(fallback_folder().ok_or("aucun dossier d’enregistrement trouvé")?)))
     }
