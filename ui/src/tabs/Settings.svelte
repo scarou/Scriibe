@@ -452,8 +452,8 @@
   .setting.stack { flex-direction: column; align-items: stretch; gap: 4px; }
   .setting.stack p { margin: 0; }
   .settings-group { display: contents; }
-  /* La procédure des touches de raccourci (GNOME) : un bloc sobre, filet d'accent à gauche, texte à l'encre pleine. */
-  .procedure { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--accent-soft); }
+  /* La procédure des touches de raccourci (GNOME) : un bloc sobre, fond teinté d'accent et filet complet, texte à l'encre pleine. */
+  .procedure { margin: 4px 0 10px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); }
   .procedure p { margin: 0; }
   .procedure p + p { margin-top: 6px; }
   .summary { margin: 4px 0 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
