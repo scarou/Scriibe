@@ -28,6 +28,7 @@ mod recorder;
 pub mod restore;
 pub mod secret_service;
 pub mod secrets;
+mod selection_probe;
 pub mod snapshots;
 pub mod sounds;
 pub mod storage;
