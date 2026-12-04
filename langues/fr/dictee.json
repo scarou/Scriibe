@@ -6,7 +6,7 @@
   "commandes": {
     "format.gras": ["mettre en gras", "mets en gras", "met en gras", "mais en gras", "mettez en gras", "passe en gras", "en gras"],
     "format.italique": ["mettre en italique", "mets en italique", "met en italique", "mais en italique", "mettez en italique", "passe en italique", "en italique"],
-    "format.souligne": ["mettre en souligné", "mets en souligné", "met en souligné", "mais en souligné", "mettez en souligné", "mettre en souligner", "mets en souligner", "mais en souligner", "souligne le texte", "souligne ça"],
+    "format.souligne": ["mettre en souligné", "mets en souligné", "met en souligné", "mais en souligné", "mettez en souligné", "mettre en souligner", "mets en souligner", "mais en souligner", "mettre en soulignée", "mets en soulignée", "maître en souligné", "maître en soulignée", "en souligné", "en soulignée", "souligne le texte", "souligne ça"],
     "entourer.parentheses": ["mettre entre parenthèses", "mets entre parenthèses", "entre parenthèses", "mettez entre parenthèses", "entoure de parenthèses", "entourer de parenthèses"],
     "entourer.guillemets": ["mettre entre guillemets", "mets entre guillemets", "entre guillemets", "mettez entre guillemets", "entoure de guillemets", "entourer de guillemets"],
     "entourer.crochets": ["mettre entre crochets", "mets entre crochets", "entre crochets", "mettez entre crochets", "entoure de crochets", "entourer de crochets"],
