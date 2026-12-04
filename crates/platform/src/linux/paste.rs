@@ -12,16 +12,17 @@ use super::evdev::MODIFIER_KEYCODES;
 use super::foreground::X11Foreground;
 use super::x11;
 use crate::apps::ForegroundApp;
-use crate::paste::{PasteOutcome, Paster, SelectedRead, SelectedText, Selection};
+use crate::chord::{chord_steps, key_keysyms, modifier_keysyms, KEYSYM_CONTROL_L, KEYSYM_RETURN};
+use crate::paste::{PasteOutcome, Paster, SelectedRead, SelectedText, Selection, SHORTCUT_NOT_SENT};
 use crate::selection_probe::{is_terminal_process, run_probe, wipe, Probe, ProbeWorld, COMMAND_WAITS, SELECTION_WAITS};
 use arboard::{Clipboard, SetExtLinux};
+use scriibe_core::shortcut::Shortcut;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{self, ConnectionExt as _};
 use x11rb::protocol::xtest::ConnectionExt as _;
 
-const KEYSYM_CONTROL_L: u32 = 0xFFE3;
 const KEYSYM_V: [u32; 2] = [0x76, 0x56];
 const KEYSYM_C: [u32; 2] = [0x63, 0x43];
 
@@ -76,27 +77,37 @@ fn wait_for_modifiers_released(conn: &impl Connection) {
 /// Ctrl+V, avec les touches de la disposition en vigueur (« v » est où l'est la lettre, pas où le QWERTY la met). Sous Wayland, par le
 /// portail `RemoteDesktop` de GNOME (`wayland.rs`) : le raccourci de dictée vient d'être relâché, on laisse 40 ms au bureau.
 fn send_ctrl_v() -> Result<(), String> {
-    send_ctrl(&KEYSYM_V, "collage", super::wayland::send_ctrl_v_blocking)
+    send_keys(&[KEYSYM_CONTROL_L], &KEYSYM_V, "collage")
 }
 
 /// Ctrl+C, le Ctrl+C d'essai de la lecture de la sélection (même route que `send_ctrl_v`).
 fn send_ctrl_c() -> Result<(), String> {
-    send_ctrl(&KEYSYM_C, "copie", super::wayland::send_ctrl_c_blocking)
+    send_keys(&[KEYSYM_CONTROL_L], &KEYSYM_C, "copie")
 }
 
-/// Ctrl + une lettre : par le portail sous Wayland (`wayland`), par XTest sous X11 (`letter` : les symboles de la lettre, `what` : le mot
-/// du message d'erreur).
-fn send_ctrl(letter: &[u32], what: &str, wayland: fn() -> Result<(), String>) -> Result<(), String> {
+/// Des modificateurs plus une touche : par le portail sous Wayland, par XTest sous X11. `key` : les symboles de la touche (le premier qui a
+/// une touche dans la disposition en vigueur ; le portail envoie le premier), `what` : le mot du message d'erreur. Commun au collage, à la
+/// copie d'essai, aux raccourcis des commandes sur sélection et à Entrée.
+fn send_keys(modifiers: &[u32], key: &[u32], what: &str) -> Result<(), String> {
     if super::wayland::is_wayland() {
         std::thread::sleep(Duration::from_millis(40));
-        return wayland();
+        let first = *key.first().ok_or("touche introuvable")?;
+        return super::wayland::send_chord_blocking(chord_steps(modifiers, first), what);
     }
     let (conn, root) = x11::connect()?;
-    let control = x11::keycode_for(&conn, &[KEYSYM_CONTROL_L]).ok_or("touche Ctrl introuvable dans la disposition du clavier")?;
-    let key = x11::keycode_for(&conn, letter).ok_or("touche introuvable dans la disposition du clavier")?;
+    let mut modifier_codes = Vec::new();
+    for symbol in modifiers {
+        modifier_codes
+            .push(x11::keycode_for(&conn, &[*symbol]).ok_or("touche de modification introuvable dans la disposition du clavier")?);
+    }
+    let key_code = x11::keycode_for(&conn, key).ok_or("touche introuvable dans la disposition du clavier")?;
     wait_for_modifiers_released(&conn);
     std::thread::sleep(Duration::from_millis(40));
-    for (press, code) in [(true, control), (true, key), (false, key), (false, control)] {
+    // Même ordre que pour le portail : modificateurs appuyés, touche, relâchée, modificateurs relâchés en sens inverse.
+    let mut codes: Vec<(bool, u8)> = modifier_codes.iter().map(|c| (true, *c)).collect();
+    codes.extend([(true, key_code), (false, key_code)]);
+    codes.extend(modifier_codes.iter().rev().map(|c| (false, *c)));
+    for (press, code) in codes {
         let kind = if press { xproto::KEY_PRESS_EVENT } else { xproto::KEY_RELEASE_EVENT };
         conn.xtest_fake_input(kind, code, 0, root, 0, 0, 0).map_err(|e| format!("{what} refusé par X11 ({e})"))?;
     }
@@ -172,6 +183,20 @@ impl Paster for X11Paster {
             Probe::Nothing => SelectedRead::NoSelection,
             Probe::Unreadable(why) => SelectedRead::Unreadable(why),
         }
+    }
+
+    /// Gras, italique, souligné, « Mes commandes » : le raccourci de l'appli active, avec Ctrl (⌘ se lit Ctrl, comme sous Windows). La
+    /// sélection reste telle quelle. Même route que le collage : portail `RemoteDesktop` sous Wayland, XTest sous X11.
+    fn press_shortcut(&self, shortcut: &Shortcut) -> Result<(), &'static str> {
+        let key = key_keysyms(shortcut.key)?;
+        send_keys(&modifier_keysyms(shortcut), &key, "raccourci").map_err(|_| SHORTCUT_NOT_SENT)
+    }
+
+    /// Entrée (un saut de ligne que le collage n'a pas rendu).
+    fn press_return(&self) -> bool {
+        let sent = send_keys(&[], &[KEYSYM_RETURN], "Entrée").is_ok();
+        std::thread::sleep(Duration::from_millis(30));
+        sent
     }
 
     fn copy(&self, text: &str) -> bool {
