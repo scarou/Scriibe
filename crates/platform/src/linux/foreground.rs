@@ -30,6 +30,11 @@ fn query(conn: &RustConnection, root: xproto::Window) -> Option<AppInfo> {
 }
 
 impl ForegroundApp for X11Foreground {
+    /// Sous Wayland, `_NET_ACTIVE_WINDOW` ne voit que les applis XWayland : les autres (Éditeur de texte, LibreOffice, Firefox) sont « Inconnue ».
+    fn can_tell(&self) -> bool {
+        !super::wayland::is_wayland()
+    }
+
     fn current(&self) -> AppInfo {
         let mut slot = self.conn.lock().unwrap_or_else(|p| p.into_inner());
         for _ in 0..2 {
