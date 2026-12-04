@@ -82,3 +82,40 @@ Journal du PC (jamais le texte) : `collage: … sur une sélection`, `commande: 
 - X11 : seule la touche de commande par défaut (Ctrl gauche) marche, les touches personnalisées sont lues seulement sous Windows et Mac ; réglage lu au démarrage.
 - Un portable n'envoie pas F9 sans Fn : choisir des touches qui existent.
 - Restes sur le PC : branche `essai-selection-linux` dans `~/Scriibe` (pour la tâche 6, même build), fichier `~/Bureau/scriibe-sauvegarde-2026-12-04.scriibe.json` (contient l'historique de l'essai), historique de dictées d'essai dans Scriibe. Rien d'autre : scripts, fichiers d'essai et sauvegardes supprimés, `.desktop` et réglages (moteur de mise au propre « aucun ») remis.
+
+## Rattrapage (tâche 6 du découpage « recoller Linux », essai du 04-05/12/2026)
+
+Même PC et même build que la tâche 5 (`essai-selection-linux`, build `6afb49e`, GNOME 50.1 Wayland), Scriibe lancé à la main depuis `target/release` sur les données de l'auteur. Verdicts : ✅ vu à l'écran par l'auteur, 🔎 lu par D-Bus ou par l'API sur le PC, ✔ soldé sur pièces d'un essai antérieur, ⏸ non fait (arrêt voulu par l'auteur).
+
+| Ligne du carnet | Point | Verdict | Preuve |
+|---|---|---|---|
+| 12/11 | Aide : sommaire fixe en grande fenêtre | ✅ | auteur |
+| 12/11 | Aide : bande en haut sous 860 px, qui reste en haut au défilement | ✅ | auteur |
+| 12/11 | Aide : remontée en haut de la rubrique au clic | ✅ | auteur |
+| 12/11 | Aide en anglais (interface en anglais, rubriques, sommaire) | ✅ | auteur, langue réglée par l'API puis remise sur « auto » |
+| 12/11 | Coche du menu de l'icône (« Simple » coché, passe sur « Soutenu » au clic) | ✅ 🔎 | auteur ; D-Bus `dbusmenu` : `toggle-state` suit le mode, page→menu et menu→page, re-clic sur le mode coché sans décocher, mode conservé après redémarrage |
+| 13/11 | Dictée et raccourci du portail après réinstallation | ✔ | journal du PC : dictées collées avant et après (tâche 5, build identique ; 00:11 : 41 signes) ; jeton `remote_desktop` présent dans `portail-wayland.json`. L'auteur a refusé de la refaire (« déjà vérifiée des dizaines de fois ») |
+| 17/11 | Surlignage de l'Aide dans WebKitGTK (« backup » surligné, résultat qui mène au passage, « zzzqq » sans résultat) | ✅ | auteur |
+| 17/11 | Anglais à l'écran | ✅ | auteur (voir Aide en anglais) |
+| 17/11 | Exports : utilisateur (743 octets, `kind: profile`), commandes (361 octets), mode (430 octets) | ✅ 🔎 | boîte « Enregistrer » du portail vue par l'auteur à chaque fois ; fichiers relus (type, contenu) |
+| 17/11 | Imports : commandes et mode (chemin tapé, aperçu puis application), utilisateur (aperçu, nouvel utilisateur créé « Essai rattrapage ») | 🔎 | API `import/read` puis `import/apply` ; vérifié sur disque (`profile.json`) ; retirés ensuite (utilisateur mis de côté, mode et commande vidés) |
+| 16/11 | Démarrage sous X11 (13/11), X11 du lot 3 (16/11) | ⏸ | arrêt voulu par l'auteur |
+| 16/11 | « Nouveau mail » avec objet | ⏸ | arrêt voulu ; aucune messagerie sur le PC (`xdg-mime` → `xfce4-mail-reader.desktop`, non configuré) |
+| 13/11 | Dossier temporaire de l'assistant de désinstallation | ⏸ | arrêt voulu ; `/tmp` du PC ne contient que des restes de tests (`scriibe-instance-*`, `scriibe-mode-sync-*`, sons) |
+| 23/11 | Trousseau fermé | ⏸ | arrêt voulu, aucun accord demandé pour verrouiller le trousseau |
+
+### Écarts et constats
+
+- **Carte d'export, texte faux sous Linux** : « Il est placé dans le dossier Documents » (`ui/src/lib/exportwhere.ts`, commentaires de `web/export.rs` et `user_file_io.rs`), alors que la boîte du portail s'ouvre depuis la tâche 3 et propose le **dossier personnel** (nom proposé : `scriibe-utilisateur-<jour>.scriibe.json`). Même constat qu'à l'essai du lot 2 (17/11), réglé à l'envers. Ligne de carnet proposée.
+- Sans moteur de mise au propre, les modes du menu de l'icône sont **grisés et sans coche** (`enabled: false`, aucune coche, le mode actif étant masqué) : voulu, mais l'essai de la coche exige un moteur (passé à llama.cpp pour l'essai, remis sur « aucun »).
+- Une boîte du portail ouverte par un appel d'API peut rester derrière la fenêtre de Scriibe : le consigner dans les pièges de l'essai.
+- L'import d'un utilisateur par chemin tapé passe aussi sous Linux (le chemin tapé est honoré tant qu'il n'y a pas de boîte, `cfg!(not(any(windows, macos)))`) : la logique « pas de boîte sous Linux » est périmée dans les commentaires.
+
+### Ajouts (demandes de l'auteur en cours d'essai)
+
+- « Ne refaire aucun essai déjà prouvé » : la dictée au raccourci a été soldée sur le journal ; règle notée en mémoire. Aucune nouvelle fonction demandée.
+- « Arrête là » (05/12, après la dictée) : les cinq points non vus (X11 au démarrage, X11 du lot 3, nouveau mail, assistant, trousseau) restent au carnet.
+
+### Remise en état du PC
+
+Réglages remis (`cleanupEngine: none`, `uiLanguage: auto`, mode « Simple »), lanceur `~/.local/share/applications/fr.scriibe.Scriibe.desktop` remis sur `~/scriibe/scriibe` (le build d'essai l'avait réécrit), Scriibe et ses moteurs arrêtés. Sur la branche d'essai `essai-selection-linux` (build `6afb49e`, à remettre sur `main` en tâche 7).
