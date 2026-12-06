@@ -1708,6 +1708,40 @@ fn commands_207_an_unreadable_selection_pastes_the_phrase_and_says_why() {
         .contains(&message("Commande non faite : autorisation Accessibilité manquante — phrase collée comme du texte")));
 }
 
+/// M1 (docs/RETOURS_ERREUR.md) : une commande ratée sans la touche (sélection illisible) garde sa capsule persistante et son son d'erreur
+/// même si la traduction échoue et remplace la note : la décision ne dépend plus d'une comparaison de chaînes.
+#[test]
+fn commands_213_a_failed_command_stays_an_error_even_when_the_translation_overwrites_the_note() {
+    let r = rig("Entre guillemets", "x");
+    r.cleanup_fails.store(true, Ordering::SeqCst);
+    r.paster.set_selected(FakeSelected::Unreadable(Unreadable::NotTrusted));
+    r.key_down();
+    r.shift_down();
+    r.key_up();
+    let failures = r.indicator.failures();
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert_eq!(
+        failures[0],
+        failure(FailureKind::NotDone, "Commande non faite : autorisation Accessibilité manquante — phrase collée comme du texte")
+    );
+    assert_eq!(error_sounds(&r), 1);
+}
+
+/// M2 : la même commande ratée, quand le collage se fait en simple copie : l'erreur reste affichée (avec le son) et dit aussi « copié ».
+#[test]
+fn commands_214_a_failed_command_stays_an_error_when_the_paste_is_only_a_copy() {
+    let r = rig("Entre guillemets", "Entre guillemets.");
+    r.paster.set_selected(FakeSelected::Unreadable(Unreadable::NotTrusted));
+    r.paster.set_outcome(PasteOutcome::CopiedOnly("autorisation manquante".into()));
+    r.dictate();
+    let failures = r.indicator.failures();
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert_eq!(failures[0].kind, FailureKind::NotDone);
+    assert!(failures[0].message.starts_with("Commande non faite : autorisation Accessibilité manquante"), "{failures:?}");
+    assert!(failures[0].message.contains("Copié, à coller avec"), "{failures:?}");
+    assert_eq!(error_sounds(&r), 1);
+}
+
 /// 23/11 : sans sélection lisible (l'appli ne la rend pas, ou elle a disparu après un ⌘Z), la commande porte sur la dernière dictée collée :
 /// un ⌘Z retire ce collage, puis le texte entouré est collé à sa place. (La phrase « Entre guillemets » sert ici de première dictée.)
 #[test]

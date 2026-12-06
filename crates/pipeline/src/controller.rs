@@ -1503,6 +1503,8 @@ impl Controller {
         };
 
         // Commande vocale : la phrase est toute la transcription (avant `dictionary::apply`, qui la réécrirait). La sélection n'est lue qu'ici.
+        // `command_failure` : texte de l'échec d'une commande reconnue mais non faite (M1/M2). La décision d'échouer se prend sur sa
+        // présence, et non en comparant des chaînes à la note finale (que la traduction écrase et que le collage en copie masque).
         let (command_note, command_failure) = match self.try_command(&raw, settings) {
             CommandOutcome::Handled => return,
             CommandOutcome::Text(note) => (note, None),
@@ -1692,14 +1694,17 @@ impl Controller {
             } else {
                 format!("Copié, à coller avec {PASTE_SHORTCUT} — {reason}")
             };
-            deps.indicator.flash(IndicatorState::Message(message), 4.0);
-        } else if let Some(note) = note {
-            // Une commande reconnue qui n'a pas pu se faire (la phrase est collée comme du texte) : erreur qui reste affichée.
-            if command_failure.as_deref() == Some(note.as_str()) {
-                self.fail_command(FailureKind::NotDone, note);
-            } else {
-                deps.indicator.flash(IndicatorState::Message(note), 3.0);
+            match command_failure {
+                // Commande ratée et simple copie : l'erreur reste affichée (avec le son) et dit aussi que le texte n'est que copié.
+                Some(failure) => self.fail_command(FailureKind::NotDone, format!("{failure} — {message}")),
+                None => deps.indicator.flash(IndicatorState::Message(message), 4.0),
             }
+        } else if let Some(failure) = command_failure {
+            // Une commande reconnue qui n'a pas pu se faire (la phrase est collée comme du texte) : erreur qui reste affichée,
+            // même si la traduction a remplacé la note.
+            self.fail_command(FailureKind::NotDone, failure);
+        } else if let Some(note) = note {
+            deps.indicator.flash(IndicatorState::Message(note), 3.0);
         } else if weak {
             let language = translated.map(|l| format!(" en {}", l.name())).unwrap_or_default();
             deps.indicator
