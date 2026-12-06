@@ -130,6 +130,8 @@ struct Rig {
     executor: Arc<ManualExecutor>,
     /// Le moteur de mise au propre répond « erreur serveur ».
     cleanup_fails: Arc<AtomicBool>,
+    /// Le moteur de transcription (Deepgram) répond « erreur serveur ».
+    transcription_fails: Arc<AtomicBool>,
     /// Millisecondes que prend un appel de mise au propre (350 par défaut).
     cleanup_delay_ms: Arc<AtomicU64>,
     /// L'appli au premier plan (modifiable).
@@ -175,9 +177,14 @@ fn rig_full(
     let switch_app_during_transcription: Arc<Mutex<Option<AppInfo>>> = Arc::default();
     let (switch, switched) = (switch_app_during_transcription.clone(), apps.clone());
     let c = clock.clone();
+    let transcription_fails = Arc::new(AtomicBool::new(false));
+    let t_fails = transcription_fails.clone();
     world.route("api.deepgram.com/v1/listen?", move |_| {
         if let Some(app) = switch.lock().unwrap().clone() {
             switched.set(app);
+        }
+        if t_fails.load(Ordering::SeqCst) {
+            return Ok(HttpResponse { status: 500, body: Vec::new() });
         }
         c.advance(Duration::from_millis(300));
         Ok(transcript(heard))
@@ -272,6 +279,7 @@ fn rig_full(
         config,
         executor,
         cleanup_fails,
+        transcription_fails,
         cleanup_delay_ms,
         apps,
         switch_app_during_model,
@@ -2751,6 +2759,40 @@ fn failure(kind: FailureKind, text: &str) -> Failure {
 
 fn error_sounds(r: &Rig) -> usize {
     r.sounds.played().iter().filter(|s| s.as_str() == "Erreur").count()
+}
+
+/// Relecture C5, lacune : l'échec du micro à l'appui passe par `fail_dictation` (genre Dictation, erreur gardée, pas de son d'erreur) ; un
+/// appui répété donne une seconde erreur identique (c'est ce qui exige de garder la mesure de la capsule, I1) ; rien ne démarre.
+#[test]
+fn a_microphone_that_will_not_open_keeps_a_dictation_failure_without_the_error_sound() {
+    let r = rig("x", "x");
+    r.recorder.fail_to_start("Aucun micro disponible");
+    r.key_down();
+    r.key_up();
+    assert_eq!(r.indicator.failures(), vec![failure(FailureKind::Dictation, "Aucun micro disponible")]);
+    assert_eq!(error_sounds(&r), 0, "le son d'erreur est celui des commandes");
+    assert!(!r.controller.is_recording() && !r.controller.is_busy());
+    r.key_down();
+    r.key_up();
+    assert_eq!(r.indicator.failures().len(), 2, "un appui répété redonne la même erreur");
+    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+}
+
+/// Relecture C5, lacune : une transcription en échec garde l'erreur (genre Dictation), sans son, sans collage ni historique, et la
+/// dictée suivante repart.
+#[test]
+fn a_transcription_that_fails_keeps_a_dictation_failure_and_pastes_nothing() {
+    let r = rig("bonjour", "Bonjour.");
+    r.transcription_fails.store(true, Ordering::SeqCst);
+    r.dictate();
+    let failures = r.indicator.failures();
+    assert!(matches!(failures.as_slice(), [f] if f.kind == FailureKind::Dictation && !f.message.is_empty()), "{failures:?}");
+    assert_eq!(error_sounds(&r), 0);
+    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty() && !r.controller.is_busy());
+    r.transcription_fails.store(false, Ordering::SeqCst);
+    r.dictate();
+    assert_eq!(r.paster.pasted().len(), 1, "la dictée suivante réussit");
+    assert_eq!(r.indicator.failures().len(), 1);
 }
 
 #[test]

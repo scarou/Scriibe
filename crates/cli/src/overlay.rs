@@ -426,6 +426,31 @@ mod tests {
         assert!(model.snapshot().shape.is_none(), "la forme ne survit pas à l'erreur");
     }
 
+    /// Relecture C5, lacune : une mesure arrivée en retard (lue sur un état déjà remplacé : croix, dictée, flash) est ignorée ; sur une
+    /// erreur qui en a remplacé une, la dernière mesure reçue gagne (la page ne renvoie la taille que si elle change, et aucune
+    /// identité d'erreur ne permet de distinguer une mesure ancienne : limite notée dans docs/RETOURS_ERREUR.md).
+    #[test]
+    fn a_late_measure_is_ignored_once_the_failure_is_gone() {
+        let model = OverlayModel::default();
+        model.fail(failure("Le micro ne répond pas"));
+        model.dismiss();
+        model.set_shape(300.0, 60.0);
+        assert_eq!(model.snapshot().shape, None, "après la croix, la mesure en retard n'agrandit rien");
+        model.fail(failure("Le micro ne répond pas"));
+        model.show(IndicatorState::Listening);
+        model.set_shape(300.0, 60.0);
+        assert_eq!(model.snapshot().shape, None, "après une dictée repartie, idem");
+        model.fail(failure("Aucune sélection"));
+        model.set_shape(300.0, 60.0);
+        model.fail(failure("Mail non ouvert"));
+        model.set_shape(200.0, 50.0);
+        model.set_shape(300.0, 60.0);
+        assert_eq!(model.snapshot().shape, Some((300.0, 60.0)), "sur une erreur remplacée, la dernière mesure reçue gagne");
+        model.flash(IndicatorState::Done, 1.0);
+        model.set_shape(300.0, 60.0);
+        assert_eq!(model.snapshot().shape, None);
+    }
+
     #[test]
     fn the_overlay_indicator_keeps_the_failure_on_screen_and_flashes_the_icon() {
         let icon = Arc::new(FakeIndicator::default());

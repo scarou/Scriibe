@@ -324,6 +324,22 @@ mod tests {
         assert_eq!(paster.copied_transient(), vec!["hors essai, marqué".to_string()]);
     }
 
+    /// Relecture C5, lacune : `fail` garde l'erreur sur le vrai indicateur (genre compris) ; pendant un essai le message est aussi retenu,
+    /// hors essai il ne l'est pas.
+    #[test]
+    fn a_failure_reaches_the_real_indicator_and_is_kept_only_during_a_trial() {
+        use scriibe_platform::indicator::{Failure, FailureKind};
+        let (sinks, _, _, indicator) = rig();
+        let tee = TeeIndicator(sinks.clone());
+        tee.fail(Failure::new(FailureKind::NotDone, "Aucune sélection"));
+        assert_eq!(indicator.failures(), vec![Failure::new(FailureKind::NotDone, "Aucune sélection")]);
+        assert!(sinks.finish().messages.is_empty(), "hors essai, rien n'est retenu");
+        sinks.begin();
+        tee.fail(Failure::new(FailureKind::Dictation, "Aucun micro disponible"));
+        assert_eq!(sinks.finish().messages, vec!["Aucun micro disponible"]);
+        assert_eq!(indicator.failures().len(), 2, "l'indicateur réel voit aussi l'erreur de l'essai");
+    }
+
     #[test]
     fn the_microphone_level_is_kept_for_the_page() {
         let (sinks, ..) = rig();
