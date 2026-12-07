@@ -2114,14 +2114,24 @@ mod tests {
     #[test]
     fn a_prepared_settings_restore_is_cancelled_when_the_swap_fails() {
         // M8 (lot 2) : préparée avant l'échange, elle ne doit pas s'appliquer au prochain lancement de la version qui reste.
+        // Relecture du lot 2, R2 : par `install_checked`, avec un vrai instantané (la préparation réussit) et un zip sans programme
+        // (l'échange échoue).
         let dir = temp("retour-reprise-annulee");
         let data = dir.join("donnees");
-        std::fs::create_dir_all(data.join(".restauration")).unwrap();
-        std::fs::write(data.join(".restauration").join("ok"), "avant-import-20261207-100000").unwrap();
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("settings.json"), r#"{"schemaVersion": 2}"#).unwrap();
+        let kept = scriibe_platform::snapshots::take(&data, "0.14.0", "9.0.0", "20261201-100000").unwrap().expect("instantané pris");
+        let current = dir.join("scriibe.exe");
+        std::fs::write(&current, fake_program(2)).unwrap();
         let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
-        let swap = Swap { data: &data, to: "0.14.0", purpose: Purpose::GoBack, schema_change: true, restore: Some("x") };
-        cancel_chosen_restore(&swap, true, &log);
-        assert!(!data.join(".restauration").exists());
+        let zip = zip_with(&[("autre.txt", b"rien".to_vec())]);
+        let swap = Swap { data: &data, to: "0.14.0", purpose: Purpose::GoBack, schema_change: true, restore: Some(&kept.name) };
+        assert!(stage_chosen_restore(&swap, &log).unwrap(), "la préparation réussit bien avec cet instantané");
+        scriibe_platform::snapshots::unstage_restore(&data).unwrap();
+        let error = install_checked(&current, &zip, &app_file_for(&zip), Platform::Windows, false, &log, &swap).unwrap_err();
+        assert!(!error.contains("préparés"), "c'est l'échange qui échoue, pas la préparation : {error}");
+        assert_eq!(std::fs::read(&current).unwrap(), fake_program(2), "la version qui tourne reste en place");
+        assert!(!data.join(".restauration").exists(), "la restauration préparée est annulée");
         let _ = std::fs::remove_dir_all(dir);
     }
 

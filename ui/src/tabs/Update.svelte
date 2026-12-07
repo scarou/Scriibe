@@ -222,9 +222,10 @@
       {#if unreadable.length}
         <div class="warn">{t('GitHub n’a pas laissé lire ces versions (réseau ?) : {versions}. Réessaie plus tard.', { versions: unreadable.join(', ') })}</div>
       {/if}
-      {#if versions.length === 0 && !unreadable.length}
+      {#if !versions.some((v) => v.action !== 'reinstall') && !unreadable.length}
         <div class="muted">{t('Aucune autre version vérifiable n’est publiée pour l’instant.')}</div>
-      {:else if versions.length}
+      {/if}
+      {#if versions.some((v) => v.action !== 'reinstall')}
         <ul>
           {#each versions as v (v.version)}
             <li>
