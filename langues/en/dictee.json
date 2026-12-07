@@ -51,6 +51,7 @@
   ],
   "hallucinations": {
     "exactes": ["www.sign.org", "sign.org", "thank you for watching", "thanks for watching"],
-    "fragments": []
+    "fragments": [],
+    "formule": ["so", "much", "very", "this", "the", "video", "videos", "and", "everyone"]
   }
 }

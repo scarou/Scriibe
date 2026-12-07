@@ -285,7 +285,6 @@ fn q3_enfin_always_goes_to_the_model() {
 /// F1 — Le filtre compare le texte à une liste exacte (apostrophe droite, une espace, mots entiers) : une apostrophe typographique,
 /// une espace ou un point de plus à l'intérieur, un accent oublié ou un « ♪ » suffisent à le contourner.
 #[test]
-#[ignore = "constat F1 : « d’avoir » (apostrophe typographique), espaces ou points de plus, accent oublié, « ♪ Musique ♪ » passent le filtre"]
 fn f1_spelling_variants_of_a_known_phrase_are_rejected() {
     for text in [
         "Merci d’avoir regardé cette vidéo.",
@@ -304,7 +303,6 @@ fn f1_spelling_variants_of_a_known_phrase_are_rejected() {
 /// for watching this video », « Merci beaucoup d'avoir regardé cette vidéo », « Gracias por ver este video ». La liste exacte ne les
 /// couvre pas, et le plafond de 8 mots empêche les fragments de les voir quand la queue s'allonge.
 #[test]
-#[ignore = "constat F2 : variantes voisines (« Thank you for watching this video », « Merci beaucoup d'avoir regardé… », plus de 8 mots) passent"]
 fn f2_close_variants_of_a_known_phrase_are_rejected() {
     for text in [
         "Thank you for watching this video.",
@@ -327,5 +325,78 @@ fn f3_a_real_dictation_starting_like_a_known_phrase_is_kept() {
         "Active les sous-titres par défaut dans VLC",
     ] {
         assert_eq!(known_hallucination(text), None, "« {text} » ne doit pas être rejetée");
+    }
+}
+
+// ───────────── Tâche 4 : un test par variante du filtre, et les vraies phrases proches ─────────────
+
+fn rejected(texts: &[&str]) {
+    for text in texts {
+        assert!(known_hallucination(text).is_some(), "« {text} » passe le filtre");
+    }
+}
+
+/// Apostrophe typographique (’ ‘ ʼ) à la place de l'apostrophe droite.
+#[test]
+fn t4_typographic_apostrophe() {
+    rejected(&["Sous-titrage ST’ 501", "Sous-titrage ST‘ 501.", "Merci d’avoir regardé cette vidéo.", "Merci dʼavoir regardé"]);
+}
+
+/// Espaces, points, tirets ou symboles en plus (à l'intérieur comme aux bords), casse et accents.
+#[test]
+fn t4_extra_spaces_dots_and_symbols() {
+    rejected(&[
+        "Sous-titrage  Société  Radio-Canada",
+        "Sous-titrage Société Radio–Canada.",
+        "Sous-titrage. Société Radio-Canada.",
+        "SOUS-TITRAGE SOCIETE RADIO-CANADA",
+        "Sous-titrage ST. 501",
+        "♪ Musique ♪",
+        "[Musique]",
+        "Merci. D'avoir regardé cette vidéo.",
+        "Merci d'avoir regarde cette video",
+    ]);
+}
+
+/// Plus de 8 mots : la phrase connue allongée seulement de mots de formule, en français, anglais et espagnol.
+#[test]
+fn t4_longer_than_eight_words() {
+    rejected(&[
+        "Merci d'avoir regardé cette vidéo et à bientôt pour une prochaine vidéo.",
+        "Merci beaucoup d'avoir regardé cette vidéo et à bientôt pour la prochaine vidéo.",
+        "Thank you so much for watching this video and everyone.",
+        "Muchas gracias por ver este video y hasta la próxima.",
+    ]);
+}
+
+/// Sortie de whisper.cpp turbo q8_0 : les phrases propres à ce modèle n'ont pas pu être relevées dans l'historique (accès refusé à cette
+/// exécution) ; ce test prend les formes connues de cette famille, écrites comme un modèle quantifié les sort (apostrophe
+/// typographique, ponctuation et espaces aux bords, sous-titres en une ligne).
+#[test]
+fn t4_q8_0_output_forms() {
+    rejected(&[
+        "Sous-titres réalisés par la communauté d’Amara.org",
+        " Sous-titrage Société Radio-Canada ",
+        "Sous-titrage ST' 501 ",
+        "Merci d’avoir regardé cette vidéo !",
+        "Merci d'avoir regardé cette vidéo...",
+    ]);
+}
+
+/// Les vraies dictées proches restent : un seul mot hors formule suffit, les fragments ne jouent pas sur un texte long, un mot seul
+/// connu (« musique ») ne s'étend pas aux mots de formule.
+#[test]
+fn t4_real_close_phrases_are_kept() {
+    for text in [
+        "Merci beaucoup d'avoir regardé mon devis.",
+        "Merci d'avoir regardé la vidéo du chantier avant la réunion.",
+        "Thank you for watching the kids tonight.",
+        "Gracias por ver a mi madre ayer.",
+        "La musique.",
+        "Musique de fond trop forte.",
+        "Sous-titrage des vidéos de la formation à refaire pour lundi, merci.",
+        "Peux-tu relire les sous-titres réalisés par l'équipe de Radio-Canada pour la formation de lundi ?",
+    ] {
+        assert_eq!(known_hallucination(text), None, "« {text} » ne doit pas être effacée");
     }
 }

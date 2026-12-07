@@ -90,6 +90,9 @@ pub struct Language {
     pub word_lists: Lists,
     /// Phrases inventées par Whisper : (phrases entières, fragments).
     pub hallucinations: (Vec<&'static str>, Vec<&'static str>),
+    /// Mots de formule (`hallucinations.formule`) : ajoutés à une phrase connue, elle reste inventée (« merci **beaucoup** d'avoir
+    /// regardé **cette vidéo et à bientôt** ») ; tout autre mot en fait une vraie dictée (C2, tâche 4).
+    pub hallucination_formula: Vec<&'static str>,
     /// Les signes de la langue, dans l'ordre du fichier.
     pub signs: Vec<Sign>,
     /// Les mots que les signes de cette langue (ou d'une autre, `mots` d'un signe) consultent.
@@ -209,11 +212,18 @@ pub fn hallucinations() -> &'static (Vec<&'static str>, Vec<&'static str>) {
     })
 }
 
+/// Mots de formule de toutes les langues (voir [`Language::hallucination_formula`]).
+pub fn hallucination_formula() -> &'static [&'static str] {
+    static F: OnceLock<Vec<&'static str>> = OnceLock::new();
+    F.get_or_init(|| all().iter().flat_map(|l| l.hallucination_formula.iter().copied()).collect())
+}
+
 /// Ce que `dictee.json` apporte, lu.
 #[derive(Default)]
 struct Dictation {
     lists: Lists,
     hallucinations: (Vec<&'static str>, Vec<&'static str>),
+    hallucination_formula: Vec<&'static str>,
     signs: Vec<Sign>,
     words: Option<Words>,
     commands: BTreeMap<String, Vec<String>>,
@@ -378,6 +388,7 @@ fn read_with(code: &str, get: &dyn Fn(&str) -> Option<String>) -> Result<Languag
         prompts,
         word_lists: d.lists,
         hallucinations: d.hallucinations,
+        hallucination_formula: d.hallucination_formula,
         signs: d.signs,
         words: d.words,
         commands: d.commands,
@@ -587,6 +598,7 @@ fn read_dictation(code: &'static str, raw: &str) -> Result<Dictation, String> {
         }
     };
     let hallucinations = (hallucination_list("exactes")?, hallucination_list("fragments")?);
+    let hallucination_formula = hallucination_list("formule")?;
     let mut commands = BTreeMap::new();
     for (id, list) in file.get("commandes").and_then(Value::as_object).into_iter().flatten() {
         let phrases = list.as_array().ok_or_else(|| format!("dictee.json : « commandes.{id} » n'est pas une liste"))?;
@@ -612,6 +624,7 @@ fn read_dictation(code: &'static str, raw: &str) -> Result<Dictation, String> {
     Ok(Dictation {
         lists,
         hallucinations,
+        hallucination_formula,
         signs,
         words,
         commands,

@@ -38,22 +38,51 @@ pub fn fold_accents(text: &str) -> String {
     out
 }
 
-regex!(TRIM_EDGES, r"^[\s\p{P}]+|[\s\p{P}]+$");
+/// Forme de comparaison du filtre des phrases inventées (C2, tâche 4) : minuscules, sans accents, tout ce qui n'est ni lettre ni chiffre
+/// devient une espace (apostrophes droite ou typographique, points, tirets, « ♪ », crochets), espaces réduites. « Merci. D’avoir
+/// regarde » et « merci d'avoir regardé » ont la même forme.
+fn hallucination_form(text: &str) -> String {
+    let folded = fold_accents(text);
+    // « ʼ » (U+02BC) est une lettre pour Unicode : c'est pourtant une apostrophe.
+    let spaced: String = folded.chars().map(|c| if c.is_alphanumeric() && c != 'ʼ' { c } else { ' ' }).collect();
+    spaced.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Les mots de `form` qui ne sont pas des mots de formule (« beaucoup », « cette », « vidéo », « à bientôt »…).
+fn without_formula<'a>(form: &'a str, formula: &[String]) -> Vec<&'a str> {
+    form.split(' ').filter(|w| !w.is_empty() && !formula.iter().any(|f| f == w)).collect()
+}
 
 /// Phrases que Whisper invente quand l'audio est vide ou ne contient que du bruit (il les a apprises dans les sous-titres de vidéos).
-/// Les phrases viennent des packs (`hallucinations` de `dictee.json`, toutes langues), quelle que soit la langue dictée. À n'appliquer qu'à Whisper. Les fragments ne comptent que sur un texte court : « Active les sous-titres par défaut dans VLC »
-/// reste une vraie dictée. Renvoie le motif reconnu, ou `None`.
+/// Les phrases viennent des packs (`hallucinations` de `dictee.json`, toutes langues), quelle que soit la langue dictée. À n'appliquer
+/// qu'à Whisper. Comparaison sur [`hallucination_form`] (écriture, ponctuation et accents ne comptent pas). Une phrase connue d'au moins
+/// deux mots allongée **seulement** de mots de formule (`hallucinations.formule`) est reconnue aussi, quelle que soit sa longueur ; un
+/// seul autre mot (« Merci d'avoir regardé **le dossier** ») en fait une vraie dictée. Les fragments ne comptent que sur un texte court :
+/// « Active les sous-titres par défaut dans VLC » reste une vraie dictée. Renvoie la phrase ou le fragment reconnu, ou `None`.
 pub fn known_hallucination(text: &str) -> Option<String> {
-    let lower = text.to_lowercase();
-    let t = TRIM_EDGES.replace_all(&lower, "").into_owned();
-    let (exact, fragments) = packs::hallucinations();
-    if exact.contains(&t.as_str()) {
-        return Some(t);
-    }
-    if word_count(&t) > 8 {
+    let t = hallucination_form(text);
+    if t.is_empty() {
         return None;
     }
-    fragments.iter().find(|f| t.contains(**f)).map(|f| f.to_string())
+    let (exact, fragments) = packs::hallucinations();
+    if let Some(e) = exact.iter().find(|e| hallucination_form(e) == t) {
+        return Some(e.to_string());
+    }
+    let formula: Vec<String> = packs::hallucination_formula().iter().map(|w| hallucination_form(w)).collect();
+    let core = without_formula(&t, &formula);
+    for e in exact {
+        let known = hallucination_form(e);
+        let known_core = without_formula(&known, &formula);
+        if known_core.len() >= 2 && known_core == core {
+            return Some(e.to_string());
+        }
+    }
+    // Les mots comptés comme écrits (« d'Amara.org » est un mot), pas dans la forme de comparaison qui les coupe.
+    if word_count(text) > 8 {
+        return None;
+    }
+    let padded = format!(" {t} ");
+    fragments.iter().find(|f| padded.contains(&format!(" {} ", hallucination_form(f)))).map(|f| f.to_string())
 }
 
 // Scriibe (S15) : un code épelé (« zéro neuf deux six F A 6 ») que Whisper lit comme un nombre décimal et écrit « 0,926FA6 ».

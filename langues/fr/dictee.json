@@ -81,6 +81,7 @@
   },
   "hallucinations": {
     "exactes": ["merci d'avoir regardé", "merci d'avoir regardé cette vidéo", "sous-titrage st' 501", "musique"],
-    "fragments": ["amara.org", "sous-titres réalisés par", "sous-titrage société radio-canada"]
+    "fragments": ["amara.org", "sous-titres réalisés par", "sous-titrage société radio-canada"],
+    "formule": ["beaucoup", "cette", "ce", "vidéo", "vidéos", "et", "à", "bientôt", "pour", "une", "la", "prochaine"]
   }
 }

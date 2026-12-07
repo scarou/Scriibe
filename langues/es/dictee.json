@@ -77,6 +77,7 @@
   },
   "hallucinations": {
     "exactes": ["gracias por ver", "gracias por ver el video", "gracias por ver el vídeo", "música", "suscríbete", "suscríbete al canal"],
-    "fragments": ["subtítulos realizados por", "subtítulos por la comunidad"]
+    "fragments": ["subtítulos realizados por", "subtítulos por la comunidad"],
+    "formule": ["muchas", "mucho", "este", "esta", "el", "video", "vídeo", "y", "hasta", "pronto", "la", "próxima"]
   }
 }
