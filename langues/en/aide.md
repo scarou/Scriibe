@@ -275,9 +275,60 @@ It only matters for **cleanup with llama.cpp** (it does not appear for the other
 
 ### Which version of the programs?
 
-The programs Scriibe installs itself are **managed**: each version of Scriibe pins the version of *whisper-server* and *llama-server* it was tried with, verified by the author’s signature. The Installation page shows that version (“b8123 (vulkan), managed by Scriibe”). A program installed another way (Homebrew, package manager) is a **system engine**: Scriibe only uses it when it has no managed engine, unless you tick “Use the system engines first” in Installation (advanced setting, for those who build llama.cpp themselves; takes effect the next time Scriibe starts).
+The programs Scriibe installs itself are **managed**: each version of Scriibe pins the version of *whisper-server* and *llama-server* it was tried with, verified by the author’s signature. The “Installation status” card (Engines and models) shows that version (“b8123 (vulkan), managed by Scriibe”). A program installed another way (Homebrew, package manager) is a **system engine**: Scriibe only uses it when it has no managed engine, unless you tick “Use the system engines first” in the “Programs” card (advanced setting, for those who build llama.cpp themselves; takes effect the next time Scriibe starts).
 
 **Going back to the previous version of a program.** Scriibe keeps the version that was serving before the last installation of a program (from an update, a button or the first start). If the new one gives you trouble, the “Installation status” card offers “Go back to the previous version” next to the program concerned. Before changing anything, Scriibe *tries* the previous version with your models, as it did for the new one: if it can no longer read them (a recent model may need a recent program), it is not put back, the page says why and nothing changes. If it passes the trial, it serves from the next dictation, never in the middle of one, and the version you left becomes the “previous” one: you can go back to it the same way. This only concerns a program managed by Scriibe; going back with Scriibe itself (“Scriibe version” card in Data and system) is another button.
+
+### The “Programs” card
+
+**What it is for.** It installs the two programs that run the models on this computer: *whisper-server* for transcription, *llama-server* for cleanup. A model alone does nothing: it needs its program.
+
+**When to use it.** When the “Installation status” card, just above, shows a ✘ next to *whisper-server* or *llama-server* (usually the setup assistant installs them for you). If you only dictate online (Deepgram and OpenRouter), you do not need them.
+
+1. Click “See the size and source” under the missing program.
+2. Read the file name, its size and the address it comes from, then click “Download”.
+3. Confirm in the window that opens: nothing is downloaded before you agree.
+4. Wait for the bar to reach the end: “✔ installed” appears, and the ✘ in “Installation status” turns into ✔.
+
+{{if mac}}On a Mac, these programs are Scriibe’s own, verified by the author’s signature, and each Scriibe update renews them; Homebrew is another way to install them. {{/if}}{{if windows}}With a graphics card, two faster versions are offered: “llama-server (Vulkan graphics card)” for cleanup and “whisper-server (NVIDIA card, CUDA — beta)” for transcription. Each one replaces the processor version; to go back, download the processor version again. {{/if}}Leave “Use the system engines first” unticked unless you install these programs yourself.
+
+### The “Installed models” card
+
+**What it is for.** It lists the models stored in Scriibe’s folder: their name, their role (transcription or cleanup), their size, and “in use” for the ones serving right now. An “interrupted download” is an incomplete file: you can delete it.
+
+**When to use it.** To see what you already have before downloading another one, or to free up space: a model weighs from a few hundred MB to several GB.
+
+1. Find the model you no longer need (the size is next to the name).
+2. Click “Delete”, read the name and the location, then confirm.
+3. If it was the model “in use”, choose another one in the Engines part at the top of the page, or install one.
+
+Models from other programs (LM Studio…) work too but are not listed here: Scriibe never deletes them.
+
+### The “Recommended models” card
+
+**What it is for.** A short list of models already tried with Scriibe, to get started without searching: Whisper models for transcription and Qwen models for cleanup. The bigger a model, the better it hears or writes, and the slower it is.
+
+**When to use it.** At first start if the assistant did not do it, or when you want a more accurate or a faster model than yours. Without a clear idea, the Home assistant chooses for you.
+
+1. Read the line under each model: what it is worth and its approximate size.
+2. Click “See the size and source”, read, then “Download” and confirm.
+3. Once “✔ installed”, check in the Engines part at the top of the page that it is the one chosen.
+4. To judge the change, do a dictation bench run (Measurements and trials) before and after.
+
+### The “Add a model from Hugging Face” card
+
+**What it is for.** Hugging Face is the big site where models are published. The card searches it for a model that is not in the recommended list, for example a recently released one.
+
+**When to use it.** When you know which model you want to try. For a first setup, prefer the recommended models: they have been tried with Scriibe.
+
+1. Choose the model type: “Cleanup (GGUF)” or “Transcription (Whisper)”.
+2. Type words to search for (“qwen3 instruct”, “gemma”), the name of a repository (“owner/name”) or its address, then click “Search”. Results can be sorted by “most downloaded”, “trending” or “most recent”.
+3. Click a repository: its files are shown with their real size.
+4. For cleanup, take a file whose name contains “Q4_K_M”: a good compromise between size and quality. The bigger the file, the slower it is.
+5. Click “Download”, read the name, the size and the source, then confirm.
+6. Once “✔ installed”, choose the model in the Engines part at the top of the page.
+
+> A model found this way has not been tried with Scriibe: it may be slow, too big for your memory, or follow the instructions poorly. Compare it first with the cleanup test bench (Measurements and trials). The search goes on the Internet, only when you click.
 
 [→ Choose the engines](tab:engines#moteurs) [→ Install a model](tab:engines#install-modeles-recommandes) [→ Compare with the dictation bench](tab:measures#bench-banc-de-dictee-les-17-phrases-de-scribe)
 
@@ -408,6 +459,17 @@ Each bench run is kept with its settings (version, engines, models, microphone).
 
 The Home assistant suggests a setup according to the cores, the memory and the graphics card, with the times measured on an ordinary laptop. A bench run then tells you whether it suits you. Careful: a single run of 17 phrases gives a trend, not a firm measurement; reading the phrases again also changes what Whisper hears.
 
+#### Which cleanup model should I choose?
+
+Measurements and trials, “Cleanup test bench” card. No need to speak: only the cleanup is tried, on a written sentence.
+
+1. Write a sentence the way you would say it, with its “um”s and corrections (“Restore the example” puts back the starting one).
+2. With “+ Add a model”, choose each model to compare: the engine, then the model.
+3. Click “Run the trials”: each model gives its text and its time, side by side, with the current mode.
+4. “Use this model” selects it for your dictations.
+
+An online model (OpenRouter) sends the sentence to the service, as for a dictation.
+
 #### How do I find the dictations the model touched up?
 
 In the History, tick “Rewritten dictations”: only the dictations whose cleanup changed the text remain (the “Rewritten” badge marks them too), whatever the mode, Simple included. The filter combines with the period, the app and the searched words. Not counted: a dictation the guard rejected (your raw text was pasted), one that was skipped or too short for the model, or whose text did not change. If the text of dictations is not kept, there is nothing to compare: the dictation counts as soon as the model answered.
@@ -415,6 +477,14 @@ In the History, tick “Rewritten dictations”: only the dictations whose clean
 #### How long do I wait?
 
 The History gives, for each dictation, the transcription time, the cleanup time and the total since the key was released. The Log keeps one line per step (never the text).
+
+For an overview: Measurements and trials, “Dictation timings” card. At the top, the averages of your latest dictations, step by step: transcription, cleanup, total with model, and total when the cleanup was skipped (text already clean or long dictation). Below, one line per dictation: number of words, speaking time, time of each step and the decision taken. After changing a model or a setting, do a few ordinary dictations and compare the averages.
+
+#### What do the Home cards show?
+
+At the top, four figures: the words dictated since the beginning, today’s (compared with yesterday at the same time), your average speed and the time saved. Below, “Words dictated per day” shows the last 14 days as bars, with 🔥 the number of days in a row you dictated; “Where I dictate” gives the share of your words in each app; “Latest dictations” recalls the last five, and “See all” opens the History.
+
+The handle between “Words dictated per day” and “Where I dictate” sets their width: drag it, or use the left and right arrows; a double-click restores the original width. Scriibe remembers it from one launch to the next, like the width of the two Dictionary cards. When the window is narrow, the two cards go one under the other.
 
 #### Which model cleaned up my dictation?
 

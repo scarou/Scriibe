@@ -275,9 +275,60 @@ Solo concierne a la **corrección con llama.cpp** (no aparece con los demás mot
 
 ### ¿Qué versión de los programas?
 
-Los programas que Scriibe instala él mismo están **gestionados**: cada versión de Scriibe fija la versión de *whisper-server* y de *llama-server* que ha probado, verificada con la firma del autor. La página Instalación muestra esa versión («b8123 (vulkan), gestionado por Scriibe»). Un programa instalado de otra manera (Homebrew, gestor de paquetes) es un **motor del sistema**: Scriibe solo lo toma si no tiene un motor gestionado, salvo que marques «Usar primero los motores del sistema» en Instalación (ajuste avanzado, para quien compila llama.cpp él mismo; se aplica en el próximo arranque).
+Los programas que Scriibe instala él mismo están **gestionados**: cada versión de Scriibe fija la versión de *whisper-server* y de *llama-server* que ha probado, verificada con la firma del autor. La tarjeta «Estado de la instalación» (Motores y modelos) muestra esa versión («b8123 (vulkan), gestionado por Scriibe»). Un programa instalado de otra manera (Homebrew, gestor de paquetes) es un **motor del sistema**: Scriibe solo lo toma si no tiene un motor gestionado, salvo que marques «Usar primero los motores del sistema» en la tarjeta «Los programas» (ajuste avanzado, para quien compila llama.cpp él mismo; se aplica en el próximo arranque).
 
 **Volver a la versión anterior de un programa.** Scriibe guarda la versión que se usaba antes de la última instalación de un programa (la de la actualización, de un botón o del primer arranque). Si la nueva te da problemas, la tarjeta «Estado de la instalación» ofrece «Volver a la versión anterior» junto al programa afectado. Antes de cambiar nada, Scriibe *prueba* la versión anterior con tus modelos, como hizo con la nueva: si ya no los lee (un modelo reciente puede exigir un programa reciente), no se restablece, la página dice por qué y no cambia nada. Si pasa la prueba, se usa desde el siguiente dictado, nunca a mitad de uno, y la versión que se deja pasa a ser la «anterior»: puedes volver a ella de la misma manera. Este regreso solo concierne a un programa gestionado por Scriibe; el regreso del propio Scriibe (tarjeta «Versión de Scriibe» de Datos y sistema) es otro botón.
+
+### Tarjeta «Los programas»
+
+**Para qué sirve.** Instala los dos programas que hacen funcionar los modelos en este ordenador: *whisper-server* para la transcripción, *llama-server* para la corrección. Un modelo solo no hace nada: necesita su programa.
+
+**Cuándo usarla.** Cuando la tarjeta «Estado de la instalación», justo encima, muestra una ✘ delante de *whisper-server* o *llama-server* (normalmente el asistente de inicio los instala por ti). Si solo dictas en línea (Deepgram y OpenRouter), no los necesitas.
+
+1. Haz clic en «Ver el tamaño y el origen» debajo del programa que falta.
+2. Lee el nombre del archivo, su tamaño y la dirección de donde viene, y haz clic en «Descargar».
+3. Confirma en la ventana que se abre: no se descarga nada antes de tu permiso.
+4. Espera a que la barra llegue al final: aparece «✔ instalado», y la ✘ de «Estado de la instalación» pasa a ✔.
+
+{{if mac}}En Mac, estos programas son los de Scriibe, verificados con la firma del autor, y cada actualización de Scriibe los renueva; Homebrew es otra manera de instalarlos. {{/if}}{{if windows}}Con una tarjeta gráfica se proponen dos versiones más rápidas: «llama-server (tarjeta gráfica Vulkan)» para la corrección y «whisper-server (tarjeta NVIDIA, CUDA — beta)» para la transcripción. Cada una sustituye a la versión de procesador; para volver atrás, vuelve a descargar la versión de procesador. {{/if}}Deja sin marcar «Usar primero los motores del sistema» si no instalas estos programas tú mismo.
+
+### Tarjeta «Modelos instalados»
+
+**Para qué sirve.** Lista los modelos guardados en la carpeta de Scriibe: su nombre, su función (transcripción o corrección), su tamaño, y «en uso» para los que sirven ahora mismo. Una «descarga interrumpida» es un archivo incompleto: puedes eliminarlo.
+
+**Cuándo usarla.** Para ver lo que ya tienes antes de descargar otro, o para liberar espacio: un modelo pesa desde unos cientos de MB hasta varios GB.
+
+1. Busca el modelo que ya no necesitas (el tamaño está junto al nombre).
+2. Haz clic en «Eliminar», lee el nombre y la ubicación, y confirma.
+3. Si era el modelo «en uso», elige otro en la parte Motores, arriba de la página, o instala uno.
+
+Los modelos de otros programas (LM Studio…) también funcionan, pero no aparecen aquí: Scriibe nunca los elimina.
+
+### Tarjeta «Modelos recomendados»
+
+**Para qué sirve.** Una lista corta de modelos ya probados con Scriibe, para empezar sin buscar: modelos Whisper para la transcripción y modelos Qwen para la corrección. Cuanto más grande es un modelo, mejor oye o redacta, y más lento es.
+
+**Cuándo usarla.** En el primer arranque si el asistente no lo ha hecho, o cuando quieres un modelo más preciso o más rápido que el tuyo. Si no lo tienes claro, el asistente del Inicio elige por ti.
+
+1. Lee la línea debajo de cada modelo: lo que vale y su tamaño aproximado.
+2. Haz clic en «Ver el tamaño y el origen», léelo, luego «Descargar» y confirma.
+3. Una vez «✔ instalado», comprueba en la parte Motores, arriba de la página, que es el elegido.
+4. Para juzgar el cambio, haz una pasada del banco de dictado (Pruebas de rendimiento) antes y después.
+
+### Tarjeta «Añadir un modelo desde Hugging Face»
+
+**Para qué sirve.** Hugging Face es el gran sitio donde se publican los modelos. La tarjeta busca allí un modelo que no está en la lista recomendada, por ejemplo uno publicado hace poco.
+
+**Cuándo usarla.** Cuando sabes qué modelo quieres probar. Para un primer ajuste, mejor los modelos recomendados: esos se han probado con Scriibe.
+
+1. Elige el tipo de modelo: «Corrección (GGUF)» o «Transcripción (Whisper)».
+2. Escribe palabras para buscar («qwen3 instruct», «gemma»), el nombre de un repositorio («propietario/nombre») o su dirección, y haz clic en «Buscar». Los resultados se ordenan por «más descargados», «tendencia» o «más recientes».
+3. Haz clic en un repositorio: aparecen sus archivos con su tamaño real.
+4. Para la corrección, toma un archivo cuyo nombre contenga «Q4_K_M»: un buen equilibrio entre tamaño y calidad. Cuanto más grande es el archivo, más lento es.
+5. Haz clic en «Descargar», lee el nombre, el tamaño y el origen, y confirma.
+6. Una vez «✔ instalado», elige el modelo en la parte Motores, arriba de la página.
+
+> Un modelo encontrado así no se ha probado con Scriibe: puede ser lento, demasiado grande para tu memoria o seguir mal las instrucciones. Compáralo primero con el banco de pruebas de la corrección (Pruebas de rendimiento). La búsqueda va a Internet, solo cuando haces clic.
 
 [→ Elegir los motores](tab:engines#moteurs) [→ Instalar un modelo](tab:engines#install-modeles-recommandes) [→ Comparar con el banco de dictado](tab:measures#bench-banc-de-dictee-les-17-phrases-de-scribe)
 
@@ -408,6 +459,17 @@ Cada pasada del banco se guarda con sus ajustes (versión, motores, modelos, mic
 
 El asistente del Inicio propone una cadena según los núcleos, la memoria y la tarjeta gráfica, con los tiempos medidos en un portátil corriente. Una pasada del banco dice después si te conviene. Ojo: una sola pasada de 17 frases da una tendencia, no una medida firme; releer las frases también cambia lo que oye Whisper.
 
+#### ¿Qué modelo de corrección elegir?
+
+Pruebas de rendimiento, tarjeta «Banco de pruebas de la corrección». No hace falta hablar: solo se prueba la corrección, con una frase escrita.
+
+1. Escribe una frase como la dirías, con sus «eh» y sus rectificaciones («Restablecer el ejemplo» vuelve a poner la de partida).
+2. Con «+ Añadir un modelo», elige cada modelo que quieras comparar: el motor y luego el modelo.
+3. Haz clic en «Lanzar las pruebas»: cada modelo da su texto y su tiempo, uno junto a otro, con el modo actual.
+4. «Usar este modelo» lo elige para tus dictados.
+
+Un modelo en línea (OpenRouter) envía la frase al servicio, como en un dictado.
+
 #### ¿Cómo encontrar los dictados que el modelo ha retocado?
 
 En el Historial, marca «Dictados reformulados»: solo quedan los dictados cuya corrección ha cambiado el texto (la etiqueta «Reformulado» también los marca), sea cual sea el modo, Simple incluido. El filtro se combina con el periodo, la aplicación y las palabras buscadas. No cuentan: un dictado que la protección ha descartado (se ha pegado tu texto en bruto), un dictado omitido o demasiado corto para el modelo, o cuyo texto no se ha movido. Si el texto de los dictados no se guarda, no se puede comparar: el dictado cuenta en cuanto el modelo ha respondido.
@@ -415,6 +477,14 @@ En el Historial, marca «Dictados reformulados»: solo quedan los dictados cuya 
 #### ¿Cuánto tiempo espero?
 
 El Historial da, para cada dictado, el tiempo de transcripción, de corrección y el total desde que sueltas la tecla. El Registro guarda una línea por etapa (nunca el texto).
+
+Para una vista de conjunto: Pruebas de rendimiento, tarjeta «Tiempos de los dictados». Arriba, las medias de tus últimos dictados, etapa por etapa: transcripción, corrección, total con modelo y total cuando se omitió la corrección (texto ya limpio o dictado largo). Debajo, una línea por dictado: número de palabras, tiempo hablando, tiempo de cada etapa y decisión tomada. Tras cambiar de modelo o de ajuste, haz unos cuantos dictados normales y compara las medias.
+
+#### ¿Qué muestran las tarjetas del Inicio?
+
+Arriba, cuatro cifras: las palabras dictadas desde el principio, las de hoy (comparadas con ayer a la misma hora), tu velocidad media y el tiempo ahorrado. Debajo, «Palabras dictadas por día» muestra los últimos 14 días en barras, con 🔥 el número de días seguidos que has dictado; «Dónde dicto» da la parte de tus palabras en cada aplicación; «Últimos dictados» recuerda los cinco últimos, y «Ver todo» abre el Historial.
+
+El asa entre «Palabras dictadas por día» y «Dónde dicto» ajusta su ancho: arrástrala, o usa las flechas izquierda y derecha; un doble clic devuelve el ancho original. Scriibe lo recuerda de un arranque a otro, como el de las dos tarjetas del Diccionario. Cuando la ventana es estrecha, las dos tarjetas se colocan una debajo de otra.
 
 #### ¿Qué modelo ha servido para corregir mi dictado?
 

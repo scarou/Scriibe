@@ -275,9 +275,60 @@ Il ne concerne que la **mise au propre avec llama.cpp** (il n’apparaît pas po
 
 ### Quelle version des programmes ?
 
-Les programmes que Scriibe installe lui-même sont **gérés** : chaque version de Scriibe fixe la version de *whisper-server* et de *llama-server* qu’elle a essayée, vérifiée par la signature de l’auteur. La page Installation montre cette version (« b8123 (vulkan), géré par Scriibe »). Un programme installé autrement (Homebrew, gestionnaire de paquets) est un **moteur du système** : Scriibe ne le prend que s’il n’a pas de moteur géré, sauf si tu coches « Utiliser d’abord les moteurs du système » dans Installation (réglage avancé, pour qui compile llama.cpp lui-même ; pris en compte au prochain lancement).
+Les programmes que Scriibe installe lui-même sont **gérés** : chaque version de Scriibe fixe la version de *whisper-server* et de *llama-server* qu’elle a essayée, vérifiée par la signature de l’auteur. La carte « État de l’installation » (Moteurs et modèles) montre cette version (« b8123 (vulkan), géré par Scriibe »). Un programme installé autrement (Homebrew, gestionnaire de paquets) est un **moteur du système** : Scriibe ne le prend que s’il n’a pas de moteur géré, sauf si tu coches « Utiliser d’abord les moteurs du système » dans la carte « Les programmes » (réglage avancé, pour qui compile llama.cpp lui-même ; pris en compte au prochain lancement).
 
 **Revenir à la version précédente d’un programme.** Scriibe garde la version qui servait avant la dernière installation d’un programme (celle de la mise à jour, d’un bouton ou du premier démarrage). Si la nouvelle te pose problème, la carte « État de l’installation » propose « Revenir à la version précédente » à côté du programme concerné. Avant de rien changer, Scriibe *essaie* la version précédente avec tes modèles, comme il l’a fait pour la nouvelle : si elle ne les lit plus (un modèle récent peut demander un programme récent), elle n’est pas rétablie, la page dit pourquoi et rien ne change. Si elle passe l’essai, elle sert dès la prochaine dictée, jamais au milieu d’une, et la version quittée devient la « précédente » : tu peux y retourner de la même façon. Ce retour ne concerne qu’un programme géré par Scriibe ; le retour de Scriibe lui-même (carte « Version de Scriibe » de Données et système) est un autre bouton.
+
+### Carte « Les programmes »
+
+**À quoi elle sert.** Elle installe les deux programmes qui font tourner les modèles sur cet ordinateur : *whisper-server* pour la transcription, *llama-server* pour la mise au propre. Un modèle seul ne fait rien : il lui faut son programme.
+
+**Quand t’en servir.** Quand la carte « État de l’installation », juste au-dessus, montre un ✘ devant *whisper-server* ou *llama-server* (d’habitude, l’assistant de départ les installe pour toi). Si tu dictes seulement en ligne (Deepgram et OpenRouter), tu n’en as pas besoin.
+
+1. Clique sur « Voir la taille et la source » sous le programme qui manque.
+2. Relis le nom du fichier, sa taille et l’adresse d’où il vient, puis clique sur « Télécharger ».
+3. Confirme dans la fenêtre qui s’ouvre : rien n’est téléchargé avant ton accord.
+4. Attends que la barre arrive au bout : « ✔ installé » s’affiche, et le ✘ de « État de l’installation » devient ✔.
+
+{{if mac}}Sur Mac, ces programmes sont ceux de Scriibe, vérifiés par la signature de l’auteur, et chaque mise à jour de Scriibe les renouvelle ; Homebrew est une autre façon de les installer. {{/if}}{{if windows}}Avec une carte graphique, deux versions plus rapides sont proposées : « llama-server (carte graphique Vulkan) » pour la mise au propre et « whisper-server (carte NVIDIA, CUDA — bêta) » pour la transcription. Chacune remplace la version processeur ; pour revenir en arrière, retélécharge la version processeur. {{/if}}Laisse décochée la case « Utiliser d’abord les moteurs du système » si tu n’installes pas ces programmes toi-même.
+
+### Carte « Modèles installés »
+
+**À quoi elle sert.** Elle liste les modèles rangés dans le dossier de Scriibe : leur nom, leur rôle (transcription ou mise au propre), leur taille, et « utilisé » pour ceux qui servent en ce moment. Un « téléchargement interrompu » est un fichier incomplet : tu peux le supprimer.
+
+**Quand t’en servir.** Pour voir ce que tu as déjà avant d’en télécharger un autre, ou pour faire de la place : un modèle pèse de quelques centaines de Mo à plusieurs Go.
+
+1. Repère le modèle dont tu n’as plus besoin (la taille est à côté du nom).
+2. Clique sur « Supprimer », relis le nom et l’emplacement, puis confirme.
+3. Si c’était le modèle « utilisé », choisis-en un autre dans la partie Moteurs, en haut de la page, ou installe-en un.
+
+Les modèles d’autres programmes (LM Studio…) marchent aussi mais ne sont pas listés ici : Scriibe ne les supprime jamais.
+
+### Carte « Modèles recommandés »
+
+**À quoi elle sert.** Une courte liste de modèles déjà essayés avec Scriibe, pour démarrer sans chercher : des modèles Whisper pour la transcription et des modèles Qwen pour la mise au propre. Plus un modèle est gros, mieux il entend ou rédige, et plus il est lent.
+
+**Quand t’en servir.** Au premier démarrage si l’assistant ne l’a pas fait, ou quand tu veux un modèle plus précis ou plus rapide que le tien. Sans idée précise, l’assistant de l’Accueil choisit pour toi.
+
+1. Lis la ligne sous chaque modèle : ce qu’il vaut et sa taille approximative.
+2. Clique sur « Voir la taille et la source », relis, puis « Télécharger » et confirme.
+3. Une fois « ✔ installé », vérifie dans la partie Moteurs, en haut de la page, que c’est bien lui qui est choisi.
+4. Pour juger le changement, fais un passage du banc de dictée (Mesures et essais) avant et après.
+
+### Carte « Ajouter un modèle depuis Hugging Face »
+
+**À quoi elle sert.** Hugging Face est le grand site où les modèles sont publiés. La carte y cherche un modèle qui n’est pas dans la liste recommandée, par exemple un modèle sorti récemment.
+
+**Quand t’en servir.** Quand tu sais quel modèle tu veux essayer. Pour un premier réglage, préfère les modèles recommandés : eux ont été essayés avec Scriibe.
+
+1. Choisis le genre de modèle : « Mise au propre (GGUF) » ou « Transcription (Whisper) ».
+2. Tape des mots à chercher (« qwen3 instruct », « gemma »), le nom d’un dépôt (« propriétaire/nom ») ou son adresse, puis clique sur « Chercher ». Les résultats se classent par « les plus téléchargés », « tendance » ou « les plus récents ».
+3. Clique sur un dépôt : ses fichiers s’affichent avec leur vraie taille.
+4. Pour la mise au propre, prends un fichier dont le nom contient « Q4_K_M » : un bon compromis entre taille et qualité. Plus le fichier est gros, plus il est lent.
+5. Clique sur « Télécharger », relis le nom, la taille et la source, puis confirme.
+6. Une fois « ✔ installé », choisis le modèle dans la partie Moteurs, en haut de la page.
+
+> Un modèle trouvé ainsi n’a pas été essayé avec Scriibe : il peut être lent, trop gros pour ta mémoire, ou mal suivre les consignes. Compare-le d’abord avec le banc d’essai de la mise au propre (Mesures et essais). La recherche va sur Internet, seulement quand tu cliques.
 
 [→ Choisir les moteurs](tab:engines#moteurs) [→ Installer un modèle](tab:engines#install-modeles-recommandes) [→ Comparer avec le banc de dictée](tab:measures#bench-banc-de-dictee-les-17-phrases-de-scribe)
 
@@ -408,6 +459,17 @@ Chaque passage du banc est gardé avec ses réglages (version, moteurs, modèles
 
 L’assistant de l’Accueil propose une chaîne selon les cœurs, la mémoire et la carte graphique, avec les temps mesurés sur un portable ordinaire. Un passage du banc dit ensuite si elle te convient. Attention : un seul passage de 17 phrases donne une tendance, pas une mesure ferme ; relire les phrases change aussi ce que Whisper entend.
 
+#### Quel modèle de mise au propre choisir ?
+
+Mesures et essais, carte « Banc d’essai de la mise au propre ». Pas besoin de parler : seule la mise au propre est essayée, sur une phrase écrite.
+
+1. Écris une phrase comme tu la dirais, avec ses « euh » et ses reprises (« Rétablir l’exemple » remet celle de départ).
+2. Avec « + Ajouter un modèle », choisis chaque modèle à comparer : le moteur, puis le modèle.
+3. Clique sur « Lancer les essais » : chaque modèle rend son texte et son temps, côte à côte, avec le mode en cours.
+4. « Utiliser ce modèle » le choisit pour tes dictées.
+
+Un modèle en ligne (OpenRouter) envoie la phrase chez le service, comme pour une dictée.
+
 #### Comment retrouver les dictées que le modèle a retouchées ?
 
 Dans l’Historique, coche « Dictées reformulées » : seules restent les dictées dont la mise au propre a changé le texte (la pastille « Reformulée » les marque aussi), quel que soit le mode, Simple compris. Le filtre se combine avec la période, l’appli et les mots cherchés. Ne comptent pas : une dictée que le garde-fou a écartée (ton texte brut a été collé), une dictée sautée ou trop courte pour le modèle, ou dont le texte n’a pas bougé. Si le texte des dictées n’est pas gardé, on ne peut pas comparer : la dictée compte dès que le modèle a répondu.
@@ -415,6 +477,14 @@ Dans l’Historique, coche « Dictées reformulées » : seules restent les dict
 #### Combien de temps j’attends ?
 
 L’Historique donne, pour chaque dictée, le temps de transcription, de mise au propre et le total depuis le relâchement de la touche. Le Journal garde une ligne par étape (jamais le texte).
+
+Pour une vue d’ensemble : Mesures et essais, carte « Temps des dictées ». En haut, les moyennes de tes dernières dictées, étape par étape : transcription, mise au propre, total avec modèle, et total quand la mise au propre a été sautée (texte déjà propre ou dictée longue). Dessous, une ligne par dictée : nombre de mots, temps de parole, temps de chaque étape et décision prise. Après avoir changé de modèle ou de réglage, fais quelques dictées ordinaires et compare les moyennes.
+
+#### Que montrent les cartes de l’Accueil ?
+
+En haut, quatre chiffres : les mots dictés depuis le début, ceux d’aujourd’hui (comparés à hier à la même heure), ta vitesse moyenne et le temps gagné. Dessous, « Mots dictés par jour » montre les 14 derniers jours en barres, avec 🔥 le nombre de jours d’affilée où tu as dicté ; « Où je dicte » donne la part de tes mots dans chaque appli ; « Dernières dictées » rappelle les cinq dernières, et « Tout voir » ouvre l’Historique.
+
+La poignée entre « Mots dictés par jour » et « Où je dicte » règle leur largeur : glisse-la, ou utilise les flèches gauche et droite ; un double-clic rend la largeur d’origine. Scriibe la retient d’un lancement à l’autre, comme celle des deux cartes du Dictionnaire. Quand la fenêtre est étroite, les deux cartes passent l’une sous l’autre.
 
 #### Quel modèle a servi à mettre ma dictée au propre ?
 
