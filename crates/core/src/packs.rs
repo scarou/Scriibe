@@ -633,7 +633,7 @@ mod tests {
         let codes: Vec<&str> = all().iter().map(|l| l.code).collect();
         assert_eq!(codes, ["fr", "en", "es"]);
         assert_eq!(multi_codes(), ["fr", "en", "es"]);
-        assert_eq!(signs().len(), 89);
+        assert_eq!(signs().len(), 91);
     }
 
     #[test]
@@ -665,9 +665,10 @@ mod tests {
         assert!(read_dictation("xx", r#"{"signes": [{"dit": "a", "motif": "a", "ecrit": "x", "nature": "ligne"}]}"#).is_ok());
     }
     #[test]
-    fn the_89_signs_of_scribe_and_scriibe_are_shared_out_by_language() {
+    fn the_91_signs_of_scribe_and_scriibe_are_shared_out_by_language() {
         let count = |code: &str| get(code).unwrap().signs.len();
-        assert_eq!((count("fr"), count("en"), count("es")), (33, 23, 33));
+        // Français : 33 + « virgule » et « trait d'union » (C2, tâche 2).
+        assert_eq!((count("fr"), count("en"), count("es")), (35, 23, 33));
         assert_eq!(signs().iter().filter(|s| s.common).count(), 17);
         // Les signes communs sont écrits une fois, dans le pack français (leurs motifs sont français) ; l'anglais lit les mots du français.
         assert!(get("fr").unwrap().signs.iter().filter(|s| s.common).count() == 17);

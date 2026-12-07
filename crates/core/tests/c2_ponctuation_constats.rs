@@ -27,7 +27,6 @@ fn with_dictionary(corrections: &[(&str, &str)], text: &str) -> String {
 /// V1 — Whisper met une virgule de chaque côté d'un signe dicté ; après un signe fermant `! ? ; : …` la virgule d'après reste
 /// (« génial!, merci »), alors que celle d'avant saute. Les signes `) ] »` absorbent déjà la leur (sauf mot de liaison, voir V8).
 #[test]
-#[ignore = "constat V1 : la virgule de Whisper après « point d'exclamation », « point d'interrogation », « point-virgule », « deux-points », « points de suspension » reste"]
 fn v1_a_comma_after_a_closing_punctuation_sign_is_absorbed() {
     for (said, bad) in [
         ("C'est génial, point d'exclamation, merci.", "!,"),
@@ -44,7 +43,6 @@ fn v1_a_comma_after_a_closing_punctuation_sign_is_absorbed() {
 /// V2 — Même cause pour un signe collé (« arobase », « barre oblique », « tilde »…) : seules les blancs sont absorbés, la virgule de
 /// Whisper reste de chaque côté (« jean,@, gmail »), et l'adresse n'est pas reconnue.
 #[test]
-#[ignore = "constat V2 : les virgules de Whisper autour d'un signe collé (« arobase ») restent : « jean,@, gmail.com »"]
 fn v2_commas_around_a_glued_sign_are_absorbed() {
     let out = signed("Mon mail, jean, arobase, gmail.com.");
     assert!(out.contains("jean@gmail.com"), "« {out} »");
@@ -53,7 +51,6 @@ fn v2_commas_around_a_glued_sign_are_absorbed() {
 /// V3 — Signe écrit par le dictionnaire (« Entendu → Écrit » ne produit que de la ponctuation) : la virgule d'avant saute, pas celle d'après.
 /// « virgule » → « , » donne « ,, » ; « point » → « . » donne « ., ».
 #[test]
-#[ignore = "constat V3 : une correction du dictionnaire qui écrit « , » ou « . » double la ponctuation quand Whisper a mis ses virgules"]
 fn v3_a_dictionary_punctuation_sign_does_not_double_the_comma() {
     let out = with_dictionary(&[("virgule", ",")], "Bonjour, virgule, Marc, virgule, merci.");
     assert!(!out.contains(",,"), "« {out} »");
@@ -64,7 +61,6 @@ fn v3_a_dictionary_punctuation_sign_does_not_double_the_comma() {
 /// V4 (secondaire) — Un saut de ligne que le moteur a mis autour du signe (Whisper aplatit les siens dans `clean`, pas forcément
 /// les autres moteurs) n'est pas absorbé : « (test,⏎), ».
 #[test]
-#[ignore = "constat V4 (secondaire) : virgule et saut de ligne autour d'un signe ouvrant ou fermant ne sont pas absorbés : « (test,\\n), »"]
 fn v4_line_breaks_around_a_sign_are_absorbed() {
     let out = signed("Bonjour,\nouvrez la parenthèse, test,\nfermez la parenthèse,\nmerci.");
     assert!(!out.contains(",\n)") && !out.contains("),"), "« {out} »");
@@ -108,19 +104,120 @@ fn s1_the_dictionary_already_writes_punctuation_and_symbols() {
 /// S2 — Un symbole du dictionnaire n'a que l'espacement ordinaire : pas moyen de le coller (« dossier/fichier ») comme « barre oblique »
 /// ou « arobase » ; la carte « Signes dictés » du carnet du 28/11 demanderait le choix de la nature (collé, espacé, ouvrant, fermant).
 #[test]
-#[ignore = "constat S2 : « slash » → « / » dans le dictionnaire donne « dossier / fichier », jamais « dossier/fichier » (pas de nature « collé » pour un signe ajouté)"]
+#[ignore = "constat S2 : « barre verticale » → « | » dans le dictionnaire donne « commande | filtre », jamais « commande|filtre » (pas de nature « collé » pour un signe ajouté)"]
 fn s2_a_dictionary_symbol_can_be_glued() {
-    assert_eq!(with_dictionary(&[("slash", "/")], "Écris le chemin dossier slash fichier."), "Écris le chemin dossier/fichier.");
+    // Tâche 2 : « slash » est devenu un signe intégré (collé) ; le constat garde un symbole que la liste intégrée n'a pas.
+    assert_eq!(with_dictionary(&[("barre verticale", "|")], "Écris commande barre verticale filtre."), "Écris commande|filtre.");
 }
 
 /// S3 — Signes absents de la liste intégrée (français) : « virgule », « point » seul, « point de suspension » au singulier, « slash »,
 /// « tiret » dans une phrase, « trait d'union », « plus », « pour cent »… Seuls ceux-ci passent par le dictionnaire. « point de suspension »
 /// (singulier) est le plus gênant : avec « point » → « . » dans le dictionnaire il devient « . de suspension ».
 #[test]
-#[ignore = "constat S3 : « point de suspension » (singulier) n'est pas reconnu, « virgule » non plus (seul « points de suspension » l'est)"]
 fn s3_builtin_signs_miss_common_spoken_forms() {
     assert_eq!(signed("Vraiment, point de suspension, je ne sais pas."), "Vraiment… je ne sais pas.");
     assert_eq!(signed("Bonjour virgule Marc."), "Bonjour, Marc.");
+}
+
+// ───────────── Tâche 2 : un test par cas corrigé (forme exacte) et ses garde-fous ─────────────
+
+/// Banc de dictée : la phrase « Signes dictés » passe ses contrôles sous les formes que Whisper écrit (sans ponctuation, avec ses virgules,
+/// avec des sauts de ligne), et les phrases du banc sans signe dicté ne sont pas changées par les signes intégrés (dont « virgule »).
+#[test]
+fn t2_the_dictation_bench_does_not_regress() {
+    let phrases = scriibe_core::bench::phrases();
+    let signs = phrases.iter().find(|p| p.text.contains("ouvrez la parenthèse")).expect("phrase des signes dictés");
+    for whisper in [
+        "Le colis ouvrez la parenthèse le gros fermez la parenthèse est arrivé point à la ligne merci encore",
+        "Le colis, ouvrez la parenthèse, le gros, fermez la parenthèse, est arrivé, point à la ligne, merci encore.",
+        "Le colis,\nouvrez la parenthèse, le gros,\nfermez la parenthèse,\nest arrivé. Point à la ligne. Merci encore.",
+    ] {
+        let out = signed(whisper);
+        assert!(signs.failures(&out).is_empty(), "« {whisper} » → « {out} » : {:?}", signs.failures(&out));
+    }
+    for phrase in phrases.iter().filter(|p| !p.text.contains("ouvrez la parenthèse")) {
+        let out = signed(&phrase.text);
+        assert!(phrase.failures(&out).len() <= phrase.failures(&phrase.text).len(), "« {} » → « {out} »", phrase.text);
+    }
+}
+
+/// V1, forme exacte : la virgule d'avant et celle d'après sautent toutes deux ; un point final de Whisper après le signe aussi (déjà vrai).
+#[test]
+fn t2_v1_exact_output_around_closing_punctuation() {
+    for (said, want) in [
+        ("C'est génial, point d'exclamation, merci.", "C'est génial! merci."),
+        ("Tu viens, point d'interrogation, demain.", "Tu viens? demain."),
+        ("Écris, point-virgule, puis la suite.", "Écris; puis la suite."),
+        ("Voici la liste, deux-points, du pain, du lait.", "Voici la liste: du pain, du lait."),
+        ("Merci, points de suspension, enfin voilà.", "Merci… enfin voilà."),
+        ("C'est génial, point d'exclamation.", "C'est génial!"),
+    ] {
+        assert_eq!(signed(said), want, "« {said} »");
+    }
+}
+
+/// V2, forme exacte, pour chaque nature collée, espacée ou suffixe : les virgules de Whisper autour sautent, le point final reste.
+#[test]
+fn t2_v2_commas_around_glued_spaced_and_suffix_signs() {
+    for (said, want) in [
+        ("Mon mail, jean, arobase, gmail, point com.", "Mon mail, jean@gmail.com."),
+        ("Le chemin, dossier, barre oblique, fichier.", "Le chemin, dossier/fichier."),
+        ("Le film, Tom, esperluette, Jerry.", "Le film, Tom & Jerry."),
+        ("Le dossier, tilde, documents.", "Le dossier~documents."),
+    ] {
+        assert_eq!(signed(said), want, "« {said} »");
+    }
+}
+
+/// V3, forme exacte : les entrées « Entendu → Écrit » de ponctuation ne doublent plus la virgule ; l'entrée elle-même n'est pas touchée.
+#[test]
+fn t2_v3_exact_output_and_the_entries_are_unchanged() {
+    let mut dictionary = UserDictionary::default();
+    dictionary.corrections.push(Correction { heard: "point".into(), written: ".".into() });
+    let before = dictionary.corrections.clone();
+    let out = apply_for(&dictionary, "Il est parti, point, il revient, point.", ListBullet::Dash, true, Active::FR).text;
+    assert_eq!(out, "Il est parti. il revient.");
+    assert_eq!(dictionary.corrections, before);
+    // « virgule » est maintenant intégré : une entrée « virgule » → « , » de l'auteur donne le même texte qu'avant, sans « ,, ».
+    assert_eq!(with_dictionary(&[("virgule", ",")], "Bonjour, virgule, Marc, virgule, merci."), "Bonjour, Marc, merci.");
+}
+
+/// V4, forme exacte : autour du signe fermant, la virgule et le saut de ligne d'avant sautent, celui d'après reste (il coupe la ligne) ;
+/// le saut de ligne d'avant un signe ouvrant reste aussi (comme avant la tâche 2).
+#[test]
+fn t2_v4_exact_output_with_line_breaks() {
+    assert_eq!(signed("Bonjour,\nouvrez la parenthèse, test,\nfermez la parenthèse,\nmerci."), "Bonjour,\n(test)\nMerci.");
+}
+
+/// S3, nouveaux signes intégrés (forme exacte) et ce qui doit rester du texte.
+#[test]
+fn t2_s3_new_builtin_signs() {
+    for (said, want) in [
+        ("Bonjour, virgule, Marc, virgule, merci.", "Bonjour, Marc, merci."),
+        ("Le chemin dossier slash fichier.", "Le chemin dossier/fichier."),
+        ("Un porte trait d'union monnaie.", "Un porte-monnaie."),
+        ("Attends point de suspension.", "Attends…"),
+    ] {
+        assert_eq!(signed(said), want, "« {said} »");
+    }
+    for kept in [
+        "Il manque une virgule ici.",
+        "La virgule est mal placée.",
+        "Il fait 2 virgule 5 degrés.",
+        "Il fait deux virgule cinq degrés.",
+        "Mets un trait d'union entre les deux mots.",
+        "Le point de suspension est de trop.",
+        "Le point-virgule est mal placé.",
+        "Le point virgule est mal placé.",
+        "Un slash suffit.",
+    ] {
+        assert_eq!(signed(kept), kept, "« {kept} » doit rester du texte");
+    }
+    // Les signes voisins déjà intégrés ne changent pas.
+    assert_eq!(signed("Écris, point-virgule, puis la suite."), "Écris; puis la suite.");
+    assert_eq!(signed("Le dossier antislash fichier."), "Le dossier\\fichier.");
+    assert_eq!(signed("Le dossier back slash fichier."), "Le dossier\\fichier.");
+    assert_eq!(signed("Le dossier anti slash fichier."), "Le dossier\\fichier.");
 }
 
 // ───────────── 3. « ? » ajouté, oublié ; reprise en « enfin » ─────────────

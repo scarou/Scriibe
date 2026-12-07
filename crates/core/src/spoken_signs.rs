@@ -425,19 +425,24 @@ fn replace_with(core: &str, kind: Kind, written: &str, text: &str, (describing, 
             // « génial, trois points d'exclamation ! » → « génial!!! » : un point ou le même signe ajouté par Whisper ferait double emploi.
             // « fermez la parenthèse, est arrivé » : la virgule de Whisper après une parenthèse, un crochet ou des guillemets saute,
             // sauf devant un mot qui ouvre une nouvelle proposition (« fermez les guillemets, puis il est parti »).
+            // C2 (écart voulu avec Scribe, docs/ECARTS.md) : après `! ? . … ; : ,` la virgule de Whisper saute aussi (« génial!, merci »
+            // ne s'écrit jamais), sans exception de mot de liaison ; un saut de ligne que le moteur a mis autour du signe est absorbé.
             let last = written.chars().last().unwrap_or(' ');
             let after = if "!?.…".contains(last) {
-                format!(r"(?:[ \t]*[{}])?", fancy_regex::escape(&format!(".{last}")))
+                format!(r"(?:[ \t]*[{}])?", fancy_regex::escape(&format!(".{last},")))
+            } else if ";:,".contains(last) {
+                r"(?:[ \t]*,)?".to_string()
             } else if ")]»}".contains(last) {
-                format!(r"(?:[ \t]*,(?=[ \t]+(?!{keeps}(?![\p{{L}}]))))?")
+                format!(r"(?:[ \t]*,(?=[ \t\n]+(?!{keeps}(?![\p{{L}}]))))?")
             } else {
                 String::new()
             };
-            (r"[ \t]*[,.;]?[ \t]*".to_string(), after)
+            (r"(?>[ \t\n]*)[,.;]?(?>[ \t\n]*)".to_string(), after)
         }
-        // Collé : les blancs autour sont absorbés, la ponctuation de Whisper reste (la fin de phrase ne disparaît pas).
-        Kind::Glued | Kind::Spaced => (r"[ \t]*".to_string(), r"[ \t]*".to_string()),
-        Kind::Suffix => (r"[ \t]*".to_string(), String::new()),
+        // Collé : les blancs et les virgules de Whisper autour sont absorbés (C2 : « jean, arobase, gmail » → « jean@gmail ») ; le point
+        // reste (la fin de phrase ne disparaît pas).
+        Kind::Glued | Kind::Spaced => (r"[ \t]*,?[ \t]*".to_string(), r"[ \t]*(?:,[ \t]*)?".to_string()),
+        Kind::Suffix => (r"[ \t]*,?[ \t]*".to_string(), String::new()),
         Kind::Line => {
             // Les sauts de ligne que Whisper a déjà mis autour de la commande (un par segment, deux après une pause) sont absorbés.
             // Atomiques : sans cela, une longue suite d'espaces et de sauts de ligne ralentit la recherche de façon cubique.
