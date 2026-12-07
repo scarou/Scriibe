@@ -92,16 +92,16 @@ This path is written for someone who has never installed this kind of program: n
 1. Keep the setup marked “recommended”. If it asks for a key (Deepgram, OpenRouter: online services, often paid), choose a setup without a key instead, unless someone gave you one.
 2. Click “Apply this choice”.
 
-**It worked when** “✔ Settings applied” appears, followed by “Still to do” or by “Everything is in place”.
+**It worked when** “✔ Settings applied” appears, followed by “Still to do” or by “Everything is in place”. If the assistant shows “Everything is in place”, click “Close” and go straight to step 7.
 
 **Step 6 — Download what is missing.** Scriibe needs **programs** (the engines that do the work) and **models** (the big files that learned to hear or to write). It downloads them for you, never without your consent.
 
 1. Click “Go to Installation”: the Engines and models page opens, and the “Installation status” card marks what is missing with a ✘.
 2. For each item of “Still to do”, find the line with the same name in the “Programs” or “Recommended models” card. Click “See the size and source”, read, then “Download”, and confirm.
 3. Wait for each bar to reach the end: “✔ installed” appears.
-4. Go back to Home and click “Finish” in the assistant. If something is still missing, it says so.
+4. Go back to Home. The assistant shows the setups again: click “Keep my current settings”. If something is still missing, it says so.
 
-**It worked when** the assistant closes and the “Installation status” card only shows ✔.
+**It worked when** the assistant closes and the “Installation status” card shows ✔ for whisper-server, Whisper model, Microphone and Global key. If your setup is “without cleanup”, the ✘ for llama-server and the cleanup model is normal.
 
 **Step 7 — Try it.**
 

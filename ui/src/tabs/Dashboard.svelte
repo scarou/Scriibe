@@ -169,9 +169,9 @@
   @media (max-width: 760px) { .wave { display: none; } }
   .streak { float: right; background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); border-radius: 999px; padding: 2px 12px; font-size: .85rem; font-weight: 600; }
   .chart { display: flex; gap: 6px; align-items: flex-end; height: 140px; }
-  .col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; }
+  .col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; }
   .bar-v { background: var(--brand); border-radius: 4px 4px 0 0; min-height: 2px; }
-  .day { text-align: center; font-size: .7rem; height: 1.2em; white-space: nowrap; }
+  .day { text-align: center; font-size: .7rem; height: 1.2em; white-space: nowrap; overflow: hidden; }
   .app { margin: 10px 0; }
   .line { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; font-size: .9rem; margin-bottom: 3px; }
   .line span:first-child { min-width: 0; overflow-wrap: anywhere; }

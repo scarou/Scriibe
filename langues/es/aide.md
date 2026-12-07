@@ -92,16 +92,16 @@ Este recorrido está escrito para alguien que nunca ha instalado este tipo de pr
 1. Deja la cadena marcada «recomendada». Si pide una clave (Deepgram, OpenRouter: servicios en línea, a menudo de pago), elige mejor una cadena sin clave, salvo que alguien te haya dado una.
 2. Haz clic en «Aplicar esta opción».
 
-**Lo has logrado cuando** aparece «✔ Ajustes aplicados», seguido de «Queda por hacer» o de «Todo está listo».
+**Lo has logrado cuando** aparece «✔ Ajustes aplicados», seguido de «Queda por hacer» o de «Todo está listo». Si el asistente muestra «Todo está listo», haz clic en «Cerrar» y pasa directamente al paso 7.
 
 **Paso 6 — Descargar lo que falta.** Scriibe necesita **programas** (los motores que hacen el trabajo) y **modelos** (los archivos grandes que han aprendido a oír o a escribir). Los descarga por ti, nunca sin tu permiso.
 
 1. Haz clic en «Ir a la instalación»: se abre la página Motores y modelos, y la tarjeta «Estado de la instalación» marca con una ✘ lo que falta.
 2. Para cada elemento de «Queda por hacer», busca la línea con el mismo nombre en la tarjeta «Los programas» o «Modelos recomendados». Haz clic en «Ver el tamaño y el origen», léelo, luego «Descargar», y confirma.
 3. Espera a que cada barra llegue al final: aparece «✔ instalado».
-4. Vuelve al Inicio y haz clic en «Terminar» en el asistente. Si aún falta algo, lo dice.
+4. Vuelve al Inicio. El asistente vuelve a mostrar las cadenas: haz clic en «Conservar mis ajustes actuales». Si aún falta algo, lo dice.
 
-**Lo has logrado cuando** el asistente se cierra y la tarjeta «Estado de la instalación» solo muestra ✔.
+**Lo has logrado cuando** el asistente se cierra y la tarjeta «Estado de la instalación» muestra ✔ en whisper-server, Modelo Whisper, Micrófono y Tecla global. Si tu cadena es «sin corrección», la ✘ de llama-server y del modelo de corrección es normal.
 
 **Paso 7 — Probar.**
 

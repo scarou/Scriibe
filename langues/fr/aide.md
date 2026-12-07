@@ -92,16 +92,16 @@ Ce parcours est écrit pour quelqu’un qui n’a jamais installé ce genre de p
 1. Garde la chaîne marquée « conseillée ». Si elle demande une clé (Deepgram, OpenRouter : des services en ligne, souvent payants), choisis plutôt une chaîne sans clé, sauf si quelqu’un t’en a donné une.
 2. Clique sur « Appliquer ce choix ».
 
-**C’est réussi quand** « ✔ Réglages appliqués » s’affiche, suivi de « Il reste à faire » ou de « Tout est en place ».
+**C’est réussi quand** « ✔ Réglages appliqués » s’affiche, suivi de « Il reste à faire » ou de « Tout est en place ». Si l’assistant affiche « Tout est en place », clique sur « Fermer » et passe directement à l’étape 7.
 
 **Étape 6 — Télécharger ce qui manque.** Scriibe a besoin de **programmes** (les moteurs qui font le travail) et de **modèles** (les gros fichiers qui ont appris à entendre ou à écrire). Il les télécharge pour toi, jamais sans ton accord.
 
 1. Clique sur « Aller à l’installation » : la page Moteurs et modèles s’ouvre, et la carte « État de l’installation » marque d’un ✘ ce qui manque.
 2. Pour chaque élément de « Il reste à faire », trouve la ligne du même nom dans la carte « Les programmes » ou « Modèles recommandés ». Clique sur « Voir la taille et la source », relis, puis « Télécharger », et confirme.
 3. Attends que chaque barre arrive au bout : « ✔ installé » s’affiche.
-4. Reviens à l’Accueil et clique sur « Terminer » dans l’assistant. S’il manque encore quelque chose, il le dit.
+4. Reviens à l’Accueil. L’assistant montre de nouveau les chaînes : clique sur « Garder mes réglages actuels ». S’il manque encore quelque chose, il le dit.
 
-**C’est réussi quand** l’assistant se ferme et que la carte « État de l’installation » n’a plus que des ✔.
+**C’est réussi quand** l’assistant se ferme et que la carte « État de l’installation » a un ✔ devant whisper-server, Modèle Whisper, Micro et Touche globale. Si ta chaîne est « sans mise au propre », le ✘ de llama-server et du modèle de mise au propre est normal.
 
 **Étape 7 — Essayer.**
 
