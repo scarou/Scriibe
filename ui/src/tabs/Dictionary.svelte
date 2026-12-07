@@ -426,7 +426,7 @@
   <div><b>{weekCorrections}</b> <span class="muted">{t('corrections du dictionnaire cette semaine')}</span></div>
 </div>
 
-<div class="two" class:sized={height !== null} style:height={height === null ? undefined : `${height}px`} style:grid-template-columns={layout.columns} bind:this={pair} bind:clientWidth={pairWidth}>
+<div class="two" class:sized={height !== null} style:height={height === null ? undefined : layout.stacked ? `${2 * height + 14}px` : `${height}px`} style:grid-template-rows={height !== null && layout.stacked ? 'minmax(0, 1fr) minmax(0, 1fr)' : undefined} style:grid-template-columns={layout.columns} bind:this={pair} bind:clientWidth={pairWidth}>
 
 <Card id="dictionary-mots-a-ecrire-exactement" title={t('Mots à écrire exactement')} help="dictionary" intro={t('Noms propres, sigles, marques : « Claude Code », « to-do »… Whisper les entend parfois en deux mots ou sans majuscule.')}>
   <div class="row">
@@ -691,6 +691,7 @@
   /* Colonnes calculées par `splitLayout` selon la largeur réelle de la paire (carte, poignée, carte ; ou une seule colonne). */
   .two { display: grid; column-gap: 0; row-gap: 14px; align-items: stretch; }
   .two :global(.fold-card) { min-width: 0; }
+  /* Cartes l'une sous l'autre avec une hauteur réglée : deux rangées de cette hauteur (sinon la seconde chevauchait la première). */
   /* Hauteur réglée par la poignée : chaque carte la remplit et sa liste défile ; si une carte est repliée, la hauteur redevient naturelle. */
   .two.sized:not(:has(:global([data-folded='true']))) { grid-template-rows: minmax(0, 1fr); }
   .two.sized:not(:has(:global([data-folded='true']))) :global(.fold-card) { display: flex; flex-direction: column; min-height: 0; }
