@@ -36,6 +36,9 @@ pub struct Sign {
     pub common: bool,
     /// Sans mot descriptif : le signe est assez net pour ne pas s'écarter derrière « mi », « el »… (« mi guion bajo archivo »).
     pub bare: bool,
+    /// Signe ajouté après Scribe (`cede` dans le fichier, C2) : il s'efface devant une entrée « Entendu → Écrit » de l'utilisateur dont
+    /// l'« Entendu » le contient et qui écrit autre chose (« slash » → « barre ») : une entrée faite avant lui garde son effet.
+    pub yields: bool,
     /// Le code de la langue dont le pack fournit les mots descriptifs et ceux qui gardent la virgule (la sienne, sauf `mots` dans le fichier :
     /// les signes anglais de Scribe se lisent avec la liste française, qui contient aussi des mots anglais).
     pub words: &'static str,
@@ -179,9 +182,23 @@ pub fn apply(text: &str, bullet: ListBullet, lists: bool) -> String {
 
 /// Comme [`apply`], avec les signes des langues `active` (français seul pour `apply`, qui garde le comportement de Scribe).
 pub fn apply_for(text: &str, bullet: ListBullet, lists: bool, active: Active) -> String {
+    apply_skipping(text, bullet, lists, active, &|_| false)
+}
+
+/// Vrai si `sign` (avec `cede`) s'efface devant la correction (`heard` → `written`) : l'« Entendu » contient le signe, et l'entrée
+/// écrit autre chose que lui.
+pub fn yields_to(sign: &Sign, heard: &str, written: &str) -> bool {
+    if !sign.yields || sign.isolated || written.trim() == sign.written.trim() {
+        return false;
+    }
+    cached(&format!(r"(?i)(?<![\p{{L}}\p{{N}}])(?:{})(?![\p{{L}}\p{{N}}])", sign.pattern)).is_some_and(|re| is_match(&re, heard))
+}
+
+/// Comme [`apply_for`], sans les signes pour lesquels `skip` est vrai (signes qui cèdent au dictionnaire, voir [`yields_to`]).
+pub fn apply_skipping(text: &str, bullet: ListBullet, lists: bool, active: Active, skip: &dyn Fn(&Sign) -> bool) -> String {
     let mut t = text.to_string();
     let mut changed = false;
-    for sign in crate::packs::signs().iter().filter(|s| !s.isolated && active.allows(s)) {
+    for sign in crate::packs::signs().iter().filter(|s| !s.isolated && active.allows(s) && !skip(s)) {
         let (out, n) = replace_with(sign.pattern, sign.kind, sign.written, &t, sign.words_of());
         t = out;
         changed = changed || n > 0;

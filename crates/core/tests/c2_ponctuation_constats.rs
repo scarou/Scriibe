@@ -400,3 +400,50 @@ fn t4_real_close_phrases_are_kept() {
         assert_eq!(known_hallucination(text), None, "« {text} » ne doit pas être effacée");
     }
 }
+
+// ───────────── Tâche 5 : majeurs de la relecture ─────────────
+
+/// Relecture n° 1, 2 et 7 : « trait d'union », « virgule », « point de suspension » au sens figuré ou de nom restent du texte.
+#[test]
+fn t5_figurative_and_noun_uses_stay_text() {
+    for kept in [
+        "Elle est un véritable trait d'union entre les services.",
+        "Ce projet fait trait d'union entre nos deux pays.",
+        "Deux traits d'union suffisent.",
+        "Un calcul en virgule flottante.",
+        "Il a relu chaque virgule du contrat.",
+        "Sans changer la moindre virgule.",
+        "Vérifie chaque point de suspension du châssis.",
+    ] {
+        assert_eq!(signed(kept), kept, "« {kept} » doit rester du texte");
+    }
+    // Le signe dicté marche toujours.
+    assert_eq!(signed("Un porte trait d'union monnaie."), "Un porte-monnaie.");
+    assert_eq!(signed("Bonjour virgule Marc."), "Bonjour, Marc.");
+}
+
+/// Relecture n° 3 : une entrée « Entendu → Écrit » de l'utilisateur dont l'« Entendu » contient un signe ajouté par C2 et qui écrit
+/// autre chose garde son effet (le signe intégré lui cède la place) ; elle n'est ni modifiée ni effacée. Une entrée qui écrit le même
+/// signe, et une entrée sur un signe de Scribe (« arobase »), ne changent rien.
+#[test]
+fn t5_user_entries_win_over_the_signs_added_by_c2() {
+    assert_eq!(with_dictionary(&[("slash", "barre")], "Écris dossier slash fichier."), "Écris dossier barre fichier.");
+    assert_eq!(with_dictionary(&[("virgule", ";")], "Bonjour virgule Marc."), "Bonjour; Marc.");
+    assert_eq!(with_dictionary(&[("slash commande", "/commande")], "Tape slash commande maintenant."), "Tape /commande maintenant.");
+    assert_eq!(with_dictionary(&[("virgule", ",")], "Bonjour, virgule, Marc."), "Bonjour, Marc.");
+    assert_eq!(with_dictionary(&[("arobase", "@")], "jean arobase gmail.com"), "jean@gmail.com");
+    // Sans entrée, le signe intégré joue.
+    assert_eq!(signed("Écris dossier slash fichier."), "Écris dossier/fichier.");
+    let mut dictionary = UserDictionary::default();
+    dictionary.corrections.push(Correction { heard: "slash".into(), written: "barre".into() });
+    let before = dictionary.corrections.clone();
+    let _ = apply_for(&dictionary, "dossier slash fichier", ListBullet::Dash, true, Active::FR);
+    assert_eq!(dictionary.corrections, before);
+}
+
+/// Relecture n° 5 : en dictée multilingue, « forward-slash » n'est pas cassé par le « slash » français.
+#[test]
+fn t5_forward_slash_with_a_hyphen_in_multilingual_dictation() {
+    let out = apply_for(&UserDictionary::default(), "He used a forward-slash.", ListBullet::Dash, true, Active::BOTH).text;
+    assert!(!out.contains("forward-/"), "« {out} »");
+}

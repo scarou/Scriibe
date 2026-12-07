@@ -78,7 +78,9 @@ pub fn apply(dictionary: &UserDictionary, text: &str, bullet: ListBullet, lists:
 /// Comme [`apply`], avec les signes dictés des langues `active` (S18 : signes anglais seulement en dictée anglaise ou multilingue).
 pub fn apply_for(dictionary: &UserDictionary, text: &str, bullet: ListBullet, lists: bool, active: Active) -> Applied {
     // Signes dictés de la liste intégrée (« ouvrez la parenthèse » → « ( », « tiret » → « - »), sans compter.
-    let mut result = spoken_signs::apply_for(text, bullet, lists, active);
+    // Un signe ajouté après Scribe s'efface devant une entrée de l'utilisateur qui le contient et écrit autre chose (relecture C2).
+    let skip = |sign: &spoken_signs::Sign| dictionary.corrections.iter().any(|c| spoken_signs::yields_to(sign, c.heard.trim(), &c.written));
+    let mut result = spoken_signs::apply_skipping(text, bullet, lists, active, &skip);
     let mut count = 0;
     let mut signs = false;
     for correction in &dictionary.corrections {
@@ -102,7 +104,7 @@ pub fn apply_for(dictionary: &UserDictionary, text: &str, bullet: ListBullet, li
     }
     // Une correction du dictionnaire peut avoir écrit un signe (« à la ligne » → « retour à la ligne ») ou créé le saut de ligne :
     // signes et listes se refont après elle.
-    let signed = spoken_signs::apply_for(&result, bullet, lists, active);
+    let signed = spoken_signs::apply_skipping(&result, bullet, lists, active, &skip);
     if signed != result {
         result = signed;
         signs = true;
