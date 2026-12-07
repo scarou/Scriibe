@@ -76,16 +76,22 @@
   /** Pour un retour : les réglages gardés ou repris. */
   let settingsChoice = $state<'keep' | 'snapshot'>('keep');
 
+  /** La liste des versions : celles que le réseau n'a pas laissé lire (le serveur les signale au lieu de les taire). */
+  let unreadable = $state<string[]>([]);
+  /** Un message du programme (erreur, refus), traduit s'il est dans le pack de la langue (lot 2, M5). */
+  const server = (message?: string | null) => (message ? t(message) : '');
+
   /** « 20261101-100000 » → « 01/11/2026 ». */
   const snapshotDay = (d: string) => `${d.slice(6, 8)}/${d.slice(4, 6)}/${d.slice(0, 4)}`;
 
   /** « Choisir une version » : les Releases signées et vérifiables pour ce système (depuis la 0.14.0). */
   async function listVersions() {
     searching = true;
-    const r = await api<{ ok: boolean; error?: string; versions: VersionEntry[] }>('update/versions', {});
+    const r = await api<{ ok: boolean; error?: string; versions: VersionEntry[]; unreadable?: string[] }>('update/versions', {});
     searching = false;
-    if (!r.ok) return void (await notice(r.error ?? ''));
+    if (!r.ok) return void (await notice(server(r.error)));
     versions = r.versions;
+    unreadable = r.unreadable ?? [];
   }
 
   /** Une version choisie dans la liste : relue et revérifiée ; la page montre ce qui va se passer avant toute installation. */
@@ -93,10 +99,10 @@
     searching = true;
     const r = await api<Found>('update/version-check', { version: v.version });
     searching = false;
-    if (!r.ok) return void (await notice(r.error ?? ''));
+    if (!r.ok) return void (await notice(server(r.error)));
     if (r.manual) return void (await notice(t('Cette version se met à jour à la main : télécharge-la depuis sa page sur GitHub.') + '\n' + r.release_url));
     if (r.unverifiable || !r.installable) {
-      return void (await notice(t('Version publiée, pas encore vérifiable : Scriibe ne l’installe pas. Réessaie plus tard.') + (r.unverifiable ? '\n' + r.unverifiable : '')));
+      return void (await notice(t('Version publiée, pas encore vérifiable : Scriibe ne l’installe pas. Réessaie plus tard.') + (r.unverifiable ? '\n' + server(r.unverifiable) : '')));
     }
     found = r;
     settingsChoice = r.settings?.default ?? 'keep';
@@ -118,10 +124,10 @@
     searching = true;
     const r = await api<Found>('update/reinstall-check', {});
     searching = false;
-    if (!r.ok) return void (await notice(r.error ?? ''));
+    if (!r.ok) return void (await notice(server(r.error)));
     if (r.manual) return void (await notice(t('Cette version se met à jour à la main : télécharge-la depuis sa page sur GitHub.') + '\n' + r.release_url));
     if (r.unverifiable || !r.installable) {
-      return void (await notice(t('Version publiée, pas encore vérifiable : Scriibe ne l’installe pas. Réessaie plus tard.') + (r.unverifiable ? '\n' + r.unverifiable : '')));
+      return void (await notice(t('Version publiée, pas encore vérifiable : Scriibe ne l’installe pas. Réessaie plus tard.') + (r.unverifiable ? '\n' + server(r.unverifiable) : '')));
     }
     found = r;
     await install(t('Réinstaller la version {version} ({size})', { version: r.version, size: mo(r.size) }), t('Réinstaller et redémarrer'));
@@ -138,12 +144,12 @@
     if (!(await confirmBox(
         [
           t('Revenir à la version {version} ?', { version: u.previous }),
-          t('Scriibe remet la version précédente, gardée par la dernière mise à jour, et redémarre. Rien n’est téléchargé. Si les réglages ont changé de format, ceux d’avant la mise à jour sont rétablis. Cette version ne sera plus proposée toute seule.'),
+          t('Scriibe remet la version précédente, gardée par la dernière mise à jour, et redémarre. Rien n’est téléchargé. Si les réglages ont changé de format, ceux d’avant la mise à jour sont rétablis. La version {current} ne te sera plus proposée toute seule.', { current: u.current }),
         ].join('\n'),
         { confirm: t('Revenir et redémarrer') },
       ))) return;
     const out = await api('update/revert', { confirmed: true });
-    if (!out.ok) await notice(out.error);
+    if (!out.ok) await notice(server(out.error));
     else await notice(t('✔ Retour fait. Scriibe redémarre : une nouvelle fenêtre s’ouvre dans quelques secondes (celle-ci peut être fermée).'));
     await load();
   }
@@ -165,7 +171,7 @@
     // La version montrée et confirmée : le serveur refuse d'en installer une autre (une autre fenêtre a pu en chercher une entre-temps).
     const asked = { confirmed: true, version: found.version };
     const out = await api('update/install', found.goBack ? { ...asked, settings: settingsChoice } : asked);
-    if (!out.ok) await notice(out.error);
+    if (!out.ok) await notice(server(out.error));
     found = null;
     await load();
   }
@@ -208,15 +214,18 @@
     {#if searching}<span class="muted">{t('Recherche…')}</span>{/if}
     {#if versions}
       <h3>{t('Versions que Scriibe peut installer')}</h3>
-      {#if versions.length === 0}
+      {#if unreadable.length}
+        <div class="warn">{t('GitHub n’a pas laissé lire ces versions (réseau ?) : {versions}. Réessaie plus tard.', { versions: unreadable.join(', ') })}</div>
+      {/if}
+      {#if versions.length === 0 && !unreadable.length}
         <div class="muted">{t('Aucune autre version vérifiable n’est publiée pour l’instant.')}</div>
-      {:else}
+      {:else if versions.length}
         <ul>
           {#each versions as v (v.version)}
             <li>
               <b>{v.version}</b> — « {v.title} » · {t('publiée le {date}', { date: v.date.slice(0, 10) })} · {mo(v.size)} ·
               {v.action === 'update' ? t('plus récente') : v.action === 'reinstall' ? t('version installée') : t('plus ancienne')}
-              <button onclick={() => choose(v)} disabled={searching}>{t('Choisir')}</button>
+              {#if v.action !== 'reinstall'}<button onclick={() => choose(v)} disabled={searching}>{t('Choisir')}</button>{/if}
             </li>
           {/each}
         </ul>
@@ -227,7 +236,7 @@
       <div class="warn">
         <b>{t('Revenir à la version {version} ?', { version: found.version })}</b><br />
         {t('Publiée le {date} ·', { date: found.date })} <b>{mo(found.size)}</b> · {t('Source : {source}', { source: found.source })}<br />
-        {t('Cette version est plus ancienne que la tienne. Elle ne sera plus proposée toute seule ; la version actuelle est gardée à côté, tu pourras y revenir.')}
+        {t('Cette version est plus ancienne que la tienne ({current}). Ta version actuelle est gardée à côté, tu pourras y revenir ; elle ne te sera plus proposée toute seule.', { current: u.current })}
       </div>
       {#if found.settings}
         <fieldset>
@@ -240,18 +249,24 @@
           {/if}
         </fieldset>
         {#if !found.settings.targetReadsCurrent}
-          {#if found.settings.snapshot}
+          {#if found.settings.snapshot && settingsChoice === 'snapshot'}
             <div class="muted">{t('La version {version} ne sait pas lire tes réglages actuels : elle repartira de ceux que tu avais en la quittant ({date}). Tes réglages actuels restent sauvegardés.', { version: found.version, date: snapshotDay(found.settings.snapshot.date) })}</div>
+          {:else if found.settings.snapshot}
+            <div class="warn">{t('La version {version} ne sait pas lire tes réglages actuels : en les gardant, elle les affichera sans pouvoir enregistrer de changement. Reprendre ceux du {date} évite cela.', { version: found.version, date: snapshotDay(found.settings.snapshot.date) })}</div>
           {:else}
             <div class="warn">{t('La version {version} ne sait pas lire tes réglages actuels, et aucune sauvegarde de ses réglages n’existe : elle les affichera sans pouvoir enregistrer de changement.', { version: found.version })}</div>
           {/if}
         {/if}
-        <div class="muted">{t('Les réglages repris remplacent ceux d’aujourd’hui (une copie de l’état actuel est gardée). Ton historique, ton dictionnaire et tes utilisateurs ne changent jamais.')}</div>
+        {#if settingsChoice === 'snapshot'}
+          <div class="muted">{t('Les réglages repris remplacent ceux d’aujourd’hui (une copie de l’état actuel est gardée). Ton historique, ton dictionnaire et tes utilisateurs ne changent jamais.')}</div>
+        {:else}
+          <div class="muted">{t('Tes réglages actuels sont gardés. Ton historique, ton dictionnaire et tes utilisateurs ne changent jamais.')}</div>
+        {/if}
       {/if}
       <div class="row"><button class="primary" onclick={() => install()}>{online(t('Revenir à cette version et redémarrer'))}</button></div>
     {:else if found}
       {#if !found.ok}
-        <div class="bad">{found.error}</div>
+        <div class="bad">{server(found.error)}</div>
       {:else}
         <div class="muted">
           {t('Dernière version :')} <b>{found.version}</b> — « {found.title} »<br />
@@ -268,7 +283,7 @@
           <div class="warn">{t('Cette version se met à jour à la main : télécharge-la depuis sa page sur GitHub.')} <a href={found.release_url} target="_blank" rel="noreferrer">{found.release_url}</a></div>
         {:else if found.unverifiable && u.installs}
           <div class="warn">{t('Version publiée, pas encore vérifiable : Scriibe ne l’installe pas. Réessaie plus tard.')}</div>
-          <div class="muted">{found.unverifiable}</div>
+          <div class="muted">{server(found.unverifiable)}</div>
         {:else if found.installable}
           {#if found.refused}<div class="warn">{t('Cette version n’a pas démarré chez toi la dernière fois. Tu peux la réessayer.')}</div>{/if}
           <div class="row"><button class="primary" onclick={() => install()}>{online(found.refused ? t('Réessayer et redémarrer') : t('Installer et redémarrer'))}</button></div>
@@ -296,7 +311,7 @@
     {:else if u.progress.state === 'reverting'}
       <div class="muted">{t('Retour à la version précédente en cours : Scriibe va redémarrer.')}</div>
     {:else if u.progress.state === 'failed'}
-      <div class="bad">{t('Échec : {error}', { error: u.progress.error ?? '' })}</div>
+      <div class="bad">{t('Échec : {error}', { error: server(u.progress.error) })}</div>
     {/if}
   </Card>
   <Card help="problems" id="update-guide" folded title={t('Comment ça marche ?')}>

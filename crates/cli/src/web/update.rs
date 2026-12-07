@@ -438,8 +438,10 @@ fn purpose_for(candidate: &str, installed: &str) -> Option<Purpose> {
 
 /// La liste des versions qu'on peut choisir : les Releases publiées **au manifeste valide pour ce système**, de la plus récente à la plus
 /// ancienne. Une Release sans manifeste valide, d'un format plus récent, sans fichier pour ce système, ou d'avant 0.14.0 (D3) n'y figure
-/// pas : sa vérification n'est même pas tentée pour celles d'avant 0.14.0. `verify` lit et vérifie le manifeste d'une Release.
-fn choosable(releases: &Value, installed: &str, verify: &dyn Fn(&Value, Purpose) -> Result<Latest, String>) -> Vec<Latest> {
+/// pas : sa vérification n'est même pas tentée pour celles d'avant 0.14.0. `verify` lit et vérifie le manifeste d'une Release ; une
+/// Release qu'il n'a pas pu lire (réseau) n'est pas tue (lot 2, M6) : son numéro va dans `unreadable`, que la page signale.
+fn choosable(releases: &Value, installed: &str, verify: &dyn Fn(&Value, Purpose) -> Result<Latest, String>) -> Choosable {
+    let mut unreadable = Vec::new();
     let mut found: Vec<Latest> = releases
         .as_array()
         .into_iter()
@@ -448,18 +450,27 @@ fn choosable(releases: &Value, installed: &str, verify: &dyn Fn(&Value, Purpose)
         .filter_map(|release| {
             let version = release["tag_name"].as_str()?.trim().trim_start_matches('v');
             manifest::check_go_back_floor(version).ok()?;
-            let latest = verify(release, purpose_for(version, installed)?).ok()?;
+            let latest = verify(release, purpose_for(version, installed)?).map_err(|_| unreadable.push(version.to_string())).ok()?;
             matches!(latest.verification, Verification::Verified { .. }).then_some(latest)
         })
         .collect();
     found.sort_by_key(|l| std::cmp::Reverse(parse_version(&l.version)));
     found.dedup_by(|a, b| a.version == b.version);
-    found
+    Choosable { versions: found, unreadable }
 }
 
-/// Les versions qu'on peut choisir (voir `choosable`), lues sur GitHub : un manifeste et sa signature (64 Ko au plus) par Release.
-pub fn versions() -> Result<Vec<Latest>, String> {
-    Ok(choosable(&fetch_release_list()?, current_version(), &|release, purpose| load(release, purpose)))
+/// Les versions qu'on peut choisir, et celles qu'on n'a pas pu lire (réseau, GitHub) : la page ne dit pas « aucune version vérifiable »
+/// quand c'est la lecture qui a échoué.
+pub struct Choosable {
+    pub versions: Vec<Latest>,
+    pub unreadable: Vec<String>,
+}
+
+/// Les versions qu'on peut choisir (voir `choosable`), lues sur GitHub : un manifeste et sa signature (64 Ko au plus) par Release. La
+/// signature de l'application installée (Mac, `codesign`) n'est lue qu'une fois pour toute la liste.
+pub fn versions() -> Result<Choosable, String> {
+    let installed = installed_signer();
+    Ok(choosable(&fetch_release_list()?, current_version(), &|release, purpose| load_signed(release, purpose, installed.as_deref())))
 }
 
 /// Une version choisie dans la liste, relue par son étiquette et revérifiée (jamais crue sur la liste affichée plus tôt) ; la mise à jour,
@@ -472,15 +483,26 @@ pub fn chosen(version: &str) -> Result<Latest, String> {
 }
 
 fn load(release: &Value, purpose: Purpose) -> Result<Latest, String> {
-    let release = release.clone();
-    let mut latest = parse_release(&release)?;
+    load_signed(release, purpose, installed_signer().as_deref())
+}
+
+/// `installed` : la signature de l'application installée (Mac), lue par l'appelant. Un manifeste (ou sa signature) que la Release annonce
+/// mais qui ne se télécharge pas est une erreur (lot 2, M6), plus une version « sans manifeste » : la cause est le réseau, pas la version.
+fn load_signed(release: &Value, purpose: Purpose, installed: Option<&str>) -> Result<Latest, String> {
+    let mut latest = parse_release(release)?;
     latest.purpose = purpose;
-    let fetch = |url: &str, max: usize| (!url.is_empty()).then(|| download(url, 0, max as u64, &|_, _| {}).ok()).flatten();
-    let manifest_bytes = fetch(&latest.manifest_url, manifest::MAX_MANIFEST);
-    let signature = fetch(&latest.signature_url, manifest::MAX_SIGNATURE);
+    let fetch = |url: &str, max: usize| -> Result<Option<Vec<u8>>, String> {
+        if url.is_empty() {
+            return Ok(None);
+        }
+        download(url, 0, max as u64, &|_, _| {})
+            .map(Some)
+            .map_err(|e| format!("la version {} n'a pas pu être lue sur GitHub ({e})", latest.version))
+    };
+    let manifest_bytes = fetch(&latest.manifest_url, manifest::MAX_MANIFEST)?;
+    let signature = fetch(&latest.signature_url, manifest::MAX_SIGNATURE)?;
     let signed = manifest_bytes.as_deref().zip(signature.as_deref());
-    let installed = installed_signer();
-    verify_release(&mut latest, signed, &release, Platform::this(), &manifest::trusted_keys(), installed.as_deref());
+    verify_release(&mut latest, signed, release, Platform::this(), &manifest::trusted_keys(), installed);
     Ok(latest)
 }
 
@@ -2027,6 +2049,31 @@ mod tests {
     }
 
     #[test]
+    fn update_refusals_shown_by_the_page_are_in_the_english_and_spanish_packs() {
+        // M5 (lot 2) : la page traduit les messages du programme par le pack de la langue ; un refus sans valeur s'y trouve mot pour mot.
+        let updater = Updater::default();
+        let mut refusals = vec![confirmed(&Mutex::new(None), "1.0.0").unwrap_err()];
+        updater.set(State::Running { done: 0, total: 1 });
+        refusals.push(updater.revert_exclusive(|| Ok(Relaunch::Plain)).unwrap_err());
+        updater.set(State::Reverting);
+        refusals.push(updater.revert_exclusive(|| Ok(Relaunch::Plain)).unwrap_err());
+        let none = scriibe_platform::snapshots::ReturnOptions {
+            default: scriibe_platform::snapshots::SettingsChoice::Keep,
+            snapshot: None,
+            target_reads_current: true,
+        };
+        refusals.push(choose_restore(&none, Some("snapshot")).unwrap_err());
+        refusals.extend(["déjà en cours", "cette version se met à jour à la main"].map(String::from));
+        refusals.push("la mise à jour intégrée ne marche que sous Windows, sur Mac et sous Linux".into());
+        for code in ["en", "es"] {
+            let pack: Value = serde_json::from_str(&scriibe_core::packs::text(&format!("{code}/interface.json")).unwrap()).unwrap();
+            for refusal in &refusals {
+                assert!(pack.get(refusal.as_str()).is_some(), "{code} : « {refusal} » sans traduction");
+            }
+        }
+    }
+
+    #[test]
     fn a_second_window_cannot_install_another_version_than_the_one_confirmed() {
         // M2 (lot 2) : `found` est commun aux fenêtres. La fenêtre A cherche 0.24.0, la fenêtre B choisit ensuite 0.22.0 dans la liste ;
         // A confirme 0.24.0 : refusé (avant, A installait 0.22.0 sans le savoir). B, qui a confirmé ce qu'elle voit, installe 0.22.0.
@@ -2104,8 +2151,10 @@ mod tests {
                 _ => Ok(verified_latest(&version, purpose)),
             }
         });
-        let shown: Vec<(&str, Purpose)> = list.iter().map(|l| (l.version.as_str(), l.purpose)).collect();
+        let shown: Vec<(&str, Purpose)> = list.versions.iter().map(|l| (l.version.as_str(), l.purpose)).collect();
         assert_eq!(shown, vec![("0.15.0", Purpose::Reinstall), ("0.14.0", Purpose::GoBack)]);
+        // M6 (lot 2) : la Release que le réseau n'a pas laissé lire est signalée, pas tue ; celle sans manifeste valide reste tue.
+        assert_eq!(list.unreadable, vec!["0.14.2".to_string()]);
         let asked = asked.lock().unwrap();
         for never in ["0.13.9", "0.2.0", "0.15.2", "0.16.0-beta", "pas-une-version"] {
             assert!(!asked.iter().any(|v| v == never), "{never} : sa vérification n'est même pas tentée");

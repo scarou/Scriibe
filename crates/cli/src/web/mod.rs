@@ -1623,8 +1623,11 @@ fn check_reinstall(ctx: &Context) -> Result<Value, String> {
 /// La liste des versions qu'on peut choisir (Releases au manifeste valide pour ce système, depuis 0.14.0). Rien n'est retenu : le choix
 /// d'une version passe par `check_chosen`, qui la relit et la revérifie.
 fn list_versions() -> Result<Value, String> {
-    let versions: Vec<Value> = update::versions()?.into_iter().map(|v| version_entry(&v)).collect();
-    Ok(json!({"ok": true, "installed": update::current_version(), "versions": versions, "source": format!("github.com/{}", update::REPO)}))
+    let list = update::versions()?;
+    let versions: Vec<Value> = list.versions.iter().map(version_entry).collect();
+    // Les Releases que le réseau n'a pas laissé lire (M6 du lot 2) : la page le dit, au lieu de « aucune version vérifiable ».
+    Ok(json!({"ok": true, "installed": update::current_version(), "versions": versions, "unreadable": list.unreadable,
+        "source": format!("github.com/{}", update::REPO)}))
 }
 
 fn version_entry(latest: &update::Latest) -> Value {
