@@ -1,0 +1,205 @@
+//! Chantier C2 (ponctuation et signes dictés), tâche 1 : les constats du diagnostic, un cas reproduit chacun (`docs/CHANTIER_PONCTUATION.md`).
+//!
+//! Un test `#[ignore]` dit ce qui est **voulu** et échoue aujourd'hui : il se lance avec
+//! `cargo test -p scriibe-core --test c2_ponctuation_constats -- --ignored`, et les tâches 2 à 4 le dégagent de `#[ignore]` une fois corrigé.
+//! Un test sans `#[ignore]` fige un comportement actuel qui doit rester vrai (garde-fou des tâches suivantes).
+//! Les assertions portent sur la présence d'un défaut (« ,, », « !, »…), pas sur le texte exact : le choix de la forme finale est celui des tâches.
+
+use scriibe_core::dictionary::{apply_for, Correction, UserDictionary};
+use scriibe_core::spoken_signs::{Active, ListBullet};
+use scriibe_core::text::{known_hallucination, looks_clean};
+use scriibe_core::word_guard::restore_dictated_words;
+
+fn signed(text: &str) -> String {
+    apply_for(&UserDictionary::default(), text, ListBullet::Dash, true, Active::FR).text
+}
+
+fn with_dictionary(corrections: &[(&str, &str)], text: &str) -> String {
+    let mut dictionary = UserDictionary::default();
+    for (heard, written) in corrections {
+        dictionary.corrections.push(Correction { heard: (*heard).into(), written: (*written).into() });
+    }
+    apply_for(&dictionary, text, ListBullet::Dash, true, Active::FR).text
+}
+
+// ───────────── 1. Virgules en trop autour des signes dictés ─────────────
+
+/// V1 — Whisper met une virgule de chaque côté d'un signe dicté ; après un signe fermant `! ? ; : …` la virgule d'après reste
+/// (« génial!, merci »), alors que celle d'avant saute. Les signes `) ] »` absorbent déjà la leur (sauf mot de liaison, voir V8).
+#[test]
+#[ignore = "constat V1 : la virgule de Whisper après « point d'exclamation », « point d'interrogation », « point-virgule », « deux-points », « points de suspension » reste"]
+fn v1_a_comma_after_a_closing_punctuation_sign_is_absorbed() {
+    for (said, bad) in [
+        ("C'est génial, point d'exclamation, merci.", "!,"),
+        ("Tu viens, point d'interrogation, demain.", "?,"),
+        ("Écris, point-virgule, puis la suite.", ";,"),
+        ("Voici la liste, deux-points, du pain, du lait.", ":,"),
+        ("Merci, points de suspension, enfin voilà.", "…,"),
+    ] {
+        let out = signed(said);
+        assert!(!out.contains(bad), "« {said} » → « {out} » garde « {bad} »");
+    }
+}
+
+/// V2 — Même cause pour un signe collé (« arobase », « barre oblique », « tilde »…) : seules les blancs sont absorbés, la virgule de
+/// Whisper reste de chaque côté (« jean,@, gmail »), et l'adresse n'est pas reconnue.
+#[test]
+#[ignore = "constat V2 : les virgules de Whisper autour d'un signe collé (« arobase ») restent : « jean,@, gmail.com »"]
+fn v2_commas_around_a_glued_sign_are_absorbed() {
+    let out = signed("Mon mail, jean, arobase, gmail.com.");
+    assert!(out.contains("jean@gmail.com"), "« {out} »");
+}
+
+/// V3 — Signe écrit par le dictionnaire (« Entendu → Écrit » ne produit que de la ponctuation) : la virgule d'avant saute, pas celle d'après.
+/// « virgule » → « , » donne « ,, » ; « point » → « . » donne « ., ».
+#[test]
+#[ignore = "constat V3 : une correction du dictionnaire qui écrit « , » ou « . » double la ponctuation quand Whisper a mis ses virgules"]
+fn v3_a_dictionary_punctuation_sign_does_not_double_the_comma() {
+    let out = with_dictionary(&[("virgule", ",")], "Bonjour, virgule, Marc, virgule, merci.");
+    assert!(!out.contains(",,"), "« {out} »");
+    let out = with_dictionary(&[("point", ".")], "Il est parti, point, il revient, point.");
+    assert!(!out.contains(".,"), "« {out} »");
+}
+
+/// V4 (secondaire) — Un saut de ligne que le moteur a mis autour du signe (Whisper aplatit les siens dans `clean`, pas forcément
+/// les autres moteurs) n'est pas absorbé : « (test,⏎), ».
+#[test]
+#[ignore = "constat V4 (secondaire) : virgule et saut de ligne autour d'un signe ouvrant ou fermant ne sont pas absorbés : « (test,\\n), »"]
+fn v4_line_breaks_around_a_sign_are_absorbed() {
+    let out = signed("Bonjour,\nouvrez la parenthèse, test,\nfermez la parenthèse,\nmerci.");
+    assert!(!out.contains(",\n)") && !out.contains("),"), "« {out} »");
+}
+
+/// V5 — La virgule de Whisper après `)` saute sauf devant un mot de liaison (« puis », « et »…) : c'est voulu (héritage de Scribe), mais
+/// « (demain), parce que, je suis libre » garde la virgule d'avant « parce que » : à vérifier au banc qu'on n'en perd pas de légitimes.
+#[test]
+fn v5_comma_kept_before_a_linking_word_after_a_closing_sign() {
+    assert_eq!(
+        signed("Il a dit, ouvrez les guillemets, bonjour, fermez les guillemets, puis il est parti."),
+        "Il a dit «\u{a0}bonjour\u{a0}», puis il est parti."
+    );
+    assert_eq!(
+        signed("Je viens, ouvrez la parenthèse, demain, fermez la parenthèse, parce que, je suis libre."),
+        "Je viens (demain), parce que, je suis libre."
+    );
+}
+
+/// V6 — Le contrôle mot à mot après le modèle ignore la ponctuation : une virgule ajoutée par le modèle n'est jamais défaite.
+/// (Garde-fou à connaître avant de toucher à V7 : le contrôle ne peut pas servir à retirer des virgules sans changer son rôle.)
+#[test]
+fn v6_the_word_guard_does_not_look_at_commas() {
+    let dictation = "Bonjour je viens demain parce que je suis libre";
+    let model = "Bonjour, je viens demain, parce que, je suis libre.";
+    assert_eq!(restore_dictated_words(dictation, model, &[]), model);
+}
+
+// ───────────── 2. Signes dictés : ce que « Entendu → Écrit » couvre et ce qui manque ─────────────
+
+/// S1 — « Entendu → Écrit » couvre déjà la ponctuation seule (traitée comme les signes intégrés : espaces recollés, virgule d'avant
+/// absorbée) et les symboles (remplacement ordinaire, espaces gardées). Ce qui marche aujourd'hui doit continuer.
+#[test]
+fn s1_the_dictionary_already_writes_punctuation_and_symbols() {
+    assert_eq!(with_dictionary(&[("virgule", ",")], "Bonjour virgule Marc."), "Bonjour, Marc.");
+    assert_eq!(with_dictionary(&[("deux points", ":")], "Voici deux points du pain."), "Voici: du pain.");
+    assert_eq!(with_dictionary(&[("plus", "+")], "Deux plus trois."), "Deux + trois.");
+    assert_eq!(with_dictionary(&[("pour cent", "%")], "Remise de dix pour cent."), "Remise de dix %.");
+}
+
+/// S2 — Un symbole du dictionnaire n'a que l'espacement ordinaire : pas moyen de le coller (« dossier/fichier ») comme « barre oblique »
+/// ou « arobase » ; la carte « Signes dictés » du carnet du 28/11 demanderait le choix de la nature (collé, espacé, ouvrant, fermant).
+#[test]
+#[ignore = "constat S2 : « slash » → « / » dans le dictionnaire donne « dossier / fichier », jamais « dossier/fichier » (pas de nature « collé » pour un signe ajouté)"]
+fn s2_a_dictionary_symbol_can_be_glued() {
+    assert_eq!(with_dictionary(&[("slash", "/")], "Écris le chemin dossier slash fichier."), "Écris le chemin dossier/fichier.");
+}
+
+/// S3 — Signes absents de la liste intégrée (français) : « virgule », « point » seul, « point de suspension » au singulier, « slash »,
+/// « tiret » dans une phrase, « trait d'union », « plus », « pour cent »… Seuls ceux-ci passent par le dictionnaire. « point de suspension »
+/// (singulier) est le plus gênant : avec « point » → « . » dans le dictionnaire il devient « . de suspension ».
+#[test]
+#[ignore = "constat S3 : « point de suspension » (singulier) n'est pas reconnu, « virgule » non plus (seul « points de suspension » l'est)"]
+fn s3_builtin_signs_miss_common_spoken_forms() {
+    assert_eq!(signed("Vraiment, point de suspension, je ne sais pas."), "Vraiment… je ne sais pas.");
+    assert_eq!(signed("Bonjour virgule Marc."), "Bonjour, Marc.");
+}
+
+// ───────────── 3. « ? » ajouté, oublié ; reprise en « enfin » ─────────────
+
+/// Q1 — Une question dont Whisper a mis un point saute le modèle (« looks_clean ») sauf si elle commence par l'un des 10 débuts de la
+/// liste `questionsAvecPoint`. Les mots interrogatifs absents (« comment », « quand », « où », « qui », « quel ») la laissent passer : le
+/// modèle n'est pas appelé et le « ? » n'est jamais mis.
+#[test]
+#[ignore = "constat Q1 : « Comment ça marche. », « Quand est-ce… », « Où est la clé. » sautent le modèle (looks_clean vrai) : pas de « ? »"]
+fn q1_unambiguous_question_words_with_a_period_reach_the_model() {
+    for text in ["Comment ça marche.", "Quand tu viens.", "Où est la clé.", "Qui a fini le dossier.", "Quel jour on part."] {
+        assert!(!looks_clean(text), "« {text} » : le modèle est sauté, le point reste");
+    }
+}
+
+/// Q2 — Sans inversion ni mot interrogatif (« Tu viens demain. » / « Il pleut ? »), seule l'intonation distingue la question de
+/// l'affirmation : le texte seul ne le dit pas. Rien à corriger dans le code ; ce test fige que le texte reste tel que Whisper l'a écrit
+/// (ni « ? » ajouté, ni « ? » retiré) : limite de Whisper, à dire dans l'Aide.
+#[test]
+fn q2_without_inversion_the_mark_is_left_as_whisper_wrote_it() {
+    assert!(looks_clean("Tu viens demain."));
+    assert!(looks_clean("Il pleut ?"));
+}
+
+/// Q3 — Un texte avec « enfin » (« lundi enfin mardi ») appelle toujours le modèle : la reprise est son travail (en dictée comme
+/// en traduction, où elle dépend du modèle de traduction : 3 cas sur 4 en anglais, 1 sur 4 en allemand au banc). Aucun contrôle
+/// déterministe ne peut dire si « enfin » est une reprise ou un adverbe (« il est enfin arrivé »).
+#[test]
+fn q3_enfin_always_goes_to_the_model() {
+    assert!(!looks_clean("On se retrouve lundi enfin mardi devant la mairie."));
+    assert!(!looks_clean("Il est enfin arrivé."));
+}
+
+// ───────────── 4. Phrases inventées sur du silence : variantes que le filtre rate ─────────────
+
+/// F1 — Le filtre compare le texte à une liste exacte (apostrophe droite, une espace, mots entiers) : une apostrophe typographique,
+/// une espace ou un point de plus à l'intérieur, un accent oublié ou un « ♪ » suffisent à le contourner.
+#[test]
+#[ignore = "constat F1 : « d’avoir » (apostrophe typographique), espaces ou points de plus, accent oublié, « ♪ Musique ♪ » passent le filtre"]
+fn f1_spelling_variants_of_a_known_phrase_are_rejected() {
+    for text in [
+        "Merci d’avoir regardé cette vidéo.",
+        "Merci  d'avoir regardé cette vidéo.",
+        "Merci. D'avoir regardé cette vidéo.",
+        "Merci d'avoir regarde cette vidéo.",
+        "Sous-titrage ST’ 501",
+        "♪ Musique ♪",
+        "Merci d’avoir regardé",
+    ] {
+        assert!(known_hallucination(text).is_some(), "« {text} » passe le filtre");
+    }
+}
+
+/// F2 — Variantes plus longues ou voisines des phrases connues (plus de 8 mots, ou une forme proche que la liste n'a pas) : « Thank you
+/// for watching this video », « Merci beaucoup d'avoir regardé cette vidéo », « Gracias por ver este video ». La liste exacte ne les
+/// couvre pas, et le plafond de 8 mots empêche les fragments de les voir quand la queue s'allonge.
+#[test]
+#[ignore = "constat F2 : variantes voisines (« Thank you for watching this video », « Merci beaucoup d'avoir regardé… », plus de 8 mots) passent"]
+fn f2_close_variants_of_a_known_phrase_are_rejected() {
+    for text in [
+        "Thank you for watching this video.",
+        "Merci beaucoup d'avoir regardé cette vidéo.",
+        "Gracias por ver este video.",
+        "Merci d'avoir regardé cette vidéo et à bientôt pour une prochaine vidéo.",
+    ] {
+        assert!(known_hallucination(text).is_some(), "« {text} » passe le filtre");
+    }
+}
+
+/// F3 — Garde-fou pour la tâche 4 : un filtre plus large ne doit pas rejeter une vraie dictée qui commence comme une phrase inventée.
+#[test]
+fn f3_a_real_dictation_starting_like_a_known_phrase_is_kept() {
+    for text in [
+        "Merci d'avoir regardé le dossier que je t'ai envoyé hier soir.",
+        "Merci d'avoir regardé mon brouillon, je le reprends demain matin avec les remarques.",
+        "Merci.",
+        "Musique classique ou jazz pour samedi soir ?",
+        "Active les sous-titres par défaut dans VLC",
+    ] {
+        assert_eq!(known_hallucination(text), None, "« {text} » ne doit pas être rejetée");
+    }
+}
