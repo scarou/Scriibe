@@ -226,10 +226,39 @@ fn t2_s3_new_builtin_signs() {
 /// liste `questionsAvecPoint`. Les mots interrogatifs absents (« comment », « quand », « où », « qui », « quel ») la laissent passer : le
 /// modèle n'est pas appelé et le « ? » n'est jamais mis.
 #[test]
-#[ignore = "constat Q1 : « Comment ça marche. », « Quand est-ce… », « Où est la clé. » sautent le modèle (looks_clean vrai) : pas de « ? »"]
 fn q1_unambiguous_question_words_with_a_period_reach_the_model() {
     for text in ["Comment ça marche.", "Quand tu viens.", "Où est la clé.", "Qui a fini le dossier.", "Quel jour on part."] {
         assert!(!looks_clean(text), "« {text} » : le modèle est sauté, le point reste");
+    }
+}
+
+/// Tâche 3 (Q1) : mots interrogatifs et inversions qui envoient au modèle une question finie par un point, y compris après une
+/// première phrase ; et ce qui doit rester « propre » (mots qui commencent pareil, impératifs, « peut-être »).
+#[test]
+fn t3_q1_question_starts_and_what_stays_clean() {
+    for text in [
+        "Quelle heure est-il.",
+        "Quels sont les horaires.",
+        "Lequel tu préfères.",
+        "As-tu fini le rapport.",
+        "Viendra-t-il demain.",
+        "Avez-vous reçu le devis.",
+        "Puis-je passer demain.",
+        "Bonjour. Comment tu vas.",
+        "Merci ! Où est le dossier.",
+    ] {
+        assert!(!looks_clean(text), "« {text} » : question finie par un point, le modèle doit être appelé");
+    }
+    for text in [
+        "Commentaire envoyé hier.",
+        "Quiche au saumon pour ce soir.",
+        "Quelqu'un est passé ce matin.",
+        "Rendez-vous demain à dix heures.",
+        "Peut-être demain.",
+        "Dis-moi quand tu arrives.",
+        "Comment ça marche ?",
+    ] {
+        assert!(looks_clean(text), "« {text} » : rien à corriger, le modèle doit être sauté");
     }
 }
 

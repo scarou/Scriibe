@@ -71,7 +71,7 @@
     "reprises": ["non pardon", "pardon non", ", pardon", "pardon,", ", non,", "enfin non", ", enfin", "ou plutôt", "non plutôt", ", plutôt", "je me reprends", "je recommence", "bon ben", ", je veux dire", ", je voulais dire", ", tu vois"],
     "repetitionsPermises": ["oui", "non", "si", "très", "nous", "vous"],
     "debutMalDecoupe": "([.?!][ \\x{00A0}]+|\\n[ \\x{00A0}]*)[a-zàâçéèêëîïôûùüÿœ]",
-    "questionsAvecPoint": "(^|[.!?…]\\s+)(est-ce qu|qu'est-ce qu|pourquoi|combien|tu peux|peux-tu|pourrais-tu|tu pourrais|vous pouvez|pouvez-vous)[^.?!…]*\\.",
+    "questionsAvecPoint": "(^|[.!?…]\\s+)(est-ce qu|qu'est-ce qu|pourquoi|combien|tu peux|peux-tu|pourrais-tu|tu pourrais|vous pouvez|pouvez-vous|(?:comment|quand|où|qui|quel|quelle|quels|quelles|lequel|laquelle|lesquels|lesquelles)(?![\\p{L}'’-])|\\p{L}+-t-(?:il|elle|on)(?![\\p{L}])|\\p{L}+-(?:tu|je|il|elle|on|ils|elles)(?![\\p{L}'’-])|(?:avez|voulez|savez|êtes|allez|connaissez|faites|venez|aimez|prenez)-vous(?![\\p{L}]))[^.?!…]*\\.",
     "remplissages": ["euh", "heu", "hum", "bah", "ben", "bon"],
     "nombres": ["une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "vingt", "vingts", "trente", "quarante", "cinquante", "soixante", "cent", "cents", "mille", "million", "millions", "milliard", "milliards", "heure", "heures"],
     "remplissagesCourts": ["euh", "heu", "hum", "bah", "ben"],
