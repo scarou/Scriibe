@@ -6,7 +6,7 @@ Comment se servir de Scriibe, et à quoi sert chaque chose. Les boutons **→** 
 
 Scriibe écrit à ta place dans n’importe quelle appli : tu maintiens une touche, tu parles, tu relâches, et le texte, propre et ponctué, se colle là où est ton curseur.
 
-1. **Installe ce qu’il faut.** Pour tout faire sur cet ordinateur, il faut **whisper-server** et un modèle Whisper (la transcription), puis, si tu veux une mise au propre sans Internet, **llama-server** et un modèle. Les cartes d’installation (Moteurs et modèles) disent ce qui manque et, avant tout téléchargement, montre le nom, la taille réelle et la source : rien ne se télécharge sans ton accord.{{if mac}} Sur Mac, la mise à jour de Scriibe installe les deux programmes ; pour les avoir sans attendre, installe-les avec Homebrew (« brew install whisper-cpp » puis « brew install llama.cpp », dans le Terminal) ; les cartes proposent ensuite les modèles.{{/if}}
+1. **Installe ce qu’il faut.** Pour tout faire sur cet ordinateur, il faut **whisper-server** et un modèle Whisper (la transcription), puis, si tu veux une mise au propre sans Internet, **llama-server** et un modèle. Les cartes d’installation (Moteurs et modèles) disent ce qui manque et, avant tout téléchargement, montre le nom, la taille réelle et la source : rien ne se télécharge sans ton accord.{{if mac}} Sur Mac, la carte « Les programmes » propose les deux programmes de Scriibe, vérifiés par la signature de l’auteur, et la mise à jour de Scriibe les renouvelle ; Homebrew est le chemin des connaisseurs (voir plus bas).{{/if}} Le parcours complet, geste par geste, est plus bas : « Installer Scriibe pas à pas ».
 2. **Choisis tes moteurs.** Whisper et llama.cpp font tout sur cet ordinateur, sans Internet ; Deepgram et OpenRouter passent par des services en ligne et demandent une clé : ils servent de dépannage quand l’ordinateur est trop lent. Au premier lancement, l’assistant de premier lancement (il s’ouvre sur l’Accueil) mesure ton ordinateur et propose la chaîne qui lui convient.
 3. **Dicte.** Clique dans un document, maintiens **{{dictate}}**, dis une phrase, relâche : elle s’écrit.
 
@@ -17,6 +17,108 @@ La fenêtre a onze pages, rangées en quatre groupes dans le menu de gauche : **
 > Pour vérifier le micro et voir ce que Whisper entend, lis une phrase du banc de dictée (Mesures et essais) : elle montre le niveau du micro avant d’aller dicter dans une vraie appli.
 
 [→ Relancer l’assistant de premier lancement](action:assistant)
+
+### Installer Scriibe pas à pas
+
+Ce parcours est écrit pour quelqu’un qui n’a jamais installé ce genre de programme : aucune connaissance en informatique n’est nécessaire. Fais les étapes dans l’ordre, une à la fois. Chaque étape finit par « **C’est réussi quand…** » : si ce n’est pas le cas, ne passe pas à la suivante et regarde la rubrique « Problèmes fréquents ». **Si tu lis ceci dans Scriibe, les étapes 1 à 3 sont déjà faites** : commence à l’étape 4.
+
+{{if windows}}**Ce qu’il faut** : un PC sous Windows 10 ou 11, une connexion Internet et un micro. Compte une demi-heure, surtout de l’attente pendant les téléchargements. Aucun compte n’est nécessaire. Le même parcours, avec plus de détails, est dans le guide « Installer Scriibe sur Windows », à l’adresse https://github.com/scarou/Scriibe/blob/main/docs/INSTALLATION_WINDOWS.md{{/if}}{{if mac}}**Ce qu’il faut** : un Mac à puce Apple (M1 ou plus récent, voir menu Pomme → « À propos de ce Mac ») avec macOS 14 ou plus récent, une connexion Internet et un micro (celui du Mac suffit). Compte une demi-heure, surtout de l’attente pendant les téléchargements. Le même parcours, avec plus de détails, est dans le guide « Installer Scriibe sur un Mac », à l’adresse https://github.com/scarou/Scriibe/blob/main/docs/INSTALLATION_MACOS.md{{/if}}{{if linux}}**Ce qu’il faut** : un PC sous Ubuntu 25.04 ou plus récent, avec son bureau d’origine (GNOME), une connexion Internet et un micro. Compte une demi-heure, surtout de l’attente pendant les téléchargements. Le même parcours, avec plus de détails et les messages d’erreur connus, est dans le guide « Installer Scriibe sur Linux », à l’adresse https://github.com/scarou/Scriibe/blob/main/docs/INSTALLATION_LINUX.md{{/if}}
+
+**Étape 1 — Télécharger Scriibe.**
+
+{{if windows}}1. Ouvre ton navigateur (Edge, Chrome…) et tape cette adresse : https://github.com/scarou/Scriibe/releases/latest/download/scriibe-windows-x64.zip
+2. Si le navigateur demande de confirmer le téléchargement (« Conserver »), accepte.
+
+**C’est réussi quand** le fichier « scriibe-windows-x64.zip » est dans ton dossier Téléchargements. Un fichier « .zip » est un paquet : plusieurs fichiers rangés ensemble dans un seul.{{/if}}{{if mac}}1. Ouvre ton navigateur (Safari, par exemple) et tape cette adresse : https://github.com/scarou/Scriibe/releases (une page publique, sans compte).
+2. La version la plus récente est tout en haut. Sous elle, dans la partie « Assets » (les fichiers à télécharger), clique sur le fichier dont le nom commence par « Scriibe » et finit par « -macos.zip ». Pas sur « Source code ».
+
+**C’est réussi quand** le fichier « Scriibe-…-macos.zip » est dans ton dossier Téléchargements. Un fichier « .zip » est un paquet : plusieurs fichiers rangés ensemble dans un seul.{{/if}}{{if linux}}1. Ouvre ton navigateur et tape cette adresse : https://github.com/scarou/Scriibe/releases/latest/download/scriibe-linux-x64.zip
+2. Si le navigateur demande quoi faire du fichier, choisis de l’enregistrer.
+
+**C’est réussi quand** le fichier « scriibe-linux-x64.zip » est dans ton dossier Téléchargements. Un fichier « .zip » est un paquet : plusieurs fichiers rangés ensemble dans un seul.{{/if}}
+
+**Étape 2 — Installer Scriibe.**
+
+{{if windows}}1. Ouvre l’Explorateur de fichiers (l’icône de dossier jaune dans la barre des tâches), puis clique sur « Téléchargements » à gauche.
+2. Fais un clic droit sur le fichier zip, puis « Extraire tout… » : c’est sortir les fichiers du paquet.
+3. Dans la fenêtre qui s’ouvre, efface l’adresse proposée, tape `C:\scriibe`, puis clique sur « Extraire ».
+
+**C’est réussi quand** le dossier `C:\scriibe` s’ouvre et contient le fichier « scriibe.exe » (le programme Scriibe).{{/if}}{{if mac}}1. Ouvre le Finder (l’icône en forme de visage bleu et blanc, en bas de l’écran), puis clique sur « Téléchargements » à gauche.
+2. Double-clique sur le fichier zip : une icône « Scriibe » apparaît à côté.
+3. Fais glisser cette icône sur le dossier « Applications », à gauche du Finder (maintiens le clic, déplace, relâche).
+
+**C’est réussi quand** tu vois « Scriibe » en ouvrant le dossier « Applications ».{{/if}}{{if linux}}Sous Linux, l’installation passe par le **terminal** : une fenêtre où l’on tape des commandes. Tu n’as rien à comprendre, seulement à copier chaque commande et à la coller.
+
+1. Ouvre un terminal avec les touches Ctrl + Alt + T.
+2. Copie cette commande, colle-la dans le terminal avec Ctrl + Maj + V (et non Ctrl + V), puis appuie sur Entrée : `mkdir -p ~/scriibe && unzip -o ~/Téléchargements/scriibe-linux-x64.zip -d ~/scriibe`. Elle crée un dossier « scriibe » chez toi et y range le programme. Si le terminal dit que le dossier n’existe pas, remplace « Téléchargements » par « Downloads » ; s’il dit que « unzip » est introuvable, colle `sudo apt install -y unzip`, tape ton mot de passe (rien ne s’affiche pendant la frappe, c’est normal), puis recommence.
+3. Colle de la même façon `chmod +x ~/scriibe/scriibe` : cela autorise le programme à se lancer.
+
+**C’est réussi quand** la commande `ls ~/scriibe` affiche une ligne qui contient « scriibe ».{{/if}}
+
+**Étape 3 — Ouvrir Scriibe pour la première fois.**
+
+{{if windows}}1. Dans `C:\scriibe`, double-clique sur « scriibe.exe ».
+2. Si une fenêtre bleue « Windows a protégé… » apparaît, clique sur « Informations complémentaires », puis sur « Exécuter quand même ». Windows prévient parce que Scriibe n’a pas de signature payante ; cela n’arrive qu’une fois.
+3. Une fenêtre noire s’ouvre : c’est le journal, la liste de ce que fait Scriibe. Laisse-la ouverte.
+
+**C’est réussi quand** la fenêtre de Scriibe s’ouvre et qu’une petite icône ronde grise apparaît près de l’horloge, en bas à droite (si elle est cachée, clique sur la petite flèche ^ à gauche de l’horloge). Fermer la fenêtre ne quitte pas Scriibe : pour la rouvrir, clic droit sur l’icône, puis « Ouvrir Scriibe ».{{/if}}{{if mac}}1. Dans « Applications », double-clique sur « Scriibe ». macOS dit qu’il ne peut pas vérifier le développeur : clique sur « OK ». Scriibe ne s’ouvre pas, c’est attendu (Scriibe n’est pas signé par Apple).
+2. Menu Pomme → « Réglages Système » → « Confidentialité et sécurité ». Descends jusqu’à la partie « Sécurité » : une ligne dit que Scriibe a été bloqué. Clique sur « Ouvrir quand même ».
+3. Si le Mac demande ton mot de passe (celui de ta session), tape-le, puis confirme avec « Ouvrir ».
+
+**C’est réussi quand** la fenêtre de Scriibe s’ouvre et qu’une petite icône apparaît en haut à droite de l’écran, près de l’horloge (c’est la barre des menus). Il n’y a pas d’icône dans le Dock : c’est voulu.{{/if}}{{if linux}}1. Dans le terminal, colle `~/scriibe/scriibe` puis Entrée. Le terminal reste occupé : c’est le journal de Scriibe, la liste de ce qu’il fait. Laisse-le ouvert tant que tu utilises Scriibe.
+2. GNOME ouvre, une seule fois, des fenêtres pour choisir les **raccourcis clavier** : un pour dicter, un pour dicter et traduire, un pour dicter une commande. GNOME refuse une touche seule : choisis une combinaison, par exemple Ctrl + ← pour dicter, Ctrl + → pour traduire, Ctrl + ↓ pour une commande, puis clique sur « Add » (Ajouter).
+3. Au premier collage, GNOME demande l’autorisation de contrôler le clavier : accepte, c’est ce qui permet à Scriibe d’écrire dans tes applis.
+
+**C’est réussi quand** la fenêtre de Scriibe s’ouvre ; une petite icône apparaît aussi dans la barre du haut, sauf sur certains bureaux où la fenêtre suffit.{{/if}}
+
+**Étape 4 — Le micro{{if mac}} et les autorisations{{/if}}.**
+
+{{if windows}}1. Si Windows demande l’accès au micro, clique sur « Oui ».
+2. Sinon, ou si tu as refusé : appuie sur la touche Windows, tape « Paramètres de confidentialité du microphone », ouvre le résultat, puis active « Accès au microphone » et l’interrupteur qui laisse les applications de bureau accéder au microphone.
+
+**C’est réussi quand** ces deux interrupteurs sont activés. Windows ne demande aucune autre autorisation.{{/if}}{{if mac}}Scriibe a besoin de trois autorisations de macOS : **Microphone** (entendre ta voix), **Surveillance de l’entrée** (savoir quand tu maintiens la touche de dictée) et **Accessibilité**, parfois appelée « Contrôle de l’appareil et accès aux données » (coller le texte là où tu écris). Pour chacune :
+
+1. Menu Pomme → « Réglages Système » → « Confidentialité et sécurité », puis la rubrique de l’autorisation.
+2. Active l’interrupteur de Scriibe. S’il n’est pas dans la liste, clique sur le « + » en bas et choisis Scriibe dans « Applications ». Si macOS affiche lui-même une demande, clique sur « Autoriser ».
+3. Quitte Scriibe (son icône dans la barre des menus → « Quitter Scriibe ») et rouvre-le : sans cela, macOS n’applique pas l’autorisation.
+
+**C’est réussi quand** les trois interrupteurs de Scriibe sont activés et que tu as rouvert Scriibe après le dernier.{{/if}}{{if linux}}1. Sous Ubuntu, il n’y a rien à autoriser. Vérifie seulement le micro : Paramètres → Son → Entrée.
+2. Parle : la barre d’entrée doit bouger.
+
+**C’est réussi quand** la barre d’entrée bouge quand tu parles.{{/if}}
+
+**Étape 5 — Laisser l’assistant choisir.** La première fois, l’assistant de premier lancement s’ouvre sur l’Accueil (le bouton ci-dessous le rouvre). Il regarde ton ordinateur (mémoire, carte graphique) et propose des « chaînes » : une chaîne, c’est le duo qui écoute ta voix puis met le texte au propre.
+
+1. Garde la chaîne marquée « conseillée ». Si elle demande une clé (Deepgram, OpenRouter : des services en ligne, souvent payants), choisis plutôt une chaîne sans clé, sauf si quelqu’un t’en a donné une.
+2. Clique sur « Appliquer ce choix ».
+
+**C’est réussi quand** « ✔ Réglages appliqués » s’affiche, suivi de « Il reste à faire » ou de « Tout est en place ».
+
+**Étape 6 — Télécharger ce qui manque.** Scriibe a besoin de **programmes** (les moteurs qui font le travail) et de **modèles** (les gros fichiers qui ont appris à entendre ou à écrire). Il les télécharge pour toi, jamais sans ton accord.
+
+1. Clique sur « Aller à l’installation » : la page Moteurs et modèles s’ouvre, et la carte « État de l’installation » marque d’un ✘ ce qui manque.
+2. Pour chaque élément de « Il reste à faire », trouve la ligne du même nom dans la carte « Les programmes » ou « Modèles recommandés ». Clique sur « Voir la taille et la source », relis, puis « Télécharger », et confirme.
+3. Attends que chaque barre arrive au bout : « ✔ installé » s’affiche.
+4. Reviens à l’Accueil et clique sur « Terminer » dans l’assistant. S’il manque encore quelque chose, il le dit.
+
+**C’est réussi quand** l’assistant se ferme et que la carte « État de l’installation » n’a plus que des ✔.
+
+**Étape 7 — Essayer.**
+
+1. Ouvre {{if windows}}le Bloc-notes (touche Windows, tape « Bloc-notes », Entrée){{/if}}{{if mac}}TextEdit (⌘ + Espace, tape « TextEdit », Entrée, puis Fichier → Nouveau){{/if}}{{if linux}}l’Éditeur de texte (cherche-le dans les applications){{/if}}, et clique dans la page vide.
+2. Maintiens {{if windows,mac}}**{{dictate}}**{{/if}}{{if linux}}le raccourci de dictée choisi à l’étape 3{{/if}}. Une petite pastille apparaît : attends qu’elle affiche « J’écoute… ».
+3. Dis une phrase complète, par exemple « Bonjour, je teste Scriibe. »
+4. Relâche. Au bout d’une ou deux secondes, le texte apparaît.
+
+**C’est réussi quand** ta phrase s’écrit dans la page.
+
+> Si une étape bloque : la rubrique « Problèmes fréquents » répond aux cas connus. Sinon, Mesures et essais → carte « Rapport à me coller » → « Copier le rapport », et envoie-le à la personne qui t’a donné Scriibe : il ne contient pas le texte de tes dictées.
+
+[→ Relancer l’assistant de premier lancement](action:assistant) [→ État de l’installation](tab:engines#install-etat-de-linstallation)
+
+### Pour les connaisseurs
+
+À l’aise avec les commandes ? Tu peux installer les moteurs toi-même{{if mac}} (Homebrew : « brew install whisper-cpp » puis « brew install llama.cpp », dans le Terminal){{/if}}{{if linux}} (gestionnaire de paquets ou compilation de whisper.cpp et llama.cpp){{/if}}{{if windows}} (whisper.cpp et llama.cpp compilés ou téléchargés à la main){{/if}}, puis cocher « Utiliser d’abord les moteurs du système » dans la carte « Les programmes » (pris en compte au prochain lancement). Les moteurs en ligne (Deepgram, OpenRouter) demandent une clé, enregistrée dans Profil. La compilation de Scriibe, la mise à jour à la main et les cas particuliers{{if linux}} (bureau KDE, session X11){{/if}} sont dans le guide pour connaisseurs : https://github.com/scarou/Scriibe/blob/main/docs/INSTALLATION_{{if windows}}WINDOWS{{/if}}{{if mac}}MACOS{{/if}}{{if linux}}LINUX{{/if}}_EXPERT.md
 
 ## Dicter {#dictate}
 
