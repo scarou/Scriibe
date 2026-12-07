@@ -194,6 +194,20 @@ pub fn yields_to(sign: &Sign, heard: &str, written: &str) -> bool {
     cached(&format!(r"(?i)(?<![\p{{L}}\p{{N}}])(?:{})(?![\p{{L}}\p{{N}}])", sign.pattern)).is_some_and(|re| is_match(&re, heard))
 }
 
+/// Vrai si l'entrée « Entendu → Écrit » de l'utilisateur refait exactement un signe ajouté après Scribe (« Virgule » → « , » créée
+/// avant C2) : le signe intégré, avec ses gardes de sens figuré (« en virgule flottante »), suffit ; l'entrée, appliquée sans
+/// garde, les déferait (essai réel C2, tâche 6). Pas si le signe intégré cède lui-même (`skipped`) : l'entrée fait alors le travail. L'entrée n'est ni modifiée ni effacée.
+pub fn duplicates_builtin(heard: &str, written: &str, active: Active, skipped: &dyn Fn(&Sign) -> bool) -> bool {
+    crate::packs::signs().iter().any(|sign| {
+        sign.yields
+            && !sign.isolated
+            && active.allows(sign)
+            && !skipped(sign)
+            && written.trim() == sign.written.trim()
+            && cached(&format!(r"(?i)^(?:{})$", sign.pattern)).is_some_and(|re| is_match(&re, heard.trim()))
+    })
+}
+
 /// Comme [`apply_for`], sans les signes pour lesquels `skip` est vrai (signes qui cèdent au dictionnaire, voir [`yields_to`]).
 pub fn apply_skipping(text: &str, bullet: ListBullet, lists: bool, active: Active, skip: &dyn Fn(&Sign) -> bool) -> String {
     let mut t = text.to_string();
@@ -454,7 +468,10 @@ fn replace_with(core: &str, kind: Kind, written: &str, text: &str, (describing, 
             } else {
                 String::new()
             };
-            (r"(?>[ \t\n]*)[,.;]?(?>[ \t\n]*)".to_string(), after)
+            // C2 (essai du 07/12) : le même `?` ou `!` mis par Whisper juste avant le signe dicté saute aussi (« vas-tu ? Point
+            // d'interrogation. » donnait « vas-tu ?? »).
+            let same = if "!?".contains(last) { last.to_string() } else { String::new() };
+            (format!(r"(?>[ \t\n]*)[,.;{}]?(?>[ \t\n]*)", fancy_regex::escape(&same)), after)
         }
         // Collé : les blancs et les virgules de Whisper autour sont absorbés (C2 : « jean, arobase, gmail » → « jean@gmail ») ; le point
         // reste (la fin de phrase ne disparaît pas).

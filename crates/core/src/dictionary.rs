@@ -85,7 +85,7 @@ pub fn apply_for(dictionary: &UserDictionary, text: &str, bullet: ListBullet, li
     let mut signs = false;
     for correction in &dictionary.corrections {
         let heard = correction.heard.trim_matches(|c: char| c == ' ' || c == '\t');
-        if heard.is_empty() {
+        if heard.is_empty() || spoken_signs::duplicates_builtin(heard, &correction.written, active, &skip) {
             continue;
         }
         let kind = spoken_signs::kind_of(&correction.written);

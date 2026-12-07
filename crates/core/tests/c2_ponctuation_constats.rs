@@ -447,3 +447,32 @@ fn t5_forward_slash_with_a_hyphen_in_multilingual_dictation() {
     let out = apply_for(&UserDictionary::default(), "He used a forward-slash.", ListBullet::Dash, true, Active::BOTH).text;
     assert!(!out.contains("forward-/"), "« {out} »");
 }
+
+/// Essai réel du 07/12 (tâche 6) : Whisper écrit déjà le `?` ou le `!` que l'utilisateur dicte ensuite ; un seul signe reste.
+#[test]
+fn t6_same_closing_sign_written_by_whisper_is_not_doubled() {
+    assert_eq!(signed("Bonjour, virgule, Marc, virgule, comment vas-tu ? Point d'interrogation."), "Bonjour, Marc, comment vas-tu?");
+    assert_eq!(signed("Génial ! Point d'exclamation, merci."), "Génial! merci.");
+    assert_eq!(signed("Tu viens ? Point à la ligne"), "Tu viens ?\n");
+}
+
+/// Essai réel du 07/12 (tâche 6) : une entrée « Virgule » → « , » créée avant C2 ne défait plus les gardes du signe intégré.
+#[test]
+fn t6_user_entry_identical_to_a_c2_sign_keeps_its_guards() {
+    let dictionary = UserDictionary {
+        corrections: vec![
+            Correction { heard: "Virgule".into(), written: ",".into() },
+            Correction { heard: "slash".into(), written: "/".into() },
+        ],
+        ..Default::default()
+    };
+    let run = |t: &str| apply_for(&dictionary, t, ListBullet::Dash, true, Active::FR).text;
+    assert_eq!(run("Un calcul en virgule flottante."), "Un calcul en virgule flottante.");
+    assert_eq!(run("Bonjour, virgule, Marc."), "Bonjour, Marc.");
+    assert_eq!(run("dans documents, slash projets."), "dans documents/projets.");
+    // Le signe « slash » cède à « double slash » → « // » : l'entrée « slash » → « / » doit alors faire le travail.
+    let mut dictionary = dictionary;
+    dictionary.corrections.push(Correction { heard: "double slash".into(), written: "//".into() });
+    let out = apply_for(&dictionary, "dans documents, slash projets.", ListBullet::Dash, true, Active::FR).text;
+    assert!(out.contains("documents") && out.contains('/') && !out.contains("slash"), "{out}");
+}
