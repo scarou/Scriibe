@@ -319,8 +319,10 @@
     {:else if u.progress.state === 'failed'}
       <div class="bad">{t('Échec : {error}', { error: server(u.progress.error) })}</div>
     {/if}
-  </Card>
-  <Card help="problems" id="update-guide" folded title={t('Comment ça marche ?')}>
+
+    <!-- Le mode d'emploi est dans la carte des boutons qu'il explique (C3 tâche 1, docs/CHANTIER_INTERFACE_AIDE.md). -->
+    <details id="update-guide" class="guide">
+    <summary>{t('Comment ça marche ?')}</summary>
     <p>{t('Scriibe est amélioré de temps en temps. Cette page dit si une version plus récente que la tienne existe. Rien n’est jamais changé sans que tu le demandes.')}</p>
     <ul>
       <li><b>{t('Version installée')}</b> — {t('c’est le numéro de la version que tu utilises (par exemple 0.1.0). Il sert à la comparer avec la dernière version publiée.')}</li>
@@ -332,7 +334,7 @@
     <h3>{t('Mettre à jour, pas à pas')}</h3>
     {#if u.installs}
       <ol>
-        <li>{t('Clique sur « Chercher une nouvelle version » (en haut de cette page).')}</li>
+        <li>{t('Clique sur « Chercher une nouvelle version » (plus haut dans cette carte).')}</li>
         <li>{t('Si la page écrit « Tu as déjà cette version », c’est terminé. Sinon, elle montre la version trouvée, sa date et sa taille.')}</li>
         <li>{t('Clique sur « Installer et redémarrer » et lis la fenêtre de confirmation : elle donne la taille et la source du téléchargement.')}</li>
         <li>{t('Confirme, puis attends : une barre montre le téléchargement. Scriibe remplace son programme et redémarre tout seul ; une nouvelle fenêtre s’ouvre au bout de quelques secondes, tu peux fermer l’ancienne.')}</li>
@@ -373,5 +375,11 @@
       {/if}
     {/if}
     <p class="muted">{t('Si la recherche échoue, le message dit pourquoi (pas de connexion, GitHub qui limite les demandes…). Le Journal note les vérifications qui échouent ou qui trouvent une version.')}</p>
+    </details>
   </Card>
 {/if}
+
+<style>
+  .guide { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .guide > summary { cursor: pointer; font-weight: 600; }
+</style>

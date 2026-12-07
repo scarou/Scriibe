@@ -64,8 +64,10 @@ class Nav {
         still = top === last ? still + 1 : 0;
         last = top;
       }
-      // Une carte repliée se déplie pour être montrée.
-      if (target.dataset.folded === 'true') target.querySelector<HTMLButtonElement>('button.fold')?.click();
+      // Une carte repliée se déplie pour être montrée, et un bloc repliable visé (le guide de la mise à jour) s'ouvre.
+      const card = target.closest<HTMLElement>('.fold-card');
+      if (card?.dataset.folded === 'true') card.querySelector<HTMLButtonElement>('button.fold')?.click();
+      if (target instanceof HTMLDetailsElement) target.open = true;
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else window.scrollTo(0, 0);
   }

@@ -14,6 +14,8 @@ const cardPrefixes: string[] = [];
 for (const [, src] of files) {
   for (const m of src.matchAll(/<Card\b[^>]*?\bid="([^"]+)"/g)) cardIds.add(m[1]);
   for (const m of src.matchAll(/<Card\b[^>]*?\bid=\{'([^']+)'\s*\+/g)) cardPrefixes.push(m[1]);
+  // Un bloc repliable visé par un lien (nav.go l'ouvre), comme le guide de la mise à jour.
+  for (const m of src.matchAll(/<details\b[^>]*?\bid="([^"]+)"/g)) cardIds.add(m[1]);
 }
 const anchorExists = (a: string) => cardIds.has(a) || cardPrefixes.some((p) => a.startsWith(p));
 
