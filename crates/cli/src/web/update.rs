@@ -479,7 +479,18 @@ pub fn chosen(version: &str) -> Result<Latest, String> {
     let version = version.trim().trim_start_matches('v');
     manifest::check_go_back_floor(version).map_err(|e| e.to_string())?;
     let purpose = purpose_for(version, current_version()).ok_or_else(|| format!("numéro de version illisible : « {version} »"))?;
-    load(&fetch_release_tag(version)?, purpose)
+    let release = fetch_release_tag(version)?;
+    refuse_prerelease(&release, version)?;
+    load(&release, purpose)
+}
+
+/// Lot 2, M9 : la liste écarte les préversions et les brouillons ; une version demandée par son numéro (`chosen`) aussi, sinon une
+/// préversion s'installerait en la demandant directement à `api/update/version-check`.
+fn refuse_prerelease(release: &Value, version: &str) -> Result<(), String> {
+    if release["prerelease"].as_bool() == Some(true) || release["draft"].as_bool() == Some(true) {
+        return Err(format!("la version {version} est une préversion : Scriibe n'installe que les versions publiées"));
+    }
+    Ok(())
 }
 
 fn load(release: &Value, purpose: Purpose) -> Result<Latest, String> {
@@ -966,21 +977,39 @@ fn refuse_version_left(swap: &Swap, log: &Arc<dyn Log>) {
 }
 
 /// « Revenir à » avec les réglages de l'instantané (D4) : la restauration est programmée (`.restauration/`, même mécanisme que la sauvegarde
-/// manuelle) **après** l'échange, donc jamais pour une installation qui a échoué. La version visée l'applique à son premier lancement, avant
-/// toute lecture : elle copie d'abord l'état courant dans `avant-import-<date>/`. L'état d'avant le retour est de toute façon dans
-/// l'instantané pris juste avant l'échange (`take_snapshot`), que le veilleur remet si la version visée ne démarre pas. Un échec ici laisse
-/// les réglages actuels en place (la version visée les lira, en lecture seule si son schéma est plus ancien), dit au journal.
-fn stage_chosen_restore(swap: &Swap, log: &Arc<dyn Log>) {
-    let Some(name) = swap.restore.filter(|_| swap.purpose == Purpose::GoBack) else { return };
+/// manuelle). La version visée l'applique à son premier lancement, avant toute lecture : elle copie d'abord l'état courant dans
+/// `avant-import-<date>/`. L'état d'avant le retour est de toute façon dans l'instantané pris juste avant l'échange (`take_snapshot`), que
+/// le veilleur remet si la version visée ne démarre pas.
+///
+/// Lot 2, M8 : préparée **avant** l'échange. Un échec arrête l'installation et s'affiche dans la page (« Échec : … »), au lieu d'une
+/// version installée sans les réglages demandés et d'un mot au seul journal. Rend vrai si une restauration est préparée : à annuler
+/// (`cancel_chosen_restore`) si l'échange échoue, à noter pour le veilleur (`note_chosen_restore`) s'il réussit.
+fn stage_chosen_restore(swap: &Swap, log: &Arc<dyn Log>) -> Result<bool, String> {
+    let Some(name) = swap.restore.filter(|_| swap.purpose == Purpose::GoBack) else { return Ok(false) };
     let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
-    match scriibe_platform::snapshots::stage_restore(swap.data, name, &stamp) {
-        Ok(()) => {
-            log.write(&format!("retour: restauration des réglages de l'instantané {name} programmée (état actuel copié avant)"));
-            if let Err(e) = scriibe_platform::pending_update::mark_restore_staged(swap.data) {
-                log.write(&format!("retour: restauration non notée pour le veilleur ({e})"));
-            }
+    scriibe_platform::snapshots::stage_restore(swap.data, name, &stamp).map_err(|e| {
+        format!("les réglages de l'instantané {name} ne peuvent pas être préparés ({e}) : rien n'est installé ; réessaie, ou garde tes réglages actuels")
+    })?;
+    log.write(&format!("retour: restauration des réglages de l'instantané {name} programmée (état actuel copié avant)"));
+    Ok(true)
+}
+
+/// L'échange a échoué : la restauration préparée ne doit pas s'appliquer au prochain lancement de la version qui reste.
+fn cancel_chosen_restore(swap: &Swap, staged: bool, log: &Arc<dyn Log>) {
+    if !staged {
+        return;
+    }
+    match scriibe_platform::snapshots::unstage_restore(swap.data) {
+        Ok(()) => log.write("retour: échange raté, restauration des réglages annulée"),
+        Err(e) => log.write(&format!("retour: échange raté, restauration des réglages non annulée ({e})")),
+    }
+}
+
+fn note_chosen_restore(swap: &Swap, staged: bool, log: &Arc<dyn Log>) {
+    if staged {
+        if let Err(e) = scriibe_platform::pending_update::mark_restore_staged(swap.data) {
+            log.write(&format!("retour: restauration non notée pour le veilleur ({e})"));
         }
-        Err(e) => log.write(&format!("retour: restauration de l'instantané {name} impossible ({e}) ; les réglages actuels sont gardés")),
     }
 }
 
@@ -1202,8 +1231,11 @@ fn install_checked(
     // Une réinstallation (même version) ne change rien aux données et ne touche pas à la version précédente.
     let keep_previous = swap.purpose != Purpose::Reinstall;
     let snapshot = if keep_previous { take_snapshot(swap)? } else { None };
+    let staged = stage_chosen_restore(swap, log)?;
     if platform != Platform::Mac {
-        extract_program_for(zip, platform).and_then(|program| replace_program(current, &program, keep_previous))?;
+        extract_program_for(zip, platform)
+            .and_then(|program| replace_program(current, &program, keep_previous))
+            .inspect_err(|_| cancel_chosen_restore(swap, staged, log))?;
         if !keep_previous {
             return Ok(Relaunch::Plain);
         }
@@ -1211,20 +1243,21 @@ fn install_checked(
         record_previous(swap.data, &previous);
         let relaunch = watched_or_plain(swap, current, &previous, snapshot, log, previous.clone());
         refuse_version_left(swap, log);
-        stage_chosen_restore(swap, log);
+        note_chosen_restore(swap, staged, log);
         return Ok(relaunch);
     }
     let expected = file.signer.clone().unwrap_or_default();
     if signer_changed {
         log.write("mise à jour: certificat de signature différent de la version installée (annoncé et confirmé)");
     }
-    install_app(current, zip, keep_previous, &|fresh, installed| check_mac_signer(fresh, installed, &expected, signer_changed))?;
+    install_app(current, zip, keep_previous, &|fresh, installed| check_mac_signer(fresh, installed, &expected, signer_changed))
+        .inspect_err(|_| cancel_chosen_restore(swap, staged, log))?;
     let Some(bundle) = bundle_of(current).filter(|_| keep_previous) else { return Ok(Relaunch::Plain) };
     let previous = sibling(&bundle, ".old");
     record_previous(swap.data, &previous.join(MAC_PROGRAM));
     let relaunch = watched_or_plain(swap, &bundle, &previous, snapshot, log, previous.join(MAC_PROGRAM));
     refuse_version_left(swap, log);
-    stage_chosen_restore(swap, log);
+    note_chosen_restore(swap, staged, log);
     Ok(relaunch)
 }
 
@@ -2046,6 +2079,50 @@ mod tests {
         assert_eq!(updater.state(), State::Idle, "raté, l'état d'avant est remis");
         assert!(updater.claim(State::Running { done: 0, total: 10 }).is_ok(), "et une installation peut de nouveau partir");
         assert_eq!(updater.claim(State::Reverting), Err(Busy::Installing), "un retour ne part pas pendant l'installation");
+    }
+
+    #[test]
+    fn a_chosen_prerelease_or_draft_is_refused() {
+        // M9 (lot 2) : même règle que la liste (`choosable`).
+        assert!(refuse_prerelease(&json!({"tag_name": "v0.24.0", "prerelease": true}), "0.24.0").unwrap_err().contains("préversion"));
+        assert!(refuse_prerelease(&json!({"tag_name": "v0.24.0", "draft": true}), "0.24.0").is_err());
+        assert!(refuse_prerelease(&json!({"tag_name": "v0.24.0", "prerelease": false}), "0.24.0").is_ok());
+        assert!(refuse_prerelease(&json!({"tag_name": "v0.24.0"}), "0.24.0").is_ok());
+    }
+
+    #[test]
+    fn a_settings_restore_that_cannot_be_prepared_stops_the_go_back_before_the_swap() {
+        // M8 (lot 2) : l'instantané demandé n'existe plus ; avant, la version visée était installée sans ses réglages, dit au seul journal.
+        let dir = temp("retour-reprise-ratee");
+        let data = dir.join("donnees");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("settings.json"), r#"{"schemaVersion": 2}"#).unwrap();
+        let current = dir.join("scriibe.exe");
+        std::fs::write(&current, fake_program(2)).unwrap();
+        let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        let zip = zip_with(&[("scriibe.exe", fake_program(1))]);
+        let swap =
+            Swap { data: &data, to: "0.14.0", purpose: Purpose::GoBack, schema_change: true, restore: Some("0.14.0-vers-9.0.0-absent") };
+        let error = install_checked(&current, &zip, &app_file_for(&zip), Platform::Windows, false, &log, &swap).unwrap_err();
+        assert!(error.contains("rien n'est installé"), "{error}");
+        assert_eq!(std::fs::read(&current).unwrap(), fake_program(2), "la version qui tourne reste en place");
+        assert!(!dir.join("scriibe.exe.old").exists(), "rien n'a été mis de côté");
+        assert!(!data.join(".restauration").exists(), "aucune restauration programmée");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_prepared_settings_restore_is_cancelled_when_the_swap_fails() {
+        // M8 (lot 2) : préparée avant l'échange, elle ne doit pas s'appliquer au prochain lancement de la version qui reste.
+        let dir = temp("retour-reprise-annulee");
+        let data = dir.join("donnees");
+        std::fs::create_dir_all(data.join(".restauration")).unwrap();
+        std::fs::write(data.join(".restauration").join("ok"), "avant-import-20261207-100000").unwrap();
+        let log: Arc<dyn Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        let swap = Swap { data: &data, to: "0.14.0", purpose: Purpose::GoBack, schema_change: true, restore: Some("x") };
+        cancel_chosen_restore(&swap, true, &log);
+        assert!(!data.join(".restauration").exists());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

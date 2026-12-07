@@ -247,6 +247,15 @@ pub fn stage_restore(data: &Path, name: &str, stamp: &str) -> Result<(), String>
     std::fs::write(staging.join("ok"), format!("avant-import-{stamp}\n{RESTORE_LINE}")).map_err(|e| format!("marque : {e}"))
 }
 
+/// Annule ce que `stage_restore` a préparé (un échange de programme raté après la préparation : lot 2 des mises à jour, M8).
+pub fn unstage_restore(data: &Path) -> Result<(), String> {
+    let staging = data.join(STAGING);
+    if staging.exists() {
+        std::fs::remove_dir_all(&staging).map_err(|e| format!("dossier de travail : {e}"))?;
+    }
+    Ok(())
+}
+
 /// Applique ce que `stage_restore` a préparé (appelé par `restore::apply_pending`). Copie d'abord l'état courant, une seule fois ; une
 /// reprise après interruption repart de là sans rien perdre.
 pub(crate) fn apply_staged(folder: &Path, staging: &Path, copy_name: &str) -> String {

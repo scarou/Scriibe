@@ -81,8 +81,13 @@
   /** Un message du programme (erreur, refus), traduit s'il est dans le pack de la langue (lot 2, M5). */
   const server = (message?: string | null) => (message ? t(message) : '');
 
-  /** « 20261101-100000 » → « 01/11/2026 ». */
-  const snapshotDay = (d: string) => `${d.slice(6, 8)}/${d.slice(4, 6)}/${d.slice(0, 4)}`;
+  /** « 20261101-233000 » (heure UTC, nom de l'instantané) → « 02/11/2026 » à Paris : le jour de l'heure locale (lot 2, M10). */
+  const snapshotDay = (d: string) => {
+    const at = new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +d.slice(9, 11) || 0, +d.slice(11, 13) || 0));
+    if (Number.isNaN(at.getTime())) return `${d.slice(6, 8)}/${d.slice(4, 6)}/${d.slice(0, 4)}`;
+    const two = (n: number) => String(n).padStart(2, '0');
+    return `${two(at.getDate())}/${two(at.getMonth() + 1)}/${at.getFullYear()}`;
+  };
 
   /** « Choisir une version » : les Releases signées et vérifiables pour ce système (depuis la 0.14.0). */
   async function listVersions() {
@@ -350,10 +355,10 @@
         <li>{t('Sauvegarde d’abord tes données (onglet Données et système → Sauvegarde).')}</li>
         <li>{t('Ouvre https://github.com/scarou/Scriibe/releases, choisis la version voulue et télécharge le fichier de ton système :')} {u.mac ? 'Scriibe-…-macos.zip' : u.windows ? 'scriibe-windows-x64.zip' : 'scriibe-linux-x64.zip'}.</li>
         <li>{t('Ferme Scriibe (icône de la barre des menus ou de la zone de notification → Quitter).')}</li>
-        <li>{u.mac ? t('Décompresse le fichier et remplace Scriibe.app du dossier Applications par celle du zip (mets l’ancienne à la Corbeille).') : u.windows ? t('Décompresse le fichier et remplace scriibe.exe par celui du zip (garde l’ancien à côté si tu veux pouvoir le remettre).') : t('Décompresse le fichier et remplace scriibe par celui du zip (chmod +x scriibe), en gardant l’ancien à côté.')}</li>
+        <li>{u.mac ? t('Décompresse le fichier et remplace Scriibe.app par celle du zip, là où elle est installée : le dossier Applications, ou celui de ton dossier personnel (~/Applications). Mets l’ancienne à la Corbeille.') : u.windows ? t('Décompresse le fichier et remplace scriibe.exe par celui du zip (garde l’ancien à côté si tu veux pouvoir le remettre).') : t('Décompresse le fichier et remplace scriibe par celui du zip (chmod +x scriibe), en gardant l’ancien à côté.')}</li>
         <li>{t('Relance Scriibe.')}</li>
       </ol>
-      <p class="muted">{t('À savoir : ces anciennes versions n’ont ni le bouton « Revenir », ni la surveillance du démarrage, ni la vérification des fichiers ; elles lisent mal les réglages récents (elles les affichent sans pouvoir les changer). Un retour vers une version signée se fait ensuite par une mise à jour normale.')}</p>
+      <p class="muted">{t('À savoir : ces anciennes versions n’ont ni le bouton « Revenir », ni la surveillance du démarrage, ni la vérification des fichiers ; elles lisent mal les réglages récents (elles les affichent sans pouvoir les changer), et ce qu’une version plus récente a ajouté à l’historique peut se perdre si elles le réécrivent (la sauvegarde de l’étape 1 le garde). Un retour vers une version signée se fait ensuite par une mise à jour normale.')}</p>
       <h3>{t('Revenir en arrière, ou réparer à la main')}</h3>
       <p>{t('Après une mise à jour, l’ancienne version est gardée à côté de la nouvelle. « Revenir à la version précédente » la remet en place. Si Scriibe ne démarre plus du tout, ferme-le puis tape la commande ci-dessous dans un terminal (aucune connexion n’est nécessaire ; « scriibe » seul n’est pas dans le PATH, il faut le chemin complet).')}{u.mac ? t(' Sur Mac, taper cette commande depuis le Terminal est sans danger : Scriibe se rouvre par « open », comme un double-clic, pour que macOS lui garde ses autorisations.') : ''}</p>
       <pre>{u.mac && u.program ? u.program.replace(/\.app\/.*$/, '.app/Contents/MacOS/Scriibe') : (u.program ?? 'scriibe')} revenir</pre>
