@@ -4,6 +4,8 @@
   import { exportWhere } from '../lib/exportwhere';
   import HelpButton from '../components/HelpButton.svelte';
   import { uiState } from '../lib/uiState';
+  import SplitGrip from '../components/SplitGrip.svelte';
+  import { clampSplit, savedSplit, splitLayout } from '../lib/split';
   import PageHeader from '../components/PageHeader.svelte';
   import { onMount, tick } from 'svelte';
   import { nav } from '../lib/nav.svelte';
@@ -97,6 +99,16 @@
     // Pendant le glissement de la poignée les changements s'enchaînent : un seul envoi au repos.
     uiState.save({ dictionaryHeight: height }, 300);
   }
+  /** Largeur des deux cartes : part de la première (%), réglée par la poignée verticale et retenue d'un lancement à l'autre ;
+   * `null` = moitié-moitié. */
+  let split = $state<number | null>(savedSplit(uiState.state.dictionarySplit));
+  let pairWidth = $state(0);
+  let layout = $derived(splitLayout(pairWidth, split ?? 50));
+  function setSplit(n: number | null) {
+    split = n === null ? null : clampSplit(n);
+    uiState.save({ dictionarySplit: split }, 300);
+  }
+
   function dragStart(e: PointerEvent) {
     drag = { y: e.clientY, h: height ?? pair?.getBoundingClientRect().height ?? MIN_H };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -414,7 +426,7 @@
   <div><b>{weekCorrections}</b> <span class="muted">{t('corrections du dictionnaire cette semaine')}</span></div>
 </div>
 
-<div class="two" class:sized={height !== null} style:height={height === null ? undefined : `${height}px`} bind:this={pair}>
+<div class="two" class:sized={height !== null} style:height={height === null ? undefined : `${height}px`} style:grid-template-columns={layout.columns} bind:this={pair} bind:clientWidth={pairWidth}>
 
 <Card id="dictionary-mots-a-ecrire-exactement" title={t('Mots à écrire exactement')} help="dictionary" intro={t('Noms propres, sigles, marques : « Claude Code », « to-do »… Whisper les entend parfois en deux mots ou sans majuscule.')}>
   <div class="row">
@@ -453,6 +465,8 @@
     {/each}
   </div>
 </Card>
+
+{#if !layout.stacked}<SplitGrip share={layout.share} label={t('Largeur des cartes « Mots à écrire exactement » et « Corrections »')} onchange={setSplit} />{/if}
 
 <Card id="dictionary-corrections-entendu-ecrit" title={t('Corrections « entendu → écrit »')} help="dictionary" intro={t('Quand Whisper entend toujours « cri be », on écrit « Scriibe ». Mot entier, majuscules ignorées.')}>
   <div class="row">
@@ -674,8 +688,9 @@
 <style>
   .figures { display: flex; gap: 32px; flex-wrap: wrap; padding: 12px 18px; }
   .figures b { font-size: 1.5rem; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; }
-  @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+  /* Colonnes calculées par `splitLayout` selon la largeur réelle de la paire (carte, poignée, carte ; ou une seule colonne). */
+  .two { display: grid; column-gap: 0; row-gap: 14px; align-items: stretch; }
+  .two :global(.fold-card) { min-width: 0; }
   /* Hauteur réglée par la poignée : chaque carte la remplit et sa liste défile ; si une carte est repliée, la hauteur redevient naturelle. */
   .two.sized:not(:has(:global([data-folded='true']))) { grid-template-rows: minmax(0, 1fr); }
   .two.sized:not(:has(:global([data-folded='true']))) :global(.fold-card) { display: flex; flex-direction: column; min-height: 0; }

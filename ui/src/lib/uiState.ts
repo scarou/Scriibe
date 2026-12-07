@@ -2,7 +2,7 @@ import { api } from './api';
 
 /**
  * Les états d'affichage retenus d'un lancement à l'autre : cartes repliées, case « Comparer avec le modèle » du banc, hauteur des cartes
- * du Dictionnaire, copie de la langue de l'interface. Ils sont gardés par Scriibe (fichier `ui-state.json` du dossier de données) et non dans
+ * du Dictionnaire, largeur des paires de cartes côte à côte, copie de la langue de l'interface. Ils sont gardés par Scriibe (fichier `ui-state.json` du dossier de données) et non dans
  * le navigateur : le serveur local prend un port libre à chaque lancement, et le stockage du navigateur est rangé par adresse et port.
  *
  * L'état est lu une fois avant d'afficher la page (`load`) puis gardé en mémoire : les lectures restent synchrones. Les changements sont
@@ -23,14 +23,23 @@ export interface UiState {
   folds: Record<string, boolean>;
   benchCompare?: boolean;
   dictionaryHeight?: number;
+  /** Part de la largeur prise par la première carte d'une paire côte à côte (%) : voir `split.ts`. */
+  dashboardSplit?: number;
+  dictionarySplit?: number;
   uiLanguage?: UiLanguageChoice;
 }
 
-/** Un changement : `null` retire une carte de `folds` ou la hauteur. */
+/** Les entrées numériques, que `null` retire (retour à la mesure d'origine). */
+const NUMBERS = ['dictionaryHeight', 'dashboardSplit', 'dictionarySplit'] as const;
+export type UiStateNumber = (typeof NUMBERS)[number];
+
+/** Un changement : `null` retire une carte de `folds`, la hauteur ou une largeur. */
 export interface UiStatePatch {
   folds?: Record<string, boolean | null>;
   benchCompare?: boolean;
   dictionaryHeight?: number | null;
+  dashboardSplit?: number | null;
+  dictionarySplit?: number | null;
   uiLanguage?: UiLanguageChoice;
 }
 
@@ -45,7 +54,10 @@ export function cleanUiState(raw: unknown): UiState {
     for (const [id, v] of Object.entries(r.folds)) if (typeof v === 'boolean') state.folds[id] = v;
   }
   if (typeof r.benchCompare === 'boolean') state.benchCompare = r.benchCompare;
-  if (typeof r.dictionaryHeight === 'number' && Number.isFinite(r.dictionaryHeight)) state.dictionaryHeight = r.dictionaryHeight;
+  for (const key of NUMBERS) {
+    const n = r[key];
+    if (typeof n === 'number' && Number.isFinite(n)) state[key] = n;
+  }
   if (isLanguageChoice(r.uiLanguage)) state.uiLanguage = r.uiLanguage;
   return state;
 }
@@ -56,8 +68,11 @@ function applyPatch(state: UiState, patch: UiStatePatch): void {
     else state.folds[id] = v;
   }
   if (patch.benchCompare !== undefined) state.benchCompare = patch.benchCompare;
-  if (patch.dictionaryHeight === null) delete state.dictionaryHeight;
-  else if (patch.dictionaryHeight !== undefined) state.dictionaryHeight = patch.dictionaryHeight;
+  for (const key of NUMBERS) {
+    const n = patch[key];
+    if (n === null) delete state[key];
+    else if (n !== undefined) state[key] = n;
+  }
   if (patch.uiLanguage !== undefined) state.uiLanguage = patch.uiLanguage;
 }
 

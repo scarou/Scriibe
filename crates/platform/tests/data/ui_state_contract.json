@@ -98,6 +98,34 @@
       "expected": {}
     },
     {
+      "name": "largeur des cartes du Tableau de bord et du Dictionnaire",
+      "state": {
+        "dictionaryHeight": 420
+      },
+      "patch": {
+        "dashboardSplit": 64,
+        "dictionarySplit": 35
+      },
+      "expected": {
+        "dictionaryHeight": 420,
+        "dashboardSplit": 64,
+        "dictionarySplit": 35
+      }
+    },
+    {
+      "name": "null rend la largeur d'origine",
+      "state": {
+        "dashboardSplit": 64,
+        "dictionarySplit": 35
+      },
+      "patch": {
+        "dashboardSplit": null
+      },
+      "expected": {
+        "dictionarySplit": 35
+      }
+    },
+    {
       "name": "langue",
       "state": {
         "benchCompare": true

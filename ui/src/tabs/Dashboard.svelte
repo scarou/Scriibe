@@ -10,6 +10,9 @@
   import Assistant from '../components/Assistant.svelte';
   import type { TabId } from '../lib/tabs';
   import { shouldAnimate } from '../lib/logotype';
+  import SplitGrip from '../components/SplitGrip.svelte';
+  import { clampSplit, savedSplit, splitLayout } from '../lib/split';
+  import { uiState } from '../lib/uiState';
 
   let { goto }: { goto: (tab: TabId, anchor?: string) => void } = $props();
   let showAssistant = $state(false);
@@ -18,6 +21,18 @@
 
   let s = $state<Stats | null>(null);
   let recent = $state<HistoryItem[]>([]);
+
+  /** Largeur des cartes « Mots dictés par jour » et « Où je dicte » : part de la première (%), réglée par la poignée et retenue d'un
+   * lancement à l'autre ; `null` = largeur d'origine (1,4 pour 1). */
+  const DEFAULT_SPLIT = 58;
+  let split = $state<number | null>(savedSplit(uiState.state.dashboardSplit));
+  let pairWidth = $state(0);
+  let layout = $derived(splitLayout(pairWidth, split ?? DEFAULT_SPLIT));
+  function setSplit(n: number | null) {
+    split = n === null ? null : clampSplit(n);
+    // Pendant le glissement les changements s'enchaînent : un seul envoi au repos.
+    uiState.save({ dashboardSplit: split }, 300);
+  }
 
   let tallest = $derived(Math.max(1, ...(s?.last_days.map((d) => d.words) ?? [1])));
   const shortDay = (iso: string) => new Date(iso).toLocaleDateString(i18n.locale, { day: 'numeric', month: 'short' });
@@ -82,7 +97,7 @@
     <div class="card tile"><div class="muted">{t('Temps gagné')}</div><div class="n">{spoken(s.time_saved)}</div><div class="muted">{t('par rapport à la frappe')}</div></div>
   </div>
 
-  <div class="two">
+  <div class="two" bind:clientWidth={pairWidth} style:grid-template-columns={layout.columns}>
     <Card help="measures" id="dashboard-mots-par-jour" title={t('Mots dictés par jour')}>
       {#if s.streak > 0}<div class="streak">🔥 {t('{n} jour(s) d’affilée', { n: s.streak })}</div>{/if}
       <p class="muted">{t('14 derniers jours. Les chiffres restent justes même si l’historique est limité dans le temps.')}</p>
@@ -95,6 +110,8 @@
         {/each}
       </div>
     </Card>
+
+    {#if !layout.stacked}<SplitGrip share={layout.share} label={t('Largeur des cartes « Mots dictés par jour » et « Où je dicte »')} onchange={setSplit} />{/if}
 
     <Card help="measures" id="dashboard-ou-je-dicte" title={t('Où je dicte')}>
       <p class="muted">{t('Part des mots par appli')}</p>
@@ -146,16 +163,19 @@
   .tile { margin: 0; padding: 14px 16px; }
   .n { font-size: 1.8rem; font-weight: 700; line-height: 1.2; }
   .n small { font-size: .8rem; font-weight: 400; color: var(--muted); }
-  .two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; align-items: stretch; }
-  .two :global(.card) { margin: 0 0 14px; }
-  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } .wave { display: none; } }
+  /* Colonnes calculées par `splitLayout` selon la largeur réelle de la paire (carte, poignée, carte ; ou une seule colonne). */
+  .two { display: grid; column-gap: 0; align-items: stretch; }
+  .two :global(.card) { margin: 0 0 14px; min-width: 0; }
+  @media (max-width: 760px) { .wave { display: none; } }
   .streak { float: right; background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); border-radius: 999px; padding: 2px 12px; font-size: .85rem; font-weight: 600; }
   .chart { display: flex; gap: 6px; align-items: flex-end; height: 140px; }
   .col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; }
   .bar-v { background: var(--brand); border-radius: 4px 4px 0 0; min-height: 2px; }
   .day { text-align: center; font-size: .7rem; height: 1.2em; white-space: nowrap; }
   .app { margin: 10px 0; }
-  .line { display: flex; justify-content: space-between; font-weight: 600; font-size: .9rem; margin-bottom: 3px; }
+  .line { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; font-size: .9rem; margin-bottom: 3px; }
+  .line span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .pct { flex: none; }
   .pct { color: var(--accent); }
   .share { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
   .share > div { height: 100%; background: var(--brand); }

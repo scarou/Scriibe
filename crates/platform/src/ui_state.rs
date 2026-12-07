@@ -1,5 +1,5 @@
 //! Les états d'affichage de la page, gardés par Scriibe : cartes repliées, case « Comparer avec le modèle » du banc, hauteur des cartes
-//! du Dictionnaire, copie de la langue de l'interface. Le serveur local prend un port libre à chaque lancement : le stockage du
+//! du Dictionnaire, largeur des paires de cartes côte à côte, copie de la langue de l'interface. Le serveur local prend un port libre à chaque lancement : le stockage du
 //! navigateur (rangé par adresse et port) repartait vide, ce fichier non.
 //!
 //! `ui-state.json`, à la racine du dossier de données, à côté de `settings.json` : propre à l'ordinateur (pas à l'utilisateur), jamais
@@ -22,6 +22,12 @@ const HISTORY_PREFIX: &str = "historique-";
 const MAX_ID_LEN: usize = 80;
 /// Hauteur permise des cartes du Dictionnaire (px), comme la poignée de la page.
 const HEIGHT: std::ops::RangeInclusive<i64> = 180..=1400;
+/// Part de la largeur prise par la première carte d'une paire côte à côte (%), comme la poignée de la page (`ui/src/lib/split.ts`).
+const SPLIT: std::ops::RangeInclusive<i64> = 20..=80;
+/// Les entrées numériques bornées : hauteur des cartes du Dictionnaire, largeur des paires de cartes du Tableau de bord et du
+/// Dictionnaire. `null` les retire (retour à la mesure d'origine).
+const BOUNDED: [(&str, std::ops::RangeInclusive<i64>); 3] =
+    [("dictionaryHeight", HEIGHT), ("dashboardSplit", SPLIT), ("dictionarySplit", SPLIT)];
 
 pub struct UiStateStore {
     path: PathBuf,
@@ -43,9 +49,9 @@ fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= MAX_ID_LEN && id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':'))
 }
 
-fn height(value: &Value) -> Option<i64> {
+fn bounded(value: &Value, range: &std::ops::RangeInclusive<i64>) -> Option<i64> {
     let n = value.as_i64().or_else(|| value.as_f64().filter(|f| f.is_finite()).map(|f| f.round() as i64))?;
-    HEIGHT.contains(&n).then_some(n)
+    range.contains(&n).then_some(n)
 }
 
 /// Fusionne `fragment` dans `state` (déjà propre) en ne prenant que les entrées connues et permises. `null` retire une entrée
@@ -89,16 +95,18 @@ fn merge(state: &mut Map<String, Value>, fragment: &Value) {
     if let Some(on) = fragment.get("benchCompare").and_then(Value::as_bool) {
         state.insert("benchCompare".into(), json!(on));
     }
-    match fragment.get("dictionaryHeight") {
-        Some(Value::Null) => {
-            state.remove("dictionaryHeight");
-        }
-        Some(value) => {
-            if let Some(n) = height(value) {
-                state.insert("dictionaryHeight".into(), json!(n));
+    for (key, range) in &BOUNDED {
+        match fragment.get(*key) {
+            Some(Value::Null) => {
+                state.remove(*key);
             }
+            Some(value) => {
+                if let Some(n) = bounded(value, range) {
+                    state.insert((*key).into(), json!(n));
+                }
+            }
+            None => {}
         }
-        None => {}
     }
     if let Some(lang) =
         fragment.get("uiLanguage").and_then(Value::as_str).filter(|l| scriibe_core::settings::UiLanguage::from_code(l).is_some())
@@ -148,7 +156,7 @@ impl UiStateStore {
             _ => Map::new(),
         };
         file.insert("version".into(), json!(VERSION));
-        for key in ["benchCompare", "dictionaryHeight", "uiLanguage"] {
+        for key in ["benchCompare", "uiLanguage"].into_iter().chain(BOUNDED.iter().map(|(key, _)| *key)) {
             if before.get(key) != after.get(key) {
                 match after.get(key) {
                     Some(value) => file.insert(key.into(), value.clone()),
@@ -314,6 +322,23 @@ mod tests {
         assert_eq!(store.read()["dictionaryHeight"], json!(420));
         store.patch(&json!({"dictionaryHeight": "haut"})).unwrap();
         assert_eq!(store.read()["dictionaryHeight"], json!(420), "une valeur inutilisable ne change rien");
+    }
+
+    #[test]
+    fn card_widths_survive_a_restart_within_bounds() {
+        let dir = temp("splits");
+        let store = UiStateStore::new(&dir);
+        store.patch(&json!({"dashboardSplit": 64, "dictionarySplit": 41.6})).unwrap();
+        // Une nouvelle instance, comme après avoir quitté puis relancé Scriibe.
+        let state = UiStateStore::new(&dir).read();
+        assert_eq!((state["dashboardSplit"].clone(), state["dictionarySplit"].clone()), (json!(64), json!(42)));
+        store.patch(&json!({"dashboardSplit": 19, "dictionarySplit": 81})).unwrap();
+        store.patch(&json!({"dashboardSplit": "large"})).unwrap();
+        assert_eq!(store.read(), json!({"dashboardSplit": 64, "dictionarySplit": 42}), "hors bornes ou illisible : rien ne change");
+        store.patch(&json!({"dashboardSplit": 20, "dictionarySplit": 80})).unwrap();
+        assert_eq!(store.read(), json!({"dashboardSplit": 20, "dictionarySplit": 80}));
+        store.patch(&json!({"dashboardSplit": null})).unwrap();
+        assert_eq!(UiStateStore::new(&dir).read(), json!({"dictionarySplit": 80}), "null rend la largeur d'origine");
     }
 
     #[test]
