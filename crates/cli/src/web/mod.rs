@@ -835,7 +835,9 @@ fn handle(ctx: &Context, mut request: Request) {
             if input["confirmed"].as_bool() != Some(true) {
                 return fail(request, 400, "confirmation manquante");
             }
-            match install_update(ctx, input["settings"].as_str()) {
+            // La version que la page a montrée et fait confirmer (M2 du lot 2) : toute autre est refusée.
+            let Some(version) = input["version"].as_str() else { return fail(request, 400, "version manquante") };
+            match install_update(ctx, version, input["settings"].as_str()) {
                 Ok(()) => ok(request, json!({"ok": true})),
                 Err(e) => fail(request, 409, &e),
             }
@@ -844,10 +846,8 @@ fn handle(ctx: &Context, mut request: Request) {
             if input["confirmed"].as_bool() != Some(true) {
                 return fail(request, 400, "confirmation manquante");
             }
-            if let Err(e) = ctx.updater.refuse_revert_while_installing() {
-                return fail(request, 409, &e);
-            }
-            match update::revert(ctx.app.config.folder(), ctx.app.log.as_ref()) {
+            // Une vraie exclusion (M7 du lot 2) : ni installation ni autre retour ne part tant que celui-ci tourne, et inversement.
+            match ctx.updater.revert_exclusive(|| update::revert(ctx.app.config.folder(), ctx.app.log.as_ref())) {
                 Ok(relaunch) => {
                     ok(request, json!({"ok": true}));
                     let app = ctx.app.clone();
@@ -1579,6 +1579,7 @@ fn update_state(ctx: &Context) -> Value {
         update::State::Idle => json!({"state": "idle"}),
         update::State::Running { done, total } => json!({"state": "running", "done": done, "total": total}),
         update::State::Installed => json!({"state": "installed"}),
+        update::State::Reverting => json!({"state": "reverting"}),
         update::State::Failed(e) => json!({"state": "failed", "error": e}),
     };
     json!({
@@ -1684,8 +1685,8 @@ fn found_json(ctx: &Context, latest: update::Latest, newer: bool) -> Value {
 }
 
 /// `settings` : pour « Revenir à » seulement, « keep » ou « snapshot » (rien : le choix proposé par défaut, voir `update::return_settings`).
-fn install_update(ctx: &Context, settings: Option<&str>) -> Result<(), String> {
-    let mut latest = lock(&ctx.found).clone().ok_or("cherche d'abord la dernière version")?;
+fn install_update(ctx: &Context, version: &str, settings: Option<&str>) -> Result<(), String> {
+    let mut latest = update::confirmed(&ctx.found, version)?;
     if let Some(options) = update::return_settings(ctx.app.config.folder(), &latest) {
         latest.restore_snapshot = update::choose_restore(&options, settings)?;
     }

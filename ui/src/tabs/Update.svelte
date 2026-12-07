@@ -16,7 +16,7 @@
     current: string;
     commit: string | null;
     repo: string;
-    progress: { state: 'idle' | 'running' | 'installed' | 'failed'; done?: number; total?: number; error?: string };
+    progress: { state: 'idle' | 'running' | 'installed' | 'reverting' | 'failed'; done?: number; total?: number; error?: string };
     /** Une mise à jour qui n'a pas abouti (retour automatique, retour impossible, interrompue), tant qu'elle n'est pas lue. */
     /** La version gardée de côté par la dernière mise à jour, si on peut y revenir ; sinon rien. */
     previous: string | null;
@@ -162,7 +162,9 @@
         ].join('\n'),
         { confirm: confirm ?? (found.goBack ? t('Revenir et redémarrer') : t('Installer et redémarrer')) },
       ))) return;
-    const out = await api('update/install', found.goBack ? { confirmed: true, settings: settingsChoice } : { confirmed: true });
+    // La version montrée et confirmée : le serveur refuse d'en installer une autre (une autre fenêtre a pu en chercher une entre-temps).
+    const asked = { confirmed: true, version: found.version };
+    const out = await api('update/install', found.goBack ? { ...asked, settings: settingsChoice } : asked);
     if (!out.ok) await notice(out.error);
     found = null;
     await load();
@@ -291,6 +293,8 @@
       <span class="muted">{t('Téléchargement {done} / {total} ({percent} %)', { done: mo(u.progress.done ?? 0), total: mo(u.progress.total ?? 0), percent: percent(u.progress.done ?? 0, u.progress.total ?? 0) })}</span>
     {:else if u.progress.state === 'installed'}
       <div class="ok">{t('✔ Nouvelle version installée. Scriibe redémarre : une nouvelle fenêtre s’ouvre dans quelques secondes (celle-ci peut être fermée).')}</div>
+    {:else if u.progress.state === 'reverting'}
+      <div class="muted">{t('Retour à la version précédente en cours : Scriibe va redémarrer.')}</div>
     {:else if u.progress.state === 'failed'}
       <div class="bad">{t('Échec : {error}', { error: u.progress.error ?? '' })}</div>
     {/if}

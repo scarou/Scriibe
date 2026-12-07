@@ -216,7 +216,29 @@ pub enum State {
     },
     /// Installée : le programme va se relancer.
     Installed,
+    /// « Revenir à la version précédente » en cours (ou fait, programme sur le point de se relancer).
+    Reverting,
     Failed(String),
+}
+
+/// La version que la page a montrée et que l'utilisateur a confirmée (lot 2, M2) : `found` est commun à toutes les fenêtres, une autre a
+/// pu y mettre entre-temps la version qu'elle cherchait. On n'installe alors rien, plutôt que la version de l'autre fenêtre.
+pub fn confirmed(found: &Mutex<Option<Latest>>, version: &str) -> Result<Latest, String> {
+    let latest = lock(found).clone().ok_or("cherche d'abord la dernière version")?;
+    let version = version.trim().trim_start_matches('v');
+    if latest.version != version {
+        return Err(format!(
+            "la version {version} n'est plus celle retenue (une autre fenêtre en a cherché une autre) : rien n'est installé, cherche-la de nouveau"
+        ));
+    }
+    Ok(latest)
+}
+
+/// Ce qui empêche d'installer ou de revenir : une autre opération qui remplace le programme.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Busy {
+    Installing,
+    Reverting,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -1245,19 +1267,34 @@ impl Updater {
         lock(&self.state).clone().unwrap_or(State::Idle)
     }
 
-    /// « Revenir » est refusé tant qu'une installation est en cours (ou finie, programme sur le point de se relancer) : les deux
-    /// remplaceraient en même temps le programme et la version gardée.
-    pub fn refuse_revert_while_installing(&self) -> Result<(), String> {
-        match self.state() {
-            State::Running { .. } | State::Installed => {
-                Err("une installation est en cours : attends qu'elle soit finie avant de revenir à la version précédente".into())
-            }
-            State::Idle | State::Failed(_) => Ok(()),
+    fn set(&self, state: State) {
+        *lock(&self.state) = Some(state);
+    }
+
+    /// Prend la place d'une installation ou d'un retour **sous le même verrou que l'état** (lot 2, M7) : l'état est lu et remplacé d'un
+    /// seul coup, deux opérations qui remplacent le programme et la version gardée ne peuvent donc jamais se chevaucher. Rend l'état
+    /// d'avant, à remettre si l'opération échoue.
+    fn claim(&self, next: State) -> Result<State, Busy> {
+        let mut state = lock(&self.state);
+        match &*state {
+            Some(State::Running { .. } | State::Installed) => Err(Busy::Installing),
+            Some(State::Reverting) => Err(Busy::Reverting),
+            _ => Ok(state.replace(next).unwrap_or(State::Idle)),
         }
     }
 
-    fn set(&self, state: State) {
-        *lock(&self.state) = Some(state);
+    /// « Revenir à la version précédente » : `revert` ne tourne qu'avec la place prise (aucune installation ni autre retour en cours, et
+    /// aucun ne peut partir tant qu'il tourne). Réussi, la place reste prise jusqu'à la relance ; raté, l'état d'avant est remis.
+    pub fn revert_exclusive(&self, revert: impl FnOnce() -> Result<Relaunch, String>) -> Result<Relaunch, String> {
+        let before = self.claim(State::Reverting).map_err(|busy| match busy {
+            Busy::Installing => "une installation est en cours : attends qu'elle soit finie avant de revenir à la version précédente",
+            Busy::Reverting => "un retour à la version précédente est déjà en cours",
+        })?;
+        let outcome = revert();
+        if outcome.is_err() {
+            self.set(before);
+        }
+        outcome
     }
 
     /// Télécharge, vérifie (taille et SHA-256 du manifeste avant toute décompression), installe, puis appelle `restart` (qui relance le
@@ -1291,13 +1328,10 @@ impl Updater {
             });
         }
         let current = program_path().map_err(|e| format!("emplacement du programme inconnu ({e})"))?;
-        {
-            let mut state = lock(&self.state);
-            if matches!(*state, Some(State::Running { .. } | State::Installed)) {
-                return Err("déjà en cours".into());
-            }
-            *state = Some(State::Running { done: 0, total: latest.size });
-        }
+        self.claim(State::Running { done: 0, total: latest.size }).map_err(|busy| match busy {
+            Busy::Installing => "déjà en cours",
+            Busy::Reverting => "un retour à la version précédente est en cours : rien n'est installé",
+        })?;
         log.write(&format!(
             "{}: version {} ({}, {} Mo) depuis GitHub {REPO} vers {} — demandée et confirmée dans l'interface",
             match purpose {
@@ -1958,15 +1992,51 @@ mod tests {
 
     #[test]
     fn a_revert_is_refused_while_an_installation_runs_or_has_just_finished() {
-        // M5 : `api/update/revert` appelle ce contrôle avant de toucher à quoi que ce soit.
+        // M5 (relecture du lot 1), M7 (lot 2) : le retour ne tourne même pas.
         let updater = Updater::default();
-        assert!(updater.refuse_revert_while_installing().is_ok());
+        let ran = std::cell::Cell::new(0);
+        let revert = || {
+            ran.set(ran.get() + 1);
+            Ok(Relaunch::Plain)
+        };
         updater.set(State::Running { done: 1, total: 10 });
-        assert!(updater.refuse_revert_while_installing().unwrap_err().contains("installation"));
+        assert!(updater.revert_exclusive(revert).unwrap_err().contains("installation"));
         updater.set(State::Installed);
-        assert!(updater.refuse_revert_while_installing().is_err());
+        assert!(updater.revert_exclusive(revert).is_err());
+        assert_eq!(ran.get(), 0, "aucun retour n'a touché aux fichiers");
+        assert_eq!(updater.state(), State::Installed, "l'installation garde sa place");
         updater.set(State::Failed("échec".into()));
-        assert!(updater.refuse_revert_while_installing().is_ok(), "une installation échouée ne bloque plus rien");
+        assert_eq!(updater.revert_exclusive(revert), Ok(Relaunch::Plain), "une installation échouée ne bloque plus rien");
+        assert_eq!(updater.state(), State::Reverting, "réussi, le retour garde la place jusqu'à la relance");
+    }
+
+    #[test]
+    fn nothing_can_install_or_revert_while_a_revert_runs() {
+        // M7 (lot 2) : une vraie exclusion. Pendant que le retour tourne (dans la fermeture), une installation ou un second retour, d'une
+        // autre fenêtre, est refusé ; l'ancien contrôle (lire l'état, puis agir) laissait une installation partir à ce moment-là.
+        let updater = Updater::default();
+        let outcome = updater.revert_exclusive(|| {
+            assert_eq!(updater.claim(State::Running { done: 0, total: 10 }), Err(Busy::Reverting), "installation refusée");
+            assert!(updater.revert_exclusive(|| Ok(Relaunch::Plain)).unwrap_err().contains("déjà en cours"), "second retour refusé");
+            Err("version gardée introuvable".into())
+        });
+        assert_eq!(outcome.unwrap_err(), "version gardée introuvable");
+        assert_eq!(updater.state(), State::Idle, "raté, l'état d'avant est remis");
+        assert!(updater.claim(State::Running { done: 0, total: 10 }).is_ok(), "et une installation peut de nouveau partir");
+        assert_eq!(updater.claim(State::Reverting), Err(Busy::Installing), "un retour ne part pas pendant l'installation");
+    }
+
+    #[test]
+    fn a_second_window_cannot_install_another_version_than_the_one_confirmed() {
+        // M2 (lot 2) : `found` est commun aux fenêtres. La fenêtre A cherche 0.24.0, la fenêtre B choisit ensuite 0.22.0 dans la liste ;
+        // A confirme 0.24.0 : refusé (avant, A installait 0.22.0 sans le savoir). B, qui a confirmé ce qu'elle voit, installe 0.22.0.
+        let found = Mutex::new(None);
+        assert!(confirmed(&found, "0.24.0").unwrap_err().contains("cherche d'abord"));
+        *found.lock().unwrap() = Some(parse_release(&json!({"tag_name": "v0.24.0"})).unwrap());
+        *found.lock().unwrap() = Some(parse_release(&json!({"tag_name": "v0.22.0"})).unwrap());
+        assert!(confirmed(&found, "0.24.0").unwrap_err().contains("une autre fenêtre"));
+        assert_eq!(confirmed(&found, "0.22.0").unwrap().version, "0.22.0");
+        assert_eq!(confirmed(&found, "v0.22.0").unwrap().version, "0.22.0", "le « v » de l'étiquette est toléré");
     }
 
     #[test]
