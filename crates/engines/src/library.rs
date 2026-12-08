@@ -448,13 +448,152 @@ impl ModelLibrary {
         models
     }
 
-    /// Les modèles de mise au propre (GGUF) : ceux de Scriibe et ceux du dossier choisi qui se lancent tels quels, le meilleur d'abord.
+    /// Les modèles de mise au propre (GGUF) qui se lancent tels quels, le meilleur d'abord : essayés, adaptés, puis trop gros (choisis
+    /// automatiquement seulement s'il n'y a rien d'autre).
     pub fn llama_models(&self) -> Vec<String> {
-        let mut found = llama::detect_models(self.fs.as_ref(), std::slice::from_ref(&self.own), Some(&self.own));
-        found.extend(self.extra().models.iter().filter(|f| !f.whisper && f.usable()).map(|f| f.path.to_string_lossy().into_owned()));
-        llama::sort_models(&mut found, Some(&self.own));
-        found
+        self.llama_choices().into_iter().filter(|c| c.fit.launchable()).map(|c| c.path).collect()
     }
+
+    /// Tous les modèles de mise au propre, pour le sélecteur : ceux de Scriibe et ceux du dossier choisi, avec leur classement (§ 5 du
+    /// cadrage) ; essayés, puis adaptés, puis non adaptés, et dans chaque groupe l'ordre de `llama::sort_models`.
+    pub fn llama_choices(&self) -> Vec<Choice> {
+        let mut paths = llama::detect_models(self.fs.as_ref(), std::slice::from_ref(&self.own), Some(&self.own));
+        let extra = self.extra();
+        paths.extend(extra.models.iter().filter(|f| !f.whisper).map(|f| f.path.to_string_lossy().into_owned()));
+        llama::sort_models(&mut paths, Some(&self.own));
+        let mut choices: Vec<Choice> = paths
+            .into_iter()
+            .map(|path| match extra.models.iter().find(|f| f.path.to_string_lossy() == path) {
+                Some(f) => Choice { fit: llama_fit(f), size: Some(f.size), own: false, path },
+                None => {
+                    let size = std::fs::metadata(&path).ok().map(|m| m.len());
+                    let found = Found {
+                        path: PathBuf::from(&path),
+                        size: size.unwrap_or(0),
+                        dataless: self.fs.is_dataless(Path::new(&path)),
+                        split: is_split_gguf(crate::file_name(&path)),
+                        whisper: false,
+                    };
+                    Choice { fit: llama_fit(&found), size, own: true, path }
+                }
+            })
+            .collect();
+        // Tri stable : l'ordre de `sort_models` reste dans chaque groupe.
+        choices.sort_by_key(|c| c.fit.rank());
+        choices
+    }
+}
+
+/// Plafond d'un modèle de mise au propre adapté à une dictée : 6 Go (10⁹ octets). Banc de mise au propre du 25/11/2026 (Mac 32 Go) :
+/// Gemma 4 E4B (3,4 à 5,2 Go) 0,5 s et Ministral 3 3B 0,4 s par dictée ; Gemma 4 12B (6,5 Go et plus) 35 s et 26B-A4B 11 s. Le seuil
+/// laisse passer les modèles de 2 à 4 milliards de paramètres effectifs en Q4 et écarte les 12 B et plus. La taille du fichier se lit sans
+/// l'ouvrir ; le nombre de paramètres de l'en-tête (« 7.5B » pour Gemma E4B) tromperait.
+pub const MAX_CLEANUP_BYTES: u64 = 6_000_000_000;
+
+/// Modèles de mise au propre passés au banc du 25/11/2026 avec un bon résultat (copie LaToucheCarre comprise) : un morceau du nom.
+pub const TRIED_LLAMA: [&str; 1] = ["gemma-4-e4b"];
+/// Modèles Whisper en service chez l'auteur (q5_0, q8_0) : un morceau du nom.
+pub const TRIED_WHISPER: [&str; 1] = ["large-v3-turbo"];
+
+/// Le classement d'un modèle pour Scriibe (§ 5 du cadrage).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fit {
+    /// Passé au banc avec un bon résultat.
+    Tried,
+    /// Adapté : assez petit pour une dictée.
+    Fits,
+    /// Plus de `MAX_CLEANUP_BYTES` : trop lent pour une dictée (sélectionnable quand même, avec avertissement).
+    TooBig,
+    /// Modèle en plusieurs fichiers : non pris en charge.
+    Split,
+    /// Pas encore téléchargé (iCloud, OneDrive) : jamais lancé.
+    NotDownloaded,
+}
+
+impl Fit {
+    pub fn code(self) -> &'static str {
+        match self {
+            Fit::Tried => "tried",
+            Fit::Fits => "fits",
+            Fit::TooBig => "too-big",
+            Fit::Split => "split",
+            Fit::NotDownloaded => "not-downloaded",
+        }
+    }
+
+    /// Adapté à Scriibe (essayé ou non).
+    pub fn adapted(self) -> bool {
+        matches!(self, Fit::Tried | Fit::Fits)
+    }
+
+    /// Peut être lancé (un modèle trop gros l'est, lentement ; un fichier absent ou en morceaux, non).
+    pub fn launchable(self) -> bool {
+        !matches!(self, Fit::Split | Fit::NotDownloaded)
+    }
+
+    fn rank(self) -> u8 {
+        match self {
+            Fit::Tried => 0,
+            Fit::Fits => 1,
+            Fit::TooBig => 2,
+            Fit::Split => 3,
+            Fit::NotDownloaded => 4,
+        }
+    }
+
+    /// La raison d'un « non adapté », en une ligne (journal, diagnostic ; la page écrit la sienne à partir du code).
+    pub fn reason(self, size: u64) -> Option<String> {
+        match self {
+            Fit::Tried | Fit::Fits => None,
+            Fit::TooBig => Some(format!("trop gros ({:.1} Go) : trop lent pour une dictée", size as f64 / 1e9).replace('.', ",")),
+            Fit::Split => Some("modèle en plusieurs fichiers, non pris en charge".into()),
+            Fit::NotDownloaded => Some("pas encore téléchargé (iCloud ou OneDrive)".into()),
+        }
+    }
+}
+
+fn tried(name: &str, marks: &[&str]) -> bool {
+    let name = name.to_lowercase();
+    marks.iter().any(|m| name.contains(m))
+}
+
+/// Le classement d'un modèle de mise au propre : pas téléchargé, en plusieurs fichiers, trop gros, essayé, adapté (dans cet ordre).
+pub fn llama_fit(found: &Found) -> Fit {
+    let name = found.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if found.dataless {
+        Fit::NotDownloaded
+    } else if found.split || is_split_gguf(&name) {
+        Fit::Split
+    } else if found.size > MAX_CLEANUP_BYTES {
+        Fit::TooBig
+    } else if tried(&name, &TRIED_LLAMA) {
+        Fit::Tried
+    } else {
+        Fit::Fits
+    }
+}
+
+/// Un modèle Whisper : tous adaptés (de 75 Mo à 3 Go, tous assez rapides), sans seuil ; « essayé » pour large-v3-turbo.
+pub fn whisper_fit(found: &Found) -> Fit {
+    let name = found.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if found.dataless {
+        Fit::NotDownloaded
+    } else if tried(&name, &TRIED_WHISPER) {
+        Fit::Tried
+    } else {
+        Fit::Fits
+    }
+}
+
+/// Une entrée du sélecteur de modèle.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
+    pub path: String,
+    /// Taille du fichier, si elle se lit.
+    pub size: Option<u64>,
+    pub fit: Fit,
+    /// Dans le dossier de Scriibe (sinon : dossier choisi, lecture seule).
+    pub own: bool,
 }
 
 #[cfg(test)]

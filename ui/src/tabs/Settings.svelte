@@ -3,7 +3,8 @@
   import { notice } from '../lib/dialog.svelte';
   import HelpButton from '../components/HelpButton.svelte';
   import { api } from '../lib/api';
-  import { base } from '../lib/format';
+  import { base, taille } from '../lib/format';
+  import { fitOf, groupChoices, selectable, type LlamaChoice } from '../lib/modelChoice';
   import { onMount, untrack } from 'svelte';
   import KeyPicker from '../components/KeyPicker.svelte';
   import LanguePacks from '../components/LanguePacks.svelte';
@@ -21,6 +22,15 @@
   let s = $derived(status.value);
   let osName = $derived(status.os);
   let v = $derived(settings.value);
+  // Sélecteur GGUF : essayés, adaptés, puis non adaptés avec leur raison (règle des 6 Go, `crates/engines/src/library.rs`).
+  let ggufChoices = $derived<LlamaChoice[]>(s?.llama.choices ?? (s?.llama.models ?? []).map((path) => ({ path, size: null, fit: 'fits' as const, own: true })));
+  let ggufGroups = $derived(groupChoices(ggufChoices, v?.llamaCppModel ?? ''));
+  function unfitLabel(m: LlamaChoice): string {
+    const name = base(m.path);
+    if (m.fit === 'too-big') return t('{name} — trop gros ({size}) : trop lent pour une dictée', { name, size: taille(m.size ?? 0, i18n.lang) });
+    if (m.fit === 'split') return t('{name} — modèle en plusieurs fichiers, non pris en charge', { name });
+    return t('{name} — pas encore téléchargé (iCloud ou OneDrive)', { name });
+  }
   let devices = $state<{ value: string; label: string }[]>([]);
   let listing = $state(false);
   let keyInput = $state({ deepgram: '', openrouter: '' });
@@ -227,13 +237,31 @@
       </label>
       {#if v.cleanupEngine === 'llamaCpp'}
         <label>{t('Modèle GGUF :')}
-          <select value={s.llama.models.includes(v.llamaCppModel) ? v.llamaCppModel : ''} onchange={(e) => settings.change({ llamaCppModel: e.currentTarget.value })}>
+          <select value={v.llamaCppModel} onchange={(e) => settings.change({ llamaCppModel: e.currentTarget.value })}>
             <option value="">{t('(automatique : le meilleur trouvé)')}</option>
-            {#each s.llama.models as m (m)}<option value={m}>{base(m)}</option>{/each}
+            {#if ggufGroups.outside}<option value={ggufGroups.outside}>{t('{name} (hors liste : fichier introuvable)', { name: base(ggufGroups.outside) })}</option>{/if}
+            {#if ggufGroups.tried.length}
+              <optgroup label={t('Essayés avec Scriibe')}>
+                {#each ggufGroups.tried as m (m.path)}<option value={m.path}>{t('{name} — essayé', { name: base(m.path) })}</option>{/each}
+              </optgroup>
+            {/if}
+            {#if ggufGroups.fits.length}
+              <optgroup label={t('Adaptés à Scriibe')}>
+                {#each ggufGroups.fits as m (m.path)}<option value={m.path}>{base(m.path)}</option>{/each}
+              </optgroup>
+            {/if}
+            {#if ggufGroups.others.length}
+              <optgroup label={t('Non adaptés')}>
+                {#each ggufGroups.others as m (m.path)}<option value={m.path} disabled={!selectable(m.fit)}>{unfitLabel(m)}</option>{/each}
+              </optgroup>
+            {/if}
           </select>
         </label>
       {/if}
     </div>
+    {#if v.cleanupEngine === 'llamaCpp' && fitOf(ggufChoices, v.llamaCppModel) === 'too-big'}
+      <p class="muted">{t('Ce modèle dépasse 6 Go : trop lent pour une dictée (plusieurs secondes, voire plus). Un modèle « adapté » est conseillé.')}</p>
+    {/if}
     {#if localEngine}
       <div class="row">
         <label>{t('Modèle {name} :', { name: localEngine.name })}

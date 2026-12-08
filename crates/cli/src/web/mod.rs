@@ -1017,7 +1017,11 @@ fn status(ctx: &Context) -> Value {
     let whisper_previous = previous("whisper", whisper_launcher.origin());
     let llama_previous = previous("llama", llama_launcher.origin());
     let whisper_models = app.library.whisper_models();
-    let llama_models = app.library.llama_models();
+    // Le sélecteur GGUF : tous les modèles classés (essayés, adaptés, non adaptés avec leur raison) ; `models` reste la liste lançable.
+    let llama_choices = app.library.llama_choices();
+    let llama_models: Vec<String> = llama_choices.iter().filter(|c| c.fit.launchable()).map(|c| c.path.clone()).collect();
+    let llama_choices: Vec<Value> =
+        llama_choices.iter().map(|c| json!({"path": c.path, "size": c.size, "fit": c.fit.code(), "own": c.own})).collect();
     let key = |kind| app.platform.secrets.get(kind).is_some();
     let profiles = app.config.cached_profiles();
     let profile_name = app.config.active_profile_name().unwrap_or_default();
@@ -1069,7 +1073,7 @@ fn status(ctx: &Context) -> Value {
         "pause_media": settings.pause_media,
         "whisper": {"binary": whisper_binary.map(|p| p.display().to_string()), "engine": whisper_engine, "previous": whisper_previous, "models": whisper_models, "chosen": settings.whisper_model_path},
         "engine_notices": engines_step::notices(&ctx.engine_watches),
-        "llama": {"binary": llama_binary.map(|p| p.display().to_string()), "vulkan_proposed": engines_step::vulkan_proposed(cfg!(windows), llama_engine["variant"].as_str(), engines_step::capable_gpu()), "engine": llama_engine, "previous": llama_previous, "models": llama_models, "chosen": settings.llama_cpp_model},
+        "llama": {"binary": llama_binary.map(|p| p.display().to_string()), "vulkan_proposed": engines_step::vulkan_proposed(cfg!(windows), llama_engine["variant"].as_str(), engines_step::capable_gpu()), "engine": llama_engine, "previous": llama_previous, "models": llama_models, "choices": llama_choices, "chosen": settings.llama_cpp_model},
         // Reformulation de la sélection : la case « Autoriser l'envoi de la sélection à ce moteur » n'apparaît que pour un moteur hors de
         // cet ordinateur ; `given` dit si l'accord rangé vaut pour le moteur, le modèle et l'adresse choisis.
         "rewrite": {
@@ -1498,8 +1502,9 @@ fn extra_folder_state(ctx: &Context, whisper: &str, llama_model: &str) -> Value 
             let kind = if f.whisper { "whisper" } else { "llama" };
             let used = same(&f.path, if f.whisper { whisper } else { llama_model });
             let name = f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let fit = if f.whisper { scriibe_engines::library::whisper_fit(f) } else { scriibe_engines::library::llama_fit(f) };
             json!({"name": name, "path": f.path.display().to_string(), "size": f.size, "kind": kind, "used": used,
-                   "dataless": f.dataless, "split": f.split, "readOnly": true})
+                   "dataless": f.dataless, "split": f.split, "fit": fit.code(), "readOnly": true})
         })
         .collect();
     json!({

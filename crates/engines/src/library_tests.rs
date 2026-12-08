@@ -382,3 +382,83 @@ fn the_real_reader_never_follows_a_link_loop_and_reads_no_content() {
     assert_eq!(RealDirReader.probe(&base.join("absent")), Probe::Missing);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// Les modèles de mise au propre du dossier de LM Studio de l'auteur (relevé du 08/12/2026, § 5 du cadrage) : noms réels, tailles
+/// arrondies (le relevé exact n'a pas pu être refait depuis la session) ; le classement ne dépend que du seuil de 6 Go.
+const LM_STUDIO_08_12: [(&str, u64, bool); 18] = [
+    ("gemma-4-E4B-it-Q4_0.gguf", 4_300_000_000, true),
+    ("LaToucheCarre-Texte-XL-Gemma-4-E4B-QAT-UD-Q4_K_XL-FR-EN.gguf", 3_436_577_312, true),
+    ("Qwen3.5-2B-Q4_K_M.gguf", 1_300_000_000, true),
+    ("Qwen3.5-4B-Q4_K_M.gguf", 2_700_000_000, true),
+    ("granite-4.1-3b-Q4_K_M.gguf", 2_000_000_000, true),
+    ("Ministral-3-3B-Instruct-2512-Q4_K_M.gguf", 2_100_000_000, true),
+    ("SmolLM3-3B-Q4_K_M.gguf", 1_900_000_000, true),
+    ("Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf", 4_400_000_000, true),
+    ("gemma-4-12B-it-Q4_0.gguf", 6_900_000_000, false),
+    ("gemma-4-12B-it-Q4_K_M.gguf", 7_300_000_000, false),
+    ("gemma-4-12B-it-Q5_K_M.gguf", 8_400_000_000, false),
+    ("gemma-4-12B-it-Q6_K.gguf", 9_700_000_000, false),
+    ("gemma-4-12B-it-Q8_0.gguf", 12_500_000_000, false),
+    ("gemma-4-26B-A4B-it-Q4_K_M.gguf", 15_000_000_000, false),
+    ("Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf", 14_300_000_000, false),
+    ("Qwen3.8-27B-Q4_K_M.gguf", 16_500_000_000, false),
+    ("Qwen3.6-35B-A3B-Q4_K_M.gguf", 21_000_000_000, false),
+    ("Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf", 18_600_000_000, false),
+];
+
+#[test]
+fn lm_studio_models_are_sorted_into_adapted_and_not_adapted() {
+    let folder = root().join("lms-relevé");
+    let entries: Vec<Entry> = LM_STUDIO_08_12.iter().map(|(n, s, _)| file(n, *s)).collect();
+    let (lib, _) = library(FakeReader::default().with(folder.clone(), entries), &s(folder.clone()));
+    let choices = lib.llama_choices();
+    let name = |c: &Choice| crate::file_name(&c.path).to_string();
+    for (n, _, adapted) in LM_STUDIO_08_12 {
+        let c = choices.iter().find(|c| name(c) == n).unwrap_or_else(|| panic!("{n} absent"));
+        assert_eq!(c.fit.adapted(), adapted, "{n} : {:?}", c.fit);
+        assert!(!c.own);
+    }
+    // Essayés : les deux Gemma 4 E4B de LM Studio et la copie de Scriibe ; en tête du sélecteur.
+    let tried: Vec<String> = choices.iter().filter(|c| c.fit == Fit::Tried).map(name).collect();
+    assert_eq!(tried.len(), 3, "{tried:?}");
+    let ranks: Vec<Fit> = choices.iter().map(|c| c.fit).collect();
+    let first_fits = ranks.iter().position(|f| *f == Fit::Fits).unwrap();
+    let first_big = ranks.iter().position(|f| *f == Fit::TooBig).unwrap();
+    assert!(ranks[..first_fits].iter().all(|f| *f == Fit::Tried) && ranks[first_fits..first_big].iter().all(|f| *f == Fit::Fits));
+    assert!(ranks[first_big..].iter().all(|f| *f == Fit::TooBig));
+    assert_eq!(choices.first().map(|c| c.own), Some(true), "à égalité, la copie de Scriibe d'abord");
+    // Choix automatique : jamais un trop gros tant qu'un adapté existe ; un trop gros reste lançable si on le choisit.
+    assert!(lib.llama_models().first().is_some_and(|m| m.contains("atouche")));
+    assert_eq!(lib.llama_models().len(), choices.len());
+    let big = choices.iter().find(|c| name(c) == "gemma-4-12B-it-Q4_0.gguf").unwrap();
+    assert_eq!(big.fit.reason(big.size.unwrap()).as_deref(), Some("trop gros (6,9 Go) : trop lent pour une dictée"));
+}
+
+#[test]
+fn the_six_gigabyte_limit_and_the_other_reasons() {
+    let at = |name: &str, size: u64, dataless: bool| Found { path: root().join(name), size, dataless, split: false, whisper: false };
+    assert_eq!(llama_fit(&at("x.gguf", MAX_CLEANUP_BYTES, false)), Fit::Fits, "6 Go pile : adapté");
+    assert_eq!(llama_fit(&at("x.gguf", MAX_CLEANUP_BYTES + 1, false)), Fit::TooBig);
+    assert_eq!(llama_fit(&at("gemma-4-e4b-big.gguf", MAX_CLEANUP_BYTES + 1, false)), Fit::TooBig, "trop gros, même essayé");
+    assert_eq!(llama_fit(&at("big-Q4-00001-of-00002.gguf", 1, false)), Fit::Split);
+    assert_eq!(llama_fit(&at("gemma-4-E4B-it-Q4_0.gguf", 1, true)), Fit::NotDownloaded);
+    assert!(!Fit::Split.launchable() && !Fit::NotDownloaded.launchable() && Fit::TooBig.launchable());
+    assert_eq!(Fit::Split.reason(0).as_deref(), Some("modèle en plusieurs fichiers, non pris en charge"));
+    assert_eq!(Fit::NotDownloaded.reason(0).as_deref(), Some("pas encore téléchargé (iCloud ou OneDrive)"));
+    // Whisper : tous adaptés, sans seuil ; large-v3-turbo essayé.
+    let w = |name: &str, size: u64| Found { path: root().join(name), size, dataless: false, split: false, whisper: true };
+    assert_eq!(whisper_fit(&w("ggml-large-v3-turbo-q5_0.bin", 574_000_000)), Fit::Tried);
+    assert_eq!(whisper_fit(&w("ggml-large-v3.bin", 3_100_000_000)), Fit::Fits);
+    assert_eq!(whisper_fit(&w("ggml-base.bin", 147_000_000)), Fit::Fits);
+}
+
+#[test]
+fn not_adapted_models_of_the_chosen_folder_stay_visible_in_the_selector() {
+    let folder = root().join("divers");
+    let reader = FakeReader::default()
+        .with(folder.clone(), vec![cloud("Qwen3.5-4B-Q4_K_M.gguf", 2_700_000_000), file("big-Q4_K_M-00001-of-00003.gguf", 5_000_000_000)]);
+    let (lib, _) = library(reader, &s(folder));
+    let fits: Vec<Fit> = lib.llama_choices().iter().map(|c| c.fit).collect();
+    assert_eq!(fits, [Fit::Tried, Fit::Split, Fit::NotDownloaded]);
+    assert_eq!(lib.llama_models().len(), 1, "ni l'un ni l'autre n'est lancé");
+}
