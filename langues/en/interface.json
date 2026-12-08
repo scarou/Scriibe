@@ -774,7 +774,6 @@
   "Fermer": "Close",
   "Modèle Whisper « turbo »": "Whisper “turbo” model",
   "Tout est en place : maintiens {key}, parle, relâche.": "Everything is in place: hold {key}, speak, release.",
-  "Modèle Qwen 2.5 0,5 B": "Qwen 2.5 0.5 B model",
   "Modèle Qwen 2.5 1,5 B": "Qwen 2.5 1.5 B model",
   "Modèle Qwen 2.5 3 B": "Qwen 2.5 3 B model",
   "llama-server (Vulkan)": "llama-server (Vulkan)",

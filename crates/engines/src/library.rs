@@ -254,7 +254,9 @@ pub fn scan(reader: &dyn DirReader, folder: &Path, scriibe_roots: &[PathBuf]) ->
             Ok(list) => list,
             // Le dossier choisi lui-même : son erreur est l'état ; un sous-dossier illisible est passé.
             Err(e) if depth == 0 => {
-                let status = if e.kind() == io::ErrorKind::NotFound { FolderStatus::Missing } else { FolderStatus::Denied };
+                // « Droits » seulement pour un vrai refus ; une autre erreur (volume réseau qui répond EIO, ETIMEDOUT…) se lit
+                // comme un dossier injoignable (relecture C5, m3).
+                let status = if e.kind() == io::ErrorKind::PermissionDenied { FolderStatus::Denied } else { FolderStatus::Missing };
                 return Scan::only(status);
             }
             Err(_) => continue,

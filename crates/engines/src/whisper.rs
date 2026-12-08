@@ -152,12 +152,15 @@ pub fn install_hint() -> &'static str {
     "onglet Moteurs et modèles"
 }
 
-/// Le modèle Whisper choisi, ou à défaut le meilleur repéré.
-pub fn resolved_model(chosen: &str, detected: &[String]) -> String {
-    if !chosen.is_empty() {
+/// Le modèle Whisper choisi, ou à défaut le meilleur repéré. Comme pour la mise au propre (`llama::resolved_model`) : un fichier choisi
+/// absent (disque débranché, dossier choisi renommé) ou resté dans le nuage (iCloud, OneDrive) est remplacé par le meilleur repéré, et le
+/// réglage n'est pas réécrit (le modèle choisi resert quand il revient). Sans autre modèle, le choix est gardé : le moteur dit « Fichier
+/// introuvable ».
+pub fn resolved_model(fs: &dyn FileSystem, chosen: &str, detected: &[String]) -> String {
+    if !chosen.is_empty() && fs.exists(Path::new(chosen)) && !fs.is_dataless(Path::new(chosen)) {
         return chosen.to_string();
     }
-    detected.first().cloned().unwrap_or_default()
+    detected.first().cloned().unwrap_or_else(|| chosen.to_string())
 }
 
 pub struct WhisperLauncher {
@@ -370,6 +373,11 @@ pub struct Whisper {
 impl Whisper {
     pub fn new(launcher: WhisperLauncher, rt: Runtime) -> Self {
         Self { server: EngineServer::new(launcher, rt.clone()), rt }
+    }
+
+    /// Le modèle que la dictée charge (`resolved_model` sur le disque du lanceur).
+    pub fn resolved(&self, chosen: &str, detected: &[String]) -> String {
+        resolved_model(self.server.launcher().fs.as_ref(), chosen, detected)
     }
 
     /// Le repos au-delà duquel le serveur s'arrête (`None` : jamais).

@@ -103,7 +103,7 @@ fn runtime(log: Arc<dyn Log>) -> Runtime {
 fn configured_model(id: &str, settings: &AppSettings, data: &Path) -> String {
     let library = crate::app::model_library_once(data, &settings.extra_models_folder);
     if id == "whisper" {
-        whisper::resolved_model(&settings.whisper_model_path, &library.whisper_models())
+        whisper::resolved_model(&RealFs, &settings.whisper_model_path, &library.whisper_models())
     } else {
         llama::resolved_model(&RealFs, &settings.llama_cpp_model, &library.llama_models())
     }

@@ -35,6 +35,8 @@ struct FakeReader {
     dirs: HashMap<PathBuf, Vec<Entry>>,
     probes: HashMap<PathBuf, Probe>,
     denied: HashSet<PathBuf>,
+    /// Lecture qui échoue autrement qu'un refus (volume réseau : EIO, délai dépassé).
+    broken: HashSet<PathBuf>,
     hang: Option<Arc<(Mutex<bool>, Condvar)>>,
     reads: AtomicUsize,
 }
@@ -68,6 +70,9 @@ impl DirReader for FakeReader {
         }
         if self.denied.contains(dir) {
             return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+        }
+        if self.broken.contains(dir) {
+            return Err(io::Error::other("Input/output error"));
         }
         self.dirs.get(dir).cloned().ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
     }
@@ -194,6 +199,12 @@ fn a_folder_without_read_rights_says_so() {
     assert_eq!(lib.extra().status, FolderStatus::Denied);
     assert_eq!(lib.llama_models(), vec![s(own().join("latouchecarre-gemma-4-E4B.gguf"))]);
 
+    // Une autre erreur qu'un refus (volume réseau qui répond EIO) n'est pas « droits » : le dossier est injoignable.
+    let mut reader = lm_studio();
+    reader.broken.insert(lms());
+    let (lib, _) = library(reader, &s(lms()));
+    assert_eq!(lib.extra().status, FolderStatus::Missing);
+
     // Un sous-dossier illisible est passé, le reste est lu.
     let mut reader = lm_studio();
     reader.denied.insert(lms().join("mlx-community"));
@@ -258,8 +269,17 @@ fn a_chosen_model_that_disappears_is_replaced_without_rewriting_the_setting_and_
     assert_eq!(llama::resolved_model(&unplugged, &chosen, std::slice::from_ref(&fallback)), fallback);
     let back = OwnFs(vec![own().join("latouchecarre-gemma-4-E4B.gguf"), PathBuf::from(&chosen)], Vec::new());
     assert_eq!(llama::resolved_model(&back, &chosen, std::slice::from_ref(&fallback)), chosen, "le disque revenu, le modèle choisi resert");
-    // Whisper : le choix est gardé tel quel (le moteur dit « Fichier introuvable » s'il manque), jamais remplacé dans les réglages.
-    assert_eq!(whisper::resolved_model("/disque/ggml-x.bin", &[]), "/disque/ggml-x.bin");
+    // Whisper : même règle (relecture C5, M1). Disque débranché : le modèle de Scriibe sert ; revenu : le choisi resert ; sans autre
+    // modèle, le choix est gardé tel quel (le moteur dit « Fichier introuvable »). Le réglage n'est jamais réécrit.
+    let w_chosen = s(lms().join("ggml-large-v3-turbo-q8_0.bin"));
+    let w_fallback = s(own().join("ggml-small.bin"));
+    let w_unplugged = OwnFs(vec![own().join("ggml-small.bin")], Vec::new());
+    assert_eq!(whisper::resolved_model(&w_unplugged, &w_chosen, std::slice::from_ref(&w_fallback)), w_fallback);
+    let w_back = OwnFs(vec![own().join("ggml-small.bin"), PathBuf::from(&w_chosen)], Vec::new());
+    assert_eq!(whisper::resolved_model(&w_back, &w_chosen, std::slice::from_ref(&w_fallback)), w_chosen);
+    assert_eq!(whisper::resolved_model(&w_unplugged, &w_chosen, &[]), w_chosen, "rien d'autre : le choix est gardé");
+    let w_cloud = OwnFs(vec![own().join("ggml-small.bin")], vec![PathBuf::from(&w_chosen)]);
+    assert_eq!(whisper::resolved_model(&w_cloud, &w_chosen, std::slice::from_ref(&w_fallback)), w_fallback, "resté dans le nuage");
 }
 
 #[test]

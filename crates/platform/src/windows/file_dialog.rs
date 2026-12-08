@@ -47,7 +47,9 @@ pub fn pick_file(title: &str, filter: &[(&str, &str)]) -> Option<String> {
 /// l'élément n'est pas un dossier du disque). Mêmes précautions que `pick_file` : bloquant, COM sur le fil appelant.
 pub fn pick_folder(title: &str) -> Option<String> {
     use windows_sys::Win32::System::Com::CoTaskMemFree;
-    use windows_sys::Win32::UI::Shell::{SHBrowseForFolderW, SHGetPathFromIDListW, BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS, BROWSEINFOW};
+    use windows_sys::Win32::UI::Shell::{
+        SHBrowseForFolderW, SHGetPathFromIDListW, BIF_NEWDIALOGSTYLE, BIF_NONEWFOLDERBUTTON, BIF_RETURNONLYFSDIRS, BROWSEINFOW,
+    };
     let title: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
     // `SHGetPathFromIDListW` écrit au plus MAX_PATH (260) caractères ; le tampon est plus grand.
     let mut path = vec![0u16; 1024];
@@ -57,7 +59,8 @@ pub fn pick_folder(title: &str) -> Option<String> {
         let com = CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) >= 0;
         let mut info: BROWSEINFOW = std::mem::zeroed();
         info.lpszTitle = title.as_ptr();
-        info.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+        // Sans bouton « Nouveau dossier » : la fenêtre sert à désigner un dossier (souvent celui de LM Studio), pas à le modifier.
+        info.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_NONEWFOLDERBUTTON;
         let list = SHBrowseForFolderW(&info);
         let picked = !list.is_null() && SHGetPathFromIDListW(list, path.as_mut_ptr()) != 0;
         if !list.is_null() {

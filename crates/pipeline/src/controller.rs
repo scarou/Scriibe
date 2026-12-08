@@ -11,7 +11,6 @@ use scriibe_core::translation::TranslationLanguage;
 use scriibe_engines::http::{HttpRequest, Method};
 use scriibe_engines::runtime::{Clock, Log};
 use scriibe_engines::services::{Cleaner, Transcriber};
-use scriibe_engines::whisper;
 use scriibe_platform::apps::{AppInfo, ForegroundApp};
 use scriibe_platform::audio::Recorder;
 use scriibe_platform::indicator::{Failure, FailureKind, Indicator, IndicatorState};
@@ -776,7 +775,8 @@ impl Controller {
             "prechauffage-transcription",
             Box::new(move || {
                 if for_transcription.transcription_engine == TranscriptionEngine::Whisper {
-                    let model = whisper::resolved_model(&for_transcription.whisper_model_path, &(transcriber.detected_whisper_models)());
+                    let model =
+                        transcriber.whisper.resolved(&for_transcription.whisper_model_path, &(transcriber.detected_whisper_models)());
                     let idle = for_transcription.whisper_idle_minutes;
                     transcriber.whisper.set_idle_limit((idle > 0).then(|| Duration::from_secs(idle as u64 * 60)));
                     if let Err(e) = transcriber.whisper.warm_up(&model, for_transcription.language) {

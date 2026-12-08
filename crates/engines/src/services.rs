@@ -5,7 +5,7 @@ use crate::http::{send, Http, HttpRequest, ServiceError};
 use crate::llama::{self, LlamaLauncher};
 use crate::runtime::{KeyKind, Log, Secrets};
 use crate::server::{EngineServer, Launcher};
-use crate::whisper::{self, Whisper};
+use crate::whisper::Whisper;
 use scriibe_core::cleaner::{self, Message};
 use scriibe_core::lang::LanguageGuesser;
 use scriibe_core::modes::RewriteMode;
@@ -132,7 +132,7 @@ impl Transcriber {
                 deepgram::transcribe(self.http.as_ref(), wav, &key, &settings.transcription_model, settings.language, vocabulary)
             }
             TranscriptionEngine::Whisper => {
-                let model = whisper::resolved_model(&settings.whisper_model_path, &(self.detected_whisper_models)());
+                let model = self.whisper.resolved(&settings.whisper_model_path, &(self.detected_whisper_models)());
                 self.whisper.transcribe(wav, &model, settings.language, vocabulary, settings.whisper_idle_minutes)
             }
         }

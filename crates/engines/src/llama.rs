@@ -136,7 +136,8 @@ pub fn status(fs: &dyn FileSystem, binary: Option<&str>, models: &[String], chos
     }
     let mut chosen = chosen.to_string();
     let mut replaced = String::new();
-    if !chosen.is_empty() && !fs.exists(Path::new(&chosen)) {
+    // Même condition que `resolved_model` : un fichier resté dans le nuage (iCloud, OneDrive) n'est pas lancé, un autre sert.
+    if !chosen.is_empty() && (!fs.exists(Path::new(&chosen)) || fs.is_dataless(Path::new(&chosen))) {
         let lost = file_name(&chosen).to_string();
         let Some(other) = models.first() else {
             return format!("Fichier introuvable : {lost} — choisis un autre modèle (bouton dossier)");

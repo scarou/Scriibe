@@ -135,6 +135,45 @@ fn a_dead_server_is_restarted() {
     assert_eq!(world.spawns().len(), 2);
 }
 
+/// Un disque dont certains fichiers sont restés dans le nuage (iCloud, OneDrive : listés, pas téléchargés).
+struct Cloud(Vec<PathBuf>, Vec<PathBuf>);
+
+impl FileSystem for Cloud {
+    fn exists(&self, path: &Path) -> bool {
+        self.0.iter().chain(&self.1).any(|f| f == path)
+    }
+    fn list_dir(&self, _: &Path) -> Vec<String> {
+        Vec::new()
+    }
+    fn walk(&self, root: &Path) -> Vec<PathBuf> {
+        self.0.iter().chain(&self.1).filter(|f| f.starts_with(root)).cloned().collect()
+    }
+    fn is_dataless(&self, path: &Path) -> bool {
+        self.1.iter().any(|f| f == path)
+    }
+}
+
+/// Relecture C5, M2 (cas limite « fichier iCloud ou OneDrive non téléchargé : jamais lancé ») : même choisi à la main, un modèle resté dans
+/// le nuage n'est lancé par aucun des deux moteurs (le lancer forcerait un téléchargement de plusieurs Go en pleine dictée).
+#[test]
+fn a_model_left_in_the_cloud_is_never_launched() {
+    let bins = vec![Path::new("/fake/bin").join(exe("whisper-server")), Path::new("/fake/bin").join(exe("llama-server"))];
+    let cloud = vec![PathBuf::from("/lms/ggml-large-v3-turbo.bin"), PathBuf::from("/lms/gemma-4-E4B-it-Q4_0.gguf")];
+    let fs = Arc::new(Cloud(bins, cloud));
+
+    let world = FakeWorld::new();
+    let whisper = EngineServer::new(WhisperLauncher::new(fs.clone(), 8178, Some(&path_var())), world.runtime());
+    assert!(whisper.ensure_running("/lms/ggml-large-v3-turbo.bin").is_err());
+    let launcher = LlamaLauncher::new(fs.clone(), 8179, None, Some(&path_var()));
+    let llama = llama::new_server(launcher, world.runtime());
+    assert!(llama.ensure_running("/lms/gemma-4-E4B-it-Q4_0.gguf").is_err());
+    assert!(world.spawns().is_empty(), "aucun processus lancé");
+
+    // Réglages ne l'annoncent pas comme lancé : ils disent qu'un autre sert à sa place.
+    let status = llama::status(fs.as_ref(), Some("llama-server"), &["/m/autre.gguf".to_string()], "/lms/gemma-4-E4B-it-Q4_0.gguf", "brew");
+    assert!(status.starts_with("Fichier introuvable : gemma-4-E4B-it-Q4_0.gguf — autre.gguf est utilisé à la place"), "{status}");
+}
+
 #[test]
 fn missing_binary_and_model_are_reported() {
     let world = FakeWorld::new();
