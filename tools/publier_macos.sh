@@ -4,11 +4,52 @@
 # `tools/signer_manifeste.sh x.y.z` vérifie, signe le manifeste et propose de publier le brouillon.
 # Usage : après `cd ui && npm ci && npm run build` et `cargo build --release`, `tools/publier_macos.sh 0.14.0`.
 # Dépôt d'essai : `SCRIIBE_DEPOT=scarou/scriibe-essai`, compilation `cargo build --release --features depot-essai`, remote git `essai`.
+# Notes de version : en-tête, statut d'essai de chaque système (tools/essais_systemes.txt), puis SCRIIBE_NOTES_FILE s'il est donné ;
+# `tools/publier_macos.sh x.y.z --notes-seules` les affiche à blanc, sans rien vérifier ni publier.
 # Montre l'aperçu (version, commit, taille, signature) et ne crée le brouillon qu'après un « oui ».
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version="${1:-}"
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Usage : tools/publier_macos.sh x.y.z (par exemple 0.14.0)"; exit 1; }
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Usage : tools/publier_macos.sh x.y.z [--notes-seules] (par exemple 0.14.0)"; exit 1; }
+
+# Statut d'essai de chaque système, lu dans tools/essais_systemes.txt (une ligne : système, date ou « - », version facultative).
+statut_essais() {
+  local fichier=tools/essais_systemes.txt nom date ver ligne parties=()
+  [ -f "$fichier" ] || { echo "Absent : $fichier" >&2; return 1; }
+  for systeme in macos:Mac windows:Windows linux:Linux; do
+    nom="${systeme#*:}"
+    ligne="$(grep -E "^${systeme%%:*}[[:space:]]" "$fichier" || true)"
+    [ -n "$ligne" ] || { echo "Ligne « ${systeme%%:*} » absente de $fichier" >&2; return 1; }
+    read -r _ date ver <<<"$ligne"
+    if [ "$date" = "-" ]; then
+      parties+=("$nom : non essayé")
+    elif [[ "$date" =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})$ ]]; then
+      parties+=("$nom : essayé le ${BASH_REMATCH[3]}/${BASH_REMATCH[2]}/${BASH_REMATCH[1]}${ver:+ (version $ver)}")
+    else
+      echo "Date illisible pour ${systeme%%:*} dans $fichier : $date (attendu AAAA-MM-JJ ou -)" >&2; return 1
+    fi
+  done
+  local texte="" p
+  for p in "${parties[@]}"; do texte+="${texte:+ ; }$p"; done
+  echo "Essais à la main : $texte."
+}
+
+notes_version() {
+  local commit="$1" essais
+  essais="$(statut_essais)" || return 1
+  echo "Scriibe $version (commit $commit). Mac à puce Apple (macOS 14 ou plus récent) : Scriibe-$version-macos.zip, installation pas à pas dans docs/INSTALLATION_MACOS.md. Windows : scriibe-windows-x64.zip et Linux : scriibe-linux-x64.zip (guides docs/INSTALLATION_WINDOWS.md et docs/INSTALLATION_LINUX.md). Mise à jour : depuis la fenêtre de Scriibe, onglet « Mise à jour » ; chaque fichier est vérifié par le manifeste signé scriibe-manifest.json."
+  echo
+  echo "$essais"
+  # Notes détaillées (nouveautés, limites) : SCRIIBE_NOTES_FILE=chemin.md, ajoutées après l'en-tête.
+  if [ -n "${SCRIIBE_NOTES_FILE:-}" ]; then echo; cat "$SCRIIBE_NOTES_FILE"; fi
+}
+
+# À blanc : affiche les notes que le brouillon recevrait, sans rien vérifier, compiler ni publier.
+if [ "${2:-}" = "--notes-seules" ]; then
+  notes_version "$(git rev-parse --short=7 HEAD)"
+  exit $?
+fi
+statut_essais >/dev/null || exit 1
 depot="${SCRIIBE_DEPOT:-scarou/Scriibe}"
 case "$depot" in
   scarou/Scriibe) remote=origin ;;
@@ -53,9 +94,7 @@ echo "Dépôt     : $depot — brouillon (invisible tant qu'il n'est pas publié
 read -r -p "Créer le brouillon et pousser l'étiquette ? (oui/non) " answer
 [ "$answer" = "oui" ] || { echo "Annulé : rien n'est créé."; exit 0; }
 
-notes="Scriibe $version (commit $commit). Mac à puce Apple (macOS 14 ou plus récent) : Scriibe-$version-macos.zip, installation pas à pas dans docs/INSTALLATION_MACOS.md. Windows : scriibe-windows-x64.zip et Linux : scriibe-linux-x64.zip (guides docs/INSTALLATION_WINDOWS.md et docs/INSTALLATION_LINUX.md). Mise à jour : depuis la fenêtre de Scriibe, onglet « Mise à jour » ; chaque fichier est vérifié par le manifeste signé scriibe-manifest.json."
-# Notes détaillées (nouveautés, essais par système, limites) : SCRIIBE_NOTES_FILE=chemin.md, ajoutées après l'en-tête.
-[ -n "${SCRIIBE_NOTES_FILE:-}" ] && notes="$notes"$'\n\n'"$(cat "$SCRIIBE_NOTES_FILE")"
+notes="$(notes_version "$commit")"
 gh release create "$tag" "$zip" --repo "$depot" --draft --target "$(git rev-parse HEAD)" --title "Scriibe $version" --notes "$notes"
 # Empreinte du zip déposé, relue par signer_manifeste.sh : un zip Mac remplacé sur GitHub avant la signature est refusé.
 signature_dir="$HOME/Library/Application Support/Scriibe-signature"

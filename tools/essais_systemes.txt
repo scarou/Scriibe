@@ -1,0 +1,6 @@
+# Dernier essai à la main de Scriibe par système, repris dans les notes de version par tools/publier_macos.sh.
+# Une ligne par système : nom, date de l'essai (AAAA-MM-JJ, ou « - » si jamais essayé), version essayée (facultative).
+# À mettre à jour à la fin de chaque essai, avant de publier.
+macos    -
+windows  2026-12-08  0.24.0
+linux    2026-12-05  0.22.0
