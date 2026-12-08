@@ -1,4 +1,4 @@
-//! Lecture de la sélection par un Ctrl+C d'essai, version Linux (`docs/SELECTION_LINUX.md`, route recommandée) : même principe que
+//! Lecture de la sélection par un Ctrl+C d'essai, version Linux : même principe que
 //! Windows et macOS, donc un seul comportement sur les trois systèmes.
 //!
 //! 1. Sauver le texte du presse-papiers, y écrire une **sentinelle** (marquée « ne pas garder »).
@@ -50,7 +50,7 @@ pub const SELECTION_WAITS: [Duration; 1] = [Duration::from_millis(150)];
 pub const COMMAND_WAITS: [Duration; 3] = [Duration::from_millis(150), Duration::from_millis(400), Duration::from_millis(1000)];
 
 /// Les processus (`/proc/<pid>/comm`, en minuscules, tronqués à 15 signes par le noyau) des terminaux courants. Seulement ceux dont la
-/// fenêtre est vue (X11) : sous Wayland la fenêtre active des autres applis est inconnue (limite notée dans `docs/SELECTION_LINUX.md`).
+/// fenêtre est vue (X11) : sous Wayland la fenêtre active des autres applis est inconnue (limite connue).
 const TERMINAL_PREFIXES: [&str; 21] = [
     "gnome-terminal",
     "xterm",

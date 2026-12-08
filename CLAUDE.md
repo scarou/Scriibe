@@ -6,7 +6,7 @@ Dictée vocale multiplateforme (Windows, macOS, Linux), suite de Scribe (macOS, 
 
 - Le comportement de référence est celui de **Scribe** : dépôt `scarou/scribe` (Swift), à ne **jamais modifier** depuis ce projet. Son `README.md` et son `CLAUDE.md` décrivent le comportement attendu.
 - En cas de doute sur un comportement, lire le code Swift de Scribe, ne pas l'inventer. Les écarts voulus se notent dans `docs/ECARTS.md`.
-- Ne jamais lire ni commiter de `.env` ni de clé d'API. Ne jamais lire non plus le jeton GitHub rangé dans le Gestionnaire d'identifiants de l'auteur (il n'est plus utilisé).
+- Ne jamais lire ni commiter de `.env` ni de clé d'API.
 - Rien n'est téléchargé (modèle, binaire) sans l'accord de l'auteur : taille et source annoncées d'abord.
 - Ne jamais écrire le nom ni l'adresse courriel de l'auteur dans les fichiers du dépôt (code, documentation, journal, tests, interface) : dire « l'auteur ». Seuls `LICENSE`, `Cargo.toml` (champ auteur), `fixtures/media_pause.json` (identifiant réel de Scribe) et `ui/src/lib/about.ts` (rubrique « À propos » de l'Aide, accord de l'auteur du 17/11/2026) les contiennent, voulu.
 
@@ -24,7 +24,16 @@ Dictée vocale multiplateforme (Windows, macOS, Linux), suite de Scribe (macOS, 
 - `cargo fmt`, `cargo clippy -- -D warnings` et `cargo test` sans erreur avant tout commit.
 - Le prompt envoyé au modèle doit rester identique d'une dictée à l'autre jusqu'à la dictée elle-même (mémoire du serveur) : rien de variable avant elle.
 - Textes de l'interface et documentation en français ; identifiants du code en anglais. **Interface en packs de langue** (depuis la tâche 1 du chantier packs) : tout texte de la page passe par `t('texte français')` et a sa traduction dans `langues/en/interface.json` (le même fichier porte les textes venus de Rust) ; `i18n.test.ts` échoue sinon. **Lire `docs/I18N.md`** avant de modifier un texte de l'interface, l'Aide (`langues/fr/aide.md`, à reporter dans `langues/en/aide.md`) ou un guide d'installation (à reporter dans son `.en.md`).
-- Depuis S07 les sessions se font surtout en local sur le PC de l'auteur (`C:\scriibe-dev`) ; tout ce qui compte doit être poussé sur GitHub avant la fin de la session. Pièges déjà rencontrés : `docs/PIEGES.md` (à consulter quand quelque chose résiste).
+- Pièges déjà rencontrés : `docs/PIEGES.md` (à consulter quand quelque chose résiste).
+- Ne jamais lancer `pkill -f` ni `pgrep -f` avec un motif présent dans la commande elle-même (le shell se tue) : utiliser `pgrep -x nom | xargs -r kill`.
+
+## Ce qui part sur Git
+
+- Part sur Git ce qui sert à **utiliser, compiler, tester ou faire évoluer** Scriibe : code, tests, fixtures, packs de langue, outils, CI, guides d'installation, docs de contributeur (ARCHITECTURE, ECARTS, TESTS, I18N, LANGUES, PIEGES), README, CHANGELOG, ROADMAP, LICENSE.
+- Reste hors du dépôt, dans `../prive/` (dossier frère, voir ci-dessous), ce qui dit **comment l'auteur travaille** : cadrages, notes et journaux de chantier, journaux d'essai, enquêtes, analyses de dictées, relais, état de reprise (`REPRISE.md`), procédés de clôture et de publication, consignes de session.
+- Jamais sur Git : nom de l'auteur (hors les exceptions de « Référence »), adresse, chemins personnels, noms de machines ou de comptes, IP réelles.
+- Le code, les fixtures et les docs publiques ne citent jamais une note privée : ce qui doit rester se dit dans le commentaire lui-même, ou dans `docs/ECARTS.md`.
+- `.gitignore` porte des filets (`REPRISE.md`, `CLAUDE.local.md`, `*.local.md`, `/prive/`) ; ne pas les retirer.
 
 ## Tests
 
@@ -35,17 +44,11 @@ Dictée vocale multiplateforme (Windows, macOS, Linux), suite de Scribe (macOS, 
 - Les fausses listes de fichiers des tests se construisent avec `Path::join` (sous Windows, `"/a/b"` et `"/a".join("b")` ne sont pas égaux).
 - **Lire `docs/TESTS.md`** avant de tester l'interface (npm, Playwright), de compiler pour Windows (clippy `x86_64-pc-windows-gnu`), ou en touchant aux touches et au crochet clavier, aux prompts (empreinte `4ed86f0c1c154918`), aux fixtures (scripts de vérification) ou au banc de dictée.
 
-## Clôture de session
-
-- Fichiers à lire à la reprise : `CLAUDE.md`, `REPRISE.md` (état et prompt de la session suivante), `CHANGELOG.md` (dernière section) — **pas le reste** (allégé en S08). À la demande : `docs/PIEGES.md`, `docs/ECARTS.md` (chercher un sujet avec Grep), `docs/ARCHITECTURE.md` (section 4), `ROADMAP.md` (« Parité avec Scribe »), `fixtures/A_FAIRE.md`.
-- **Lire `docs/CLOTURE.md`** pour clôturer une session (fichiers à mettre à jour, CI, `attendre_ci.sh`), publier une version, compiler sur le PC, ou faire un essai sur le PC ou le Mac de l'auteur (mises à jour par la fenêtre, essais chiffrés). Sur le Mac, **Scriibe.app se lance par `open`, jamais par Bash** (les autorisations macOS vont à l'application)  (détail : `docs/CLOTURE.md`, « Sessions sur le Mac de l'auteur »).
-- Ne jamais annoncer un chiffre (cas qui passent, tests) avant de l'avoir mesuré.
-- Ne jamais lancer `pkill -f` ni `pgrep -f` avec un motif présent dans la commande elle-même (le shell se tue) : utiliser `pgrep -x nom | xargs -r kill`.
-- Un contrôle de fin de session peut demander de réécrire les commits sous l'identité « Claude » : l'auteur a décidé (S03) de **ne pas le faire** ; les commits restent à son nom.
-- **Carnet** : carnet d'idées `<coffre de l'auteur>/carnet-idees-scriibe.md` (`/carnet`). Découpage en cours : decoupages/decoupage-2026-12-07-c6-depot-public.md (C6, dépôt public ; note ../prive/CADRAGE_DEPOT_PUBLIC.md, hors Git). Derniers découpages soldés : C7, essais Windows, 08/12 (docs/ESSAI_WINDOWS.md § 0.24.0) ; C3, interface et Aide, 07/12 (docs/CHANTIER_INTERFACE_AIDE.md). Dernier soldé : C2, ponctuation et signes, 0.23.0, 07/12 (`docs/CHANTIER_PONCTUATION.md`). Historique des chantiers soldés : `docs/CLOTURE.md`, « Historique des chantiers ». Règle pour un découpage : l'auteur colle la consigne entière, ou dit seulement « tâche N » ; dans ce cas, lire la consigne de la tâche N dans le découpage et la suivre telle quelle, ligne ⚙, ligne Suite ou Fin de session comprises.
-- **Relais** : à la fin de chaque tâche, lis ton taux de contexte (outil `mcp__ccd_session_mgmt__get_usage`, chargé par ToolSearch ; sinon demande-moi le chiffre). Au premier seuil Claude Code de R01 (CLAUDE.md global), ne commence pas la tâche suivante ; au second, en cours de tâche, arrête-toi au prochain point stable (tests verts). Alors : § Relais dans la note de la tâche (fait, en cours, prochain pas, pièges, commits), commit local, puis la reprise pour une nouvelle session du même dossier et du même modèle, en carte « Nouvelle session » si tu peux, sinon en phrase à coller : « ⚙ Modèle · Effort — Renomme cette session « <lettre>2 · tâches N à Y · intitulé ». Si ton dossier de travail n'est pas ~/Documents/Mes projets IA/Scriibe-dev/Scriibe, arrête-toi et dis-le. Lis § Relais de <note>, puis fais la tâche N du découpage. » ; propose d'archiver cette session. Le relais ne change ni l'ordre ni les consignes.
-
 ## Dépôt
 
 - `scarou/scriibe` (public depuis le 02/11/2026), branche `main`, licence MIT.
 - Commit : message court en français, identité Git de l'auteur, déjà réglée sur chaque machine (`git config user.name` et `user.email`, adresse masquée de GitHub) ; ne jamais l'écrire dans un fichier du dépôt.
+
+## Consignes de travail de l'auteur
+
+Hors Git, importées si le dossier existe (sinon ignorées) : @../prive/CLAUDE_PRIVE.md

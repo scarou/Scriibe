@@ -2,7 +2,7 @@
 //! (« insérer mon adresse email » → l'adresse). Couche pure : on ne dit ici que **quel** extrait a été demandé ; le collage vit dans
 //! `crates/platform` (`Paster::paste_transient`) et l'aiguillage dans `crates/pipeline`.
 //!
-//! **Confidentialité** (décision 5 de `docs/CADRAGE_COMMANDES.md`) : un extrait contient souvent une adresse, un IBAN ou une signature. Il
+//! **Confidentialité** : un extrait contient souvent une adresse, un IBAN ou une signature. Il
 //! est collé **tel quel** (sans modèle, sans dictionnaire, sans typographie, sans espace ajoutée), sans passer par le chemin d'une dictée
 //! (donc ni dans `rawText`, ni dans `finalText`, ni dans l'historique), et le presse-papiers d'avant est toujours remis. Le journal n'a que
 //! l'identifiant (`extrait.<n>`) et la longueur ; le nom et le texte n'y sont jamais. `Debug` ne montre pas le texte.

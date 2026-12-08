@@ -1,4 +1,4 @@
-//! Reformulation de la sélection par une consigne libre (chantier 6, étape 4 de `docs/CADRAGE_COMMANDES.md`, décision 2).
+//! Reformulation de la sélection par une consigne libre (chantier 6, étape 4).
 //!
 //! Sous la touche de commande, avec une sélection, une phrase qui n'est pas une commande devient la **consigne** (« cherche les fautes »,
 //! « rends ça plus amical »). Ce module contient tout ce qui est du texte : le second prompt (à part des prompts livrés, dont l'empreinte
@@ -13,8 +13,8 @@ use crate::re::regex;
 use crate::settings::{AppSettings, CleanupEngine};
 use serde::{Deserialize, Serialize};
 
-/// Plafond de la sélection envoyée au modèle, en signes. Mesuré le 16/11/2026 avec llama.cpp et Gemma 4 E4B (`docs/COMMANDES_ETENDUES.md`
-/// § Étape 4) : le début fixe du prompt fait 607 jetons, 4 000 signes font 873 jetons en français mais 1 894 en code (2,1 signes par
+/// Plafond de la sélection envoyée au modèle, en signes. Mesuré le 16/11/2026 avec llama.cpp et Gemma 4 E4B :
+/// le début fixe du prompt fait 607 jetons, 4 000 signes font 873 jetons en français mais 1 894 en code (2,1 signes par
 /// jeton). Prompt, sélection et réponse (aussi longue que la sélection) doivent tenir dans le plus petit contexte courant (4 096 jetons,
 /// LM Studio par défaut) avec 10 % de marge : 607 + 2 × 3 000 / 2,1 ≈ 3 460 jetons. Au-delà, la reformulation est refusée avec un
 /// message fixe, et rien n'est envoyé.

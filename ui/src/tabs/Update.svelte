@@ -320,7 +320,7 @@
       <div class="bad">{t('Échec : {error}', { error: server(u.progress.error) })}</div>
     {/if}
 
-    <!-- Le mode d'emploi est dans la carte des boutons qu'il explique (C3 tâche 1, docs/CHANTIER_INTERFACE_AIDE.md). -->
+    <!-- Le mode d'emploi est dans la carte des boutons qu'il explique (C3 tâche 1). -->
     <details id="update-guide" class="guide">
     <summary>{t('Comment ça marche ?')}</summary>
     <p>{t('Scriibe est amélioré de temps en temps. Cette page dit si une version plus récente que la tienne existe. Rien n’est jamais changé sans que tu le demandes.')}</p>

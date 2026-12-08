@@ -1,7 +1,7 @@
 #!/bin/bash
 # Prépare une version de Scriibe : Scriibe.app signée (« Scribe Dev »), zippée, dans une Release GitHub **en brouillon** (invisible des
 # Scriibe installés), puis pousse l'étiquette : les workflows Windows et Linux y déposent leurs fichiers attestés. Ensuite
-# `tools/signer_manifeste.sh x.y.z` vérifie, signe le manifeste et propose de publier le brouillon (docs/CADRAGE_MISES_A_JOUR.md § 0).
+# `tools/signer_manifeste.sh x.y.z` vérifie, signe le manifeste et propose de publier le brouillon.
 # Usage : après `cd ui && npm ci && npm run build` et `cargo build --release`, `tools/publier_macos.sh 0.14.0`.
 # Dépôt d'essai : `SCRIIBE_DEPOT=scarou/scriibe-essai`, compilation `cargo build --release --features depot-essai`, remote git `essai`.
 # Montre l'aperçu (version, commit, taille, signature) et ne crée le brouillon qu'après un « oui ».
@@ -31,7 +31,7 @@ fi
 cargo_version="$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')"
 [ "$cargo_version" = "$version" ] || { echo "La version de Cargo.toml ($cargo_version) n'est pas $version : change-la, recompile, commite et pousse d'abord (sinon Scriibe se croirait en retard sur sa propre version)."; exit 1; }
 tag="v$version"
-# Toute livraison a un nouveau numéro (docs/CLOTURE.md) : ni Release, ni brouillon, ni étiquette de ce nom.
+# Toute livraison a un nouveau numéro : ni Release, ni brouillon, ni étiquette de ce nom.
 gh release view "$tag" --repo "$depot" >/dev/null 2>&1 && { echo "La version $tag existe déjà sur $depot (publiée ou en brouillon)."; exit 1; }
 [ -z "$(git ls-remote --tags "$remote" "refs/tags/$tag")" ] || { echo "L'étiquette $tag existe déjà sur $depot."; exit 1; }
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null && { echo "L'étiquette $tag existe déjà ici : supprime-la (git tag -d $tag) si elle n'a jamais été publiée."; exit 1; }

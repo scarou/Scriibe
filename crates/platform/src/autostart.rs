@@ -1,4 +1,4 @@
-//! Lancement de Scriibe à l'ouverture de session (C7, tâche 3 ; `docs/SYSTEME.md` § Cadrage, question 6).
+//! Lancement de Scriibe à l'ouverture de session (C7, tâche 3).
 //!
 //! La vérité est le système : rien n'est rangé dans `settings.json`. Une entrée simple par système, créée quand on coche, retirée
 //! quand on décoche, qui lance `lancer --sans-navigateur` (icône seule, touche prête, sans fenêtre) :

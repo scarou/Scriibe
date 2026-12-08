@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Vérifie qu'un exécutable à publier ne contient ni la clé publique d'essai ni l'adresse du dépôt d'essai (fonctionnalité Cargo
-# `depot-essai`, docs/CADRAGE_MISES_A_JOUR.md § 0, R7), et qu'il contient bien la clé courante (preuve que la recherche marche).
+# `depot-essai`), et qu'il contient bien la clé courante (preuve que la recherche marche).
 # Usage : tools/verifier_sans_essai.sh target/release/scriibe(.exe)
 set -euo pipefail
 exe="${1:?Usage : tools/verifier_sans_essai.sh <exécutable>}"

@@ -16,14 +16,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Le lancement de l'application, **sous le verrou d'instance** : restauration en attente, migration vers le rangement par utilisateur
-/// (étape 4b), puis réglages. Rien n'a lu le dossier avant (décision 6 de `docs/CADRAGE_PROFILS.md`).
+/// (étape 4b), puis réglages. Rien n'a lu le dossier avant.
 fn setup_locked() -> Result<(Arc<scriibe_platform::storage::FileConfig>, Arc<FileLog>), String> {
     let config = app::open_config();
     // Une mise à jour restée en attente (coupure pendant l'échange, veilleur disparu) est traitée avant tout : R11.
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let pending_notes = scriibe_platform::pending_update::reconcile_at_launch(config.folder(), crate::web::app_version(), now).messages;
     // L'instantané des réglages de la version qu'on remplace existe-t-il ? Sinon on le prend ici, avant toute écriture (restauration,
-    // migration) : docs/CADRAGE_MISES_A_JOUR.md § 2.2 (c), R9.
+    // migration).
     let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
     let snapshot_notes = scriibe_platform::snapshots::check_at_launch(config.folder(), crate::web::app_version(), &stamp);
     // Une sauvegarde à restaurer (préparée avant la relance) est appliquée avant toute lecture du dossier.

@@ -1,6 +1,5 @@
 //! Phrases proposées à la lecture et genre (C3, tâche 2) : aucune ne s'accorde avec la personne qui lit, donc la forme
 //! neutre vaut pour Masculin, Féminin et Non précisé ; ce garde-fou échoue si une phrase future en demande un.
-//! Constat dans `docs/PETITS_PLUS.md` § Phrases.
 use scriibe_core::bench::{phrases, phrases_en};
 
 /// Mots qui peuvent suivre « je suis », « je me sens »… sans s'accorder au genre (prépositions, articles).

@@ -1,4 +1,4 @@
-//! Retour automatique d'un moteur géré (docs/CADRAGE_MISES_A_JOUR.md § 4.3, R27) : si le moteur choisi ne démarre pas **deux fois de
+//! Retour automatique d'un moteur géré : si le moteur choisi ne démarre pas **deux fois de
 //! suite** après une bascule, **et que l'échec lui est propre** (programme et modèle présents, port libre), et que la version précédente
 //! gardée **passe l'essai**, Scriibe y revient et le dit. Sinon il dit la vraie cause sans changer de moteur. Un seul retour par bascule ;
 //! la version quittée n'est plus essayée avant la version suivante de Scriibe.

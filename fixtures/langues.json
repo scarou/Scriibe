@@ -4,10 +4,10 @@
   "description": "Packs de langue (chantier packs, lots 3 et 5) : la langue de dictée est un code validé contre les packs livrés, les phrases perso des commandes vocales sont rangées par code, les listes dictées sont un paramètre du pack. Cas propres à Scriibe, sans équivalent dans Scribe. Lot 5 : vérification d'un pack ajouté (fonction `check_pack`, fichiers en texte dans `files`).",
   "source": {
     "repo": "scarou/scriibe",
-    "file": "docs/CADRAGE_LANGUES.md"
+    "file": "cadrage des langues (note de l'auteur, hors dépôt)"
   },
   "notes": [
-    "Propre à Scriibe. `line` : ligne du lot 3 dans la table « Cas de référence à créer » de docs/CADRAGE_LANGUES.md (§ 9). Fonction `decode_settings` : voir settings.json. Complété à chaque lot (les cas des lots 1 et 4 sont des tests vitest et Rust : le format de ce dossier ne sait pas les dire ; ceux du lot 5 sont des cas `check_pack`)."
+    "Propre à Scriibe. `line` : ligne du lot 3 dans la table « Cas de référence à créer » de ce cadrage (§ 9). Fonction `decode_settings` : voir settings.json. Complété à chaque lot (les cas des lots 1 et 4 sont des tests vitest et Rust : le format de ce dossier ne sait pas les dire ; ceux du lot 5 sont des cas `check_pack`)."
   ],
   "cases": [
     {

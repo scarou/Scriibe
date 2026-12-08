@@ -1,4 +1,4 @@
-# Le bloc `engines` du manifeste (format : docs/CHANTIER_MISES_A_JOUR.md § Tâche 14), tiré du verrou engines.lock.json.
+# Le bloc `engines` du manifeste, tiré du verrou engines.lock.json.
 # Entrée : le verrou. --argjson sums '{"nom.zip": {"size": N, "sha256": "…"}}' : les tailles et sommes **recalculées** sur les fichiers de la
 # Release (jamais celles que dit GitHub, jamais celles du verrou pour un fichier compilé). Sont recopiés : lifecycle, version, name, root,
 # requiredOptions. upstream, from, workflow, source, commit ne servent qu'à la CI et au signataire.

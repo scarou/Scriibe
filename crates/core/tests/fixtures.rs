@@ -329,7 +329,7 @@ fn run_special(case: &Value) -> Option<Result<(), String>> {
             flag(phrase.failures(text).is_empty())
         }
         "prompt_fingerprint" => text_is(cleaner::built_in_prompts_fingerprint()),
-        // Espagnol (propre à Scriibe, `docs/CADRAGE_ESPAGNOL.md` § 9) : empreinte des huit modes de Scribe dans la consigne espagnole.
+        // Espagnol (propre à Scriibe) : empreinte des huit modes de Scribe dans la consigne espagnole.
         "prompt_fingerprint_es" => text_is(cleaner::built_in_prompts_fingerprint_es()),
         "system_prompt_es" => system_prompt_es(args, expected),
         "cleaner_accepts_lang" => {

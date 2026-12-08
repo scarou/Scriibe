@@ -58,7 +58,7 @@ impl FileSystem for RealFs {
 
 /// Le fichier `engines/actuels.json` (écrit par la mise à jour des moteurs, lot 3) dit quel dossier versionné sert pour chaque moteur :
 /// `{"whisper": "v1.9.5", "llama": "b8123-vulkan"}` désigne `engines/whisper/v1.9.5/` et `engines/llama/b8123-vulkan/`. Une 0.14 ou 0.15
-/// rétablie par un retour après le lot 3 trouve ainsi les moteurs rangés par version (docs/CADRAGE_MISES_A_JOUR.md § 4.3, R1).
+/// rétablie par un retour après le lot 3 trouve ainsi les moteurs rangés par version.
 pub const CURRENT_ENGINES_FILE: &str = "actuels.json";
 
 /// L'emplacement du programme désigné par `actuels.json` (`text` : son contenu) pour ce moteur ; rien si le fichier manque, est illisible

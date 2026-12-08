@@ -1,4 +1,4 @@
-//! Les utilisateurs vus de la page et du menu de l'icône (étape 4c de `docs/CADRAGE_PROFILS.md`, décision 3) : la liste, créer, copier,
+//! Les utilisateurs vus de la page et du menu de l'icône (étape 4c des profils) : la liste, créer, copier,
 //! renommer, supprimer, changer d'utilisateur, et le garde-fou « 409 » des requêtes qui écrivent chez l'utilisateur actif.
 //!
 //! **Le garde-fou.** La page (et le menu de l'icône) envoient l'identifiant de l'utilisateur qu'ils croient actif avec chaque requête qui

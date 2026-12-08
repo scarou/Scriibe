@@ -15,7 +15,7 @@ pub struct Selection {
     pub report: String,
 }
 
-/// Le texte sélectionné, lu pour une commande vocale (`docs/COMMANDES.md`). Il peut être confidentiel : ni `Debug` ni `Display` n'en
+/// Le texte sélectionné, lu pour une commande vocale. Il peut être confidentiel : ni `Debug` ni `Display` n'en
 /// montrent le contenu (un `{:?}` perdu dans un message ou un journal ne le laisse pas passer), il n'est ni cloné ni sérialisé, et sa
 /// mémoire est écrasée quand il disparaît. Seul `expose` le donne, à l'endroit précis où une commande en a besoin.
 pub struct SelectedText(String);
@@ -126,7 +126,7 @@ pub trait Paster: Send + Sync {
     fn selected_text(&self) -> SelectedRead {
         SelectedRead::Unreadable(Unreadable::Failed)
     }
-    /// Le système sait lire la sélection (macOS, Windows, Linux par le Ctrl+C d'essai : `docs/SELECTION_LINUX.md`) : la reformulation d'une
+    /// Le système sait lire la sélection (macOS, Windows, Linux par le Ctrl+C d'essai) : la reformulation d'une
     /// sélection (chantier 6, étape 4) y est possible. Faux par défaut (système sans lecture : « Non disponible sous Linux » pour le
     /// message du contrôleur, texte encore à rendre général).
     fn reads_selection(&self) -> bool {

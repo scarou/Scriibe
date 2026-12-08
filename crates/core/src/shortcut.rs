@@ -1,5 +1,5 @@
 //! Raccourcis clavier d'appli écrits en texte (« Mod+B », « ⌘I », « Ctrl+Maj+U ») : lus ici, envoyés par `crates/platform`.
-//! Servent aux commandes vocales gras, italique et souligné (`docs/COMMANDES.md`) : Scriibe n'écrit pas de Markdown, il appuie sur le raccourci
+//! Servent aux commandes vocales gras, italique et souligné : Scriibe n'écrit pas de Markdown, il appuie sur le raccourci
 //! de l'appli qui a la sélection.
 
 use std::fmt;

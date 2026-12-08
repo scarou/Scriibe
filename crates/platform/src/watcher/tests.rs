@@ -1,5 +1,5 @@
 //! L'automate du veilleur rejoué avec `FakeWorld` : le temps ne passe que quand il dort, les fichiers et les processus sont simulés.
-//! Un test par cas de docs/CADRAGE_MISES_A_JOUR.md § 3 (Tests).
+//! Un test par cas de l'automate (`Watcher::watch`).
 
 use super::*;
 use scriibe_engines::runtime::{Clock, Log};

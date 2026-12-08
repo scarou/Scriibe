@@ -1,4 +1,4 @@
-//! Export et import d'un utilisateur entier (étape 5 de `docs/CADRAGE_PROFILS.md`, `kind: "profile"`), même démarche que le dictionnaire et les
+//! Export et import d'un utilisateur entier (`kind: "profile"`), même démarche que le dictionnaire et les
 //! commandes : le serveur construit ou lit le fichier, garde le résultat en attente avec un jeton, montre un aperçu ; rien n'est écrit avant
 //! l'accord. Un import **crée toujours un nouvel utilisateur** et n'écrase jamais rien (`scriibe_core::profile_file`).
 //!

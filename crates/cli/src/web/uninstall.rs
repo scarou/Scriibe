@@ -1,4 +1,4 @@
-//! Désinstallation depuis la fenêtre (chantier 7 ; `docs/SYSTEME.md` § Cadrage). Le serveur construit la liste exacte (jamais à partir d'un
+//! Désinstallation depuis la fenêtre (chantier 7). Le serveur construit la liste exacte (jamais à partir d'un
 //! chemin envoyé par la page), la montre, puis, sur accord, coupe toute écriture, arrête les moteurs et lance l'assistant : tout se fait
 //! **après la sortie** de Scriibe (`scriibe_platform::uninstall`).
 //!

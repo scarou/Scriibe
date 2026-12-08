@@ -1,4 +1,4 @@
-//! Essai d'un moteur avant bascule (docs/CADRAGE_MISES_A_JOUR.md § 4.3) : un crochet par cycle de vie.
+//! Essai d'un moteur avant bascule : un crochet par cycle de vie.
 //!
 //! - `Server` (`whisper-server`, `llama-server`) : `--help` connaît les options obligatoires, lancement sur un **port de réserve** avec
 //!   les modèles réellement configurés, attente de `/health` (llama) ou `/` (whisper), une requête courte, arrêt.

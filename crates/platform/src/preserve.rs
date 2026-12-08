@@ -1,4 +1,4 @@
-//! Garder ce qu'on ne comprend pas (docs/CADRAGE_MISES_A_JOUR.md § 2.2 (b), R8, R22).
+//! Garder ce qu'on ne comprend pas.
 //!
 //! Une version plus ancienne de Scriibe relit des fichiers écrits par une plus récente : clés qu'elle ne connaît pas, valeurs d'un
 //! type ou d'une énumération qu'elle ne sait pas lire, éléments de liste illisibles. Écrire le fichier à partir de ses seules valeurs

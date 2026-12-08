@@ -16,7 +16,7 @@ pub const PORT: u16 = 8178;
 
 /// Contexte audio d'une prise courte (champ `audio_ctx` de la requête, une unité = 20 ms : 512 ≈ 10,2 s). Whisper traite sinon toujours
 /// 30 s de son, même pour une phrase de 3 s : sur le portable de test, `small` passe de 9,5 s à 3,3 s pour une prise de 10 s ou moins (S09).
-/// Le champ se règle à chaque requête (`whisper-server` b5907) : un seul serveur suffit (tâche 10, `docs/CADRAGE_DICTEES_LONGUES.md`, D1).
+/// Le champ se règle à chaque requête (`whisper-server` b5907) : un seul serveur suffit (tâche 10).
 pub const SHORT_AUDIO_CTX: u32 = 512;
 
 /// Une prise plus longue est transcrite sans le champ : un son plus long que le contexte réduit est abîmé (texte faux, calcul 5 fois plus
@@ -262,7 +262,7 @@ impl Launcher for WhisperLauncher {
 }
 
 /// Vrai si le texte contient une boucle (majuscules et ponctuation ignorées) : un passage d'au moins `MIN_LOOP_WORDS` mots répété tel
-/// quel deux fois de suite ; un passage plus court (un à trois mots) répété trois fois de suite (chantier 4, `docs/MOT_REPETE.md` : « Fé. » ×4, « C'est fait. » ×3), ou deux fois puis
+/// quel deux fois de suite ; un passage plus court (un à trois mots) répété trois fois de suite (chantier 4 : « Fé. » ×4, « C'est fait. » ×3), ou deux fois puis
 /// repris sans être fini **jusqu'à la fin du texte** (boucle coupée par la limite de Whisper : « C'est fait. C'est fait. C'est »). C'est la boucle de
 /// Whisper sur une prise courte. Une vraie répétition de la personne qui dicte y répond aussi ; le seul effet est alors une seconde
 /// transcription, sur le serveur normal, dont la réponse remplace l'autre (le texte dicté n'est donc jamais retouché ici).
@@ -326,7 +326,7 @@ fn is_unspaced_script(c: char) -> bool {
 }
 
 /// Vrai si le texte n'est qu'une suite de six nombres ou plus (« 3, 2, 3, 4, 5, 6, 7, 8 et 10. ») : l'hallucination de Whisper sur une
-/// prise très courte (essai du 18/11, `docs/MOT_REPETE.md`, ajout 1). Personne ne compte à cette vitesse sur 2 secondes ; une prise
+/// prise très courte (essai du 18/11). Personne ne compte à cette vitesse sur 2 secondes ; une prise
 /// plus longue n'est pas concernée (voir `NUMBER_RUN_MAX_SECONDS`).
 pub fn is_number_run(text: &str) -> bool {
     let mut numbers = 0;
@@ -351,7 +351,7 @@ const MIN_LOOP_WORDS: usize = 4;
 
 /// Whisper sur cet ordinateur : le serveur et la transcription.
 ///
-/// **Un seul serveur** (D1 de `docs/CADRAGE_DICTEES_LONGUES.md`, écart avec Scribe dans `docs/ECARTS.md`) : une prise de
+/// **Un seul serveur** (écart avec Scribe dans `docs/ECARTS.md`) : une prise de
 /// `SHORT_MAX_SECONDS` ou moins porte le champ `audio_ctx=512` (la grande majorité des dictées, environ trois fois plus vite), une
 /// prise plus longue ou de durée illisible ne le porte pas (30 s de contexte). Une seule copie du modèle en mémoire.
 pub struct Whisper {

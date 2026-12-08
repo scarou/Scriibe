@@ -574,7 +574,7 @@ impl FileConfig {
             return Err(problem.refuse_write());
         }
         // On repart de ce qui est sur le disque : les clés inconnues, les valeurs illisibles que la personne n'a pas changées et les
-        // éléments de liste illisibles restent (docs/CADRAGE_MISES_A_JOUR.md § 2.2 (b)). `served` est ce que la page a reçu.
+        // éléments de liste illisibles restent. `served` est ce que la page a reçu.
         let Some(profile_folder) = self.profile_folder() else {
             let (raw, read, new) = (as_object(&computer_raw), as_object(&to_value(&served)), as_object(&to_value(settings)));
             let merged = overlay_object(&raw, &read, &new, &settings_list);

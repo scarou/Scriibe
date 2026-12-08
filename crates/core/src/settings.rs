@@ -84,7 +84,7 @@ impl<'de> Deserialize<'de> for DictationLanguage {
 impl DictationLanguage {
     pub const FR: Self = Self("fr");
     pub const EN: Self = Self("en");
-    /// Espagnol (propre à Scriibe : Scribe n'a pas cette langue, `docs/CADRAGE_ESPAGNOL.md`).
+    /// Espagnol (propre à Scriibe : Scribe n'a pas cette langue).
     pub const ES: Self = Self("es");
     pub const MULTI: Self = Self("multi");
 
@@ -329,7 +329,7 @@ impl TrialCandidate {
 /// La version du fichier de réglages que cette version de Scriibe sait lire et écrire. Un fichier plus récent est refusé (jamais
 /// réécrit : la sauvegarde suivante lui ferait perdre ce que Scriibe ne comprend pas) ; un fichier sans numéro est de la version 1.
 ///
-/// **Version 2 (étape 4b, décision 6 de `docs/CADRAGE_PROFILS.md`)** : les données sont rangées par utilisateur
+/// **Version 2 (étape 4b des profils)** : les données sont rangées par utilisateur
 /// (`utilisateurs/<id>/`). `schemaVersion >= 2` est **la** marque « migré » ; seule la migration (`scriibe_platform::migration`)
 /// l'écrit. Un fichier sans numéro, ou les réglages par défaut, restent en version 1 : rien d'autre ne peut faire croire à une migration.
 pub const SETTINGS_SCHEMA: u64 = 2;
@@ -458,7 +458,7 @@ pub struct AppSettings {
     /// Caractère mis devant un élément de liste dicté (« tiret du lait »).
     #[serde(rename = "listBullet")]
     pub list_bullet: ListBullet,
-    /// Commandes vocales sur du texte sélectionné (`docs/COMMANDES.md`) : interrupteur général, actif par défaut. Propre à Scriibe.
+    /// Commandes vocales sur du texte sélectionné : interrupteur général, actif par défaut. Propre à Scriibe.
     #[serde(rename = "voiceCommandsEnabled")]
     pub voice_commands_enabled: bool,
     /// Phrases de commande choisies par la personne (elles remplacent celles par défaut). Propre à Scriibe.
@@ -533,7 +533,7 @@ pub struct AppSettings {
     /// Propre à Scriibe, à l'ordinateur.
     #[serde(rename = "strictOffline")]
     pub strict_offline: bool,
-    /// Réglage avancé « moteurs du système » (lot 3 des mises à jour, docs/CADRAGE_MISES_A_JOUR.md § 4.4) : `whisper-server` et
+    /// Réglage avancé « moteurs du système » (lot 3 des mises à jour) : `whisper-server` et
     /// `llama-server` installés hors de Scriibe (Homebrew, `/usr/bin`, `PATH`) passent avant les moteurs gérés, pour qui les installe ou
     /// les compile lui-même. Faux (par défaut) : le moteur géré d'abord. Pris en compte au lancement de Scriibe. Propre à Scriibe, à
     /// l'ordinateur.
@@ -631,7 +631,7 @@ impl Default for AppSettings {
     }
 }
 
-/// À qui appartient un réglage (décision 1 de `docs/CADRAGE_PROFILS.md`) : à la personne qui dicte (elle le retrouve d'un ordinateur
+/// À qui appartient un réglage : à la personne qui dicte (elle le retrouve d'un ordinateur
 /// à l'autre) ou à l'ordinateur (partagé par tous ses utilisateurs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Owner {

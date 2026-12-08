@@ -1,4 +1,4 @@
-//! Instantané des réglages à chaque changement de version (docs/CADRAGE_MISES_A_JOUR.md § 2.2 (c), R9, R23, D5), sur des dossiers temporaires.
+//! Instantané des réglages à chaque changement de version, sur des dossiers temporaires.
 
 use scriibe_platform::snapshots::{self, Mark};
 use scriibe_platform::{migration, restore};

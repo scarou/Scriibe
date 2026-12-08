@@ -428,7 +428,7 @@ mod tests {
 
     /// Relecture C5, lacune : une mesure arrivée en retard (lue sur un état déjà remplacé : croix, dictée, flash) est ignorée ; sur une
     /// erreur qui en a remplacé une, la dernière mesure reçue gagne (la page ne renvoie la taille que si elle change, et aucune
-    /// identité d'erreur ne permet de distinguer une mesure ancienne : limite notée dans docs/RETOURS_ERREUR.md).
+    /// identité d'erreur ne permet de distinguer une mesure ancienne : limite connue).
     #[test]
     fn a_late_measure_is_ignored_once_the_failure_is_gone() {
         let model = OverlayModel::default();

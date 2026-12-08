@@ -1,4 +1,4 @@
-//! Désinstallation de Scriibe (chantier 7 ; `docs/SYSTEME.md` § Cadrage, questions 1, 2, 4, 5, 6 et relecture).
+//! Désinstallation de Scriibe (chantier 7).
 //!
 //! **Une suppression de trop est irréversible** (Corbeille vidée), d'où l'organisation :
 //! - la liste ([`Plan`]) est construite **uniquement** à partir des emplacements connus de Scriibe, reconstruits un à un depuis des

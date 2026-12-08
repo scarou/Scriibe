@@ -1,4 +1,4 @@
-//! Sauvegarde complète et restauration (chantier 7 ; `docs/SYSTEME.md` § Cadrage, question 3).
+//! Sauvegarde complète et restauration (chantier 7).
 //!
 //! Export : le serveur lit les fichiers du dossier de données tels quels, construit l'enveloppe `kind: "backup"` (`scriibe_core::backup`),
 //! l'utilisateur choisit où l'enregistrer, puis le fichier écrit est **relu et contrôlé comme pour un import** : s'il ne se relit pas, il

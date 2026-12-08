@@ -1,4 +1,4 @@
-//! Export d'un mode (chantier 5, tâche 2) : l'enveloppe de `docs/CADRAGE_PROFILS.md` et la liste blanche.
+//! Export d'un mode (chantier 5, tâche 2) : l'enveloppe commune des exports (`scriibe_core::export`) et la liste blanche.
 
 use scriibe_core::export;
 use scriibe_core::modes::{CustomMode, Fidelity, ModeExample};

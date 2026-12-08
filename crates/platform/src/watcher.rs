@@ -1,4 +1,4 @@
-//! Le veilleur de mise à jour (docs/CADRAGE_MISES_A_JOUR.md § 3 (b), R10 à R13, R24) : seul un processus **extérieur** à la nouvelle version
+//! Le veilleur de mise à jour : seul un processus **extérieur** à la nouvelle version
 //! peut constater qu'elle ne démarre pas. C'est l'ancienne version, relancée depuis son fichier mis de côté (`.old`) avec la sous-commande
 //! `scriibe veiller-mise-a-jour`.
 //!

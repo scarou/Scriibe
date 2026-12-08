@@ -4,10 +4,10 @@
   "description": "Langue de dictée espagnole (tâches 14 et 15 du chantier retour du bêta-testeur) : consigne de mise au propre, garde-fous, phrases inventées par Whisper, réglage, signes dictés, commandes vocales. Cas propres à Scriibe, sans équivalent dans Scribe.",
   "source": {
     "repo": "scarou/scriibe",
-    "file": "docs/CADRAGE_ESPAGNOL.md"
+    "file": "cadrage de l'espagnol (note de l'auteur, hors dépôt)"
   },
   "notes": [
-    "Propre à Scriibe, Scribe n'a pas l'espagnol (docs/ECARTS.md, ligne du 2026-12-02). `line` : ligne du cas dans docs/CADRAGE_ESPAGNOL.md § 9. Les cas 101 à 135 sont ceux des signes et des commandes (tâche 15)."
+    "Propre à Scriibe, Scribe n'a pas l'espagnol (docs/ECARTS.md, ligne du 2026-12-02). `line` : ligne du cas dans la table § 9 de ce cadrage. Les cas 101 à 135 sont ceux des signes et des commandes (tâche 15)."
   ],
   "cases": [
     {

@@ -4,7 +4,7 @@
 
 Autres guides : [installation pas à pas pour débutants](INSTALLATION_WINDOWS.md) · [macOS](INSTALLATION_MACOS_EXPERT.md) · [Linux](INSTALLATION_LINUX.md)
 
-Ce guide regroupe ce qui ne figure pas dans le guide pour débutants : la version compilée par la CI (voie B), les moteurs en ligne, les moteurs en détail, la mise à jour à la main, la compilation depuis les sources et la publication d'une version. Le détail de ce qui a été essayé sur le PC de l'auteur est dans `docs/ESSAI_WINDOWS.md`.
+Ce guide regroupe ce qui ne figure pas dans le guide pour débutants : la version compilée par la CI (voie B), les moteurs en ligne, les moteurs en détail, la mise à jour à la main, la compilation depuis les sources et la publication d'une version.
 
 ## Voie B : dernière version compilée par GitHub
 
@@ -42,7 +42,7 @@ Scriibe n'est pas signé (certificat de signature de code payant) : SmartScreen 
 
 ## Touche de dictée
 
-Par défaut **Ctrl droit** maintenue (**Maj** en plus : traduction ; une autre touche : annulation), modifiable dans **Réglages → Dictée** (jusqu'à trois touches). Le crochet clavier de Windows ne reçoit rien quand la fenêtre de Scriibe a le focus : la page relaie alors ses touches ; « Tester ma touche » se fait dans une autre fenêtre. Voir `docs/ESSAI_WINDOWS.md`.
+Par défaut **Ctrl droit** maintenue (**Maj** en plus : traduction ; une autre touche : annulation), modifiable dans **Réglages → Dictée** (jusqu'à trois touches). Le crochet clavier de Windows ne reçoit rien quand la fenêtre de Scriibe a le focus : la page relaie alors ses touches ; « Tester ma touche » se fait dans une autre fenêtre.
 
 ## Compiler depuis les sources
 

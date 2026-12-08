@@ -18,7 +18,7 @@ Dictée vocale pour Windows, macOS et Linux. Maintenir une touche, parler, relâ
 
 Scriibe est la suite multiplateforme de [Scribe](https://github.com/scarou/scribe) (macOS, Swift), qui reste la **version de référence** du comportement. Le but est la même expérience sur les trois systèmes, avec un code unique (Rust + Tauri).
 
-> **État : dernière version sur les [Releases](https://github.com/scarou/Scriibe/releases).** Détail des versions : [CHANGELOG.md](CHANGELOG.md) ; plan : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ; étapes : [ROADMAP.md](ROADMAP.md) ; essais par système : [docs/ESSAI_WINDOWS.md](docs/ESSAI_WINDOWS.md), [docs/ESSAI_MACOS.md](docs/ESSAI_MACOS.md), [docs/ESSAI_LINUX.md](docs/ESSAI_LINUX.md).
+> **État : dernière version sur les [Releases](https://github.com/scarou/Scriibe/releases).** Détail des versions : [CHANGELOG.md](CHANGELOG.md) ; plan : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ; étapes : [ROADMAP.md](ROADMAP.md).
 
 ## Installer
 
@@ -34,7 +34,7 @@ Tous les guides, pour débutants et pour connaisseurs :
 
 - **Mac** (puce Apple, macOS 14 ou plus) : [pas à pas pour débutants](docs/INSTALLATION_MACOS.md) ([English](docs/INSTALLATION_MACOS.en.md)) · [guide pour connaisseurs](docs/INSTALLATION_MACOS_EXPERT.md) ([English](docs/INSTALLATION_MACOS_EXPERT.en.md)).
 - **Windows** (10 ou 11, 64 bits) : [pas à pas pour débutants](docs/INSTALLATION_WINDOWS.md) ([English](docs/INSTALLATION_WINDOWS.en.md)) · [guide pour connaisseurs](docs/INSTALLATION_WINDOWS_EXPERT.md) ([English](docs/INSTALLATION_WINDOWS_EXPERT.en.md)).
-- **Linux** (Ubuntu 25.04+ avec GNOME, ou session X11 ; expérimental) : [pas à pas pour débutants](docs/INSTALLATION_LINUX.md) ([English](docs/INSTALLATION_LINUX.en.md)) · [guide pour connaisseurs](docs/INSTALLATION_LINUX_EXPERT.md) ([English](docs/INSTALLATION_LINUX_EXPERT.en.md)) ; l'état de l'essai est dans [docs/ESSAI_LINUX.md](docs/ESSAI_LINUX.md), et on peut aussi compiler soi-même (voir « Pour les développeurs »).
+- **Linux** (Ubuntu 25.04+ avec GNOME, ou session X11 ; expérimental) : [pas à pas pour débutants](docs/INSTALLATION_LINUX.md) ([English](docs/INSTALLATION_LINUX.en.md)) · [guide pour connaisseurs](docs/INSTALLATION_LINUX_EXPERT.md) ([English](docs/INSTALLATION_LINUX_EXPERT.en.md)) ; on peut aussi compiler soi-même (voir « Pour les développeurs »).
 
 **Dictée sur une sélection** (macOS, Windows et Linux) : si un mot ou un groupe de mots est sélectionné, le texte dicté le remplace, sans majuscule au début ni point final, pour s'insérer au milieu d'une phrase.
 
@@ -55,7 +55,7 @@ cd ui && npm ci && npm run build && cd ..
 cargo build --release
 ```
 
-L'exécutable est `target/release/scriibe` (`scriibe.exe` sous Windows). Sur Mac, `tools/faire_app_macos.sh` en fait une `Scriibe.app`. Sous Linux, la compilation demande au moins `libasound2-dev` (voir `docs/ESSAI_LINUX.md` pour l'état).
+L'exécutable est `target/release/scriibe` (`scriibe.exe` sous Windows). Sur Mac, `tools/faire_app_macos.sh` en fait une `Scriibe.app`. Sous Linux, la compilation demande au moins `libasound2-dev`.
 
 ## Licence
 

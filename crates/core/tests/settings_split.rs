@@ -1,4 +1,4 @@
-//! Répartition des réglages entre l'utilisateur et l'ordinateur (décision 1 de `docs/CADRAGE_PROFILS.md`, étape 4a).
+//! Répartition des réglages entre l'utilisateur et l'ordinateur (étape 4a des profils).
 
 use scriibe_core::settings::{owner_of, AppSettings, Owner, COMPUTER_KEYS, USER_KEYS};
 use serde_json::{json, Map, Value};
@@ -24,7 +24,7 @@ fn every_settings_field_is_classified_as_user_or_computer() {
     assert!(
         unclassified.is_empty(),
         "champ(s) d'AppSettings ni « utilisateur » ni « ordinateur » : {unclassified:?}. Ajoute chaque clé à USER_KEYS ou à COMPUTER_KEYS \
-         (crates/core/src/settings.rs) d'après la décision 1 de docs/CADRAGE_PROFILS.md."
+         (crates/core/src/settings.rs) : à l'utilisateur ce que la personne retrouve d'un ordinateur à l'autre."
     );
 }
 

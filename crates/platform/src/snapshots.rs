@@ -1,4 +1,4 @@
-//! Instantané des réglages à chaque changement de version (docs/CADRAGE_MISES_A_JOUR.md § 2.2 (c), R9, R23, D5).
+//! Instantané des réglages à chaque changement de version.
 //!
 //! Ce que l'on copie : `settings.json`, `ui-state.json` et le `profile.json` de chaque utilisateur, dans
 //! `sauvegardes-versions/<de>-vers-<à>-<date>/`. **Jamais** l'historique, les totaux, le dictionnaire, `bancs/` ni

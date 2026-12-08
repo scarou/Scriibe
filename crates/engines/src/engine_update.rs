@@ -1,4 +1,4 @@
-//! Les moteurs comme **étape de la mise à jour** (docs/CADRAGE_MISES_A_JOUR.md § 4.3, R15) : l'ancienne version de Scriibe télécharge,
+//! Les moteurs comme **étape de la mise à jour** : l'ancienne version de Scriibe télécharge,
 //! vérifie par le manifeste et essaie les **seuls moteurs en service** de la nouvelle **avant** l'échange de l'application. Si l'un
 //! échoue, rien n'est basculé ni échangé, le dossier d'essai est supprimé et la page dit à quelle étape. Hors ligne, rien ne commence
 //! (le téléchargement des moteurs vient avant celui de l'application).

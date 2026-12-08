@@ -1206,7 +1206,7 @@ fn capture_view(ctx: &Context) -> Value {
             Some(ids) => keys::validate(ids, &settings.translate_keys, &settings.command_keys).err(),
         };
     }
-    // Une capture refusée laisse une trace (enquête C7, docs/ENQUETE_WINDOWS.md : le 16/11 un refus n'a pas pu être retrouvé) : le type, les
+    // Une capture refusée laisse une trace (enquête C7 : le 16/11 un refus n'a pas pu être retrouvé) : le type, les
     // touches vues (leurs noms, jamais autre chose) et le refus, une seule fois par capture.
     if let Some(message) = &error {
         // Seules les touches de la liste (modificateurs, F1 à F24…) sont nommées : une lettre, un chiffre, Espace ou Entrée tapés pendant la
@@ -1708,7 +1708,7 @@ fn restart(app: &App, relaunch: update::Relaunch) {
     app.whisper.stop();
     app.llama.stop();
     // Mise à jour : l'ancienne version, lancée depuis son fichier mis de côté, lance la nouvelle et la surveille ; elle la remplace par
-    // l'ancienne si elle ne démarre pas (docs/CADRAGE_MISES_A_JOUR.md § 3). Elle attend d'abord la fin de ce processus. Mac : le veilleur
+    // l'ancienne si elle ne démarre pas. Elle attend d'abord la fin de ce processus. Mac : le veilleur
     // n'est pas lancé depuis le Terminal, et c'est lui qui rouvre l'application par `open`.
     if let update::Relaunch::Revert { launch } = &relaunch {
         match update::launch_reverted(launch, std::process::id()) {

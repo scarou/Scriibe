@@ -1,4 +1,4 @@
-//! Le fichier d'un utilisateur entier (`kind: "profile"`, étape 5 de `docs/CADRAGE_PROFILS.md`, décisions 1, 4 et 5) : l'export, et l'import
+//! Le fichier d'un utilisateur entier (`kind: "profile"`) : l'export, et l'import
 //! qui crée toujours un **nouvel** utilisateur.
 //!
 //! **Ce qui part** : le nom affiché et le prénom (case décochée par défaut), les réglages de personne (langues, genre, mode choisi et

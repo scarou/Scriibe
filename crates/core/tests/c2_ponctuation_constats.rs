@@ -1,4 +1,4 @@
-//! Chantier C2 (ponctuation et signes dictés), tâche 1 : les constats du diagnostic, un cas reproduit chacun (`docs/CHANTIER_PONCTUATION.md`).
+//! Chantier C2 (ponctuation et signes dictés), tâche 1 : les constats du diagnostic, un cas reproduit chacun.
 //!
 //! Un test `#[ignore]` dit ce qui est **voulu** et échoue aujourd'hui : il se lance avec
 //! `cargo test -p scriibe-core --test c2_ponctuation_constats -- --ignored`, et les tâches 2 à 4 le dégagent de `#[ignore]` une fois corrigé.

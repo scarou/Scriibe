@@ -1,6 +1,6 @@
 name: Release moteurs
 
-# Les moteurs (whisper-server, llama-server) des trois systèmes, décrits par engines.lock.json (docs/CADRAGE_MISES_A_JOUR.md § 4, lot 3) :
+# Les moteurs (whisper-server, llama-server) des trois systèmes, décrits par engines.lock.json :
 # à chaque étiquette de version, chaque système prépare ses zips avec tools/moteurs_ci.sh (zips de ggml-org recopiés **après contrôle de
 # leur taille et de leur SHA-256 contre le verrou**, whisper-server compilé pour Linux et pour Mac, llama.cpp remballé en zip pour Linux et
 # pour Mac), vérifie chacun par `--help` contre les options obligatoires, produit une attestation de provenance et dépose le tout dans le

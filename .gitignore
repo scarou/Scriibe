@@ -10,3 +10,10 @@ models/
 .DS_Store
 Thumbs.db
 crates/cli/gen/
+# Filets : les notes de travail de l'auteur vivent hors du dépôt (../prive/), voir CLAUDE.md « Ce qui part sur Git ».
+REPRISE.md
+CLAUDE.local.md
+*.local.md
+/prive/
+.claude-scratch/
+.claude/settings.local.json

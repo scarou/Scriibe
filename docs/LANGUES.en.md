@@ -2,7 +2,7 @@
 
 🇫🇷 [Version française](LANGUES.md)
 
-A Scriibe language is a **folder of files** (a “pack”). The shipped languages (French, English, Spanish) are built in; you can add others **without compiling**, by dropping a folder into Scriibe's data folder. Design: `docs/CADRAGE_LANGUES.md` (French); detailed format: `docs/I18N.md` (French). In the app's Help: Appearance → “Add a language”.
+A Scriibe language is a **folder of files** (a “pack”). The shipped languages (French, English, Spanish) are built in; you can add others **without compiling**, by dropping a folder into Scriibe's data folder. Detailed format: `docs/I18N.md` (French). In the app's Help: Appearance → “Add a language”.
 
 ## 1. Where to put the folder
 

@@ -1,4 +1,4 @@
-//! Les fichiers d'export de Scriibe (`.scriibe.json`) : l'enveloppe commune fixée par `docs/CADRAGE_PROFILS.md` (décision 4),
+//! Les fichiers d'export de Scriibe (`.scriibe.json`) : l'enveloppe commune,
 //! et l'export des modes personnels (chantier 5).
 //!
 //! L'export est construit **champ par champ, d'après une liste blanche**, jamais en sérialisant les réglages : un futur champ

@@ -3,7 +3,7 @@ name: Release Windows
 # Quand l'étiquette d'une version est poussée (par tools/publier_macos.sh, qui a d'abord créé la Release en brouillon avec le zip du Mac),
 # ce travail compile scriibe.exe, l'ajoute au brouillon sous le nom scriibe-windows-x64.zip et produit une attestation de provenance
 # (vérifiée par tools/signer_manifeste.sh avant de signer le manifeste). Lancement à la main possible (Actions → Release Windows → Run
-# workflow) avec l'étiquette (v0.14.0). Sur le dépôt d'essai, compilé avec la fonctionnalité depot-essai (docs/CADRAGE_MISES_A_JOUR.md § 0).
+# workflow) avec l'étiquette (v0.14.0). Sur le dépôt d'essai, compilé avec la fonctionnalité depot-essai.
 on:
   push:
     tags: ["v*"]
@@ -52,7 +52,7 @@ jobs:
         run: rustup update stable && rustup default stable
       - name: Compilation
         env:
-          # Dépôt d'essai seulement (variable du dépôt, absente de scarou/Scriibe) : version cassée volontaire, docs/CHANTIER_MISES_A_JOUR.md § Tâche 9.
+          # Dépôt d'essai seulement (variable du dépôt, absente de scarou/Scriibe) : version cassée volontaire.
           SCRIIBE_CASSEE: ${{ vars.SCRIIBE_CASSEE }}
         shell: bash
         run: |

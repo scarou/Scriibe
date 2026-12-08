@@ -2,7 +2,7 @@
 
 🇬🇧 [English version](LANGUES.en.md)
 
-Une langue de Scriibe est un **dossier de fichiers** (un « pack »). Les langues livrées (français, anglais, espagnol) sont embarquées ; tu peux en ajouter d'autres **sans compiler**, en posant un dossier dans le dossier de données de Scriibe. Cadrage : `docs/CADRAGE_LANGUES.md` ; format détaillé : `docs/I18N.md`. Dans l'Aide de l'appli : Apparence → « Ajouter une langue ».
+Une langue de Scriibe est un **dossier de fichiers** (un « pack »). Les langues livrées (français, anglais, espagnol) sont embarquées ; tu peux en ajouter d'autres **sans compiler**, en posant un dossier dans le dossier de données de Scriibe. Format détaillé : `docs/I18N.md`. Dans l'Aide de l'appli : Apparence → « Ajouter une langue ».
 
 ## 1. Où poser le dossier
 

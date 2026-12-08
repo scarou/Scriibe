@@ -1,6 +1,6 @@
 //! Les applications installées et leur lancement contrôlé (chantier 6, étape 3 : « ouvre le navigateur » sous la touche de commande).
 //!
-//! **Liste autorisée** (décision 3 de `docs/CADRAGE_COMMANDES.md`) : les réglages (`voiceApps`) ne gardent qu'un **identifiant** choisi dans
+//! **Liste autorisée** : les réglages (`voiceApps`) ne gardent qu'un **identifiant** choisi dans
 //! [`installed_apps`]. [`launch_app`] **relit** la liste des applications installées à chaque lancement, retrouve l'identifiant dedans et ne
 //! lance que ce que **l'entrée de cette liste** désigne : jamais une chaîne venue des réglages, donc un `voiceApps` écrit à la main ne
 //! permet rien de plus. Aucune commande système, aucun script, aucun argument, jamais d'interpréteur de commandes.

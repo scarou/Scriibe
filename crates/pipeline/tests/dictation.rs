@@ -1139,7 +1139,7 @@ fn losing_the_focus_releases_the_keys_relayed_by_the_page() {
     r.controller.release_page_keys();
 }
 
-/// Bug Windows de l'enquête C7 (docs/ENQUETE_WINDOWS.md § Enquête) : la touche de dictée est enfoncée **avant** que la fenêtre de Scriibe prenne
+/// Bug Windows de l'enquête C7 : la touche de dictée est enfoncée **avant** que la fenêtre de Scriibe prenne
 /// le focus (le crochet voit l'appui), puis relâchée **dedans** (le crochet se tait, la page ne l'avait pas vue s'enfoncer). Le relâchement
 /// n'arrive jamais : la pastille restait sur « j'écoute » jusqu'à l'appui d'une autre touche. Corrigé : la page relaie aussi ce relâchement.
 #[test]
@@ -1277,7 +1277,7 @@ fn a_cancelled_dictation_says_how_long_it_listened() {
     assert!(log.contains("dictée: annulée (une autre touche a été tapée) après 21.5 s d'écoute"), "{log}");
 }
 
-// --- Mode mains libres (tâche 11, docs/CHANTIER_RETOUR_BETA.md) : un appui court lance l'écoute, un second appui l'arrête.
+// --- Mode mains libres (tâche 11) : un appui court lance l'écoute, un second appui l'arrête.
 
 fn hands_free_rig() -> Rig {
     rig_with(AppSettings { hands_free: true, ..local_settings() }, "bonjour tout le monde", "Bonjour tout le monde.", true)
@@ -1400,7 +1400,7 @@ fn hands_free_is_off_by_default_so_a_short_press_is_a_brush_of_the_key() {
     assert_eq!(r.indicator.states(), vec![IndicatorState::Listening, IndicatorState::Hidden]);
 }
 
-// --- Espace entre deux dictées (docs/ESPACEMENT.md). La règle elle-même est testée dans `scriibe_core::spacing` ;
+// --- Espace entre deux dictées. La règle elle-même est testée dans `scriibe_core::spacing` ;
 // ici, le branchement : espace après le collage, historique intact, sélection, collage manqué, appli inconnue.
 
 /// Deux dictées à la suite (la seconde `delay` secondes après la fin de la première) : ce qui a été collé.
@@ -1475,7 +1475,7 @@ fn spacing_a_model_that_writes_no_final_stop_does_not_glue_the_phrases() {
     assert!(r.history.items().iter().all(|d| d.final_text == "Bonjour tout le monde on commence"));
 }
 
-// ---- Commandes vocales sur du texte sélectionné (docs/COMMANDES.md) ----
+// ---- Commandes vocales sur du texte sélectionné ----
 
 const SECRET: &str = "SECRET-123 mot";
 
@@ -1632,7 +1632,7 @@ fn commands_110_no_trace_of_the_selection_anywhere() {
     assert!(!format!("{:?}", SelectedText::new(SECRET)).contains("SECRET"));
 }
 
-// ---- Commandes « caractères autour » (tâche 7, docs/COMMANDES.md) ----
+// ---- Commandes « caractères autour » (tâche 7) ----
 
 /// Ce que la commande colle : un seul collage (donc un seul ⌘Z), qui remplace la sélection restée active.
 fn surrounded(raw: &'static str, selected: &str, language: scriibe_core::settings::DictationLanguage) -> (Vec<String>, Rig) {
@@ -1716,7 +1716,7 @@ fn commands_207_an_unreadable_selection_pastes_the_phrase_and_says_why() {
         .contains(&message("Commande non faite : autorisation Accessibilité manquante — phrase collée comme du texte")));
 }
 
-/// M1 (docs/RETOURS_ERREUR.md) : une commande ratée sans la touche (sélection illisible) garde sa capsule persistante et son son d'erreur
+/// M1 (chantier 5) : une commande ratée sans la touche (sélection illisible) garde sa capsule persistante et son son d'erreur
 /// même si la traduction échoue et remplace la note : la décision ne dépend plus d'une comparaison de chaînes.
 #[test]
 fn commands_213_a_failed_command_stays_an_error_even_when_the_translation_overwrites_the_note() {
@@ -1824,7 +1824,7 @@ fn commands_210_custom_phrase_replaces_the_default_for_a_wrapping_command() {
     assert_eq!(r.paster.pasted()[0].0, "Entre parenthèses ", "l'ancienne phrase ne marche plus");
 }
 
-// ---- Gras, italique, souligné (tâche 8, docs/COMMANDES.md) ----
+// ---- Gras, italique, souligné (tâche 8) ----
 
 /// Ce que la commande fait : aucun collage, un raccourci appuyé (sous sa forme lue, « Ctrl+B » ici : ces tests ne tournent pas sur Mac seulement).
 fn formatted(raw: &'static str, language: scriibe_core::settings::DictationLanguage, settings: AppSettings) -> Rig {
@@ -2751,7 +2751,7 @@ fn under_the_command_key_a_rewrite_that_cannot_be_copied_or_pasted_says_so_witho
     nothing_said_or_selected_in(&r);
 }
 
-// ---- Chantier 5 : erreurs qui restent affichées et son d'erreur (docs/RETOURS_ERREUR.md) ----
+// ---- Chantier 5 : erreurs qui restent affichées et son d'erreur ----
 
 fn failure(kind: FailureKind, text: &str) -> Failure {
     Failure::new(kind, text)
@@ -2910,7 +2910,7 @@ fn no_error_sound_when_the_person_has_turned_the_sounds_off() {
     assert_eq!(error_sounds(&r), 1);
 }
 
-// ---- Chantier 5, tâche 2 : une commande désactivée (docs/RETOURS_ERREUR.md § Désactiver) ----
+// ---- Chantier 5, tâche 2 : une commande désactivée ----
 
 /// Sans la touche, la phrase d'une commande désactivée est du texte à coller (rien n'est lu ni exécuté) ; les autres commandes marchent.
 #[test]
@@ -2970,7 +2970,7 @@ fn the_history_names_the_model_only_when_it_was_called() {
     assert_eq!(d.model, None);
 }
 
-// ---- Tâche 12 : corriger aussi le mot dans le texte d'origine (docs/COMMANDES.md, « Tâche 12 ») ----
+// ---- Tâche 12 : corriger aussi le mot dans le texte d'origine ----
 
 fn text_edit() -> Origin {
     Origin { app: "TextEdit".into(), handle: 42, id: Some("com.apple.TextEdit".into()) }

@@ -1,4 +1,4 @@
-//! Garder ce qu'on ne comprend pas (docs/CADRAGE_MISES_A_JOUR.md § 2.2 (b), R8, R22) : une version plus ancienne réécrit un fichier venu
+//! Garder ce qu'on ne comprend pas : une version plus ancienne réécrit un fichier venu
 //! d'une plus récente sans en effacer les clés inconnues, les valeurs illisibles qu'on n'a pas changées ni les éléments de liste
 //! illisibles. Un test par fichier de données, sur des dossiers temporaires.
 

@@ -1,4 +1,4 @@
-//! Les moteurs gérés vus de l'application (lot 3, docs/CADRAGE_MISES_A_JOUR.md § 4.3) : quels moteurs sont **en service**, quelle
+//! Les moteurs gérés vus de l'application (lot 3 des mises à jour) : quels moteurs sont **en service**, quelle
 //! variante prendre, l'essai d'un programme avec les modèles réellement configurés, l'étape des moteurs de la mise à jour et la
 //! surveillance qui fait le retour automatique.
 

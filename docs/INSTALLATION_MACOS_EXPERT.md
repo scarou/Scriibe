@@ -44,7 +44,7 @@ cargo build --release
 tools/faire_app_macos.sh --lancer
 ```
 
-Le script assemble `Scriibe.app` depuis `target/release/scriibe`, la signe avec « Scribe Dev » et l'installe dans `~/Applications` (ou dans `SCRIIBE_INSTALL=chemin/Scriibe.app`). Construire `ui/dist` **avant** `cargo build` : sinon l'interface est remplacée par un message « Interface absente ». Le journal est `~/Library/Application Support/Scriibe/scriibe.log`. Voir `docs/ESSAI_MACOS.md`.
+Le script assemble `Scriibe.app` depuis `target/release/scriibe`, la signe avec « Scribe Dev » et l'installe dans `~/Applications` (ou dans `SCRIIBE_INSTALL=chemin/Scriibe.app`). Construire `ui/dist` **avant** `cargo build` : sinon l'interface est remplacée par un message « Interface absente ». Le journal est `~/Library/Application Support/Scriibe/scriibe.log`.
 
 ## Dictée sur une sélection
 

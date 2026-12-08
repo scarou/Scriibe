@@ -39,7 +39,7 @@ const TRANSLATION_WARM_UP_DELAY: Duration = Duration::from_millis(400);
 /// Au bout de ce temps sans son assez fort, l'indicateur dit « Je n'entends rien… ».
 const MIC_WATCH_AFTER: Duration = Duration::from_secs(2);
 /// Une écoute qui dure autant laisse une ligne au journal (une seule) : état des touches vu par le crochet et par la page, pour comprendre une
-/// touche dont le relâchement n'arrive pas (enquête C7, docs/ENQUETE_WINDOWS.md).
+/// touche dont le relâchement n'arrive pas (enquête C7).
 const LONG_DICTATION_NOTE_AFTER: Duration = Duration::from_secs(15);
 
 /// Là où une commande vocale agit hors du collage (l'interface de Scriibe). Rien n'y est écrit sur disque ni journalisé.
@@ -142,7 +142,7 @@ struct State {
 }
 
 /// Une mise au propre par le modèle qui dure autant (secondes) ou plus est anormalement lente (Scribe sur Mac : 0,3 à 0,6 s) : la
-/// pastille le dit une fois par lancement (D4, `docs/CADRAGE_DICTEES_LONGUES.md`).
+/// pastille le dit une fois par lancement.
 const SLOW_CLEANUP_SECONDS: f64 = 8.0;
 
 /// Un changement de moteur, de modèle ou de mode doit rester stable ce temps avant de relancer le préchargement (on parcourt une liste).
@@ -334,7 +334,7 @@ impl Controller {
             match scriibe_platform::keys::translate_key(&mut held, key, down) {
                 Some(event) => Some(event),
                 // Le relâchement d'une touche que la page n'a pas vue s'enfoncer : la dictée a commencé par le crochet avant que la fenêtre
-                // de Scriibe prenne le focus, et ce relâchement est le seul qui reste (enquête C7, docs/ENQUETE_WINDOWS.md). Sans lui, la
+                // de Scriibe prenne le focus, et ce relâchement est le seul qui reste (enquête C7). Sans lui, la
                 // dictée dure jusqu'à l'appui d'une autre touche. Sans dictée en cours, il ne sert à rien : ignoré comme avant.
                 None if !down && lock(&self.inner.state).monitor.is_down() => {
                     Some(KeyEvent::Changed { changed: key, down: false, held: held.clone() })
@@ -1019,7 +1019,7 @@ impl Controller {
         }
     }
 
-    /// Reformulation de la sélection par la consigne dite (chantier 6, étape 4 ; `docs/CADRAGE_COMMANDES.md`, décision 2). La sélection
+    /// Reformulation de la sélection par la consigne dite (chantier 6, étape 4). La sélection
     /// part seulement vers un moteur sur cet ordinateur, ou vers le moteur qui a l'accord (contrôle dans `Cleaner::rewrite_selection`).
     /// L'application au premier plan est comparée à celle de l'appui deux fois : avant de lire la sélection (si elle a changé, rien n'est
     /// lu ni envoyé) et juste avant de coller (si elle a changé, le texte est seulement copié, marqué « ne pas garder »). Une application

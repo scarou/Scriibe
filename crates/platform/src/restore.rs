@@ -1,4 +1,4 @@
-//! Restauration d'une sauvegarde complète (`docs/SYSTEME.md` § Cadrage, question 3).
+//! Restauration d'une sauvegarde complète.
 //!
 //! Le processus vivant garde l'historique en mémoire et le réécrit à la première lecture : on ne peut donc pas remplacer les fichiers
 //! pendant qu'il tourne. La restauration passe par un redémarrage : les fichiers sont d'abord écrits dans un dossier de travail

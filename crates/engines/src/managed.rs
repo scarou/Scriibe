@@ -1,10 +1,10 @@
-//! Moteurs gérés par Scriibe (lot 3 des mises à jour, docs/CADRAGE_MISES_A_JOUR.md § 4.3 et § 4.4) : l'entrée `engines` du manifeste
+//! Moteurs gérés par Scriibe (lot 3 des mises à jour) : l'entrée `engines` du manifeste
 //! signé, les dossiers versionnés `engines/<id>/<version>-<variant>/`, le fichier `engines/actuels.json` qui dit lequel sert, et l'ordre
 //! de recherche d'un programme (moteur géré d'abord, ou moteurs du système si le réglage avancé le demande).
 //!
 //! `engines` est une **liste ouverte** : un moteur dont l'identifiant ou le cycle de vie est inconnu de cette version est ignoré sans
 //! erreur (la raison est rendue pour une ligne au journal) ; une entrée, un système ou une variante illisibles aussi. Le moteur ajouté
-//! après une version est téléchargé et essayé par la version qui le connaît (docs/CADRAGE_MOTEURS_DICTEE.md § Conception 6).
+//! après une version est téléchargé et essayé par la version qui le connaît.
 
 use crate::fs::{FileSystem, CURRENT_ENGINES_FILE};
 use serde_json::{Map, Value};

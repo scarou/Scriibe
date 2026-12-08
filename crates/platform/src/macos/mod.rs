@@ -1,6 +1,6 @@
 //! macOS : touche globale (tap d'événements CoreGraphics), collage (presse-papiers + ⌘V), appli active (`lsappinfo`), micro (`cpal`, donc
 //! CoreAudio), sons (`afplay`), clés dans le trousseau, pause des médias (CoreAudio + touche Lecture/Pause). Écrit sans Mac en S09, essayé sur
-//! le Mac en S10 (voir `docs/ESSAI_MACOS.md`). L'icône de la barre des menus et la fenêtre sont dans `crates/cli` (Tauri, fil principal) ;
+//! le Mac en S10. L'icône de la barre des menus et la fenêtre sont dans `crates/cli` (Tauri, fil principal) ;
 //! pas encore fait : la détection de la carte graphique.
 //!
 //! Les parties pures (table des touches, lecture de `lsappinfo`) sont dans `crate::apple` et testées partout.

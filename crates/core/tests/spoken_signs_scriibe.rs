@@ -38,7 +38,7 @@ fn a_plus_sign_elsewhere_stays_text() {
     }
 }
 
-// ---- S18 (tâche 6) : signes dictés ajoutés (docs/COMMANDES.md § 4, docs/ECARTS.md) ----
+// ---- S18 (tâche 6) : signes dictés ajoutés (docs/ECARTS.md) ----
 // Un test par signe : un cas positif, des phrases ordinaires qui ne doivent pas bouger, et l'idempotence (une deuxième application ne change rien).
 
 use scriibe_core::spoken_signs::{apply_for, Active};

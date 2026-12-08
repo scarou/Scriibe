@@ -29,7 +29,7 @@ describe('le relais des touches de la fenêtre', () => {
     expect(sent).toHaveLength(1);
   });
 
-  // Bug Windows de l'enquête C7 (docs/ENQUETE_WINDOWS.md) : la dictée a pu commencer par le crochet du système avant que la fenêtre prenne
+  // Bug Windows de l'enquête C7 : la dictée a pu commencer par le crochet du système avant que la fenêtre prenne
   // le focus ; le relâchement vu seulement par la page est le seul qui reste, il est relayé (le programme l'ignore s'il ne sert à rien).
   it('relaie le relâchement d’une touche appuyée avant la fenêtre quand la dictée est en cours', async () => {
     const { sent, relay, flush } = rig();

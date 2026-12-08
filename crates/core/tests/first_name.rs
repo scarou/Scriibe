@@ -1,4 +1,4 @@
-//! Prénom de la salutation (chantier 3, tâche 1) : écart propre à Scriibe, voir `docs/PETITS_PLUS.md`.
+//! Prénom de la salutation (chantier 3, tâche 1) : écart propre à Scriibe.
 #![allow(clippy::field_reassign_with_default)]
 use scriibe_core::settings::AppSettings;
 

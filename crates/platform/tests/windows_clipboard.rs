@@ -7,7 +7,7 @@
 //!
 //! Ce test écrase le presse-papiers de la session et y laisse des textes d'essai dans l'historique Win+V : il est `#[ignore]` et se lance
 //! à la demande (`cargo test -p scriibe-platform --test windows_clipboard -- --ignored --nocapture`), dans la session de l'auteur (tâche
-//! planifiée temporaire, voir `docs/ENQUETE_WINDOWS.md` § Correctifs). Sans session interactive (SSH, service) le presse-papiers n'est pas
+//! planifiée temporaire). Sans session interactive (SSH, service) le presse-papiers n'est pas
 //! joignable : il échoue en le disant. Le texte qu'il y avait au départ est remis à la fin (texte seulement : une image ou des fichiers
 //! copiés sont perdus). Les deux essais partagent le presse-papiers : un seul test.
 #![cfg(windows)]

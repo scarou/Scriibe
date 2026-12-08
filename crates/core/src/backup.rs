@@ -1,4 +1,4 @@
-//! La sauvegarde complète (`kind: "backup"`, chantier 7 ; `docs/SYSTEME.md` § Cadrage question 3 et exception de `docs/CADRAGE_PROFILS.md`).
+//! La sauvegarde complète (`kind: "backup"`, chantier 7).
 //!
 //! Proposée avant une désinstallation, elle reprend les fichiers du dossier de données **tels quels** : réglages (modes personnels et champs
 //! propres à l'ordinateur compris), dictionnaire, historique et totaux. Jamais les clés d'API, les modèles, les bancs ni les journaux.
@@ -18,7 +18,7 @@ pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
 pub use crate::settings::SETTINGS_SCHEMA;
 
 /// Les réglages propres à l'ordinateur : touches, micro, sons, chemins de modèles, carte graphique, adresses de serveurs locaux.
-/// Ils ne sont restaurés que si la sauvegarde vient du même système (`docs/CADRAGE_PROFILS.md`, décision 1).
+/// Ils ne sont restaurés que si la sauvegarde vient du même système.
 pub const COMPUTER_FIELDS: [&str; 17] = [
     "hotkey",
     "dictationKeys",

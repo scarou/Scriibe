@@ -1,4 +1,4 @@
-//! Migration vers le rangement par utilisateur (étape 4b ; décision 6 de `docs/CADRAGE_PROFILS.md`, résultat dans `docs/PROFILS.md`).
+//! Migration vers le rangement par utilisateur (étape 4b des profils).
 //!
 //! Avant : tout est à la racine du dossier de données (`settings.json` avec les réglages de l'utilisateur, `dictionary.json`,
 //! `history.json`, `history-totals.json`). Après : les réglages de l'ordinateur restent dans `settings.json` (`schemaVersion: 2`,

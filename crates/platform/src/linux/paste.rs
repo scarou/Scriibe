@@ -5,7 +5,7 @@
 //! Limite : les terminaux collent avec Ctrl+Maj+V, pas Ctrl+V ; le texte y est dans le presse-papiers (« Copié, à coller… »).
 //!
 //! Lecture de la sélection (`selected_text`, `selection`) : Ctrl+C d'essai, sentinelle, lecture, remise (`selection_probe.rs`, route
-//! recommandée de `docs/SELECTION_LINUX.md`). Jamais de Ctrl+C d'essai dans un terminal dont la fenêtre est vue (X11) ; sous Wayland la
+//! recommandée). Jamais de Ctrl+C d'essai dans un terminal dont la fenêtre est vue (X11) ; sous Wayland la
 //! fenêtre active est inconnue, la limite est notée dans le document.
 
 use super::evdev::MODIFIER_KEYCODES;
@@ -149,8 +149,8 @@ impl ProbeWorld for RealWorld<'_> {
 }
 
 impl Paster for X11Paster {
-    /// Vrai sous X11 comme sous Wayland : la route (Ctrl+C d'essai, sentinelle, lecture, remise) a été vérifiée le 04/12 sur GNOME Wayland
-    /// (`docs/SELECTION_LINUX.md`) ; le portail `RemoteDesktop` (Wayland) ou XTest (X11) envoie la touche.
+    /// Vrai sous X11 comme sous Wayland : la route (Ctrl+C d'essai, sentinelle, lecture, remise) a été vérifiée le 04/12 sur GNOME Wayland ;
+    /// le portail `RemoteDesktop` (Wayland) ou XTest (X11) envoie la touche.
     fn reads_selection(&self) -> bool {
         true
     }

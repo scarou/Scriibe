@@ -1700,7 +1700,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    // --- Manifeste signé (docs/CADRAGE_MISES_A_JOUR.md § 0, Tests) : clé d'essai A des tests de `manifest.rs`.
+    // --- Manifeste signé : clé d'essai A des tests de `manifest.rs`.
     const KEY_A: &str = "RWQZZdFBgJCZtXeJ7zCC3EMuBAmiQyDMaMxvNH7aWpGa6eknwaOzwgqQ";
     const SIGNER: &str = "6b1bdc4fd16781f1a157c9283da99b954851b087";
 

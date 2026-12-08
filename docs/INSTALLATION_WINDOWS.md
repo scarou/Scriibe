@@ -10,7 +10,7 @@ Ce guide est écrit pour une personne qui n'a jamais installé ce genre de progr
 
 **Ce qu'il faut** : un PC sous Windows 10 ou 11 (64 bits), une connexion Internet, un micro. **Durée** : environ 30 minutes, dont une grande partie d'attente pendant les téléchargements. Aucun compte n'est nécessaire.
 
-> **État de ce guide** : écrit d'après ce qui est essayé sur le PC de son auteur (`docs/ESSAI_WINDOWS.md`). Il n'a **pas encore été suivi à la lettre par une personne débutante sur un PC neuf**. Si une étape ne se passe pas comme écrit, notez laquelle et le message affiché, et dites-le à la personne qui vous a donné Scriibe.
+> **État de ce guide** : écrit d'après ce qui est essayé sur le PC de son auteur. Il n'a **pas encore été suivi à la lettre par une personne débutante sur un PC neuf**. Si une étape ne se passe pas comme écrit, notez laquelle et le message affiché, et dites-le à la personne qui vous a donné Scriibe.
 
 ## Étape 0 — Vérifier votre PC
 

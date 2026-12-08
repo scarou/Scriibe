@@ -12,7 +12,7 @@ The Scriibe window can be switched between French and English (**Settings → Ap
 
 **What you need**: a PC running Windows 10 or 11 (64-bit), an Internet connection, a microphone. **Time**: about 30 minutes, much of it waiting for downloads. No account is needed.
 
-> **Status of this guide**: written from what has been tried on its author's own PC (`docs/ESSAI_WINDOWS.md`, in French). It has **not yet been followed to the letter by a beginner on a brand-new PC**. If a step does not go as written, note which one and the message shown, and tell the person who gave you Scriibe.
+> **Status of this guide**: written from what has been tried on its author's own PC. It has **not yet been followed to the letter by a beginner on a brand-new PC**. If a step does not go as written, note which one and the message shown, and tell the person who gave you Scriibe.
 
 ## Step 0 — Check your PC
 

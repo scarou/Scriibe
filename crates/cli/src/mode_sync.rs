@@ -1,5 +1,5 @@
 //! Le mode choisi est le même pour la page (Réglages → Modes) et pour le menu de l'icône : une seule source, le fichier de réglages.
-//! Ces tests font passer un choix d'un côté à l'autre, puis par un redémarrage (docs/BUGS_AIDE_MODES.md).
+//! Ces tests font passer un choix d'un côté à l'autre, puis par un redémarrage.
 
 use crate::tray_source::{menu_view_in, TraySource};
 use crate::web::{data, pick_mode};

@@ -3,7 +3,7 @@
 //! Couche pure : on ne dit ici que **quelle** adresse s'ouvrirait, jamais comment (l'ouverture est dans `crates/platform`, `open.rs`).
 //! Quatre sites livrés (Google, YouTube, Wikipédia, DuckDuckGo) et ceux de la personne (`webSearches`).
 //!
-//! **Sécurité** (décision 4 de `docs/CADRAGE_COMMANDES.md`, défaut B4). La voix ne doit jamais choisir l'hôte de l'adresse ouverte. Un
+//! **Sécurité**. La voix ne doit jamais choisir l'hôte de l'adresse ouverte. Un
 //! modèle d'adresse n'est donc valable que s'il est en `https`, à hôte **fixe** (ni `{q}` ni `@` dans l'autorité), avec un seul `{q}`
 //! dans le chemin ou la requête, en caractères ASCII d'adresse seulement. Le contrôle a lieu **à la lecture des réglages**
 //! ([`WebSearch::cleaned`]) comme à la page, puis une dernière fois sur l'adresse finale ([`search_url`] : l'hôte final est celui du modèle).

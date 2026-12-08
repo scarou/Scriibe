@@ -44,7 +44,7 @@ cargo build --release
 tools/faire_app_macos.sh --lancer
 ```
 
-The script assembles `Scriibe.app` from `target/release/scriibe`, signs it with “Scribe Dev” and installs it in `~/Applications` (or in `SCRIIBE_INSTALL=path/Scriibe.app`). Build `ui/dist` **before** `cargo build`: otherwise the interface is replaced by an “Interface absente” message. The log is `~/Library/Application Support/Scriibe/scriibe.log`. See `docs/ESSAI_MACOS.md`.
+The script assembles `Scriibe.app` from `target/release/scriibe`, signs it with “Scribe Dev” and installs it in `~/Applications` (or in `SCRIIBE_INSTALL=path/Scriibe.app`). Build `ui/dist` **before** `cargo build`: otherwise the interface is replaced by an “Interface absente” message. The log is `~/Library/Application Support/Scriibe/scriibe.log`.
 
 ## Dictating over a selection
 

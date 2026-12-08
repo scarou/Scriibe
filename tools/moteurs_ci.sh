@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prépare, pour un système, les zips des moteurs que décrit engines.lock.json, dans out/ (lancé par .github/workflows/release-moteurs.yml,
-# utilisable à la main pour comprendre une erreur). docs/CADRAGE_MISES_A_JOUR.md § 4.1, § 4.2, § 4.5 ; docs/CHANTIER_MISES_A_JOUR.md § Tâches 14 et 17.
+# utilisable à la main pour comprendre une erreur).
 #   tools/moteurs_ci.sh windows-x64 | linux-x64 | macos-arm64
 # Pour chaque fichier du verrou pour ce système :
 #   from = ggml-org : le zip de la Release `version` du dépôt `upstream` est téléchargé, sa taille et son SHA-256 doivent être **ceux du

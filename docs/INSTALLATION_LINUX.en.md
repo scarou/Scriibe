@@ -12,7 +12,7 @@ The Scriibe window can be switched between French and English (**Settings → Ap
 
 **What you need**: a 64-bit (x86-64) PC running **Ubuntu 25.04 or later with the GNOME desktop** (as Ubuntu 26.04 does), an Internet connection, a microphone. **Time**: about 30 minutes, much of it waiting for downloads. No account is needed.
 
-> **Status of this guide**: written from what has been tried on its author's own PC (Ubuntu 26.04, `docs/ESSAI_LINUX.md`, in French). The Linux program is still **experimental**, and this guide has **not yet been followed to the letter by a beginner on a brand-new PC**. If a step does not go as written, note which one and the message shown, and tell the person who gave you Scriibe.
+> **Status of this guide**: written from what has been tried on its author's own PC (Ubuntu 26.04). The Linux program is still **experimental**, and this guide has **not yet been followed to the letter by a beginner on a brand-new PC**. If a step does not go as written, note which one and the message shown, and tell the person who gave you Scriibe.
 
 **How to copy a command into the terminal**: select the command in this guide, copy it (Ctrl+C), click in the terminal, paste it with **Ctrl+Shift+V** (not Ctrl+V), then press **Enter**. One command at a time.
 

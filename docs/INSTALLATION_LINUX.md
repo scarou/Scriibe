@@ -10,7 +10,7 @@ Ce guide est écrit pour une personne qui n'a jamais installé ce genre de progr
 
 **Ce qu'il faut** : un PC 64 bits (x86-64) sous **Ubuntu 25.04 ou plus récent avec le bureau GNOME** (c'est le cas d'Ubuntu 26.04), une connexion Internet, un micro. **Durée** : environ 30 minutes, dont une grande partie d'attente pendant les téléchargements. Aucun compte n'est nécessaire.
 
-> **État de ce guide** : écrit d'après ce qui est essayé sur le PC de son auteur (Ubuntu 26.04, `docs/ESSAI_LINUX.md`). Le programme Linux reste **expérimental**, et ce guide n'a **pas encore été suivi à la lettre par une personne débutante sur un PC neuf**. Si une étape ne se passe pas comme écrit, notez laquelle et le message affiché, et dites-le à la personne qui vous a donné Scriibe.
+> **État de ce guide** : écrit d'après ce qui est essayé sur le PC de son auteur (Ubuntu 26.04). Le programme Linux reste **expérimental**, et ce guide n'a **pas encore été suivi à la lettre par une personne débutante sur un PC neuf**. Si une étape ne se passe pas comme écrit, notez laquelle et le message affiché, et dites-le à la personne qui vous a donné Scriibe.
 
 **Comment copier une commande dans le terminal** : sélectionnez la commande dans ce guide, copiez-la (Ctrl+C), cliquez dans le terminal, collez-la avec **Ctrl+Maj+V** (et non Ctrl+V), puis appuyez sur **Entrée**. Une seule commande à la fois.
 

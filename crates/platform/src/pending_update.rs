@@ -1,5 +1,5 @@
 //! `mise-a-jour.json` : l'état d'une mise à jour entre l'échange des programmes et le moment où la nouvelle version a prouvé qu'elle
-//! démarre (docs/CADRAGE_MISES_A_JOUR.md § 3, R10 à R13, R24). Le fichier est écrit par trois acteurs :
+//! démarre. Le fichier est écrit par trois acteurs :
 //!
 //! - l'**ancienne** version, juste après l'échange (`begin`) : phase `attente`, avec où sont les deux programmes ;
 //! - la **nouvelle** version : son PID dès l'entrée dans `main` (`mark_alive`), puis `demarree` une fois le serveur, les réglages, la

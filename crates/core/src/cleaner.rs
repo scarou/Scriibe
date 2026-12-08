@@ -84,7 +84,7 @@ pub fn accepts(input: &str, output: &str, fidelity: Fidelity) -> bool {
     accepts_in(input, output, fidelity, DictationLanguage::FR)
 }
 
-/// Comme [`accepts`], pour la langue de dictée. Seul l'espagnol change quelque chose (D10 de `docs/CADRAGE_ESPAGNOL.md`) : mots
+/// Comme [`accepts`], pour la langue de dictée. Seul l'espagnol change quelque chose : mots
 /// d'ouverture d'une réponse (« ¡Claro! Aquí tienes… »), « ¿ » et « ¡ » retirés avant de les lire, mots de signes espagnols ignorés.
 /// Français, anglais et plusieurs langues : exactement le garde-fou de Scribe.
 pub fn accepts_in(input: &str, output: &str, fidelity: Fidelity, language: DictationLanguage) -> bool {
@@ -166,7 +166,7 @@ pub fn accepts_translation(input: &str, output: &str, language: TranslationLangu
 }
 
 /// Comme [`accepts_translation`], pour la langue de la dictée : « resté tel quel » veut dire resté en espagnol quand la dictée est
-/// espagnole (D6 de `docs/CADRAGE_ESPAGNOL.md`). Vers l'espagnol depuis une dictée espagnole, rien à écarter de ce côté.
+/// espagnole. Vers l'espagnol depuis une dictée espagnole, rien à écarter de ce côté.
 pub fn accepts_translation_from(
     input: &str,
     output: &str,
@@ -358,7 +358,7 @@ fn fill(template: &str, replacements: &[(&str, &str)]) -> String {
 }
 
 /// Langue des consignes de mise au propre : le code d'un pack qui a un `consignes.json`, sinon le français (consigne de Scribe, empreinte
-/// `4ed86f0c1c154918` : `en`, `multi` et une langue ajoutée sans consignes l'ont, `docs/CADRAGE_LANGUES.md` D6). L'espagnol a la sienne
+/// `4ed86f0c1c154918` : `en`, `multi` et une langue ajoutée sans consignes l'ont). L'espagnol a la sienne
 /// (propre à Scriibe, empreinte `803836907f9c19e9`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PromptLanguage(&'static str);
@@ -580,7 +580,7 @@ pub fn built_in_prompts_fingerprint() -> String {
 }
 
 /// Empreinte de la consigne espagnole, calculée comme la française (mêmes huit modes de Scribe, Apaisé exclu, même dictée de test)
-/// avec les textes de `docs/CADRAGE_ESPAGNOL.md` § 2 ; figée par un test et le cas `espagnol-001`.
+/// avec les textes espagnols (`langues/es/consignes.json`) ; figée par un test et le cas `espagnol-001`.
 pub fn built_in_prompts_fingerprint_es() -> String {
     let mut hash: u64 = 0xcbf29ce484222325;
     let vocabulary = vec!["Claude Code".to_string()];

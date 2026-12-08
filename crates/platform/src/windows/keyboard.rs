@@ -76,7 +76,7 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
                 let (stale_release, event) = HELD.with(|held| {
                     let mut held = held.borrow_mut();
                     // Un appui sur une touche que ce crochet croit déjà tenue, alors que le système la dit relâchée : son relâchement n'a
-                    // jamais été vu (enquête C7, docs/ENQUETE_WINDOWS.md). On le rattrape avant de traiter cet appui comme un appui neuf ;
+                    // jamais été vu (enquête C7). On le rattrape avant de traiter cet appui comme un appui neuf ;
                     // sans cela l'appui serait pris pour une répétition et la dictée ne partirait qu'au deuxième essai. Les touches retenues
                     // par ce crochet ne sont jamais enfoncées pour le système : elles sont exclues.
                     // Et seulement si le dernier événement de la touche est plus ancien qu'une répétition automatique : une touche retenue par

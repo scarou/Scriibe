@@ -1,4 +1,4 @@
-//! Les utilisateurs rangés dans `utilisateurs/<id>/` (étape 4c de `docs/CADRAGE_PROFILS.md`, décision 3) : les lister, en créer un (vide ou
+//! Les utilisateurs rangés dans `utilisateurs/<id>/` : les lister, en créer un (vide ou
 //! copié de l'utilisateur actif), le renommer, le supprimer. Un utilisateur est un dossier à identifiant opaque ; son nom affiché est la
 //! clé `name` de son `profile.json` (jamais le nom du dossier : pas de caractère interdit sous Windows, pas de collision de majuscules sous macOS).
 //!

@@ -4,7 +4,7 @@
 
 Other guides: [step-by-step installation for beginners](INSTALLATION_LINUX.en.md) · [Windows](INSTALLATION_WINDOWS_EXPERT.en.md) · [macOS](INSTALLATION_MACOS_EXPERT.en.md)
 
-This guide assumes you can use a terminal. It gathers what is not in the beginners' guide: X11 sessions and other desktops, system dependencies, building `whisper-server`, online engines, the manual update and building from source. What has been tried is in `docs/ESSAI_LINUX.md` and `docs/ESSAI_LINUX_PC.md` (in French).
+This guide assumes you can use a terminal. It gathers what is not in the beginners' guide: X11 sessions and other desktops, system dependencies, building `whisper-server`, online engines, the manual update and building from source.
 
 ## Session type
 

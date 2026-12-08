@@ -1,4 +1,4 @@
-//! Manifeste signé des mises à jour (docs/CADRAGE_MISES_A_JOUR.md § 0). Chaque Release de Scriibe porte `scriibe-manifest.json` et sa
+//! Manifeste signé des mises à jour. Chaque Release de Scriibe porte `scriibe-manifest.json` et sa
 //! signature minisign `scriibe-manifest.json.sig`. Scriibe vérifie la signature sur les octets bruts (64 Ko au plus) **avant** de lire
 //! le JSON, avec l'une des clés publiques compilées ci-dessous ; puis la taille et le SHA-256 du fichier téléchargé, avant toute
 //! décompression ou exécution. Une Release sans manifeste valide est signalée, jamais installée.

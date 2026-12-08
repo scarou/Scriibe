@@ -433,9 +433,9 @@ impl Cleaner {
         let rewrites = profile.rewrites;
         if cleaner::accepts_in(text, &cleaned, profile.fidelity, settings.language) {
             // Simple tel quel : le modèle ne change que ce qui est permis (ponctuation, accords, nombres…), les mots dictés reviennent
-            // sinon (banc du 25/11/2026, `docs/BANC_MISE_AU_PROPRE.md`). Un mode à consigne en plus ou qui reformule garde sa sortie.
-            // Pas de contrôle mot à mot pour une langue dont le pack dit `motAMot: false` (l'espagnol : ses listes sont françaises, D9 de
-            // `docs/CADRAGE_ESPAGNOL.md`) ; la sortie du modèle est gardée après le garde-fou.
+            // sinon (banc du 25/11/2026). Un mode à consigne en plus ou qui reformule garde sa sortie.
+            // Pas de contrôle mot à mot pour une langue dont le pack dit `motAMot: false` (l'espagnol : ses listes sont
+            // françaises) ; la sortie du modèle est gardée après le garde-fou.
             if profile.is_plain_simple() && scriibe_core::packs::word_check(settings.language.raw()) {
                 return Ok(scriibe_core::word_guard::restore_dictated_words(text, &cleaned, vocabulary));
             }

@@ -1,6 +1,6 @@
 //! Commandes vocales « verbe + objet » : reconnaissance d'une phrase de commande dans la transcription brute.
 //!
-//! Couche pure (aucune entrée-sortie, aucun système) décrite dans `docs/COMMANDES.md` (Conception) : la phrase doit être **toute** la
+//! Couche pure (aucune entrée-sortie, aucun système) : la phrase doit être **toute** la
 //! transcription (option A), comparée sans ponctuation, majuscules ni accents. La lecture de la sélection et l'exécution vivent ailleurs
 //! (`crates/platform`, `crates/pipeline`) : ici on ne dit que **quelle** commande a été dite, et son complément éventuel.
 //!
@@ -430,7 +430,7 @@ fn pair(id: &str, lang: Lang) -> Option<(&'static str, &'static str)> {
         "crochets" => Some(("[", "]")),
         "accolades" => Some(("{", "}")),
         // Guillemets : ceux du pack de la langue de la phrase dite (français « » avec espaces insécables, anglais " ", espagnol « » collés,
-        // usage de la RAE, docs/CADRAGE_ESPAGNOL.md D15).
+        // usage de la RAE).
         "guillemets" => crate::packs::get(lang.code()).and_then(|l| l.quotes),
         _ => None,
     }
@@ -1274,7 +1274,7 @@ mod tests {
         }
     }
 
-    // ---- Chantier 5, tâche 2 : désactiver une commande (docs/RETOURS_ERREUR.md § Désactiver) ----
+    // ---- Chantier 5, tâche 2 : désactiver une commande ----
 
     fn off(ids: &[&str]) -> AppSettings {
         AppSettings { disabled_commands: ids.iter().map(|s| s.to_string()).collect(), ..AppSettings::default() }

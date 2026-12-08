@@ -2,7 +2,7 @@
 //! application de la **liste autorisée** de la personne. Couche pure : on ne dit ici que **quelle** application est demandée ; l'énumération
 //! des applications installées et le lancement vivent dans `crates/platform` (`installed_apps`), l'aiguillage dans `crates/pipeline`.
 //!
-//! **Sécurité** (décision 3 de `docs/CADRAGE_COMMANDES.md`) : aucune commande système, aucun script, aucun argument. Le réglage ne garde
+//! **Sécurité** : aucune commande système, aucun script, aucun argument. Le réglage ne garde
 //! qu'un **identifiant** d'application (identifiant de bundle sur Mac, nom du fichier `.desktop` sous Linux, chemin relatif du raccourci du
 //! menu Démarrer sous Windows). À **chaque** lancement, `crates/platform` retrouve cet identifiant dans une énumération fraîche des
 //! applications installées et ne lance que ce que **cette liste** désigne : un `voiceApps` écrit à la main ne permet donc rien de plus.

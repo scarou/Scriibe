@@ -4,7 +4,7 @@
 
 Other guides: [step-by-step installation for beginners](INSTALLATION_WINDOWS.en.md) · [macOS](INSTALLATION_MACOS_EXPERT.en.md) · [Linux](INSTALLATION_LINUX.en.md)
 
-This guide gathers what is not in the beginners' guide: the version built by the CI (route B), online engines, the engines in detail, the manual update, building from source and publishing a release. What has been tried on the author's PC is in `docs/ESSAI_WINDOWS.md` (in French).
+This guide gathers what is not in the beginners' guide: the version built by the CI (route B), online engines, the engines in detail, the manual update, building from source and publishing a release.
 
 ## Route B: latest version built by GitHub
 
@@ -42,7 +42,7 @@ Scriibe is not signed (code-signing certificates are paid): SmartScreen announce
 
 ## Dictation key
 
-By default the **right Ctrl** key held (**Shift** added: translation; another key: cancel), changeable in **Settings → Dictation** (up to three keys). The Windows keyboard hook receives nothing while Scriibe's own window has focus: the page then relays its keys; “Test my key” is done in another window. See `docs/ESSAI_WINDOWS.md`.
+By default the **right Ctrl** key held (**Shift** added: translation; another key: cancel), changeable in **Settings → Dictation** (up to three keys). The Windows keyboard hook receives nothing while Scriibe's own window has focus: the page then relays its keys; “Test my key” is done in another window.
 
 ## Building from source
 

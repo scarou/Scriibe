@@ -4,7 +4,7 @@
 
 Autres guides : [installation pas à pas pour débutants](INSTALLATION_LINUX.md) · [Windows](INSTALLATION_WINDOWS_EXPERT.md) · [macOS](INSTALLATION_MACOS_EXPERT.md)
 
-Ce guide suppose que vous savez utiliser un terminal. Il regroupe ce qui ne figure pas dans le guide pour débutants : les sessions X11 et les autres bureaux, les dépendances système, la compilation de `whisper-server`, les moteurs en ligne, la mise à jour à la main et la compilation depuis les sources. Le détail de ce qui a été essayé est dans `docs/ESSAI_LINUX.md` et `docs/ESSAI_LINUX_PC.md`.
+Ce guide suppose que vous savez utiliser un terminal. Il regroupe ce qui ne figure pas dans le guide pour débutants : les sessions X11 et les autres bureaux, les dépendances système, la compilation de `whisper-server`, les moteurs en ligne, la mise à jour à la main et la compilation depuis les sources.
 
 ## Type de session
 

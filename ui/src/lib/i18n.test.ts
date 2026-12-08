@@ -32,7 +32,7 @@ function usedKeys(): Set<string> {
 /**
  * Textes du pack anglais que la recherche littérale ne retrouve pas dans le Rust (relevé du 03/12/2026) : les deux premiers sont bien écrits en
  * Rust mais assemblés (`format!("Collé{language} — …")`, `{MAX_NAME}`) ; les six autres sont **à trancher** (probablement orphelins ou assemblés
- * ailleurs : voir `docs/CHANTIER_LANGUES.md` § Tâche 1). Une traduction orpheline nouvelle, elle, fait échouer le test.
+ * ailleurs). Une traduction orpheline nouvelle, elle, fait échouer le test.
  */
 const UNMATCHED = [
   "Collé — micro faible : rapproche-toi ou monte le volume d'entrée",

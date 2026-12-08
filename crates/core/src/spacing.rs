@@ -1,4 +1,4 @@
-//! Espace entre deux dictées (S17, refaite en S20 ; propre à Scriibe, Scribe n'a pas cette fonction, voir `docs/ESPACEMENT.md`).
+//! Espace entre deux dictées (S17, refaite en S20 ; propre à Scriibe, Scribe n'a pas cette fonction).
 //!
 //! Deux dictées collées à la suite se touchaient (« Bonjour.Comment ça va ? »). Scriibe ne lit pas le curseur de l'appli cible et, sous
 //! Linux (Wayland), ne sait même pas quelle appli est devant. Règle unique, la même sur les trois systèmes : chaque dictée collée est

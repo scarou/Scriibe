@@ -406,7 +406,7 @@ fn a_looping_short_take_is_redone_on_the_same_server_in_full_context() {
     assert_eq!(world.spawns().len(), 1, "aucun second serveur");
 }
 
-/// Chantier 4 (mot dicté collé plusieurs fois, `docs/MOT_REPETE.md`) : « fait » dit seul revient « Fé. Fé. Fé. Fé. » dans le texte brut de
+/// Chantier 4 (mot dicté collé plusieurs fois) : « fait » dit seul revient « Fé. Fé. Fé. Fé. » dans le texte brut de
 /// Whisper (historique du 13/11, prise de 1,2 s). Avant le correctif, la boucle d'un seul mot échappait à `repeats_itself` (4 mots exigés) : la
 /// réponse du serveur court était collée telle quelle au lieu d'être refaite sur le serveur normal.
 #[test]
@@ -453,7 +453,7 @@ fn a_wanted_short_repetition_is_kept_untouched() {
     }
 }
 
-/// Trois fois de suite, c'est une boucle même si la personne l'a voulue : seconde transcription (coût assumé, `docs/MOT_REPETE.md`).
+/// Trois fois de suite, c'est une boucle même si la personne l'a voulue : seconde transcription (coût assumé).
 #[test]
 fn a_short_phrase_said_three_times_is_redone() {
     assert_eq!(transcribe_short("Non non non"), ("Non.".to_string(), 2, 1), "reprise sur le même serveur");
@@ -1032,7 +1032,7 @@ fn a_run_of_dictionary_words_echoed_from_the_prompt_is_removed() {
     assert_eq!(strip("Rien à retirer ici."), "Rien à retirer ici.");
 }
 
-// MARK: Espagnol (propre à Scriibe, `docs/CADRAGE_ESPAGNOL.md`)
+// MARK: Espagnol (propre à Scriibe)
 
 /// espagnol-008 : Whisper reçoit `language=es`, Deepgram `language=es` dans l'adresse.
 #[test]

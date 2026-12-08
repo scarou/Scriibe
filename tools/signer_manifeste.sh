@@ -1,5 +1,5 @@
 #!/bin/bash
-# Signe le manifeste d'une version en brouillon, puis propose de publier le brouillon (docs/CADRAGE_MISES_A_JOUR.md § 0, « Publication »).
+# Signe le manifeste d'une version en brouillon, puis propose de publier le brouillon.
 # Lancé par l'auteur sur son Mac, après tools/publier_macos.sh et la fin des workflows Windows et Linux :
 #   tools/signer_manifeste.sh 0.14.0
 # Contrôles, dans l'ordre : version jamais signée (journal local), Release en brouillon sans manifeste, commit de l'étiquette = commit de ce
@@ -7,7 +7,7 @@
 # celui déposé par publier_macos.sh et signé, **moteurs** (si le commit a un engines.lock.json : chaque zip du verrou est dans le brouillon,
 # attesté par release-moteurs.yml, et ceux repris de ggml-org ont la taille et la somme épinglées dans le verrou), workflows changés depuis
 # la dernière version signée (montrés, « oui » demandé). Les sommes sont recalculées ici, sur les fichiers téléchargés ; rien de ce que dit
-# GitHub n'est repris tel quel. Le manifeste porte alors `engines` (docs/CADRAGE_MISES_A_JOUR.md § 4.2, lot 3).
+# GitHub n'est repris tel quel. Le manifeste porte alors `engines` (lot 3).
 # Clé : la clé courante (mot de passe demandé) ; clé de secours : SCRIIBE_CLE=<fichier>. Dépôt d'essai : SCRIIBE_DEPOT=scarou/scriibe-essai
 # (clé d'essai, sans mot de passe). Clés et journal : ~/Library/Application Support/Scriibe-signature/ (hors iCloud).
 set -euo pipefail

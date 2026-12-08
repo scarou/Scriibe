@@ -60,7 +60,7 @@ impl Active {
     pub const BOTH: Active = Active(&["fr", "en", "es"]);
 
     /// Les signes de la langue dictée ; `multi` : ceux de toutes les langues de `multi`. Pas de signe espagnol en dictée française, ni
-    /// l'inverse (docs/CADRAGE_ESPAGNOL.md, § 3).
+    /// l'inverse.
     pub fn of(language: crate::settings::DictationLanguage) -> Active {
         if language.is_multi() {
             return Active(crate::packs::multi_codes());
@@ -239,7 +239,7 @@ pub fn apply_skipping(text: &str, bullet: ListBullet, lists: bool, active: Activ
             changed = true;
         }
     }
-    // Liste espagnole : « guion » en début de ligne (docs/CADRAGE_ESPAGNOL.md D8), même quand les listes françaises sont coupées.
+    // Liste espagnole : « guion » en début de ligne, même quand les listes françaises sont coupées.
     if active.has("es") {
         let listed = spanish_list_items(&t, bullet);
         if listed != t {
@@ -424,7 +424,7 @@ pub fn kind_of(written: &str) -> Option<Kind> {
 /// commande, montrent qu'on parle d'un signe au lieu de le dicter (« je ferme la parenthèse », « un nouveau paragraphe »,
 /// « hay que cerrar paréntesis »), et les mots qui gardent la virgule de Whisper après un signe fermant (« fermez les guillemets, puis il
 /// est parti »). La liste française reste celle de Scribe (elle contient aussi des mots anglais, S18) : la liste espagnole est propre à
-/// Scriibe (`docs/CADRAGE_ESPAGNOL.md` § 3).
+/// Scriibe.
 #[derive(Debug)]
 pub struct Words {
     pub describing: Vec<&'static str>,

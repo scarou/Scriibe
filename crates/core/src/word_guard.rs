@@ -1,4 +1,4 @@
-//! Contrôle mot à mot après le modèle (banc du 25/11/2026, `docs/BANC_MISE_AU_PROPRE.md`).
+//! Contrôle mot à mot après le modèle (banc du 25/11/2026).
 //!
 //! Aligne la dictée et la sortie du modèle, mot à mot. Ne passent que les changements sans risque pour le sens : ponctuation, casse,
 //! accents, traits d'union, nombres (chiffres ↔ lettres), accords de genre et de nombre, mots du dictionnaire, signes dictés et
