@@ -1575,5 +1575,7 @@
   "{label} (en ligne)": "{label} (online)",
   "Hors ligne strict : « Chercher une nouvelle version » va sur GitHub, seulement quand tu cliques. Rien ne se vérifie tout seul.": "Strict offline: “Check for a new version” goes to GitHub, only when you click. Nothing is checked by itself.",
   "Hors ligne strict : une recherche ou un téléchargement va sur Internet (Hugging Face, GitHub), seulement quand tu cliques.": "Strict offline: a search or a download goes on the Internet (Hugging Face, GitHub), only when you click.",
-  "Sans effet tant que « Hors ligne strict » est coché.": "No effect while “Strict offline” is ticked."
+  "Sans effet tant que « Hors ligne strict » est coché.": "No effect while “Strict offline” is ticked.",
+  "{name} (dossier choisi)": "{name} (chosen folder)",
+  "Fichier : {path}": "File: {path}"
 }

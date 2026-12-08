@@ -25,8 +25,12 @@
   // Sélecteur GGUF : essayés, adaptés, puis non adaptés avec leur raison (règle des 6 Go, `crates/engines/src/library.rs`).
   let ggufChoices = $derived<LlamaChoice[]>(s?.llama.choices ?? (s?.llama.models ?? []).map((path) => ({ path, size: null, fit: 'fits' as const, own: true })));
   let ggufGroups = $derived(groupChoices(ggufChoices, v?.llamaCppModel ?? ''));
+  // Le menu natif (Mac) n'affiche pas d'infobulle : une copie lue dans le dossier choisi se distingue par son nom.
+  function choiceName(m: LlamaChoice): string {
+    return m.own ? base(m.path) : t('{name} (dossier choisi)', { name: base(m.path) });
+  }
   function unfitLabel(m: LlamaChoice): string {
-    const name = base(m.path);
+    const name = choiceName(m);
     if (m.fit === 'too-big') return t('{name} — trop gros ({size}) : trop lent pour une dictée', { name, size: taille(m.size ?? 0, i18n.lang) });
     if (m.fit === 'split') return t('{name} — modèle en plusieurs fichiers, non pris en charge', { name });
     return t('{name} — pas encore téléchargé (iCloud ou OneDrive)', { name });
@@ -242,12 +246,12 @@
             {#if ggufGroups.outside}<option value={ggufGroups.outside}>{t('{name} (hors liste : fichier introuvable)', { name: base(ggufGroups.outside) })}</option>{/if}
             {#if ggufGroups.tried.length}
               <optgroup label={t('Essayés avec Scriibe')}>
-                {#each ggufGroups.tried as m (m.path)}<option value={m.path}>{t('{name} — essayé', { name: base(m.path) })}</option>{/each}
+                {#each ggufGroups.tried as m (m.path)}<option value={m.path}>{t('{name} — essayé', { name: choiceName(m) })}</option>{/each}
               </optgroup>
             {/if}
             {#if ggufGroups.fits.length}
               <optgroup label={t('Adaptés à Scriibe')}>
-                {#each ggufGroups.fits as m (m.path)}<option value={m.path}>{base(m.path)}</option>{/each}
+                {#each ggufGroups.fits as m (m.path)}<option value={m.path}>{choiceName(m)}</option>{/each}
               </optgroup>
             {/if}
             {#if ggufGroups.others.length}
@@ -259,6 +263,9 @@
         </label>
       {/if}
     </div>
+    {#if v.cleanupEngine === 'llamaCpp' && v.llamaCppModel}
+      <p class="muted">{t('Fichier : {path}', { path: v.llamaCppModel })}</p>
+    {/if}
     {#if v.cleanupEngine === 'llamaCpp' && fitOf(ggufChoices, v.llamaCppModel) === 'too-big'}
       <p class="muted">{t('Ce modèle dépasse 6 Go : trop lent pour une dictée (plusieurs secondes, voire plus). Un modèle « adapté » est conseillé.')}</p>
     {/if}

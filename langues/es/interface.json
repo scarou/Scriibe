@@ -1587,5 +1587,7 @@
   "{label} (en ligne)": "{label} (en línea)",
   "Hors ligne strict : « Chercher une nouvelle version » va sur GitHub, seulement quand tu cliques. Rien ne se vérifie tout seul.": "Sin conexión estricta: «Buscar una versión nueva» va a GitHub, solo cuando haces clic. Nada se comprueba solo.",
   "Hors ligne strict : une recherche ou un téléchargement va sur Internet (Hugging Face, GitHub), seulement quand tu cliques.": "Sin conexión estricta: una búsqueda o una descarga va a Internet (Hugging Face, GitHub), solo cuando haces clic.",
-  "Sans effet tant que « Hors ligne strict » est coché.": "Sin efecto mientras «Sin conexión estricta» esté marcada."
+  "Sans effet tant que « Hors ligne strict » est coché.": "Sin efecto mientras «Sin conexión estricta» esté marcada.",
+  "{name} (dossier choisi)": "{name} (carpeta elegida)",
+  "Fichier : {path}": "Archivo: {path}"
 }
