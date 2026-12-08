@@ -84,7 +84,13 @@ sign_test!(colon_en, Active::EN, "Here is the list colon bread" => "Here is the 
 // B. Symboles
 sign_test!(arobase_fr, Active::FR, "jean arobase gmail point com" => "jean@gmail.com",
     keeps: ["L'arobase est un signe.", "Mon arobase est cassée."]);
-sign_test!(at_sign_en, Active::EN, "jean at sign gmail dot com" => "jean@gmail.com",
+// Essai Windows C7 (08/12) : Whisper écrit « arobas » (variante admise) ; et « traits » au pluriel, déjà accolé par un trait d'union.
+sign_test!(arobas_whisper_fr, Active::FR, "Mon mail, jean, Arobas, gmail point com." => "Mon mail, jean@gmail.com.",
+    keeps: ["L'arobas est un signe.", "Mon arobas est cassée.", "Les arobases sont là."]);
+sign_test!(traits_d_union_glued_by_whisper_fr, Active::FR, "Il a acheté un porte-traits d'union monnaie." => "Il a acheté un porte-monnaie.",
+    keeps: ["Deux traits d'union suffisent.", "Des traits d'union partout."]);
+sign_test!(trait_d_union_after_a_hyphen_fr, Active::FR, "Un porte-trait d'union monnaie." => "Un porte-monnaie.", keeps: []);
+sign_test!(at_sign_en,Active::EN, "jean at sign gmail dot com" => "jean@gmail.com",
     keeps: ["Meet me at the cafe.", "The at sign is small."]);
 sign_test!(point_com_fr, Active::FR, "Va sur scriibe point com maintenant" => "Va sur scriibe.com maintenant",
     keeps: ["Ce point commun est clair.", "Un point de vue.", "C'est un point fort."]);

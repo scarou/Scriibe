@@ -450,7 +450,7 @@ Les modèles d’autres programmes (LM Studio…) marchent aussi mais ne sont pa
 
 ### Hors ligne strict
 
-La case « Hors ligne strict » (Réglages → Moteurs) garantit que rien de ce qui part tout seul ne sort de cet ordinateur.
+La case « Hors ligne strict » (Moteurs et modèles) garantit que rien de ce qui part tout seul ne sort de cet ordinateur.
 
 - **Refusé** : Deepgram et OpenRouter (la dictée est refusée avec un message, jamais de repli silencieux sur un autre moteur), LM Studio ou Ollama à une adresse qui n’est pas `localhost`, `127.0.0.1` ou `::1`, la vérification automatique de version et la mise en service automatique des moteurs au lancement.
 - **Permis quand tu cliques**, avec la mention « en ligne » : chercher une nouvelle version (sur GitHub), choisir ou réinstaller une version, installer, télécharger un modèle ou un moteur, chercher sur Hugging Face.

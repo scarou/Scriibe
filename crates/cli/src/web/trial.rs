@@ -39,7 +39,7 @@ pub fn sample(ctx: &Context, input: &Value) -> Value {
     };
     settings.cleanup_enabled = true;
     if !settings.has_cleanup_engine() {
-        return json!({"ok": false, "error": "Aucun moteur de mise au propre : choisis-en un dans Réglages → Moteurs"});
+        return json!({"ok": false, "error": "Aucun moteur de mise au propre : choisis-en un dans Moteurs et modèles"});
     }
     if settings.rewrite_mode == RewriteMode::Literal && settings.active_custom_mode().is_none() {
         return json!({"ok": false, "error": "Mode Littéral : aucun modèle n'est appelé, rien à essayer"});

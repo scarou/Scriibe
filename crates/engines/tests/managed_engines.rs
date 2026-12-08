@@ -123,6 +123,32 @@ fn each_failed_step_of_a_server_trial_is_named() {
     assert_eq!(world.live_processes(), 0, "serveur d'essai arrêté même après un échec");
 }
 
+/// Essai Windows C7 (08/12) : sur une installation neuve, aucun modèle ; l'essai s'arrête aux options au lieu de refuser le moteur
+/// (« Modèle de transcription absent »). Une option manquante reste un échec, et le serveur n'est jamais lancé.
+#[test]
+fn without_any_model_the_trial_stops_at_the_options_and_accepts_the_engine() {
+    for model in ["", WHISPER_MODEL] {
+        let world = FakeWorld::new();
+        world.set_runner(help_with(&["-m", "-ac"]));
+        let launcher = WhisperLauncher::with_binary(Arc::new(FakeFs(Vec::new())), RESERVE_WHISPER_PORT, binary("/e/w"));
+        let result = trial::server_trial(&world.runtime(), launcher, model, &options(&["-m", "-ac"]), trial::whisper_request);
+        assert_eq!(result, Ok(()), "modèle « {model} »");
+        assert!(world.spawns().is_empty(), "pas de serveur lancé sans modèle");
+        assert!(world.log.lines().join("\n").contains("essai réduit"), "le journal le dit");
+    }
+    let world = FakeWorld::new();
+    world.set_runner(help_with(&["--jinja"]));
+    let err = trial::server_trial(
+        &world.runtime(),
+        llama_launcher(RESERVE_LLAMA_PORT, "/e/l", &[]),
+        "",
+        &options(&["--jinja", "-fa"]),
+        trial::llama_request,
+    )
+    .unwrap_err();
+    assert_eq!(err.step, Step::Help, "une option manquante reste un échec, modèle ou pas");
+}
+
 fn run_returns(
     code: Option<i32>,
     output: &str,

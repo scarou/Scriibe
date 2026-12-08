@@ -450,7 +450,7 @@ Models from other programs (LM Studio…) work too but are not listed here: Scri
 
 ### Strict offline
 
-The “Strict offline” checkbox (Settings → Engines) guarantees that nothing that starts by itself leaves this computer.
+The “Strict offline” checkbox (Engines and models) guarantees that nothing that starts by itself leaves this computer.
 
 - **Refused**: Deepgram and OpenRouter (the dictation is refused with a message, never silently falling back to another engine), LM Studio or Ollama at an address that is not `localhost`, `127.0.0.1` or `::1`, the automatic version check and the automatic setup of the engines at launch.
 - **Allowed when you click**, marked “online”: look for a new version (on GitHub), choose or reinstall a version, install, download a model or an engine, search on Hugging Face.

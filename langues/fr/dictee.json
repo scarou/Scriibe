@@ -44,7 +44,7 @@
     {"dit": "point d'interrogation", "motif": "point\\s+d['’]interrogation", "ecrit": "?", "nature": "fermant", "rang": 14},
     {"dit": "point-virgule", "motif": "point[\\s-]+virgule", "ecrit": ";", "nature": "fermant", "rang": 16},
     {"dit": "deux-points", "motif": "(?:(?:[ée]cris|[ée]crivez|tape|tapez|mets|mettez)\\s+deux\\s+points|deux-points)", "ecrit": ":", "nature": "fermant", "rang": 18},
-    {"dit": "arobase", "motif": "arr?obase", "ecrit": "@", "nature": "collé", "rang": 20},
+    {"dit": "arobase", "motif": "arr?obase?","ecrit": "@", "nature": "collé", "rang": 20},
     {"dit": "point com", "motif": "point\\s+com", "ecrit": ".com", "nature": "suffixe", "rang": 22},
     {"dit": "point fr", "motif": "point\\s+fr", "ecrit": ".fr", "nature": "suffixe", "rang": 23},
     {"dit": "point org", "motif": "point\\s+org", "ecrit": ".org", "nature": "suffixe", "rang": 24},
@@ -63,7 +63,7 @@
     {"dit": "ouvrez l'accolade", "motif": "(?:ouvre|ouvrez|ouvrir)(?:\\s+l['’]|\\s+la\\s+|\\s+les\\s+|\\s+)accolades?", "ecrit": "{", "nature": "ouvrant", "rang": 44},
     {"dit": "fermez l'accolade", "motif": "(?:ferme|fermez|fermer)(?:\\s+l['’]|\\s+la\\s+|\\s+les\\s+|\\s+)accolades?", "ecrit": "}", "nature": "fermant", "rang": 45},
     {"dit": "virgule", "cede": true, "motif": "(?<!point[\\s-])(?<!chaque\\s)(?<!moindre\\s)(?<!en\\s)(?<!seule\\s)(?<!dernière\\s)(?<!première\\s)(?<!aucune\\s)(?:(?<!\\d)(?<!\\d\\s)(?<!un\\s)(?<!une\\s)(?<!deux\\s)(?<!trois\\s)(?<!quatre\\s)(?<!cinq\\s)(?<!six\\s)(?<!sept\\s)(?<!huit\\s)(?<!neuf\\s)(?<!dix\\s)(?<!zéro\\s)(?<!zero\\s)virgule|virgule(?!\\s*\\d)(?!\\s+(?:z[ée]ro|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)(?![\\p{L}])))(?!\\s+flottante)", "ecrit": ",", "nature": "fermant", "rang": 90},
-    {"dit": "trait d'union", "cede": true, "motif": "(?<!fait\\s)(?<!faire\\s)(?<!font\\s)(?<!véritable\\s)(?<!vrai\\s)trait\\s+d['’]\\s?union(?!\\s+entre(?![\\p{L}]))", "ecrit": "-", "nature": "collé", "rang": 91},
+    {"dit": "trait d'union", "cede": true, "motif": "(?<!fait\\s)(?<!faire\\s)(?<!font\\s)(?<!véritable\\s)(?<!vrai\\s)(?:trait|(?<=-)traits)\\s+d['’]\\s?union(?!\\s+entre(?![\\p{L}]))", "ecrit": "-", "nature": "collé", "rang": 91},
     {"dit": "point de suspension", "cede": true, "motif": "(?<!chaque\\s)point\\s+de\\s+suspension", "ecrit": "…", "nature": "fermant", "rang": 92},
     {"dit": "slash", "cede": true, "motif": "(?<!forward[\\s-])(?<!back[\\s-])(?<!anti[\\s-])slash", "ecrit": "/", "nature": "collé", "rang": 93}
   ],

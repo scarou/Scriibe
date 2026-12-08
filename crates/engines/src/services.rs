@@ -257,7 +257,7 @@ impl Cleaner {
                 local: true,
                 extra: object(json!({"reasoning_effort": "none", "keep_alive": "30m"})),
             },
-            CleanupEngine::None => return Err(ServiceError::new("Aucun moteur de mise au propre : choisis-en un dans Réglages → Moteurs")),
+            CleanupEngine::None => return Err(ServiceError::new("Aucun moteur de mise au propre : choisis-en un dans Moteurs et modèles")),
             // Le serveur est lancé par l'appli : seul le port change.
             CleanupEngine::LlamaCpp => {
                 let port = self.llama.as_ref().map_or(llama::PORT, |s| s.launcher().config().port);

@@ -144,6 +144,9 @@ pub struct Plan {
     pub blocked: Option<String>,
     /// Une entrée de démarrage existe : elle sera retirée.
     pub startup: bool,
+    /// Le dossier propre au programme (`C:\scriibe` sous Windows : nom `scriibe`, hors Mac), retiré à la fin **seulement s'il est
+    /// vide** (essai Windows C7 du 08/12 : il restait vide après la désinstallation).
+    pub program_folder: Option<PathBuf>,
 }
 
 impl Plan {
@@ -419,6 +422,12 @@ pub fn build_plan(env: &Env, external_models: &[String], startup_present: bool) 
                 for left in leftovers(env, &program) {
                     plan.items.push(item(Kind::Leftover, left));
                 }
+                if env.os != Os::Mac {
+                    plan.program_folder = program
+                        .parent()
+                        .filter(|dir| dir.is_absolute() && has_name(dir, &DATA_NAMES, env.os) && is_dir_nofollow(dir))
+                        .map(Path::to_path_buf);
+                }
                 plan.items.push(item(Kind::Program, program));
             }
         }
@@ -459,6 +468,8 @@ pub trait Effects {
     /// Efface les clés d'API : `(nom, résultat)` ; `Ok(false)` : absente. Vide si le système n'a pas de coffre (Linux : le trousseau du bureau).
     fn delete_keys(&mut self) -> Vec<(String, Result<bool, String>)>;
     fn reset_permissions(&mut self) -> Result<(), String>;
+    /// Retire un dossier **vide** (refusé par le système s'il contient encore quelque chose).
+    fn remove_empty_dir(&mut self, path: &Path) -> Result<(), String>;
 }
 
 /// Ce qui s'est passé.
@@ -475,6 +486,8 @@ pub struct Report {
     /// L'exécution s'est arrêtée après un échec de la Corbeille : la raison. Si c'est le programme (dernier élément), les clés et les
     /// autorisations ont déjà été effacées ; si c'est un autre élément, clés, autorisations et programme sont intacts.
     pub stopped: Option<String>,
+    /// Le dossier du programme, resté vide, a été retiré.
+    pub folder_removed: bool,
 }
 
 /// Exécute `plan` dans l'ordre fixé. Un échec de la Corbeille (après `retries` reprises) arrête tout avant les clés et le programme.
@@ -529,6 +542,11 @@ pub fn execute(plan: &Plan, effects: &mut dyn Effects, retries: u32, delay: Dura
         // Pas de programme dans la liste (exclu) : clés et autorisations après les fichiers quand même.
         finish_keys(effects, &mut report);
         report.permissions_error = effects.reset_permissions().err();
+    }
+    // Le dossier du programme, s'il ne contient plus rien (un fichier de l'utilisateur dedans : il reste, sans message d'erreur).
+    if let Some(dir) = &plan.program_folder {
+        let empty = std::fs::read_dir(dir).is_ok_and(|mut d| d.next().is_none());
+        report.folder_removed = empty && effects.remove_empty_dir(dir).is_ok();
     }
     report
 }
@@ -755,6 +773,9 @@ impl Effects for RealEffects {
     }
     fn delete_keys(&mut self) -> Vec<(String, Result<bool, String>)> {
         delete_credentials()
+    }
+    fn remove_empty_dir(&mut self, path: &Path) -> Result<(), String> {
+        std::fs::remove_dir(path).map_err(|e| e.to_string())
     }
     fn reset_permissions(&mut self) -> Result<(), String> {
         if cfg!(target_os = "macos") {
@@ -1062,6 +1083,10 @@ mod tests {
             self.log.push("tccutil".into());
             Ok(())
         }
+        fn remove_empty_dir(&mut self, path: &Path) -> Result<(), String> {
+            self.log.push(format!("dossier vide {}", path.file_name().unwrap().to_string_lossy()));
+            std::fs::remove_dir(path).map_err(|e| e.to_string())
+        }
     }
 
     #[test]
@@ -1239,6 +1264,37 @@ mod tests {
             ]
         );
         assert!(plan.items.iter().all(|i| i.kind != Kind::TempSound));
+    }
+
+    /// Essai Windows C7 (08/12) : `C:\scriibe` restait vide après la désinstallation. Vide : il part à la fin ; un fichier de
+    /// l'utilisateur dedans : il reste ; un dossier d'un autre nom (ou le Mac) : jamais visé.
+    #[test]
+    fn windows_program_folder_goes_only_when_left_empty() {
+        let root = Scratch::new("windows-dossier");
+        root.file("home/AppData/Roaming/Scriibe/settings.json", "{}");
+        let exe = root.file("home/scriibe/scriibe.exe", "exe");
+        root.file("home/scriibe/scriibe.exe.old", "old");
+        let plan = build_plan(&env(Os::Windows, &root, exe.clone(), false), &[], false);
+        assert_eq!(plan.program_folder.as_deref(), Some(root.path("home/scriibe").as_path()));
+        let mut fake = Fake::new(&root);
+        let report = execute(&plan, &mut fake, 0, Duration::ZERO);
+        assert!(report.folder_removed && !root.path("home/scriibe").exists(), "{:?}", fake.log);
+        assert!(fake.log.last().is_some_and(|l| l == "dossier vide scriibe"), "le dossier part après le programme : {:?}", fake.log);
+
+        // Un fichier de l'utilisateur dans le dossier : il reste, avec le fichier.
+        let exe = root.file("home/scriibe/scriibe.exe", "exe");
+        root.file("home/scriibe/notes.txt", "à moi");
+        let plan = build_plan(&env(Os::Windows, &root, exe, false), &[], false);
+        let report = execute(&plan, &mut Fake::new(&root), 0, Duration::ZERO);
+        assert!(!report.folder_removed && root.path("home/scriibe/notes.txt").exists());
+
+        // Un dossier d'un autre nom n'est jamais visé.
+        let exe = root.file("home/Outils/scriibe.exe", "exe");
+        assert_eq!(build_plan(&env(Os::Windows, &root, exe, false), &[], false).program_folder, None);
+        // Le Mac non plus (le dossier des applications).
+        let mac = Scratch::new("mac-dossier");
+        let exe = fake_mac(&mac);
+        assert_eq!(build_plan(&env(Os::Mac, &mac, exe, false), &[], false).program_folder, None);
     }
 
     #[test]

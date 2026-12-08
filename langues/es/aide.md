@@ -450,7 +450,7 @@ Los modelos de otros programas (LM Studio…) también funcionan, pero no aparec
 
 ### Sin conexión estricta
 
-La casilla «Sin conexión estricta» (Ajustes → Motores) garantiza que nada de lo que arranca solo sale de este ordenador.
+La casilla «Sin conexión estricta» (Motores y modelos) garantiza que nada de lo que arranca solo sale de este ordenador.
 
 - **Rechazado**: Deepgram y OpenRouter (el dictado se rechaza con un mensaje, nunca con un cambio silencioso a otro motor), LM Studio u Ollama en una dirección que no sea `localhost`, `127.0.0.1` ni `::1`, la comprobación automática de versión y la puesta en marcha automática de los motores al arrancar.
 - **Permitido cuando haces clic**, con la mención «en línea»: buscar una versión nueva (en GitHub), elegir o reinstalar una versión, instalar, descargar un modelo o un motor, buscar en Hugging Face.

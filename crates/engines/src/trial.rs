@@ -112,6 +112,13 @@ pub fn server_trial<L: Launcher>(
 ) -> Result<(), TrialError> {
     let program = launcher.binary().ok_or_else(|| fail(Step::Help, "programme absent du dossier d'essai"))?;
     check_help(rt, &program, required)?;
+    // Aucun modèle installé (installation neuve) : le serveur ne peut pas démarrer sans lui, l'essai s'arrête aux options. Sans cela,
+    // le moteur était refusé et la personne devait deviner qu'il faut d'abord le modèle (essai Windows C7 du 08/12). Le démarrage
+    // réel se vérifie à la première dictée, qui dit son échec comme d'habitude.
+    if model.is_empty() || !launcher.model_exists(model) {
+        rt.log.write("essai: aucun modèle installé, essai réduit aux options (--help) ; le démarrage sera vérifié à la première dictée");
+        return Ok(());
+    }
     let port = launcher.config().port;
     let log_file = launcher.config().log_file.clone();
     let server = EngineServer::new(launcher, rt.clone());

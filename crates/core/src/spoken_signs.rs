@@ -497,6 +497,9 @@ fn replace_with(core: &str, kind: Kind, written: &str, text: &str, (describing, 
         let preceding = text[..whole.0].chars().last();
         let replacement = match kind {
             Kind::Opening => format!(" {written}"),
+            // Le même signe collé déjà écrit par Whisper juste avant ne se double pas (essai Windows C7 : « porte-traits d'union
+            // monnaie » → « porte-monnaie », pas « porte--monnaie »).
+            Kind::Glued if preceding.is_some_and(|p| written.chars().eq([p])) => String::new(),
             Kind::Glued | Kind::Suffix => written.to_string(),
             // Espace après seulement devant un mot : « tom & jerry », mais « tom & » en fin de phrase ou devant une ponctuation.
             Kind::Spaced => match text[whole.1..].chars().next() {

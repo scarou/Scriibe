@@ -140,6 +140,13 @@ describe('langue de l’interface', () => {
     expect(UNMATCHED.filter((key) => !(key in en)), 'texte de UNMATCHED qui n’est plus dans le pack : le retirer de la liste').toEqual([]);
     expect(orphans, 'traductions que ni la page ni le programme n’utilisent plus').toEqual([]);
   });
+
+  it('ne renvoie jamais à l’ancien onglet « Réglages → Moteurs » (essai Windows C7 : l’onglet s’appelle « Moteurs et modèles »)', () => {
+    const old = /Réglages → Moteurs|Settings → Engines|Ajustes → Motores/;
+    const packs = Object.values(packFiles).flatMap((pack) => Object.entries(pack).flat());
+    expect(packs.filter((text) => old.test(text)).map((text) => text.slice(0, 60))).toEqual([]);
+    expect(old.test(rustSources().replace(/\/\/[^\n]*/g, '')), 'un message écrit en Rust nomme encore l’ancien onglet').toBe(false);
+  });
 });
 
 describe('tutoiement (tâche 9)', () => {
