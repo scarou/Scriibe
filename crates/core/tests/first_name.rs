@@ -13,8 +13,8 @@ fn by_default_the_greeting_uses_the_computer_account_name() {
 #[test]
 fn a_filled_first_name_replaces_the_account_name() {
     let mut s = AppSettings::default();
-    s.first_name = "Christophe".into();
-    assert_eq!(s.greeting_name("Scarou"), "Christophe");
+    s.first_name = "Camille".into();
+    assert_eq!(s.greeting_name("Scarou"), "Camille");
     s.first_name = "   ".into();
     assert_eq!(s.greeting_name("Scarou"), "Scarou", "des espaces seuls valent vide");
 }
