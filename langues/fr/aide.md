@@ -394,6 +394,8 @@ Les programmes que Scriibe installe lui-même sont **gérés** : chaque version 
 
 {{if mac}}Sur Mac, ces programmes sont ceux de Scriibe, vérifiés par la signature de l’auteur, et chaque mise à jour de Scriibe les renouvelle ; Homebrew est une autre façon de les installer. {{/if}}{{if windows}}Avec une carte graphique, deux versions plus rapides sont proposées : « llama-server (carte graphique Vulkan) » pour la mise au propre et « whisper-server (carte NVIDIA, CUDA — bêta) » pour la transcription. Chacune remplace la version processeur ; pour revenir en arrière, retélécharge la version processeur. {{/if}}Laisse décochée la case « Utiliser d’abord les moteurs du système » si tu n’installes pas ces programmes toi-même.
 
+La carte ne montre que les programmes de ton système ({{if mac}}Mac{{/if}}{{if windows}}Windows{{/if}}{{if linux}}Linux{{/if}}) : ceux que Scriibe lance, rien d’autre. Tu as déjà LM Studio ? Pas besoin d’autre programme : choisis son dossier dans la carte « Dossier des modèles » pour que llama-server lise ses modèles, ou choisis le moteur LM Studio pour la mise au propre (Moteurs, en haut de la page).
+
 ### Carte « Dossier des modèles »
 
 **À quoi elle sert.** Scriibe range ses modèles dans son propre dossier, et ses téléchargements vont toujours là. Cette carte lui indique un dossier **en plus**, celui de LM Studio par exemple : ses modèles sont lus sur place, sans copie, et apparaissent dans « Modèles installés » et dans le choix du modèle. Scriibe n’y écrit, n’y déplace ni n’y supprime jamais rien, et ne ferme aucun programme qui s’en sert.

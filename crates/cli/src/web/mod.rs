@@ -5,6 +5,7 @@
 mod assets;
 mod backup;
 mod bench_view;
+pub(crate) mod catalog;
 mod commands_io;
 pub(crate) mod data;
 mod dictionary_io;

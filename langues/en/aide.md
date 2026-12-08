@@ -394,6 +394,8 @@ The programs Scriibe installs itself are **managed**: each version of Scriibe pi
 
 {{if mac}}On a Mac, these programs are Scriibe’s own, verified by the author’s signature, and each Scriibe update renews them; Homebrew is another way to install them. {{/if}}{{if windows}}With a graphics card, two faster versions are offered: “llama-server (Vulkan graphics card)” for cleanup and “whisper-server (NVIDIA card, CUDA — beta)” for transcription. Each one replaces the processor version; to go back, download the processor version again. {{/if}}Leave “Use the system engines first” unticked unless you install these programs yourself.
 
+The card only shows the programs of your system ({{if mac}}Mac{{/if}}{{if windows}}Windows{{/if}}{{if linux}}Linux{{/if}}): the ones Scriibe runs, nothing else. Already have LM Studio? No other program needed: choose its folder in the “Models folder” card so that llama-server reads its models, or choose the LM Studio engine for cleanup (Engines, at the top of the page).
+
 ### The “Models folder” card
 
 **What it is for.** Scriibe keeps its models in its own folder, and its downloads always go there. This card points it to **one more** folder, LM Studio’s for example: its models are read in place, without copying, and appear in “Installed models” and in the model choice. Scriibe never writes, moves or deletes anything there, and never closes a program that uses it.

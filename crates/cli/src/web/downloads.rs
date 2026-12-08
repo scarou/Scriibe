@@ -10,123 +10,23 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-/// Ce que la page propose d'office : les programmes des moteurs, et quelques modèles recommandés (les autres se choisissent sur
-/// Hugging Face, voir `hub`).
-pub struct Item {
-    pub id: &'static str,
-    pub label: &'static str,
-    pub detail: &'static str,
-    /// « program », « whisper » (modèle de transcription) ou « llama » (modèle de mise au propre).
-    pub kind: &'static str,
-}
-
-pub const ITEMS: [Item; 14] = [
-    Item {
-        id: "whisper-server",
-        label: "whisper-server",
-        detail: "Le programme de transcription (whisper.cpp), avec ses DLL.",
-        kind: "program",
-    },
-    Item {
-        id: "whisper-base",
-        label: "Modèle Whisper « base »",
-        detail: "Le plus rapide ; quelques erreurs sur les mots courts.",
-        kind: "whisper",
-    },
-    Item {
-        id: "whisper-server-linux",
-        label: "whisper-server (Linux)",
-        detail: "Le programme de transcription (whisper.cpp), compilé pour Linux x86-64 par la CI de Scriibe (un seul fichier, processeur avec AVX2) et vérifié par le manifeste signé.",
-        kind: "program",
-    },
-    Item {
-        id: "llama-server-linux",
-        label: "llama-server (Linux, processeur)",
-        detail: "Le programme de mise au propre (llama.cpp), version processeur pour Linux x86-64 (fichier officiel de llama.cpp, remballé en zip par la CI de Scriibe) et vérifié par le manifeste signé.",
-        kind: "program",
-    },
-    Item {
-        id: "whisper-server-mac",
-        label: "whisper-server (Mac)",
-        detail: "Le programme de transcription (whisper.cpp), compilé pour Mac à puce Apple par la CI de Scriibe (carte graphique Metal intégrée au programme) et vérifié par le manifeste signé.",
-        kind: "program",
-    },
-    Item {
-        id: "llama-server-mac",
-        label: "llama-server (Mac, Metal)",
-        detail: "Le programme de mise au propre (llama.cpp), version Metal pour Mac à puce Apple (fichier officiel de llama.cpp, remballé en zip par la CI de Scriibe) et vérifié par le manifeste signé.",
-        kind: "program",
-    },
-    Item { id: "whisper-small", label: "Modèle Whisper « small »", detail: "Plus précis, plus lent.", kind: "whisper" },
-    Item {
-        id: "whisper-turbo",
-        label: "Modèle Whisper « large-v3-turbo » (quantifié) — recommandé",
-        detail: "Le plus précis ; pour une machine puissante (carte graphique, 12 Go de mémoire ou plus). Plus lourd et plus lent sur le processeur seul.",
-        kind: "whisper",
-    },
-    Item {
-        id: "whisper-cuda",
-        label: "whisper-server (carte NVIDIA, CUDA — bêta)",
-        detail: "Bêta, pour une carte NVIDIA : la transcription tourne sur la carte graphique (3,5 s de dictée en 1,7 s chez un testeur, contre 7 à 13 s sur le processeur). Téléchargement de ≈ 735 Mo, ≈ 1,3 Go sur le disque. Remplace la version processeur ; pour revenir en arrière, retélécharger la version processeur.",
-        kind: "program",
-    },
-    Item {
-        id: "llama-server",
-        label: "llama-server (processeur)",
-        detail: "Le programme de mise au propre (llama.cpp), version processeur.",
-        kind: "program",
-    },
-    Item {
-        id: "llama-vulkan",
-        label: "llama-server (carte graphique Vulkan)",
-        detail: "Remplace la version processeur : la mise au propre tourne sur la carte graphique (à comparer aux temps du processeur). Pour revenir en arrière, retélécharger la version processeur.",
-        kind: "program",
-    },
-    Item {
-        id: "gemma-4-e4b",
-        label: "Modèle de mise au propre « Gemma 4 E4B » (français-anglais) — recommandé",
-        detail: "Essayé avec Scriibe : la famille Gemma 4 E4B met au propre une dictée en 0,5 s environ sur un Mac à 32 Go (banc de mise au propre). Cette version (LaToucheCarre, ≈ 3,4 Go) est réglée pour le français et l'anglais. Tu as déjà LM Studio ? Choisis plutôt son dossier dans « Dossier des modèles » : rien n'est copié.",
-        kind: "llama",
-    },
-    Item {
-        id: "qwen-1.5b",
-        label: "Modèle de mise au propre « Qwen 2.5 1,5 B »",
-        detail: "Petit modèle d'instructions (licence Apache 2.0), ≈ 1 Go.",
-        kind: "llama",
-    },
-    Item {
-        id: "qwen-3b",
-        label: "Modèle de mise au propre « Qwen 2.5 3 B »",
-        detail: "Deux fois plus gros, meilleur, plus lent.",
-        kind: "llama",
-    },
-];
+pub use super::catalog::ITEMS;
 
 /// Le moteur et la variante que désigne un bouton de programme (`kind` « program »). Les fichiers viennent **du manifeste signé de la
 /// version installée** (§ 4.1, § 4.2) : zips de la Release de Scriibe, taille et SHA-256 vérifiés avant toute décompression ; plus aucune
 /// recherche « parmi les dernières Releases » de `ggml-org`.
 fn engine_of(id: &str) -> Option<(&'static str, &'static str)> {
-    match id {
-        "whisper-server" | "whisper-server-linux" => Some(("whisper", "cpu")),
-        "llama-server" | "llama-server-linux" => Some(("llama", "cpu")),
-        "llama-vulkan" => Some(("llama", "vulkan")),
-        "whisper-cuda" => Some(("whisper", "cuda")),
-        "whisper-server-mac" => Some(("whisper", "metal")),
-        "llama-server-mac" => Some(("llama", "metal")),
-        _ => None,
-    }
+    super::catalog::item(id).and_then(|i| i.engine)
 }
 
 /// Les modèles que seul l'assistant de départ installe (ses chaînes « petit modèle » et « carte graphique », mesurées avec eux) : la carte
 /// « Modèles recommandés » ne les montre plus, elle ne propose que des modèles essayés avec Scriibe (Gemma 4 E4B pour la mise au propre).
 pub const ASSISTANT_ONLY: [&str; 2] = ["qwen-1.5b", "qwen-3b"];
 
-/// La page ne montre que les programmes de son système : ceux de Windows seulement sous Windows, ceux de Linux seulement sous Linux, ceux du Mac seulement sur Mac (Homebrew reste possible : la page l'explique).
+/// La page ne montre que les programmes de son système (liste par système : `catalog::ITEMS`) ; Homebrew reste possible sur Mac, la page
+/// l'explique.
 pub fn offered(id: &str) -> bool {
-    let linux_only = matches!(id, "whisper-server-linux" | "llama-server-linux");
-    let windows_only = matches!(id, "whisper-server" | "whisper-cuda" | "llama-server" | "llama-vulkan");
-    let mac_only = matches!(id, "whisper-server-mac" | "llama-server-mac");
-    (!linux_only || cfg!(target_os = "linux")) && (!windows_only || cfg!(windows)) && (!mac_only || cfg!(target_os = "macos"))
+    super::catalog::offered_on(id, super::catalog::System::current())
 }
 
 #[derive(Debug, Clone)]
@@ -940,7 +840,7 @@ mod tests {
     fn the_recommended_card_offers_tried_models_only_and_the_assistant_keeps_its_own() {
         let card: Vec<&str> = ITEMS.iter().filter(|i| i.kind != "program" && !ASSISTANT_ONLY.contains(&i.id)).map(|i| i.id).collect();
         assert_eq!(card, ["whisper-base", "whisper-small", "whisper-turbo", "gemma-4-e4b"]);
-        let cleanup: Vec<&Item> = ITEMS.iter().filter(|i| card.contains(&i.id) && i.kind == "llama").collect();
+        let cleanup: Vec<&super::super::catalog::Item> = ITEMS.iter().filter(|i| card.contains(&i.id) && i.kind == "llama").collect();
         assert_eq!(cleanup.len(), 1);
         assert!(cleanup[0].label.contains("recommandé") && cleanup[0].detail.contains("LM Studio"));
         let item = |id: &str| ITEMS.iter().find(|i| i.id == id).unwrap();
