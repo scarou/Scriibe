@@ -15,7 +15,7 @@ use std::time::Duration;
 pub(crate) fn current_plan(settings: &scriibe_core::settings::AppSettings, keep_models: bool) -> (uninstall::Env, Plan) {
     let exe = std::env::current_exe().unwrap_or_default();
     let env = uninstall::Env::real(exe, keep_models);
-    let external = [settings.whisper_model_path.clone(), settings.llama_cpp_model.clone()];
+    let external = uninstall::external_paths(settings);
     let startup = scriibe_platform::autostart::status();
     let plan = uninstall::build_plan(&env, &external, startup.enabled || startup.disabled_by_system);
     (env, plan)
@@ -94,7 +94,7 @@ pub(crate) fn run(app: &crate::app::App, input: &Value) -> Result<Value, String>
         exe: env.exe.clone(),
         keep_models,
         pid: std::process::id(),
-        external_models: vec![settings.whisper_model_path.clone(), settings.llama_cpp_model.clone()],
+        external_models: uninstall::external_paths(&settings),
         startup_present: plan.startup,
     };
     app.log.write("désinstallation: confirmée, arrêt des moteurs et lancement de l'assistant");

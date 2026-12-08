@@ -99,15 +99,7 @@ pub struct HubFile {
     pub downloadable: bool,
 }
 
-/// « …-00001-of-00003.gguf » : un modèle coupé en plusieurs fichiers, qu'il faudrait tous avoir.
-fn is_split_part(name: &str) -> bool {
-    let lower = name.to_lowercase();
-    let Some(stem) = lower.strip_suffix(".gguf") else { return false };
-    let Some((before, after)) = stem.rsplit_once("-of-") else { return false };
-    after.chars().all(|c| c.is_ascii_digit())
-        && !after.is_empty()
-        && before.rsplit('-').next().is_some_and(|n| n.len() >= 3 && n.chars().all(|c| c.is_ascii_digit()))
-}
+use scriibe_engines::library::is_split_gguf as is_split_part;
 
 /// Les fichiers de ce genre dans la liste d'un dépôt (`/api/models/<dépôt>/tree/main`), par ordre alphabétique.
 pub fn files_from_tree(tree: &Value, kind: Kind) -> Vec<HubFile> {
@@ -208,7 +200,8 @@ pub fn installed(fs: &dyn FileSystem, folder: &Path, size: impl Fn(&Path) -> u64
                 "partial"
             } else if Kind::Whisper.accepts(&name) {
                 "whisper"
-            } else if Kind::Llama.accepts(&name) {
+            } else if scriibe_engines::library::is_cleanup_gguf(&name) {
+                // Même règle que la détection : un assistant MTP, une vision (`mmproj-`) ou un « embedding » n'est pas un modèle à choisir.
                 "llama"
             } else {
                 return None;
@@ -361,6 +354,10 @@ mod tests {
             (&dir, "ggml-base.bin"),
             (&dir, "ggml-small.bin.part"),
             (&dir, "notes.txt"),
+            // Fichiers d'accompagnement : pas des modèles à choisir (même règle que la détection).
+            (&dir, "mmproj-gemma-4-E4B-it-f16.gguf"),
+            (&dir, "mtp-gemma-4-E4B-it-Q8_0.gguf"),
+            (&dir, "Qwen3-Embedding-0.6B-Q8_0.gguf"),
             (&outside, "autre.gguf"),
         ] {
             std::fs::write(folder.join(name), b"xxxx").unwrap();

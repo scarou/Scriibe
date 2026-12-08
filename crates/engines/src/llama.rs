@@ -89,15 +89,19 @@ pub fn detect_models(fs: &dyn FileSystem, folders: &[PathBuf], own_models_folder
     let mut found: Vec<String> = Vec::new();
     for folder in folders {
         for path in fs.walk(folder) {
-            let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-            if !name.ends_with(".gguf") || name.starts_with("mmproj-") || name.starts_with("mtp-") || name.contains("embed") {
-                continue;
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            if crate::library::is_cleanup_gguf(&name) {
+                found.push(path.to_string_lossy().into_owned());
             }
-            found.push(path.to_string_lossy().into_owned());
         }
     }
-    found.sort_by(|a, b| score(b, own_models_folder).cmp(&score(a, own_models_folder)).then_with(|| a.cmp(b)));
+    sort_models(&mut found, own_models_folder);
     found
+}
+
+/// Le meilleur score d'abord, puis l'ordre alphabétique.
+pub fn sort_models(found: &mut [String], own_models_folder: Option<&Path>) {
+    found.sort_by(|a, b| score(b, own_models_folder).cmp(&score(a, own_models_folder)).then_with(|| a.cmp(b)));
 }
 
 /// L'assistant MTP de ce modèle : un fichier `mtp-<modèle>-<quantification>.gguf` à côté de lui
@@ -190,7 +194,8 @@ pub fn install_hint() -> &'static str {
 
 /// Le modèle llama.cpp choisi ; à défaut (aucun choix, ou fichier déplacé ou supprimé) le premier repéré.
 pub fn resolved_model(fs: &dyn FileSystem, chosen: &str, detected: &[String]) -> String {
-    if !chosen.is_empty() && fs.exists(Path::new(chosen)) {
+    // Un fichier choisi absent (disque débranché) ou resté dans le nuage : un autre sert, le réglage n'est pas réécrit (il resservira).
+    if !chosen.is_empty() && fs.exists(Path::new(chosen)) && !fs.is_dataless(Path::new(chosen)) {
         return chosen.to_string();
     }
     detected.first().cloned().unwrap_or_else(|| chosen.to_string())
@@ -226,6 +231,12 @@ impl LlamaLauncher {
         launcher
     }
 
+    /// Le dossier des modèles de Scriibe : seul un modèle rangé dedans déclenche le balayage des serveurs restés (`server::sweeps`).
+    pub fn with_own_models_folder(mut self, folder: PathBuf) -> Self {
+        self.config.own_models_folder = Some(folder);
+        self
+    }
+
     /// Avec un programme donné : l'essai d'un moteur avant bascule (sur un port de réserve), ou un programme partagé.
     pub fn with_binary(fs: Arc<dyn FileSystem>, port: u16, log_file: Option<PathBuf>, binary: Arc<Binary>) -> Self {
         Self {
@@ -240,6 +251,7 @@ impl LlamaLauncher {
                 orphan_needles: vec!["llama-server".into(), "-m ".into(), format!("--port {port} ")],
                 process_name: "llama-server",
                 sweep_models_folder: false,
+                own_models_folder: None,
                 log_file,
             },
             fs,
@@ -285,7 +297,8 @@ impl Launcher for LlamaLauncher {
     }
 
     fn model_exists(&self, model: &str) -> bool {
-        self.fs.exists(Path::new(model))
+        // Un fichier iCloud ou OneDrive pas encore téléchargé n'est jamais lancé : il forcerait un téléchargement en pleine dictée.
+        self.fs.exists(Path::new(model)) && !self.fs.is_dataless(Path::new(model))
     }
 
     fn args(&self, model: &str, use_assistant: bool) -> (Vec<String>, bool) {

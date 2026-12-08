@@ -264,7 +264,8 @@ fn engine_resolved(engine: &str, variant: &str, engines: &Path) -> Result<Resolv
 
 /// Le nom, la taille et la source de ce qu'on téléchargerait.
 pub fn resolve(id: &str, data: &Path) -> Result<Resolved, String> {
-    let models = data.join("models");
+    // Toujours le dossier de Scriibe, jamais le dossier de modèles choisi (lecture seule).
+    let models = crate::app::models_folder(data);
     if let Some((repo, file, _)) = hub::parse_download_id(id) {
         return hub_resolved(&repo, &file, models);
     }

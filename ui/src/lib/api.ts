@@ -139,6 +139,8 @@ export interface Settings {
   cleanupEngine: 'openRouter' | 'lmStudio' | 'llamaCpp' | 'ollama' | 'none';
   cleanupModel: string;
   llamaCppModel: string;
+  /** Dossier de modèles lu en plus de celui de Scriibe, sans y écrire (vide : aucun). */
+  extraModelsFolder: string;
   llamaDevice: string;
   llamaIdleMinutes: number;
   pauseMedia: boolean;

@@ -180,6 +180,12 @@ impl WhisperLauncher {
         launcher
     }
 
+    /// Le dossier des modèles de Scriibe : seul un modèle rangé dedans déclenche le balayage des serveurs restés (`server::sweeps`).
+    pub fn with_own_models_folder(mut self, folder: PathBuf) -> Self {
+        self.config.own_models_folder = Some(folder);
+        self
+    }
+
     /// Avec un programme donné : l'essai d'un moteur avant bascule (sur un port de réserve), ou un programme partagé.
     pub fn with_binary(fs: Arc<dyn FileSystem>, port: u16, binary: Arc<Binary>) -> Self {
         let threads = crate::compute_threads();
@@ -195,6 +201,7 @@ impl WhisperLauncher {
                 orphan_needles: vec!["whisper-server".into(), format!("--port {port} ")],
                 process_name: "whisper-server",
                 sweep_models_folder: false,
+                own_models_folder: None,
                 log_file: None,
             },
             fs,
@@ -231,7 +238,8 @@ impl Launcher for WhisperLauncher {
     }
 
     fn model_exists(&self, model: &str) -> bool {
-        self.fs.exists(Path::new(model))
+        // Un fichier iCloud ou OneDrive pas encore téléchargé n'est jamais lancé : il forcerait un téléchargement en pleine dictée.
+        self.fs.exists(Path::new(model)) && !self.fs.is_dataless(Path::new(model))
     }
 
     fn args(&self, model: &str, _use_assistant: bool) -> (Vec<String>, bool) {

@@ -335,6 +335,12 @@ fn leftovers(env: &Env, program: &Path) -> Vec<PathBuf> {
     names.iter().map(|n| dir.join(n)).filter(|p| has_name(p, names, env.os) && std::fs::symlink_metadata(p).is_ok()).collect()
 }
 
+/// Les chemins des réglages qui peuvent désigner un endroit hors de Scriibe : les deux modèles choisis et le dossier de modèles choisi
+/// (LM Studio). Cités dans « ce qui reste », jamais supprimés.
+pub fn external_paths(settings: &scriibe_core::settings::AppSettings) -> Vec<String> {
+    vec![settings.whisper_model_path.clone(), settings.llama_cpp_model.clone(), settings.extra_models_folder.trim().to_string()]
+}
+
 /// Construit la liste. `external_models` : chemins de modèles choisis hors du dossier de Scriibe (cités dans « ce qui reste », jamais supprimés).
 pub fn build_plan(env: &Env, external_models: &[String], startup_present: bool) -> Plan {
     let mut plan = Plan { startup: startup_present, ..Plan::default() };
@@ -349,7 +355,7 @@ pub fn build_plan(env: &Env, external_models: &[String], startup_present: bool) 
     if let Some(data) = data_root(env) {
         if root_ok(&data, &DATA_NAMES, env.os) {
             if is_dir_nofollow(&data) && (is_file_nofollow(&data.join("settings.json")) || is_file_nofollow(&data.join("instance.lock"))) {
-                let models = data.join("models");
+                let models = crate::storage::models_folder(&data);
                 for (name, folder) in [("models", models.clone()), ("benches", data.join("bancs"))] {
                     if std::fs::symlink_metadata(&folder).is_ok() {
                         plan.not_backed_up.push((name.to_string(), size_of(&folder)));

@@ -33,6 +33,9 @@ pub struct ServerConfig {
     /// (un serveur resté d'une version qui en lançait deux, sur deux ports). Faux pour l'essai d'un moteur sur un port de réserve :
     /// il fermerait le serveur en service.
     pub sweep_models_folder: bool,
+    /// Le dossier des modèles de Scriibe : le balayage ci-dessus ne vaut que pour un modèle rangé dedans. Un modèle d'un dossier choisi
+    /// (LM Studio) peut servir à un autre programme : seul le serveur de Scriibe (son port) est alors fermé. Rien : aucun balayage.
+    pub own_models_folder: Option<PathBuf>,
     /// Fichier où garder la sortie d'erreur du serveur.
     pub log_file: Option<PathBuf>,
 }
@@ -47,6 +50,15 @@ pub fn models_folder_needles(process_name: &str, model: &str) -> Option<Vec<Stri
         return None;
     }
     Some(vec![process_name.to_string(), folder.to_string()])
+}
+
+/// Le lancement de ce modèle ferme-t-il les serveurs lancés avec un modèle du même dossier ? Seulement pour un modèle du dossier de
+/// Scriibe, jamais pour un dossier choisi (LM Studio) : ses serveurs peuvent être ceux d'un autre programme.
+pub fn sweeps(cfg: &ServerConfig, model: &str) -> bool {
+    let path = Path::new(model);
+    // « models/../ailleurs » commence par « models » pour `starts_with` : un chemin qui remonte n'est jamais balayé.
+    let climbs = path.components().any(|c| c == std::path::Component::ParentDir);
+    cfg.sweep_models_folder && !climbs && cfg.own_models_folder.as_ref().is_some_and(|own| path.starts_with(own))
 }
 
 /// Comment lancer un serveur en particulier.
@@ -370,7 +382,7 @@ impl<L: Launcher> EngineServer<L> {
             return Err(StartError::Failed(ServiceError::new(self.launcher.missing_model())));
         }
         self.rt.spawner.kill_matching(&cfg.orphan_needles);
-        if cfg.sweep_models_folder {
+        if sweeps(&cfg, model) {
             if let Some(needles) = models_folder_needles(cfg.process_name, model) {
                 self.rt.spawner.kill_matching(&needles);
             }

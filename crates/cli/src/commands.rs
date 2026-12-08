@@ -1,4 +1,4 @@
-use crate::app::{self, build, describe_engines, detect_whisper_models, models_folder, Choices};
+use crate::app::{self, build, describe_engines, models_folder, Choices};
 use crate::overlay::{OverlayIndicator, OverlayModel};
 use crate::web::{SwitchHistory, SwitchPaster, TeeIndicator, TestSinks};
 use scriibe_core::microphone::MicLevel;
@@ -605,7 +605,7 @@ pub fn uninstall(args: &[String]) -> Result<(), String> {
     let settings = scriibe_platform::storage::FileConfig::new(folder.clone()).settings();
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let env = uninstall::Env::real(exe, keep_models);
-    let external = [settings.whisper_model_path.clone(), settings.llama_cpp_model.clone()];
+    let external = uninstall::external_paths(&settings);
     let startup = scriibe_platform::autostart::status();
     let plan = uninstall::build_plan(&env, &external, startup.enabled || startup.disabled_by_system);
     if let Some(reason) = &plan.blocked {
@@ -742,11 +742,15 @@ pub fn check() -> Result<(), String> {
         mark(whisper_binary.is_some()),
         whisper_binary.map_or_else(|| format!("introuvable — {}", scriibe_engines::whisper::install_hint()), |p| p.display().to_string())
     );
-    let whisper_models = if settings.whisper_model_path.is_empty() {
-        detect_whisper_models(&fs, &models)
-    } else {
-        vec![settings.whisper_model_path.clone()]
-    };
+    let library = app::model_library_once(&folder, &settings.extra_models_folder);
+    let extra = library.extra();
+    if let Some(chosen) = library.chosen_folder() {
+        let found = extra.models.len();
+        let state = extra.status.message().map_or_else(|| format!("{found} modèle(s)"), str::to_string);
+        println!("Dossier choisi : {} (lecture seule) — {state}", chosen.display());
+    }
+    let whisper_models =
+        if settings.whisper_model_path.is_empty() { library.whisper_models() } else { vec![settings.whisper_model_path.clone()] };
     println!(
         "{} modèle Whisper : {}",
         mark(!whisper_models.is_empty()),
@@ -760,11 +764,7 @@ pub fn check() -> Result<(), String> {
         mark(llama_binary.is_some()),
         llama_binary.map_or_else(|| format!("introuvable — {}", llama::install_hint()), |p| p.display().to_string())
     );
-    let llama_models = if settings.llama_cpp_model.is_empty() {
-        llama::detect_models(&fs, std::slice::from_ref(&models), Some(&models))
-    } else {
-        vec![settings.llama_cpp_model.clone()]
-    };
+    let llama_models = if settings.llama_cpp_model.is_empty() { library.llama_models() } else { vec![settings.llama_cpp_model.clone()] };
     println!("{} modèle GGUF    : {}", mark(!llama_models.is_empty()), llama_models.first().cloned().unwrap_or_else(|| "aucun".into()));
     if let Some(first) = llama_models.first() {
         println!(

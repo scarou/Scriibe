@@ -43,11 +43,40 @@ fn files(extra: &[&str]) -> Arc<FakeFs> {
 }
 
 fn whisper(world: &Arc<FakeWorld>, fs: Arc<FakeFs>) -> EngineServer<WhisperLauncher> {
-    EngineServer::new(WhisperLauncher::new(fs, 8178, Some(&path_var())), world.runtime())
+    EngineServer::new(WhisperLauncher::new(fs, 8178, Some(&path_var())).with_own_models_folder(PathBuf::from("/m")), world.runtime())
 }
 
 fn llama_server(world: &Arc<FakeWorld>, fs: Arc<FakeFs>) -> EngineServer<LlamaLauncher> {
-    llama::new_server(LlamaLauncher::new(fs, 8179, Some(PathBuf::from("/fake/data/llama-server.log")), Some(&path_var())), world.runtime())
+    let launcher = LlamaLauncher::new(fs, 8179, Some(PathBuf::from("/fake/data/llama-server.log")), Some(&path_var()))
+        .with_own_models_folder(PathBuf::from("/m"));
+    llama::new_server(launcher, world.runtime())
+}
+
+#[test]
+fn a_model_of_the_chosen_folder_only_closes_scriibes_own_server() {
+    // Dossier choisi (LM Studio) : un autre programme peut y avoir lancé un serveur avec le même dossier ; seul le port de Scriibe est visé.
+    let world = FakeWorld::new();
+    let server = whisper(&world, files(&["/m/ggml-base.bin", "/lms/org/whisper/ggml-large-v3-turbo.bin"]));
+    server.ensure_running("/lms/org/whisper/ggml-large-v3-turbo.bin").unwrap();
+    assert_eq!(world.kill_requests(), vec![vec!["whisper-server".to_string(), "--port 8178 ".to_string()]]);
+
+    let world = FakeWorld::new();
+    let server = llama_server(&world, files(&["/lms/org/gemma/gemma-4-E4B-it-Q4_0.gguf", "/m/../lms/x.gguf"]));
+    server.ensure_running("/lms/org/gemma/gemma-4-E4B-it-Q4_0.gguf").unwrap();
+    server.ensure_running("/m/../lms/x.gguf").unwrap();
+    assert!(
+        world.kill_requests().iter().flatten().all(|needle| !needle.contains("lms")),
+        "aucun balayage du dossier choisi, même par un chemin qui remonte : {:?}",
+        world.kill_requests()
+    );
+}
+
+#[test]
+fn without_its_own_folder_a_server_never_sweeps() {
+    let world = FakeWorld::new();
+    let server = EngineServer::new(WhisperLauncher::new(files(&["/m/ggml-base.bin"]), 8178, Some(&path_var())), world.runtime());
+    server.ensure_running("/m/ggml-base.bin").unwrap();
+    assert_eq!(world.kill_requests(), vec![vec!["whisper-server".to_string(), "--port 8178 ".to_string()]]);
 }
 
 #[test]

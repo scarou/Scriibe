@@ -11,7 +11,7 @@ mod dictionary_io;
 pub(crate) mod downloads;
 pub(crate) mod engines_step;
 mod export;
-mod hub;
+pub(crate) mod hub;
 mod import;
 pub(crate) mod manifest;
 mod profiles_io;
@@ -34,7 +34,7 @@ pub fn download_ids() -> Vec<&'static str> {
     downloads::ITEMS.iter().map(|i| i.id).collect()
 }
 
-use crate::app::{detect_whisper_models, models_folder, App};
+use crate::app::{models_folder, App};
 use crate::assistant;
 use crate::overlay::OverlayModel;
 use downloads::{Downloads, Progress};
@@ -1016,8 +1016,8 @@ fn status(ctx: &Context) -> Value {
     };
     let whisper_previous = previous("whisper", whisper_launcher.origin());
     let llama_previous = previous("llama", llama_launcher.origin());
-    let whisper_models = detect_whisper_models(fs.as_ref(), &models);
-    let llama_models = llama::detect_models(fs.as_ref(), std::slice::from_ref(&models), Some(&models));
+    let whisper_models = app.library.whisper_models();
+    let llama_models = app.library.llama_models();
     let key = |kind| app.platform.secrets.get(kind).is_some();
     let profiles = app.config.cached_profiles();
     let profile_name = app.config.active_profile_name().unwrap_or_default();
@@ -1274,14 +1274,13 @@ fn assistant_apply(ctx: &Context, id: &str) -> Result<(), String> {
 /// Ce que l'ordinateur a déjà pour transcrire (programme et modèle Whisper, clé Deepgram).
 fn assistant_installed(ctx: &Context) -> assistant::Installed {
     let settings = ctx.app.config.settings();
-    let models = models_folder(ctx.app.config.folder());
     let fs = Arc::new(RealFs);
     let path_var = std::env::var_os("PATH");
     let launcher = WhisperLauncher::searched(fs.clone(), whisper::PORT, path_var.as_deref(), settings.use_system_engines);
     let chosen = !settings.whisper_model_path.is_empty() && std::path::Path::new(&settings.whisper_model_path).exists();
     assistant::Installed {
         whisper_binary: launcher.binary().is_some(),
-        whisper_model: chosen || !detect_whisper_models(fs.as_ref(), &models).is_empty(),
+        whisper_model: chosen || !ctx.app.library.whisper_models().is_empty(),
         deepgram_key: ctx.app.platform.secrets.get(KeyKind::Deepgram).is_some(),
     }
 }
@@ -1458,15 +1457,13 @@ fn bench_model(ctx: &Context, input: &Value) -> Value {
 
 /// Les modèles que Scriibe utilise vraiment : celui des réglages, ou à défaut le premier trouvé (Whisper, mise au propre).
 fn effective_models(ctx: &Context, settings: &AppSettings) -> (String, String) {
-    let models = models_folder(ctx.app.config.folder());
-    let fs = RealFs;
     let whisper = if settings.whisper_model_path.is_empty() {
-        detect_whisper_models(&fs, &models).into_iter().next().unwrap_or_default()
+        ctx.app.library.whisper_models().into_iter().next().unwrap_or_default()
     } else {
         settings.whisper_model_path.clone()
     };
     let llama_model = if settings.llama_cpp_model.is_empty() {
-        llama::detect_models(&fs, std::slice::from_ref(&models), Some(&models)).into_iter().next().unwrap_or_default()
+        ctx.app.library.llama_models().into_iter().next().unwrap_or_default()
     } else {
         settings.llama_cpp_model.clone()
     };
@@ -1486,7 +1483,31 @@ fn models_state(ctx: &Context) -> Value {
             json!({"name": m.name, "path": m.path.display().to_string(), "size": m.size, "kind": m.kind, "used": used})
         })
         .collect();
-    json!({"folder": folder.display().to_string(), "models": list})
+    json!({"folder": folder.display().to_string(), "models": list, "extra": extra_folder_state(ctx, &whisper, &llama_model)})
+}
+
+/// Le dossier choisi (`extraModelsFolder`) : son état (code, la page écrit le message), ses modèles (lecture seule : jamais de bouton
+/// Supprimer) et le nombre de fichiers d'autres formats passés.
+fn extra_folder_state(ctx: &Context, whisper: &str, llama_model: &str) -> Value {
+    let scan = ctx.app.library.extra();
+    let same = |a: &std::path::Path, b: &str| a.to_string_lossy().eq_ignore_ascii_case(b);
+    let models: Vec<Value> = scan
+        .models
+        .iter()
+        .map(|f| {
+            let kind = if f.whisper { "whisper" } else { "llama" };
+            let used = same(&f.path, if f.whisper { whisper } else { llama_model });
+            let name = f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            json!({"name": name, "path": f.path.display().to_string(), "size": f.size, "kind": kind, "used": used,
+                   "dataless": f.dataless, "split": f.split, "readOnly": true})
+        })
+        .collect();
+    json!({
+        "path": ctx.app.library.chosen_folder().map(|p| p.display().to_string()).unwrap_or_default(),
+        "status": scan.status.code(),
+        "ignored": scan.ignored,
+        "models": models,
+    })
 }
 
 /// Cherche sur Hugging Face : un dépôt (adresse ou « propriétaire/nom ») donne ses fichiers, des mots donnent des dépôts.

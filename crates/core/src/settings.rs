@@ -443,6 +443,9 @@ pub struct AppSettings {
     /// Chemin du fichier GGUF du moteur llama.cpp intégré (vide : le premier modèle repéré).
     #[serde(rename = "llamaCppModel")]
     pub llama_cpp_model: String,
+    /// Dossier de modèles lu en plus de celui de Scriibe, sur place et sans jamais y écrire (celui de LM Studio) ; vide : aucun.
+    #[serde(rename = "extraModelsFolder")]
+    pub extra_models_folder: String,
     #[serde(rename = "lmStudioURL")]
     pub lm_studio_url: String,
     #[serde(rename = "ollamaURL")]
@@ -596,6 +599,7 @@ impl Default for AppSettings {
             lm_studio_model: "google/gemma-4-e4b".into(),
             ollama_model: String::new(),
             llama_cpp_model: String::new(),
+            extra_models_folder: String::new(),
             lm_studio_url: "http://127.0.0.1:1234".into(),
             ollama_url: "http://127.0.0.1:11434".into(),
             typing_wpm: 40,
@@ -686,6 +690,7 @@ pub const COMPUTER_KEYS: &[&str] = &[
     "lmStudioModel",
     "ollamaModel",
     "llamaCppModel",
+    "extraModelsFolder",
     "llamaDevice",
     "lmStudioURL",
     "ollamaURL",
@@ -842,6 +847,7 @@ impl AppSettings {
                 lm_studio_model: get(o, "lmStudioModel").unwrap_or(d.lm_studio_model),
                 ollama_model: get(o, "ollamaModel").unwrap_or(d.ollama_model),
                 llama_cpp_model: get(o, "llamaCppModel").unwrap_or(d.llama_cpp_model),
+                extra_models_folder: get(o, "extraModelsFolder").unwrap_or(d.extra_models_folder),
                 lm_studio_url: get(o, "lmStudioURL").unwrap_or(d.lm_studio_url),
                 ollama_url: get(o, "ollamaURL").unwrap_or(d.ollama_url),
                 typing_wpm: get(o, "typingWPM").unwrap_or(d.typing_wpm),

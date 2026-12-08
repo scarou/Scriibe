@@ -7,6 +7,7 @@
 pub mod engine_update;
 pub mod fs;
 pub mod http;
+pub mod library;
 pub mod llama;
 pub mod managed;
 pub mod rollback;

@@ -14,6 +14,34 @@ pub trait FileSystem: Send + Sync {
     fn readable(&self, path: &Path) -> bool {
         self.exists(path)
     }
+    /// Le fichier est rangé dans le nuage (iCloud, OneDrive) sans être téléchargé : l'ouvrir lancerait le téléchargement. Par défaut, non.
+    fn is_dataless(&self, _path: &Path) -> bool {
+        false
+    }
+}
+
+/// Mac : drapeau `SF_DATALESS` de `stat` (fichier iCloud pas encore téléchargé).
+#[cfg(target_os = "macos")]
+pub fn metadata_is_dataless(m: &std::fs::Metadata) -> bool {
+    use std::os::macos::fs::MetadataExt;
+    const SF_DATALESS: u32 = 0x4000_0000;
+    m.st_flags() & SF_DATALESS != 0
+}
+
+/// Windows : attributs d'un fichier OneDrive « à la demande » (`RECALL_ON_DATA_ACCESS`, `RECALL_ON_OPEN`, `OFFLINE`).
+#[cfg(windows)]
+pub fn metadata_is_dataless(m: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const OFFLINE: u32 = 0x0000_1000;
+    const RECALL_ON_OPEN: u32 = 0x0004_0000;
+    const RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
+    m.file_attributes() & (OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS) != 0
+}
+
+/// Linux : sans objet.
+#[cfg(not(any(target_os = "macos", windows)))]
+pub fn metadata_is_dataless(_m: &std::fs::Metadata) -> bool {
+    false
 }
 
 /// Le vrai disque.
@@ -35,8 +63,13 @@ impl FileSystem for RealFs {
             .unwrap_or_default()
     }
 
+    fn is_dataless(&self, path: &Path) -> bool {
+        std::fs::metadata(path).is_ok_and(|m| metadata_is_dataless(&m))
+    }
+
     fn walk(&self, root: &Path) -> Vec<PathBuf> {
-        fn visit(dir: &Path, out: &mut Vec<PathBuf>) {
+        // Chaque dossier une seule fois (chemin canonique) : un lien vers un parent ne fait pas tourner le parcours sans fin.
+        fn visit(dir: &Path, out: &mut Vec<PathBuf>, seen: &mut std::collections::HashSet<PathBuf>) {
             let Ok(entries) = std::fs::read_dir(dir) else { return };
             for entry in entries.filter_map(Result::ok) {
                 if entry.file_name().to_string_lossy().starts_with('.') {
@@ -44,14 +77,17 @@ impl FileSystem for RealFs {
                 }
                 let path = entry.path();
                 if path.is_dir() {
-                    visit(&path, out);
+                    if std::fs::canonicalize(&path).is_ok_and(|c| seen.insert(c)) {
+                        visit(&path, out, seen);
+                    }
                 } else {
                     out.push(path);
                 }
             }
         }
         let mut out = Vec::new();
-        visit(root, &mut out);
+        let mut seen = std::collections::HashSet::from_iter(std::fs::canonicalize(root).ok());
+        visit(root, &mut out, &mut seen);
         out
     }
 }

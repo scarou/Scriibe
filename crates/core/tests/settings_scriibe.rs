@@ -6,6 +6,22 @@ use scriibe_core::settings::{
 };
 
 #[test]
+fn the_chosen_models_folder_reads_a_valid_invalid_empty_or_absent_value_without_failing() {
+    // Défaut : vide, aucun dossier choisi (rien ne change pour un nouvel utilisateur).
+    assert_eq!(AppSettings::default().extra_models_folder, "");
+    let read = |json: &str| AppSettings::from_json(json).unwrap().extra_models_folder;
+    assert_eq!(read(r#"{"extraModelsFolder": "/Users/a/.lmstudio/models"}"#), "/Users/a/.lmstudio/models");
+    assert_eq!(read(r#"{"extraModelsFolder": 42, "language": "fr"}"#), "", "illisible : le défaut, sans perdre le reste");
+    assert_eq!(read(r#"{"extraModelsFolder": ""}"#), "");
+    assert_eq!(read(r#"{"language": "fr"}"#), "", "absent");
+    assert_eq!(owner_of("extraModelsFolder"), Some(Owner::Computer), "propre à l'ordinateur");
+    // Un chemin de cet ordinateur : jamais repris d'une sauvegarde venue d'un autre système.
+    assert!(scriibe_core::backup::COMPUTER_FIELDS.contains(&"extraModelsFolder"));
+    let backup = serde_json::json!({"extraModelsFolder": "C:\\Users\\a\\.lmstudio\\models"});
+    assert!(scriibe_core::backup::restored_settings(&backup, None, false).get("extraModelsFolder").is_none());
+}
+
+#[test]
 fn llama_options_default_to_scribes_behaviour_and_survive_a_round_trip() {
     let defaults = AppSettings::default();
     assert_eq!((defaults.llama_device.as_str(), defaults.llama_idle_minutes), ("", LLAMA_IDLE_DEFAULT));

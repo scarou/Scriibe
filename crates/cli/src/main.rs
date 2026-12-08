@@ -15,6 +15,8 @@
 mod app;
 mod assistant;
 mod commands;
+#[cfg(test)]
+mod extra_folder_tests;
 mod langues;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod mac_tray;

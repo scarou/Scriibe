@@ -2,7 +2,7 @@
 //! variante prendre, l'essai d'un programme avec les modèles réellement configurés, l'étape des moteurs de la mise à jour et la
 //! surveillance qui fait le retour automatique.
 
-use crate::app::{detect_whisper_models, models_folder, App};
+use crate::app::App;
 use crate::web::{downloads, update};
 use scriibe_core::settings::{AppSettings, CleanupEngine, TranscriptionEngine};
 use scriibe_engines::engine_update::{self, Io, Prepared};
@@ -101,12 +101,11 @@ fn runtime(log: Arc<dyn Log>) -> Runtime {
 
 /// Le modèle configuré pour ce moteur (celui que la dictée chargerait).
 fn configured_model(id: &str, settings: &AppSettings, data: &Path) -> String {
-    let models = models_folder(data);
+    let library = crate::app::model_library_once(data, &settings.extra_models_folder);
     if id == "whisper" {
-        whisper::resolved_model(&settings.whisper_model_path, &detect_whisper_models(&RealFs, &models))
+        whisper::resolved_model(&settings.whisper_model_path, &library.whisper_models())
     } else {
-        let detected = llama::detect_models(&RealFs, std::slice::from_ref(&models), Some(&models));
-        llama::resolved_model(&RealFs, &settings.llama_cpp_model, &detected)
+        llama::resolved_model(&RealFs, &settings.llama_cpp_model, &library.llama_models())
     }
 }
 

@@ -4,6 +4,7 @@ use scriibe_core::lang::LinguaGuesser;
 use scriibe_core::settings::{is_device_name, AppSettings};
 use scriibe_engines::fs::{FileSystem, RealFs};
 use scriibe_engines::http::UreqHttp;
+use scriibe_engines::library::{ModelLibrary, RealDirReader};
 use scriibe_engines::llama::{self, LlamaLauncher};
 use scriibe_engines::runtime::{Clock, Log, RealSpawner, Secrets, SystemClock};
 use scriibe_engines::server::{EngineServer, Runtime};
@@ -28,20 +29,41 @@ pub struct App {
     pub log: Arc<FileLog>,
     /// « Ajouter au dictionnaire » par la voix : le texte sélectionné attend ici que la page le prenne.
     pub prefill: Arc<crate::prefill::PrefillSink>,
+    /// Les modèles : le dossier de Scriibe et le dossier choisi (lu sur place, jamais écrit).
+    pub library: Arc<ModelLibrary>,
 }
 
 /// Où l'appli range les modèles (Whisper `ggml-*.bin`, GGUF) : `%APPDATA%\Scriibe\models`.
 pub fn models_folder(data: &Path) -> PathBuf {
-    data.join("models")
+    scriibe_platform::storage::models_folder(data)
 }
 
-/// Les fichiers `ggml-*.bin` que `whisper-server` sait charger, le meilleur d'abord (« large-v3-turbo », puis « large », « medium »…).
-pub fn detect_whisper_models(fs: &dyn FileSystem, folder: &Path) -> Vec<String> {
-    let found: Vec<String> =
-        fs.walk(folder).into_iter().map(|p| p.to_string_lossy().into_owned()).filter(|p| whisper::is_whisper_model(p)).collect();
-    let mut models = whisper::distinct(&found, |p| std::fs::metadata(p).ok().map(|m| m.len()));
-    models.sort_by(|a, b| whisper::score(b, None).cmp(&whisper::score(a, None)).then_with(|| a.cmp(b)));
-    models
+/// Les dossiers de Scriibe (données, moteurs) : un dossier de modèles choisi ne peut pas être dedans (tout ce qui y est part à la
+/// désinstallation), et son parcours n'y descend jamais.
+pub fn scriibe_roots(data: &Path) -> Vec<PathBuf> {
+    let mut roots = vec![data.to_path_buf()];
+    roots.extend(scriibe_engines::engines_folder().and_then(|e| e.parent().map(Path::to_path_buf)));
+    roots
+}
+
+/// Les modèles de Scriibe (son dossier) et ceux du dossier choisi (réglage `extraModelsFolder`, relu à chaque demande).
+pub fn model_library(config: Arc<FileConfig>, fs: Arc<dyn FileSystem>, clock: Arc<dyn Clock>) -> Arc<ModelLibrary> {
+    let data = config.folder().to_path_buf();
+    let chosen = Arc::new(move || config.settings().extra_models_folder);
+    Arc::new(ModelLibrary::new(fs, Arc::new(RealDirReader), clock, models_folder(&data), scriibe_roots(&data), chosen))
+}
+
+/// Pour un usage ponctuel (diagnostic, essai d'un moteur) : le dossier choisi tel que réglé à cet instant.
+pub fn model_library_once(data: &Path, chosen: &str) -> ModelLibrary {
+    let chosen = chosen.to_string();
+    ModelLibrary::new(
+        Arc::new(RealFs),
+        Arc::new(RealDirReader),
+        Arc::new(SystemClock::default()),
+        models_folder(data),
+        scriibe_roots(data),
+        Arc::new(move || chosen.clone()),
+    )
 }
 
 pub fn open_config() -> Arc<FileConfig> {
@@ -72,14 +94,18 @@ pub fn build(config: Arc<FileConfig>, log: Arc<FileLog>, platform: Platform, cho
     // Réglage avancé « moteurs du système » : lu au lancement seulement (un moteur ne change jamais au milieu d'une session).
     let system_first = startup.use_system_engines;
 
-    let whisper =
-        Arc::new(Whisper::new(WhisperLauncher::searched(fs.clone(), whisper::PORT, path_var.as_deref(), system_first), runtime.clone()));
+    let library = model_library(config.clone(), fs.clone(), clock.clone());
+    // Seul un modèle du dossier de Scriibe ferme les serveurs restés lancés avec un modèle du même dossier ; jamais un dossier choisi.
+    let whisper_launcher =
+        WhisperLauncher::searched(fs.clone(), whisper::PORT, path_var.as_deref(), system_first).with_own_models_folder(models.clone());
+    let whisper = Arc::new(Whisper::new(whisper_launcher, runtime.clone()));
     // Le journal du moteur s'allonge à chaque requête : on le repart de zéro au lancement s'il est devenu gros.
     let llama_log = folder.join("llama-server.log");
     if std::fs::metadata(&llama_log).is_ok_and(|m| m.len() > 2_000_000) {
         let _ = std::fs::remove_file(&llama_log);
     }
-    let llama_launcher = LlamaLauncher::searched(fs.clone(), llama::PORT, Some(llama_log), path_var.as_deref(), system_first);
+    let llama_launcher = LlamaLauncher::searched(fs.clone(), llama::PORT, Some(llama_log), path_var.as_deref(), system_first)
+        .with_own_models_folder(models.clone());
     llama_launcher.set_device(&startup.llama_device);
     let llama = Arc::new(llama::new_server(llama_launcher, runtime.clone()));
     llama.set_idle_limit(idle_limit(startup.llama_idle_minutes));
@@ -98,8 +124,8 @@ pub fn build(config: Arc<FileConfig>, log: Arc<FileLog>, platform: Platform, cho
         });
     }
     let whisper_models = {
-        let (fs, models) = (fs.clone(), models.clone());
-        Arc::new(move || detect_whisper_models(fs.as_ref(), &models))
+        let library = library.clone();
+        Arc::new(move || library.whisper_models())
     };
     let transcriber = Arc::new(Transcriber {
         http: runtime.http.clone(),
@@ -108,8 +134,8 @@ pub fn build(config: Arc<FileConfig>, log: Arc<FileLog>, platform: Platform, cho
         detected_whisper_models: whisper_models,
     });
     let llama_models = {
-        let (fs, models) = (fs.clone(), models.clone());
-        Arc::new(move || llama::detect_models(fs.as_ref(), std::slice::from_ref(&models), Some(&models)))
+        let library = library.clone();
+        Arc::new(move || library.llama_models())
     };
     let cleaner = Arc::new(Cleaner {
         http: runtime.http.clone(),
@@ -145,7 +171,7 @@ pub fn build(config: Arc<FileConfig>, log: Arc<FileLog>, platform: Platform, cho
         executor: Arc::new(ThreadExecutor),
         commands: prefill.clone(),
     });
-    App { controller, platform, whisper, llama, cleaner, config, log, prefill }
+    App { controller, platform, whisper, llama, cleaner, config, log, prefill, library }
 }
 
 /// Ce que `verifier` et `lancer` disent des réglages.

@@ -19,7 +19,7 @@ pub use crate::settings::SETTINGS_SCHEMA;
 
 /// Les réglages propres à l'ordinateur : touches, micro, sons, chemins de modèles, carte graphique, adresses de serveurs locaux.
 /// Ils ne sont restaurés que si la sauvegarde vient du même système.
-pub const COMPUTER_FIELDS: [&str; 17] = [
+pub const COMPUTER_FIELDS: [&str; 18] = [
     "hotkey",
     "dictationKeys",
     "translateKeys",
@@ -31,6 +31,8 @@ pub const COMPUTER_FIELDS: [&str; 17] = [
     "endSoundName",
     "whisperModelPath",
     "llamaCppModel",
+    // Le dossier de modèles choisi (LM Studio) : un chemin de cet ordinateur, comme les chemins de modèles.
+    "extraModelsFolder",
     "llamaDevice",
     "lmStudioURL",
     "ollamaURL",
