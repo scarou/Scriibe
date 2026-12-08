@@ -45,6 +45,8 @@ input[type='text'], input[type='password'], input[type='search'], select, textar
   font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); max-width: 100%;
 }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+/* Un menu aux options longues (chemins de modèles) ne pousse pas la carte : l'étiquette peut rétrécir, le menu coupe le texte. */
+.row > label { min-width: 0; max-width: 100%; }
 .grow { flex: 1 1 220px; }
 table { border-collapse: collapse; width: 100%; }
 td, th { text-align: left; padding: 5px 8px 5px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
