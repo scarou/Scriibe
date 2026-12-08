@@ -57,6 +57,8 @@ cargo build --release
 
 L'exécutable est `target/release/scriibe` (`scriibe.exe` sous Windows). Sur Mac, `tools/faire_app_macos.sh` en fait une `Scriibe.app`. Sous Linux, la compilation demande au moins `libasound2-dev`.
 
+**Contribuer** : signaler un bug, proposer une idée, compiler et lancer les tests : [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Licence
 
 [MIT](LICENSE)

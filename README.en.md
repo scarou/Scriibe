@@ -73,6 +73,8 @@ The executable is `target/release/scriibe` (`scriibe.exe` on Windows). On a Mac,
 
 The workspace is split into `crates/core` (pure text logic), `crates/engines` (Whisper and model processes, HTTP clients), `crates/platform` (per-system layer: key, paste, microphone, sounds, secrets), `crates/pipeline` (the dictation controller) and `crates/cli` (the `scriibe` executable, local web server, Tauri window). The interface is in `ui/` (Svelte 5 + TypeScript). Before a commit: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace`, and `cd ui && npm run check && npm test && npm run build`. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (French) for the plan, [ROADMAP.md](ROADMAP.md) for the steps and [CHANGELOG.md](CHANGELOG.md) for the history.
 
+**Contributing**: reporting a bug, suggesting an idea, building and running the tests: [CONTRIBUTING.en.md](CONTRIBUTING.en.md).
+
 ## Licence
 
 [MIT](LICENSE)
