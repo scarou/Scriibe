@@ -71,7 +71,7 @@ Légende : ✔ fait · ▶ prochaine étape · ○ à venir · ✗ remplacé ou 
 53. ✔ *(publiée le 08/12)* **Publier la 0.24.0 : mises à jour lot 2 (C4) et interface et Aide (C3)** : C4 soldé le 07/12 (commits `ed9b536`, `6b189c8`, `9a9c999`, `b6821ae`) ; C3 à faire avant.
 54. ○ **Publier la 0.24.1 : corrections des essais Windows C7** (carnet du 08/12) : commit `0f44bf7` (libellé « Moteurs et modèles » dans les messages, « arobas », « traits d'union » collés par Whisper, dossier du programme retiré s'il est vide après désinstallation, moteur installable sans modèle). Avant : `npm --prefix ui test` (non passé dans la session enchaînée), CI, aperçu et « oui ».
 55. ○ **Adresse courriel dictée, autres domaines** (carnet du 08/12, essai C7) : quand Whisper efface « arobase » (« jean.exemple.fr »), le rattrapage `DROPPED_AT` (`spoken_signs.rs`) ne vaut que pour gmail, hotmail et icloud. Piste à cadrer : reconnaître « prénom.domaine.tld » sans faux positifs (noms de fichiers, sites). Après la 0.24.1.
-56. ○ **Publier la 0.25.0 : dossier des modèles (C5)** (carnet du 08/12) : commits `9aa9c9b`, `a14a8b5`, `93cec3f`, `e8daa60`, `aad2825`, `54bf43d`, `68c68cd` ; essai Mac réussi le 08/12 ; Windows et Linux non essayés.
+56. ○ **Publier la 0.25.0 : dossier des modèles (C5)** (carnet du 08/12) : commits `9aa9c9b`, `a14a8b5`, `93cec3f`, `e8daa60`, `aad2825`, `54bf43d`, `68c68cd` ; essais Mac, Windows et Linux réussis le 08/12 (dossier de LM Studio, fenêtre de choix, menu GGUF, dictée avec un modèle du dossier choisi, redémarrage, aucune copie ni écriture).
 
 ## Étape 5 en détail
 
