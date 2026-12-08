@@ -394,6 +394,19 @@ Los programas que Scriibe instala él mismo están **gestionados**: cada versió
 
 {{if mac}}En Mac, estos programas son los de Scriibe, verificados con la firma del autor, y cada actualización de Scriibe los renueva; Homebrew es otra manera de instalarlos. {{/if}}{{if windows}}Con una tarjeta gráfica se proponen dos versiones más rápidas: «llama-server (tarjeta gráfica Vulkan)» para la corrección y «whisper-server (tarjeta NVIDIA, CUDA — beta)» para la transcripción. Cada una sustituye a la versión de procesador; para volver atrás, vuelve a descargar la versión de procesador. {{/if}}Deja sin marcar «Usar primero los motores del sistema» si no instalas estos programas tú mismo.
 
+### Tarjeta «Carpeta de modelos»
+
+**Para qué sirve.** Scriibe guarda sus modelos en su propia carpeta, y sus descargas van siempre allí. Esta tarjeta le indica una carpeta **más**, la de LM Studio por ejemplo: sus modelos se leen en su sitio, sin copiarlos, y aparecen en «Modelos instalados» y en la elección del modelo. Scriibe nunca escribe, mueve ni elimina nada en ella, y nunca cierra un programa que la use.
+
+**Cuándo usarla.** Cuando ya tienes modelos en otro sitio (LM Studio, un disco externo): evitas guardar dos copias de varios GB.
+
+1. Haz clic en «Carpeta de LM Studio» (el botón solo aparece si se encuentra LM Studio), o en «Elegir una carpeta…» y señala la carpeta que contiene los modelos.
+2. Lee la línea bajo la ruta: cuántos modelos se encuentran y cuántos son adecuados para Scriibe, o por qué no se puede leer la carpeta.
+3. Elige el modelo en la parte Motores, arriba de la página: los modelos probados, y luego los adecuados, aparecen primero.
+4. Para volver solo a la carpeta de Scriibe, haz clic en «Ninguna (solo la carpeta de Scriibe)».
+
+La elección se conserva tras reiniciar. Si la carpeta desaparece (disco desconectado, carpeta renombrada), Scriibe sigue con sus propios modelos y conserva el ajuste: todo vuelve cuando vuelve la carpeta. Un modelo de corrección de más de 6 GB es «no adecuado»: demasiado lento para un dictado. Solo se leen los modelos GGUF y Whisper (ggml); los demás formatos (MLX, ONNX) se ignoran. {{if mac}}Si macOS deniega el acceso (Documentos, Escritorio, iCloud Drive, disco externo), autoriza a Scriibe en Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas.{{/if}}
+
 ### Tarjeta «Modelos instalados»
 
 **Para qué sirve.** Lista los modelos guardados en la carpeta de Scriibe: su nombre, su función (transcripción o corrección), su tamaño, y «en uso» para los que sirven ahora mismo. Una «descarga interrumpida» es un archivo incompleto: puedes eliminarlo.
@@ -404,11 +417,11 @@ Los programas que Scriibe instala él mismo están **gestionados**: cada versió
 2. Haz clic en «Eliminar», lee el nombre y la ubicación, y confirma.
 3. Si era el modelo «en uso», elige otro en la parte Motores, arriba de la página, o instala uno.
 
-Los modelos de otros programas (LM Studio…) también funcionan, pero no aparecen aquí: Scriibe nunca los elimina.
+Los modelos de la carpeta elegida (tarjeta «Carpeta de modelos») también aparecen, marcados «en la carpeta elegida (solo lectura)»: sin botón «Eliminar», Scriibe nunca los elimina.
 
 ### Tarjeta «Modelos recomendados»
 
-**Para qué sirve.** Una lista corta de modelos ya probados con Scriibe, para empezar sin buscar: modelos Whisper para la transcripción y modelos Qwen para la corrección. Cuanto más grande es un modelo, mejor oye o redacta, y más lento es.
+**Para qué sirve.** Modelos probados con Scriibe, para empezar sin buscar: tres modelos Whisper para la transcripción («large-v3-turbo» recomendado) y un solo modelo de corrección, Gemma 4 E4B, el único que pasó por el banco con buen resultado. Cuanto más grande es un modelo, mejor oye o redacta, y más lento es; por encima de 6 GB, un modelo de corrección es demasiado lento para un dictado.
 
 **Cuándo usarla.** En el primer arranque si el asistente no lo ha hecho, o cuando quieres un modelo más preciso o más rápido que el tuyo. Si no lo tienes claro, el asistente del Inicio elige por ti.
 
@@ -416,6 +429,8 @@ Los modelos de otros programas (LM Studio…) también funcionan, pero no aparec
 2. Haz clic en «Ver el tamaño y el origen», léelo, luego «Descargar» y confirma.
 3. Una vez «✔ instalado», comprueba en la parte Motores, arriba de la página, que es el elegido.
 4. Para juzgar el cambio, haz una pasada del banco de dictado (Pruebas de rendimiento) antes y después.
+
+¿Ya tienes este modelo en LM Studio? No lo descargues otra vez: elige la carpeta de LM Studio en la tarjeta «Carpeta de modelos».
 
 ### Tarjeta «Añadir un modelo desde Hugging Face»
 

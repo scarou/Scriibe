@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, type InstalledModel } from '../lib/api';
+  import { api, type ExtraModel, type InstalledModel, type ModelsState } from '../lib/api';
   import { confirmBox, notice } from '../lib/dialog.svelte';
   import Card from './Card.svelte';
   import { taille } from '../lib/display.svelte';
@@ -9,13 +9,16 @@
 
   let folder = $state('');
   let models = $state<InstalledModel[]>([]);
+  /** Les modèles du dossier choisi : lus sur place, jamais de bouton « Supprimer » (le serveur refuse aussi). */
+  let extra = $state<ExtraModel[]>([]);
 
   const kinds = { llama: tx('mise au propre'), whisper: tx('transcription'), partial: tx('téléchargement interrompu') } as const;
 
   async function load() {
-    const out = await api<{ folder: string; models: InstalledModel[] }>('models');
+    const out = await api<ModelsState>('models');
     folder = out.folder;
     models = out.models;
+    extra = out.extra?.models ?? [];
   }
 
   async function remove(m: InstalledModel) {
@@ -35,7 +38,7 @@
 </script>
 
 <Card id="modeles-installes" title={t('Modèles installés')} help="engines">
-  {#if models.length}
+  {#if models.length || extra.length}
     <table>
       <tbody>
         {#each models as m (m.path)}
@@ -46,10 +49,18 @@
             <td><button onclick={() => remove(m)}>{t('Supprimer')}</button></td>
           </tr>
         {/each}
+        {#each extra as m (m.path)}
+          <tr>
+            <td title={m.path}>{m.name}{#if m.used} <span class="tag">{t('utilisé')}</span>{/if}</td>
+            <td class="muted">{t(kinds[m.kind])}</td>
+            <td class="muted">{taille(m.size)}</td>
+            <td class="muted">{t('dans le dossier choisi (lecture seule)')}</td>
+          </tr>
+        {/each}
       </tbody>
     </table>
   {:else}
     <p class="muted">{t('Aucun modèle dans le dossier de Scriibe pour l’instant.')}</p>
   {/if}
-  <p class="muted">{t('Dossier : {folder}. Les modèles d’autres programmes (LM Studio…) sont aussi utilisables, mais ne sont pas listés ici : Scriibe ne les supprime jamais.', { folder })}</p>
+  <p class="muted">{t('Dossier de Scriibe : {folder}. Les modèles du dossier choisi (carte « Dossier des modèles ») sont lus sur place : Scriibe ne les supprime jamais.', { folder })}</p>
 </Card>

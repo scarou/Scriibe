@@ -394,6 +394,19 @@ The programs Scriibe installs itself are **managed**: each version of Scriibe pi
 
 {{if mac}}On a Mac, these programs are Scriibe’s own, verified by the author’s signature, and each Scriibe update renews them; Homebrew is another way to install them. {{/if}}{{if windows}}With a graphics card, two faster versions are offered: “llama-server (Vulkan graphics card)” for cleanup and “whisper-server (NVIDIA card, CUDA — beta)” for transcription. Each one replaces the processor version; to go back, download the processor version again. {{/if}}Leave “Use the system engines first” unticked unless you install these programs yourself.
 
+### The “Models folder” card
+
+**What it is for.** Scriibe keeps its models in its own folder, and its downloads always go there. This card points it to **one more** folder, LM Studio’s for example: its models are read in place, without copying, and appear in “Installed models” and in the model choice. Scriibe never writes, moves or deletes anything there, and never closes a program that uses it.
+
+**When to use it.** When you already have models somewhere else (LM Studio, an external disk): you avoid keeping two copies of several GB.
+
+1. Click “LM Studio folder” (the button only appears if LM Studio is found), or “Choose a folder…” and pick the folder that holds the models.
+2. Read the line under the path: how many models are found and how many suit Scriibe, or why the folder cannot be read.
+3. Choose the model in the Engines part at the top of the page: tried models, then suited ones, come first.
+4. To go back to Scriibe’s folder only, click “None (Scriibe’s folder only)”.
+
+The choice is kept after a restart. If the folder disappears (disk unplugged, folder renamed), Scriibe carries on with its own models and keeps the setting: everything comes back when the folder does. A cleanup model over 6 GB is “not suited”: too slow for a dictation. Only GGUF and Whisper (ggml) models are read; other formats (MLX, ONNX) are skipped. {{if mac}}If macOS refuses access (Documents, Desktop, iCloud Drive, external disk), allow Scriibe in System Settings → Privacy & Security → Files and Folders.{{/if}}
+
 ### The “Installed models” card
 
 **What it is for.** It lists the models stored in Scriibe’s folder: their name, their role (transcription or cleanup), their size, and “in use” for the ones serving right now. An “interrupted download” is an incomplete file: you can delete it.
@@ -404,11 +417,11 @@ The programs Scriibe installs itself are **managed**: each version of Scriibe pi
 2. Click “Delete”, read the name and the location, then confirm.
 3. If it was the model “in use”, choose another one in the Engines part at the top of the page, or install one.
 
-Models from other programs (LM Studio…) work too but are not listed here: Scriibe never deletes them.
+Models in the chosen folder (“Models folder” card) are listed too, marked “in the chosen folder (read-only)”: no “Delete” button, Scriibe never deletes them.
 
 ### The “Recommended models” card
 
-**What it is for.** A short list of models already tried with Scriibe, to get started without searching: Whisper models for transcription and Qwen models for cleanup. The bigger a model, the better it hears or writes, and the slower it is.
+**What it is for.** Models tried with Scriibe, to get started without searching: three Whisper models for transcription (“large-v3-turbo” recommended) and a single cleanup model, Gemma 4 E4B, the only one that went through the bench with a good result. The bigger a model, the better it hears or writes, and the slower it is; above 6 GB, a cleanup model is too slow for a dictation.
 
 **When to use it.** At first start if the assistant did not do it, or when you want a more accurate or a faster model than yours. Without a clear idea, the Home assistant chooses for you.
 
@@ -416,6 +429,8 @@ Models from other programs (LM Studio…) work too but are not listed here: Scri
 2. Click “See the size and source”, read, then “Download” and confirm.
 3. Once “✔ installed”, check in the Engines part at the top of the page that it is the one chosen.
 4. To judge the change, do a dictation bench run (Measurements and trials) before and after.
+
+Already have this model in LM Studio? Do not download it a second time: choose LM Studio’s folder in the “Models folder” card.
 
 ### The “Add a model from Hugging Face” card
 

@@ -440,6 +440,8 @@ fn handle(ctx: &Context, mut request: Request) {
         (Method::Post, "api/trial/sample") => ok(request, trial::sample(ctx, &input)),
         (Method::Post, "api/trial/candidate") => ok(request, trial::candidate(ctx, &input)),
         (Method::Post, "api/pick-file") => ok(request, pick_file(input["kind"].as_str().unwrap_or(""))),
+        (Method::Post, "api/pick-folder") => ok(request, pick_folder()),
+        (Method::Get, "api/models/lm-studio") => ok(request, json!({"path": lm_studio_folder().map(|p| p.display().to_string())})),
         (Method::Post, "api/sounds/play") => {
             let volume = input["volume"].as_f64().unwrap_or(0.5);
             ctx.app.platform.sounds.play(input["name"].as_str().unwrap_or(""), volume);
@@ -986,6 +988,42 @@ fn pick_file(kind: &str) -> Value {
     }
 }
 
+/// « Choisir un dossier… » (dossier des modèles) : la boîte de choix de dossier du système, `{"path": null}` si on annule. Le chemin
+/// n'est pas enregistré ici : la page l'écrit dans `extraModelsFolder` (réglage de l'ordinateur), comme un autre réglage.
+fn pick_folder() -> Value {
+    const TITLE: &str = "Choisir le dossier des modèles (lu sur place, jamais modifié)";
+    #[cfg(windows)]
+    {
+        json!({"ok": true, "path": scriibe_platform::windows::file_dialog::pick_folder(TITLE)})
+    }
+    #[cfg(target_os = "macos")]
+    {
+        match scriibe_platform::macos::file_dialog::pick_folder(TITLE) {
+            Ok(path) => json!({"ok": true, "path": path}),
+            Err(e) => json!({"ok": false, "error": e}),
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        match scriibe_platform::linux::file_dialog::pick_folder(TITLE) {
+            Ok(path) => json!({"ok": true, "path": path}),
+            Err(e) => json!({"ok": false, "error": e}),
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+    {
+        let _ = TITLE;
+        json!({"ok": false, "error": "le choix d'un dossier n'est pas encore pris en charge sur ce système"})
+    }
+}
+
+/// Le dossier des modèles de LM Studio sur cet ordinateur, s'il existe (bouton « Dossier de LM Studio ») : ses réglages sont lus, jamais
+/// écrits.
+fn lm_studio_folder() -> Option<std::path::PathBuf> {
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(std::path::PathBuf::from)?;
+    scriibe_engines::library::lm_studio_folder(&home, cfg!(target_os = "linux"), |p| std::fs::read_to_string(p).ok(), |p| p.is_dir())
+}
+
 fn status(ctx: &Context) -> Value {
     let app = &ctx.app;
     let settings = app.config.settings();
@@ -1180,6 +1218,10 @@ fn patch_settings(ctx: &Context, changes: &Value) -> Result<Value, Failure> {
         ctx.app.llama.set_idle_limit(crate::app::idle_limit(after.llama_idle_minutes));
     }
     ctx.app.config.save_settings(&after).map_err(|e| Failure::Failed(e.to_string()))?;
+    if changes.get("extraModelsFolder").is_some() {
+        // Le dossier choisi (ou rechoisi après y avoir ajouté un modèle) est relu tout de suite, sans attendre la fin du cache.
+        ctx.app.library.refresh();
+    }
     serde_json::to_value(&after).map_err(|e| Failure::Failed(e.to_string()))
 }
 
@@ -1573,7 +1615,7 @@ fn downloads_state(ctx: &Context) -> Value {
     let progress = ctx.downloads.progress();
     let items: Vec<Value> = downloads::ITEMS
         .iter()
-        .filter(|item| downloads::offered(item.id))
+        .filter(|item| downloads::offered(item.id) && !downloads::ASSISTANT_ONLY.contains(&item.id))
         // La variante CUDA de whisper.cpp (bêta) n'est proposée qu'avec une carte NVIDIA détectée.
         .filter(|item| item.id != "whisper-cuda" || engines_step::nvidia_gpu())
         .map(|item| {
@@ -2117,6 +2159,29 @@ mod tests {
         let after = merge_settings(&before, &json!({"schemaVersion": 99, "language": "en"})).unwrap();
         assert_eq!(after.schema_version, before.schema_version, "ignoré sans erreur : la page peut renvoyer le bloc entier");
         assert_eq!(after.language, scriibe_core::settings::DictationLanguage::EN);
+    }
+
+    /// Le dossier des modèles choisi dans l'onglet Installation (« Choisir un dossier… », « Dossier de LM Studio ») est gardé après un
+    /// redémarrage ; « Aucun » (chaîne vide) aussi. Même chemin que la route `api/settings` : verrou, fusion, écriture, puis relecture du
+    /// disque par une configuration neuve, comme au lancement.
+    #[test]
+    fn the_chosen_models_folder_is_kept_after_a_restart_and_so_is_none() {
+        let (dir, config, _) = profiles_io::tests::world("extra-folder-restart");
+        let chosen = dir.join("LM Studio").join("models").to_string_lossy().into_owned();
+        let save = |config: &FileConfig, value: &str| {
+            let (_guard, changes) = settings_guard(config, &json!({"extraModelsFolder": value})).unwrap();
+            let after = merge_settings(&config.settings(), &changes).unwrap();
+            config.save_settings(&after).unwrap();
+        };
+        // Réglage de l'ordinateur : relu sans choisir d'utilisateur.
+        let reopened = || FileConfig::new(dir.clone()).settings().extra_models_folder;
+        save(&config, &chosen);
+        drop(config);
+        assert_eq!(reopened(), chosen, "le dossier choisi est relu du disque");
+        let config = FileConfig::new(dir.clone());
+        save(&config, "");
+        assert_eq!(reopened(), "", "« Aucun » aussi");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

@@ -596,6 +596,29 @@ pub struct Choice {
     pub own: bool,
 }
 
+/// Le dossier des modèles de LM Studio, proposé par le bouton « Dossier de LM Studio » (`.lmstudio` est caché : invisible dans la
+/// boîte de choix du Mac et de Linux). Dans l'ordre : `downloadsFolder` de `<home>/.lmstudio/settings.json` (**lu**, jamais écrit),
+/// puis `<home>/.lmstudio/models`, puis, sous Linux, l'ancien emplacement `<home>/.cache/lm-studio/models`. Seul un dossier qui existe
+/// est proposé. `read` rend le texte d'un fichier, `is_dir` dit si un chemin est un dossier (les essais les simulent).
+pub fn lm_studio_folder(
+    home: &Path,
+    linux: bool,
+    read: impl Fn(&Path) -> Option<String>,
+    is_dir: impl Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    let base = home.join(".lmstudio");
+    let chosen = read(&base.join("settings.json"))
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|json| json["downloadsFolder"].as_str().map(str::trim).map(PathBuf::from))
+        .filter(|p| p.is_absolute());
+    let mut candidates: Vec<PathBuf> = chosen.into_iter().collect();
+    candidates.push(base.join("models"));
+    if linux {
+        candidates.push(home.join(".cache").join("lm-studio").join("models"));
+    }
+    candidates.into_iter().find(|p| is_dir(p))
+}
+
 #[cfg(test)]
 #[path = "library_tests.rs"]
 mod tests;

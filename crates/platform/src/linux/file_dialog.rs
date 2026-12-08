@@ -65,6 +65,12 @@ pub fn try_pick_file(title: &str, filter: &[(&str, &str)]) -> Result<Option<Stri
     block_on(async move { outcome(request.send().await.and_then(|r| r.response())) })?
 }
 
+/// Un dossier choisi (« Choisir un dossier… » du dossier des modèles) ; `Ok(None)` si l'utilisateur annule.
+pub fn pick_folder(title: &str) -> Result<Option<String>, String> {
+    let request = SelectedFiles::open_file().title(title).modal(true).multiple(false).directory(true);
+    block_on(async move { outcome(request.send().await.and_then(|r| r.response())) })?
+}
+
 /// Le chemin choisi pour enregistrer (le portail demande lui-même confirmation avant d'écraser) ; `Ok(None)` si l'utilisateur annule.
 pub fn pick_save(title: &str, default_name: &str, filter: &[(&str, &str)]) -> Result<Option<String>, String> {
     let request = SelectedFiles::save_file().title(title).modal(true).current_name(default_name).filters(filters(filter));

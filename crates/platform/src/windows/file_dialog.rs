@@ -43,6 +43,38 @@ pub fn pick_file(title: &str, filter: &[(&str, &str)]) -> Option<String> {
     Some(std::ffi::OsString::from_wide(&path[..length]).to_string_lossy().into_owned())
 }
 
+/// Ouvre la boîte « Rechercher un dossier » (`SHBrowseForFolderW`, nouveau style) et rend le dossier choisi (rien si on annule ou si
+/// l'élément n'est pas un dossier du disque). Mêmes précautions que `pick_file` : bloquant, COM sur le fil appelant.
+pub fn pick_folder(title: &str) -> Option<String> {
+    use windows_sys::Win32::System::Com::CoTaskMemFree;
+    use windows_sys::Win32::UI::Shell::{SHBrowseForFolderW, SHGetPathFromIDListW, BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS, BROWSEINFOW};
+    let title: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+    // `SHGetPathFromIDListW` écrit au plus MAX_PATH (260) caractères ; le tampon est plus grand.
+    let mut path = vec![0u16; 1024];
+    // SAFETY : la structure est initialisée à zéro puis remplie ; les tampons vivent pendant tout l'appel (bloquant) ; la liste rendue
+    // par la boîte est libérée par `CoTaskMemFree`, comme le veut la documentation.
+    let chosen = unsafe {
+        let com = CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) >= 0;
+        let mut info: BROWSEINFOW = std::mem::zeroed();
+        info.lpszTitle = title.as_ptr();
+        info.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+        let list = SHBrowseForFolderW(&info);
+        let picked = !list.is_null() && SHGetPathFromIDListW(list, path.as_mut_ptr()) != 0;
+        if !list.is_null() {
+            CoTaskMemFree(list as *const _);
+        }
+        if com {
+            CoUninitialize();
+        }
+        picked
+    };
+    if !chosen {
+        return None;
+    }
+    let length = path.iter().position(|c| *c == 0).unwrap_or(path.len());
+    Some(std::ffi::OsString::from_wide(&path[..length]).to_string_lossy().into_owned()).filter(|p| !p.is_empty())
+}
+
 /// Ouvre la boîte « Enregistrer sous » avec un nom proposé et rend le chemin choisi (rien si on annule ; Windows demande
 /// confirmation avant d'écraser). Mêmes précautions que `pick_file` : bloquant, COM sur le fil appelant.
 pub fn pick_save(title: &str, default_name: &str, filter: &[(&str, &str)]) -> Option<String> {

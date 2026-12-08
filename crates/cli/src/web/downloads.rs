@@ -60,7 +60,7 @@ pub const ITEMS: [Item; 14] = [
     Item { id: "whisper-small", label: "Modèle Whisper « small »", detail: "Plus précis, plus lent.", kind: "whisper" },
     Item {
         id: "whisper-turbo",
-        label: "Modèle Whisper « large-v3-turbo » (quantifié)",
+        label: "Modèle Whisper « large-v3-turbo » (quantifié) — recommandé",
         detail: "Le plus précis ; pour une machine puissante (carte graphique, 12 Go de mémoire ou plus). Plus lourd et plus lent sur le processeur seul.",
         kind: "whisper",
     },
@@ -83,9 +83,9 @@ pub const ITEMS: [Item; 14] = [
         kind: "program",
     },
     Item {
-        id: "qwen-0.5b",
-        label: "Modèle de mise au propre « Qwen 2.5 0,5 B »",
-        detail: "Très petit (≈ 400 Mo) : le plus rapide sur processeur, à essayer avant de juger sa qualité (Apache 2.0).",
+        id: "gemma-4-e4b",
+        label: "Modèle de mise au propre « Gemma 4 E4B » (français-anglais) — recommandé",
+        detail: "Essayé avec Scriibe : la famille Gemma 4 E4B met au propre une dictée en 0,5 s environ sur un Mac à 32 Go (banc de mise au propre). Cette version (LaToucheCarre, ≈ 3,4 Go) est réglée pour le français et l'anglais. Tu as déjà LM Studio ? Choisis plutôt son dossier dans « Dossier des modèles » : rien n'est copié.",
         kind: "llama",
     },
     Item {
@@ -116,6 +116,10 @@ fn engine_of(id: &str) -> Option<(&'static str, &'static str)> {
         _ => None,
     }
 }
+
+/// Les modèles que seul l'assistant de départ installe (ses chaînes « petit modèle » et « carte graphique », mesurées avec eux) : la carte
+/// « Modèles recommandés » ne les montre plus, elle ne propose que des modèles essayés avec Scriibe (Gemma 4 E4B pour la mise au propre).
+pub const ASSISTANT_ONLY: [&str; 2] = ["qwen-1.5b", "qwen-3b"];
 
 /// La page ne montre que les programmes de son système : ceux de Windows seulement sous Windows, ceux de Linux seulement sous Linux, ceux du Mac seulement sur Mac (Homebrew reste possible : la page l'explique).
 pub fn offered(id: &str) -> bool {
@@ -280,7 +284,10 @@ pub fn resolve(id: &str, data: &Path) -> Result<Resolved, String> {
         "whisper-base" => hub_file("ggerganov/whisper.cpp", "ggml-base.bin")?,
         "whisper-small" => hub_file("ggerganov/whisper.cpp", "ggml-small.bin")?,
         "whisper-turbo" => hub_file("ggerganov/whisper.cpp", "ggml-large-v3-turbo-q5_0.bin")?,
-        "qwen-0.5b" => hub_file("Qwen/Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q4_k_m.gguf")?,
+        "gemma-4-e4b" => hub_file(
+            "LaToucheCarre/LaToucheCarre-Texte-XL-Gemma-4-E4B-QAT-UD-Q4_K_XL-FR-EN-GGUF",
+            "latouchecarre-gemma-4-E4B-it-qat-UD-Q4_K_XL-fr-en.gguf",
+        )?,
         "qwen-1.5b" => hub_file("Qwen/Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q4_k_m.gguf")?,
         "qwen-3b" => hub_file("Qwen/Qwen2.5-3B-Instruct-GGUF", "qwen2.5-3b-instruct-q4_k_m.gguf")?,
         other => return Err(format!("téléchargement inconnu : {other}")),
@@ -925,6 +932,30 @@ mod tests {
         assert_eq!(total_from_content_range("bytes 100-999/1000"), Some(1000));
         assert_eq!(total_from_content_range("bytes */1000"), Some(1000));
         assert_eq!(total_from_content_range("bytes 0-9/*"), None);
+    }
+
+    /// Carte « Modèles recommandés » : Whisper base, small et large-v3-turbo (recommandé), et un seul modèle de mise au propre, Gemma 4
+    /// E4B (essayé avec Scriibe) ; les Qwen 2.5 ne restent que pour l'assistant de départ, qui les installe encore.
+    #[test]
+    fn the_recommended_card_offers_tried_models_only_and_the_assistant_keeps_its_own() {
+        let card: Vec<&str> = ITEMS.iter().filter(|i| i.kind != "program" && !ASSISTANT_ONLY.contains(&i.id)).map(|i| i.id).collect();
+        assert_eq!(card, ["whisper-base", "whisper-small", "whisper-turbo", "gemma-4-e4b"]);
+        let cleanup: Vec<&Item> = ITEMS.iter().filter(|i| card.contains(&i.id) && i.kind == "llama").collect();
+        assert_eq!(cleanup.len(), 1);
+        assert!(cleanup[0].label.contains("recommandé") && cleanup[0].detail.contains("LM Studio"));
+        let item = |id: &str| ITEMS.iter().find(|i| i.id == id).unwrap();
+        let tried = scriibe_engines::library::Found {
+            path: std::env::temp_dir().join("latouchecarre-gemma-4-E4B-it-qat-UD-Q4_K_XL-fr-en.gguf"),
+            size: 3_436_577_312,
+            dataless: false,
+            split: false,
+            whisper: false,
+        };
+        assert_eq!(scriibe_engines::library::llama_fit(&tried), scriibe_engines::library::Fit::Tried, "le fichier proposé est « essayé »");
+        assert!(item("whisper-turbo").label.contains("recommandé"));
+        for id in ASSISTANT_ONLY {
+            assert_eq!(item(id).kind, "llama", "{id} reste téléchargeable pour l'assistant");
+        }
     }
 
     #[test]

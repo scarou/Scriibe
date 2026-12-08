@@ -462,3 +462,29 @@ fn not_adapted_models_of_the_chosen_folder_stay_visible_in_the_selector() {
     assert_eq!(fits, [Fit::Tried, Fit::Split, Fit::NotDownloaded]);
     assert_eq!(lib.llama_models().len(), 1, "ni l'un ni l'autre n'est lancé");
 }
+
+#[test]
+fn the_lm_studio_folder_is_read_from_its_settings_then_guessed_and_only_proposed_if_it_exists() {
+    let home = root().join("maison");
+    let moved = root().join("disque").join("modeles-lms");
+    let lms_default = home.join(".lmstudio").join("models");
+    let settings = serde_json::json!({ "downloadsFolder": moved.to_string_lossy() }).to_string();
+    let read_ok = |p: &Path| (p == home.join(".lmstudio").join("settings.json")).then(|| settings.clone());
+    let nothing = |_: &Path| None;
+    let dirs = |list: Vec<PathBuf>| move |p: &Path| list.iter().any(|d| d == p);
+    // Le dossier réglé dans LM Studio d'abord, s'il existe.
+    assert_eq!(lm_studio_folder(&home, false, read_ok, dirs(vec![moved.clone(), lms_default.clone()])), Some(moved.clone()));
+    // Réglé mais absent (disque débranché) : l'emplacement par défaut.
+    assert_eq!(lm_studio_folder(&home, false, read_ok, dirs(vec![lms_default.clone()])), Some(lms_default.clone()));
+    // Réglages illisibles ou chemin relatif : ignorés.
+    let broken = |_: &Path| Some("{".to_string());
+    assert_eq!(lm_studio_folder(&home, false, broken, dirs(vec![lms_default.clone()])), Some(lms_default.clone()));
+    let relative = |_: &Path| Some(serde_json::json!({ "downloadsFolder": "modeles" }).to_string());
+    assert_eq!(lm_studio_folder(&home, false, relative, dirs(vec![PathBuf::from("modeles")])), None);
+    // Linux : l'ancien emplacement, seulement sous Linux.
+    let old = home.join(".cache").join("lm-studio").join("models");
+    assert_eq!(lm_studio_folder(&home, true, nothing, dirs(vec![old.clone()])), Some(old.clone()));
+    assert_eq!(lm_studio_folder(&home, false, nothing, dirs(vec![old])), None);
+    // Pas de LM Studio : rien n'est proposé.
+    assert_eq!(lm_studio_folder(&home, true, nothing, dirs(vec![])), None);
+}

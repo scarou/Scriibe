@@ -410,6 +410,35 @@ export interface InstalledModel {
   used: boolean;
 }
 
+/** Un modèle du dossier choisi (`extraModelsFolder`) : lu sur place, jamais supprimé par Scriibe. */
+export interface ExtraModel {
+  name: string;
+  path: string;
+  size: number;
+  kind: 'llama' | 'whisper';
+  used: boolean;
+  dataless: boolean;
+  split: boolean;
+  /** « tried », « fits », « too-big », « split », « not-downloaded ». */
+  fit: string;
+  readOnly: true;
+}
+
+/** État du dossier choisi : `not-set`, `ready`, `empty`, `missing`, `not-a-folder`, `denied`, `slow`, `too-big`, `inside-scriibe`. */
+export interface ExtraFolder {
+  path: string;
+  status: string;
+  ignored: number;
+  models: ExtraModel[];
+}
+
+/** Réponse de `api/models` : le dossier de Scriibe, ses modèles, et le dossier choisi. */
+export interface ModelsState {
+  folder: string;
+  models: InstalledModel[];
+  extra: ExtraFolder;
+}
+
 export type DownloadProgress = { state: 'idle' | 'running' | 'done' | 'failed'; done?: number; total?: number; error?: string };
 
 /** Ce que Hugging Face répond à « Chercher » : les fichiers d'un dépôt, ou des dépôts. */

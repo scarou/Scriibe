@@ -7,6 +7,7 @@
   import { settings } from '../lib/settings.svelte';
   import HubSearch from '../components/HubSearch.svelte';
   import InstalledModels from '../components/InstalledModels.svelte';
+  import ModelsFolder from '../components/ModelsFolder.svelte';
   import { base, percent } from '../lib/format';
   import { mo } from '../lib/display.svelte';
   import { keyName, t } from '../lib/i18n.svelte';
@@ -214,9 +215,11 @@ brew install llama.cpp</pre></div>
   </Card>
 {/if}
 
+<ModelsFolder />
+
 <InstalledModels />
 
-<Card help="engines" id="install-modeles-recommandes" title={t('Modèles recommandés')} intro={t('Une courte liste pour démarrer, choisie lors des premiers essais. D’autres modèles se trouvent dans la carte suivante.')}>
+<Card help="engines" id="install-modeles-recommandes" title={t('Modèles recommandés')} intro={t('Des modèles essayés avec Scriibe, pour démarrer sans chercher. Un modèle déjà dans LM Studio n’a pas besoin d’être retéléchargé : choisis son dossier dans « Dossier des modèles ». D’autres modèles se trouvent dans la carte suivante.')}>
   {#each items.filter((i) => i.kind !== 'program') as it (it.id)}{@render offer(it)}{/each}
 </Card>
 

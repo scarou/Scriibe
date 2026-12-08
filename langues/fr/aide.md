@@ -394,6 +394,19 @@ Les programmes que Scriibe installe lui-même sont **gérés** : chaque version 
 
 {{if mac}}Sur Mac, ces programmes sont ceux de Scriibe, vérifiés par la signature de l’auteur, et chaque mise à jour de Scriibe les renouvelle ; Homebrew est une autre façon de les installer. {{/if}}{{if windows}}Avec une carte graphique, deux versions plus rapides sont proposées : « llama-server (carte graphique Vulkan) » pour la mise au propre et « whisper-server (carte NVIDIA, CUDA — bêta) » pour la transcription. Chacune remplace la version processeur ; pour revenir en arrière, retélécharge la version processeur. {{/if}}Laisse décochée la case « Utiliser d’abord les moteurs du système » si tu n’installes pas ces programmes toi-même.
 
+### Carte « Dossier des modèles »
+
+**À quoi elle sert.** Scriibe range ses modèles dans son propre dossier, et ses téléchargements vont toujours là. Cette carte lui indique un dossier **en plus**, celui de LM Studio par exemple : ses modèles sont lus sur place, sans copie, et apparaissent dans « Modèles installés » et dans le choix du modèle. Scriibe n’y écrit, n’y déplace ni n’y supprime jamais rien, et ne ferme aucun programme qui s’en sert.
+
+**Quand t’en servir.** Quand tu as déjà des modèles ailleurs (LM Studio, un disque externe) : tu évites d’en garder deux copies de plusieurs Go.
+
+1. Clique sur « Dossier de LM Studio » (le bouton n’apparaît que si LM Studio est trouvé), ou sur « Choisir un dossier… » et désigne le dossier qui contient les modèles.
+2. Lis la ligne sous le chemin : combien de modèles sont trouvés et combien sont adaptés à Scriibe, ou pourquoi le dossier ne se lit pas.
+3. Choisis le modèle dans la partie Moteurs, en haut de la page : les modèles essayés, puis les adaptés, viennent d’abord.
+4. Pour revenir au seul dossier de Scriibe, clique sur « Aucun (dossier de Scriibe seul) ».
+
+Le choix est gardé après un redémarrage. Si le dossier disparaît (disque débranché, dossier renommé), Scriibe continue avec ses propres modèles et garde le réglage : tout revient quand le dossier revient. Un modèle de mise au propre de plus de 6 Go est « non adapté » : trop lent pour une dictée. Seuls les modèles GGUF et Whisper (ggml) sont lus ; les autres formats (MLX, ONNX) sont ignorés. {{if mac}}Si macOS refuse l’accès (Documents, Bureau, iCloud Drive, disque externe), autorise Scriibe dans Réglages Système → Confidentialité et sécurité → Fichiers et dossiers.{{/if}}
+
 ### Carte « Modèles installés »
 
 **À quoi elle sert.** Elle liste les modèles rangés dans le dossier de Scriibe : leur nom, leur rôle (transcription ou mise au propre), leur taille, et « utilisé » pour ceux qui servent en ce moment. Un « téléchargement interrompu » est un fichier incomplet : tu peux le supprimer.
@@ -404,11 +417,11 @@ Les programmes que Scriibe installe lui-même sont **gérés** : chaque version 
 2. Clique sur « Supprimer », relis le nom et l’emplacement, puis confirme.
 3. Si c’était le modèle « utilisé », choisis-en un autre dans la partie Moteurs, en haut de la page, ou installe-en un.
 
-Les modèles d’autres programmes (LM Studio…) marchent aussi mais ne sont pas listés ici : Scriibe ne les supprime jamais.
+Les modèles du dossier choisi (carte « Dossier des modèles ») y figurent aussi, marqués « dans le dossier choisi (lecture seule) » : pas de bouton « Supprimer », Scriibe ne les supprime jamais.
 
 ### Carte « Modèles recommandés »
 
-**À quoi elle sert.** Une courte liste de modèles déjà essayés avec Scriibe, pour démarrer sans chercher : des modèles Whisper pour la transcription et des modèles Qwen pour la mise au propre. Plus un modèle est gros, mieux il entend ou rédige, et plus il est lent.
+**À quoi elle sert.** Des modèles essayés avec Scriibe, pour démarrer sans chercher : trois modèles Whisper pour la transcription (« large-v3-turbo » recommandé) et un seul modèle de mise au propre, Gemma 4 E4B, le seul passé au banc avec un bon résultat. Plus un modèle est gros, mieux il entend ou rédige, et plus il est lent ; au-delà de 6 Go, un modèle de mise au propre est trop lent pour une dictée.
 
 **Quand t’en servir.** Au premier démarrage si l’assistant ne l’a pas fait, ou quand tu veux un modèle plus précis ou plus rapide que le tien. Sans idée précise, l’assistant de l’Accueil choisit pour toi.
 
@@ -416,6 +429,8 @@ Les modèles d’autres programmes (LM Studio…) marchent aussi mais ne sont pa
 2. Clique sur « Voir la taille et la source », relis, puis « Télécharger » et confirme.
 3. Une fois « ✔ installé », vérifie dans la partie Moteurs, en haut de la page, que c’est bien lui qui est choisi.
 4. Pour juger le changement, fais un passage du banc de dictée (Mesures et essais) avant et après.
+
+Tu as déjà ce modèle dans LM Studio ? Ne le télécharge pas une deuxième fois : choisis le dossier de LM Studio dans la carte « Dossier des modèles ».
 
 ### Carte « Ajouter un modèle depuis Hugging Face »
 

@@ -70,5 +70,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_Controls_Dialogs",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
+    # `SHBrowseForFolderW` (choix du dossier des modèles) rend une liste d'éléments (`ITEMIDLIST`).
+    "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }

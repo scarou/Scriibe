@@ -47,6 +47,16 @@ pub fn try_pick_file(title: &str, filter: &[(&str, &str)]) -> Result<Option<Stri
     run(&script(title, filter))
 }
 
+/// Le script de la boîte « Choisir un dossier » (`choose folder`) ; le chemin rendu finit par « / ».
+fn folder_script(title: &str) -> String {
+    format!("POSIX path of (choose folder with prompt \"{}\")", title.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// Le dossier choisi (sans « / » final), `Ok(None)` si l'utilisateur annule.
+pub fn pick_folder(title: &str) -> Result<Option<String>, String> {
+    Ok(run(&folder_script(title))?.map(|p| if p.len() > 1 { p.trim_end_matches('/').to_string() } else { p }))
+}
+
 /// Le script de la boîte « Enregistrer sous » : un nom proposé, que l'utilisateur change et dont il choisit le dossier.
 fn save_script(title: &str, default_name: &str) -> String {
     let escape = |text: &str| text.replace('\\', "\\\\").replace('"', "\\\"");
@@ -75,6 +85,11 @@ mod tests {
             save_script("Enregistrer \"ce\" mode", "scriibe-mode-sms.scriibe.json"),
             "POSIX path of (choose file name with prompt \"Enregistrer \\\"ce\\\" mode\" default name \"scriibe-mode-sms.scriibe.json\")"
         );
+    }
+
+    #[test]
+    fn the_folder_script_escapes_the_title() {
+        assert_eq!(folder_script("Dossier \"des\" modèles"), "POSIX path of (choose folder with prompt \"Dossier \\\"des\\\" modèles\")");
     }
 
     #[test]

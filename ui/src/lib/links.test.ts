@@ -52,7 +52,7 @@ describe('liens vers une page ou une carte', () => {
     for (const [file, src] of files) for (const m of src.matchAll(/<Card\b[^>]*?\bid="([^"]+)"/g)) owner.set(m[1], file);
     const pageFile: Record<string, string[]> = {
       dictate: ['Settings.svelte', 'KeyPicker.svelte'], profile: ['Users.svelte', 'Settings.svelte'], style: ['Modes.svelte'],
-      engines: ['Settings.svelte', 'Install.svelte', 'InstalledModels.svelte', 'HubSearch.svelte'], appearance: ['Settings.svelte'],
+      engines: ['Settings.svelte', 'Install.svelte', 'InstalledModels.svelte', 'ModelsFolder.svelte', 'HubSearch.svelte'], appearance: ['Settings.svelte'],
       data: ['System.svelte', 'BackupTransfer.svelte', 'Update.svelte', 'Settings.svelte'], measures: ['Bench.svelte', 'Journal.svelte', 'Dashboard.svelte', 'TimingsCard.svelte', 'Measures.svelte', 'BenchArchive.svelte', 'TrialBench.svelte'],
       commands: ['commands/'], dictionary: ['Dictionary.svelte'], history: ['History.svelte'], dashboard: ['Dashboard.svelte'],
     };
