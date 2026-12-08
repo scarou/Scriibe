@@ -107,11 +107,22 @@ fi
 
 # 5. Workflows changés depuis la dernière version signée de ce dépôt.
 dernier="$(awk -F'\t' -v d="$depot" '$1==d {c=$3} END {print c}' "$journal")"
+# Le commit noté peut avoir disparu (historique réécrit) : on prend alors celui de l'étiquette de cette version. Introuvable des
+# deux façons : refusé, jamais « aucun changement » par défaut (un git diff en échec ne rend rien).
+if [ -n "$dernier" ] && ! git cat-file -e "$dernier^{commit}" 2>/dev/null; then
+  dernier_version="$(awk -F'\t' -v d="$depot" '$1==d {v=$2} END {print v}' "$journal")"
+  etiquette="$(git rev-parse -q --verify "refs/tags/v$dernier_version^{commit}" || true)"
+  [ -n "$etiquette" ] || { echo "Le commit de la dernière version signée ($dernier_version, ${dernier:0:7}) est introuvable, et l'étiquette v$dernier_version aussi (git fetch --tags ?) : impossible de comparer les workflows, refusé."; exit 1; }
+  echo "Le commit noté pour $dernier_version (${dernier:0:7}) n'existe plus (historique réécrit ?) : comparaison avec l'étiquette v$dernier_version (${etiquette:0:7})."
+  dernier="$etiquette"
+fi
 if [ -z "$dernier" ]; then
   echo; echo "Première version signée pour $depot : relis les workflows qui ont produit les fichiers :"
   git ls-tree --name-only "$commit" .github/workflows/
   demander "Les workflows de ${commit:0:7} sont-ils ceux que tu attends ?" || { echo "Annulé : rien n'est signé."; exit 0; }
-elif [ -n "$(git diff --name-only "$dernier" "$commit" -- .github/workflows/)" ]; then
+elif ! changes="$(git diff --name-only "$dernier" "$commit" -- .github/workflows/)"; then
+  echo "Comparaison des workflows impossible (${dernier:0:7} → ${commit:0:7}) : refusé."; exit 1
+elif [ -n "$changes" ]; then
   echo; echo "Workflows changés depuis la dernière version signée (${dernier:0:7}) :"
   git --no-pager diff "$dernier" "$commit" -- .github/workflows/
   demander "Ces changements sont-ils voulus ?" || { echo "Annulé : rien n'est signé."; exit 0; }
