@@ -66,6 +66,11 @@ pub trait Launcher: Send + Sync {
     fn config(&self) -> &ServerConfig;
     fn binary(&self) -> Option<PathBuf>;
     fn model_exists(&self, model: &str) -> bool;
+    /// Contrôle du programme avant chaque démarrage du serveur (moteur géré : tous les fichiers de son dossier ont toujours leur somme).
+    /// `Err` : le message à montrer, le serveur n'est pas lancé. Par défaut, rien à contrôler.
+    fn verify_binary(&self, _binary: &Path) -> Result<(), String> {
+        Ok(())
+    }
     /// Les options, et si l'assistant MTP y est vraiment (il peut manquer à côté du modèle).
     fn args(&self, model: &str, use_assistant: bool) -> (Vec<String>, bool);
     /// Précision ajoutée à la ligne du journal (« , avec assistant MTP »).
@@ -380,6 +385,10 @@ impl<L: Launcher> EngineServer<L> {
         };
         if model.is_empty() || !self.launcher.model_exists(model) {
             return Err(StartError::Failed(ServiceError::new(self.launcher.missing_model())));
+        }
+        if let Err(message) = self.launcher.verify_binary(&binary) {
+            self.log(&message);
+            return Err(StartError::Failed(ServiceError::new(message)));
         }
         self.rt.spawner.kill_matching(&cfg.orphan_needles);
         if sweeps(&cfg, model) {

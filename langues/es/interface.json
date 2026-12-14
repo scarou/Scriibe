@@ -1091,6 +1091,8 @@
   "{engine} : aucune version précédente gardée": "{engine}: no se conserva ninguna versión anterior",
   "{engine} {previous} ne passe pas l'essai ({why}) : pas de retour, {current} reste en service": "{engine} {previous} no supera la prueba ({why}): no se vuelve atrás, {current} sigue en servicio",
   "{engine} a changé pendant l'essai : pas de retour": "{engine} ha cambiado durante la prueba: no se vuelve atrás",
+  "{engine} {version} a été modifié depuis son installation : réinstalle-le (Installation → Versions)": "{engine} {version} se ha modificado desde su instalación: reinstálalo (Instalación → Versiones)",
+  "Place insuffisante : {need} Mo nécessaires, {free} Mo libres": "Espacio insuficiente: se necesitan {need} MB, hay {free} MB libres",
   "fichier plus gros qu'annoncé (plus de {n} Mo) : téléchargement arrêté": "archivo más grande de lo anunciado (más de {n} MB): descarga detenida",
   "{engine} s'est arrêté au démarrage alors que le modèle est lisible : c'est le moteur qui ne démarre pas (voir {file})": "{engine} se ha detenido al arrancar aunque el modelo es legible: es el motor el que no arranca (consulta {file})",
   "{engine} s'est arrêté au démarrage alors que le modèle est lisible : c'est le moteur qui ne démarre pas": "{engine} se ha detenido al arrancar aunque el modelo es legible: es el motor el que no arranca",

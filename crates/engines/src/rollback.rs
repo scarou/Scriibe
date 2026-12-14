@@ -38,6 +38,8 @@ pub struct EngineState {
     pub rolled_back: Option<(String, String)>,
     /// Dossiers à ne plus essayer, avec la version de Scriibe qui les a refusés.
     pub refused: Vec<(String, String)>,
+    /// Le dossier installé **à côté** sans être en service (« Installer » sans bascule) : au plus un, gardé par le nettoyage (§ 4.5).
+    pub installed: Option<String>,
 }
 
 impl EngineState {
@@ -47,6 +49,7 @@ impl EngineState {
             previous: text(&value["previous"]),
             failures: value["failures"].as_u64().unwrap_or(0) as u32,
             rolled_back: text(&value["rolledBack"]["from"]).zip(text(&value["rolledBack"]["to"])),
+            installed: text(&value["installee"]),
             refused: value["refused"]
                 .as_array()
                 .into_iter()
@@ -61,6 +64,7 @@ impl EngineState {
             "previous": self.previous,
             "failures": self.failures,
             "rolledBack": self.rolled_back.as_ref().map(|(from, to)| json!({"from": from, "to": to})),
+            "installee": self.installed,
             "refused": self.refused.iter().map(|(folder, scriibe)| json!({"folder": folder, "scriibe": scriibe})).collect::<Vec<_>>(),
         })
     }
@@ -310,6 +314,7 @@ mod tests {
             failures: 1,
             rolled_back: Some(("b8123-vulkan".into(), "b8001-vulkan".into())),
             refused: vec![("b8123-vulkan".into(), "0.16.0".into())],
+            installed: Some("b8200-vulkan".into()),
         };
         write_state(&dir, "llama", &llama).unwrap();
         record_switch(&dir, "whisper", Some("v1.9.4-cpu")).unwrap();

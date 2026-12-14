@@ -59,31 +59,134 @@ pub fn check_zip(bytes: &[u8], file: &EngineFile) -> Result<(), String> {
     Ok(())
 }
 
-/// Marque, dans un dossier versionné, ce qui a été vérifié : le SHA-256 du zip du manifeste et celui du programme décompressé.
+/// Marque, dans un dossier versionné, ce qui a été vérifié : le SHA-256 du zip du manifeste, celui du programme décompressé et, depuis
+/// la 0.27, la taille et le SHA-256 de **chaque fichier** du dossier (chemin relatif, `/` partout). Une ancienne marque (sans `fichiers`)
+/// reste acceptée : `verify_folder` la réécrit au nouveau format au premier lancement réussi.
 pub const VERIFIED_FILE: &str = ".scriibe-verifie.json";
+
+/// Un fichier trouvé en plus dans un dossier marqué le rend suspect s'il est exécutable.
+fn is_executable_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    [".exe", ".dll", ".dylib", ".so", ".bat", ".cmd", ".sh", ".ps1"].iter().any(|e| lower.ends_with(e)) || lower.contains(".so.")
+}
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+fn hash_file(path: &Path) -> std::io::Result<String> {
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(path)?, &mut hasher)?;
+    Ok(hex(&hasher.finalize()))
+}
+
+type FileSums = std::collections::BTreeMap<String, (u64, String)>;
+
+/// Tous les fichiers du dossier : `chemin relatif -> (taille, SHA-256)`. Un lien symbolique est noté par sa cible (jamais suivi).
+fn folder_files(folder: &Path) -> Result<FileSums, String> {
+    fn walk(dir: &Path, base: &Path, out: &mut FileSums) -> Result<(), String> {
+        let entries = std::fs::read_dir(dir).map_err(|e| format!("{} illisible ({e})", dir.display()))?;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let rel = path.strip_prefix(base).map(|r| r.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+            if rel == VERIFIED_FILE {
+                continue;
+            }
+            let kind = entry.file_type().map_err(|e| format!("{rel} illisible ({e})"))?;
+            if kind.is_symlink() {
+                let target = std::fs::read_link(&path).map(|t| t.to_string_lossy().into_owned()).unwrap_or_default();
+                out.insert(rel, (0, format!("lien:{target}")));
+            } else if kind.is_dir() {
+                walk(&path, base, out)?;
+            } else {
+                let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+                let sum = hash_file(&path).map_err(|e| format!("{rel} illisible ({e})"))?;
+                out.insert(rel, (size, sum));
+            }
+        }
+        Ok(())
+    }
+    let mut out = FileSums::new();
+    walk(folder, folder, &mut out)?;
+    Ok(out)
+}
+
+fn files_json(files: &FileSums) -> serde_json::Value {
+    serde_json::Value::Object(
+        files.iter().map(|(k, (size, sum))| (k.clone(), serde_json::json!({"taille": size, "sha256": sum}))).collect(),
+    )
+}
+
 /// Écrit la marque d'un dossier dont le contenu vient d'un zip vérifié (taille et SHA-256 du manifeste) et décompressé par Scriibe.
 pub fn mark_verified(folder: &Path, program: &str, file: &EngineFile) -> Result<(), String> {
-    let bytes = std::fs::read(folder.join(program)).map_err(|e| format!("{program} illisible ({e})"))?;
-    let mark = serde_json::json!({"zip": hex(&file.sha256), "programme": hex(&Sha256::digest(bytes))});
+    let program_sum = hash_file(&folder.join(program)).map_err(|e| format!("{program} illisible ({e})"))?;
+    write_mark(folder, &hex(&file.sha256), &program_sum)
+}
+
+fn write_mark(folder: &Path, zip: &str, program_sum: &str) -> Result<(), String> {
+    let files = folder_files(folder)?;
+    let mark = serde_json::json!({"zip": zip, "programme": program_sum, "fichiers": files_json(&files)});
     managed::write_atomic(&folder.join(VERIFIED_FILE), mark.to_string().as_bytes()).map_err(|e| format!("marque de vérification ({e})"))
 }
 
-/// Un dossier versionné est jugé bon par son **contenu**, pas par son nom : sa marque porte le SHA-256 du zip du manifeste, et le
-/// programme présent a toujours le SHA-256 relevé à la décompression. Un dossier du bon nom sans marque, ou dont le programme a changé,
-/// n'est pas repris (il est retéléchargé et remplacé).
+fn read_mark(folder: &Path) -> Option<serde_json::Value> {
+    std::fs::read_to_string(folder.join(VERIFIED_FILE)).ok().and_then(|t| serde_json::from_str(&t).ok())
+}
+
+/// Le contrôle de **tous les fichiers** d'une marque au nouveau format : chaque fichier noté a toujours sa taille et sa somme, et aucun
+/// fichier exécutable n'a été ajouté.
+fn check_all_files(folder: &Path, mark: &serde_json::Value) -> Result<(), String> {
+    let noted = mark["fichiers"].as_object().ok_or("marque sans liste de fichiers")?;
+    let now = folder_files(folder)?;
+    for (rel, entry) in noted {
+        match now.get(rel) {
+            Some((size, sum)) if Some(*size) == entry["taille"].as_u64() && Some(sum.as_str()) == entry["sha256"].as_str() => {}
+            Some(_) => return Err(format!("{rel} a changé")),
+            None => return Err(format!("{rel} a disparu")),
+        }
+    }
+    for rel in now.keys() {
+        let name = rel.rsplit('/').next().unwrap_or(rel);
+        if !noted.contains_key(rel) && is_executable_name(name) {
+            return Err(format!("{rel} a été ajouté"));
+        }
+    }
+    Ok(())
+}
+
+/// Un dossier versionné est jugé bon par son **contenu**, pas par son nom : sa marque porte le SHA-256 du zip du manifeste, le programme
+/// présent a toujours le SHA-256 relevé à la décompression, et, avec une marque au nouveau format, tous les fichiers sont intacts. Un
+/// dossier du bon nom sans marque, ou modifié, n'est pas repris (il est retéléchargé et remplacé).
 pub fn is_verified(folder: &Path, program: &str, file: &EngineFile) -> bool {
-    let Some(mark) =
-        std::fs::read_to_string(folder.join(VERIFIED_FILE)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-    else {
-        return false;
-    };
-    let Ok(bytes) = std::fs::read(folder.join(program)) else { return false };
-    mark["zip"].as_str() == Some(hex(&file.sha256).as_str()) && mark["programme"].as_str() == Some(hex(&Sha256::digest(bytes)).as_str())
+    let Some(mark) = read_mark(folder) else { return false };
+    let Ok(program_sum) = hash_file(&folder.join(program)) else { return false };
+    mark["zip"].as_str() == Some(hex(&file.sha256).as_str())
+        && mark["programme"].as_str() == Some(program_sum.as_str())
+        && (mark.get("fichiers").is_none() || check_all_files(folder, &mark).is_ok())
+}
+
+/// Le message d'un moteur modifié depuis son installation, **avec ses valeurs** : la page le reconnaît par ce modèle
+/// (`langues/en/interface.json`, même texte).
+pub const MODIFIED: &str = "{engine} {version} a été modifié depuis son installation : réinstalle-le (Installation → Versions)";
+
+/// Contrôle avant le lancement d'un moteur **géré** (au démarrage du serveur, pas à chaque dictée). Un dossier sans marque n'est pas jugé
+/// (moteur d'avant les marques) ; une ancienne marque est acceptée si le programme est conforme, puis réécrite au nouveau format ; une
+/// marque au nouveau format exige tous les fichiers intacts et aucun exécutable ajouté. `Err` : le message à montrer.
+pub fn verify_folder(folder: &Path, program: &str, label: &str) -> Result<(), String> {
+    let Some(mark) = read_mark(folder) else { return Ok(()) };
+    let version = folder.file_name().map(|n| managed::describe_folder(&n.to_string_lossy()).0).unwrap_or_default();
+    let modified = || MODIFIED.replace("{engine}", label).replace("{version}", &version);
+    let Ok(program_sum) = hash_file(&folder.join(program)) else { return Err(modified()) };
+    if mark["programme"].as_str() != Some(program_sum.as_str()) {
+        return Err(modified());
+    }
+    if mark.get("fichiers").is_some() {
+        return check_all_files(folder, &mark).map_err(|_| modified());
+    }
+    if let Some(zip) = mark["zip"].as_str() {
+        let _ = write_mark(folder, zip, &program_sum);
+    }
+    Ok(())
 }
 
 fn current_text(engines: &Path) -> Option<String> {
@@ -123,6 +226,274 @@ pub fn install_chosen(
     io.log.write(&format!("moteurs: {} {} mis en service à la demande de l'interface", ready.id, ready.folder));
     clean(engines, io.log);
     Ok(Some(ready))
+}
+
+// --- Installer à côté, mettre en service, choix de l'utilisateur (C3, tâche 3) ---
+
+/// Marge de la place disque (§ 4.5) : le zip (en mémoire ou en `.part`), sa décompression et un reste.
+const SPACE_MARGIN: u64 = 200 * 1024 * 1024;
+
+/// Place libre exigée avant un téléchargement : trois fois le zip + 200 Mo.
+pub fn needed_space(zip_size: u64) -> u64 {
+    zip_size.saturating_mul(3).saturating_add(SPACE_MARGIN)
+}
+
+/// Le message d'une place insuffisante, **avec ses valeurs** (`langues/en/interface.json`, même texte). Tailles en Mo, arrondies au-dessus
+/// pour la place nécessaire et au-dessous pour la place libre : le message ne promet jamais plus que le disque n'a.
+pub const NO_SPACE: &str = "Place insuffisante : {need} Mo nécessaires, {free} Mo libres";
+
+/// Où en est une version après « Installer ».
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstallState {
+    /// C'est la version en service : rien n'est téléchargé ni touché.
+    InService,
+    /// Déjà installée et vérifiée : rien n'est téléchargé.
+    AlreadyInstalled,
+    /// Téléchargée, vérifiée et rangée à côté.
+    Installed,
+}
+
+/// Installe une version **à côté** des autres, sans la mettre en service (§ 4.3) : place libre contrôlée, zip téléchargé, taille et SHA-256
+/// du manifeste vérifiés **avant** toute décompression, décompression dans un dossier d'essai, marque de tous les fichiers, puis seulement
+/// renommage en dossier versionné. Aucun dossier en service, précédent ou mis de côté n'est jamais touché ni remplacé : une erreur, où
+/// qu'elle survienne, ne laisse que le dossier d'essai, supprimé. Réussi, la version devient « installée » (`etat.json`, une seule : la
+/// précédente « installée » est supprimée par le nettoyage).
+pub fn install_beside(
+    engines: &Path,
+    engine: &ManagedEngine,
+    system: &str,
+    variant: &str,
+    program: &str,
+    free_space: &dyn Fn(&Path) -> Option<u64>,
+    io: &Io,
+) -> Result<InstallState, String> {
+    let id = engine.id.as_str();
+    let fail = |e: String| format!("{id} {} : {e}", engine.version);
+    let file = engine.file(system, variant).ok_or_else(|| format!("{id} : pas de fichier {system} {variant} dans le manifeste"))?;
+    let folder = managed::folder_name(&engine.version, variant).ok_or_else(|| format!("{id} : version illisible"))?;
+    let current = managed::current_folder(current_text(engines).as_deref(), id);
+    if current.as_deref() == Some(folder.as_str()) {
+        return Ok(InstallState::InService);
+    }
+    let target = managed::version_folder(engines, id, &engine.version, variant).ok_or_else(|| fail("dossier refusé".into()))?;
+    let state = rollback::read_state(engines, id);
+    if is_verified(&target, program, file) {
+        if state.previous.as_deref() != Some(folder.as_str()) {
+            set_installed(engines, id, Some(&folder)).map_err(|e| fail(format!("état illisible ({e})")))?;
+            clean(engines, io.log);
+        }
+        return Ok(InstallState::AlreadyInstalled);
+    }
+    // Un dossier gardé (précédent, mis de côté) qui ne passe pas la vérification n'est jamais remplacé en silence.
+    if target.exists() && state.installed.as_deref() != Some(folder.as_str()) && kept_folders(engines, id).contains(&folder) {
+        return Err(fail("le dossier gardé a été modifié : pas remplacé (réinstalle la version en service d'abord)".into()));
+    }
+    std::fs::create_dir_all(engines.join(id)).map_err(|e| fail(format!("dossier des moteurs ({e})")))?;
+    let need = needed_space(file.size);
+    if let Some(free) = free_space(&engines.join(id)) {
+        if free < need {
+            let message =
+                NO_SPACE.replace("{need}", &need.div_ceil(1_048_576).to_string()).replace("{free}", &(free / 1_048_576).to_string());
+            io.log.write(&format!("moteurs: {id} {folder} : {message}"));
+            return Err(message);
+        }
+    }
+    let stage = engines.join(id).join(format!(".essai-{folder}"));
+    let _ = std::fs::remove_dir_all(&stage);
+    let staged = (|| -> Result<(), String> {
+        let bytes = (io.fetch)(file)?;
+        check_zip(&bytes, file)?;
+        std::fs::create_dir_all(&stage).map_err(|e| format!("dossier d'essai ({e})"))?;
+        (io.extract)(&bytes, &stage, file.root.as_deref())?;
+        if !stage.join(program).exists() {
+            return Err(format!("{program} absent du zip"));
+        }
+        mark_verified(&stage, program, file)
+    })();
+    if let Err(e) = staged {
+        let _ = std::fs::remove_dir_all(&stage);
+        io.log.write(&format!("moteurs: installation de {id} {folder} refusée : {e}"));
+        return Err(fail(e));
+    }
+    let _ = std::fs::remove_dir_all(&target);
+    if let Err(e) = managed::rename_dir_retried(&stage, &target) {
+        let _ = std::fs::remove_dir_all(&stage);
+        return Err(fail(format!("rangement du dossier impossible ({e})")));
+    }
+    set_installed(engines, id, Some(&folder)).map_err(|e| fail(format!("état illisible ({e})")))?;
+    io.log.write(&format!("moteurs: {id} {folder} installé à côté de la version en service"));
+    clean(engines, io.log);
+    Ok(InstallState::Installed)
+}
+
+fn set_installed(engines: &Path, id: &str, folder: Option<&str>) -> std::io::Result<()> {
+    let _files = managed::files_lock();
+    let mut state = rollback::read_state(engines, id);
+    if state.installed.as_deref() == folder {
+        return Ok(());
+    }
+    state.installed = folder.map(str::to_string);
+    rollback::write_state_locked(engines, id, &state)
+}
+
+/// Le choix de l'utilisateur : `engines/choix.json`, `{"llama": "b12977"}`. Écrit seulement par une mise en service explicite d'une version
+/// qui n'est pas la version par défaut, effacé par « Revenir à la version par défaut ». Propre à l'ordinateur, comme `actuels.json`.
+pub const CHOICE_FILE: &str = "choix.json";
+
+pub fn read_choice(engines: &Path, id: &str) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(engines.join(CHOICE_FILE)).ok()?).ok()?;
+    value[id].as_str().filter(|v| managed::is_plain_name(v)).map(str::to_string)
+}
+
+/// Note (`Some`) ou efface (`None`) le choix d'un moteur ; le fichier disparaît quand il devient vide. Atomique.
+pub fn write_choice(engines: &Path, id: &str, version: Option<&str>) -> std::io::Result<()> {
+    let _files = managed::files_lock();
+    let path = engines.join(CHOICE_FILE);
+    let mut map = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    match version {
+        Some(v) => {
+            map.insert(id.to_string(), v.into());
+        }
+        None => {
+            map.remove(id);
+        }
+    }
+    if map.is_empty() {
+        return match std::fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
+    }
+    std::fs::create_dir_all(engines)?;
+    let mut text = serde_json::to_string_pretty(&serde_json::Value::Object(map)).unwrap_or_default();
+    text.push('\n');
+    managed::write_atomic(&path, text.as_bytes())
+}
+
+/// Où en est chaque version du catalogue sur cet ordinateur, pour la variante en service : `in-service`, `previous` (rétablissable par
+/// « Revenir »), `installed` (rangée à côté, prête à être mise en service) ou `to-download`. Lecture du disque seulement.
+pub fn version_states(
+    engines: &Path,
+    id: &str,
+    variant: &str,
+    listed: &[managed::ListedVersion],
+) -> Vec<(managed::ListedVersion, &'static str)> {
+    let current = managed::current_folder(current_text(engines).as_deref(), id);
+    let state = rollback::read_state(engines, id);
+    listed
+        .iter()
+        .map(|l| {
+            let folder = managed::folder_name(&l.version, variant);
+            let is = |other: &Option<String>| folder.is_some() && *other == folder;
+            let kind = if is(&current) {
+                "in-service"
+            } else if is(&state.previous) && engines.join(id).join(folder.as_deref().unwrap_or_default()).is_dir() {
+                "previous"
+            } else if folder.as_ref().is_some_and(|f| engines.join(id).join(f).join(VERIFIED_FILE).is_file()) {
+                "installed"
+            } else {
+                "to-download"
+            };
+            (l.clone(), kind)
+        })
+        .collect()
+}
+
+/// Remet le choix d'accord avec la version en service, après un retour manuel (`go_back`) : la version par défaut en service efface le
+/// choix, une autre version du catalogue en service devient le choix, un dossier que le manifeste ne connaît pas l'efface (la prochaine
+/// mise à jour reprendra la version par défaut).
+pub fn sync_choice(engines: &Path, id: &str, listed: &[managed::ListedVersion]) {
+    let current = managed::current_folder(current_text(engines).as_deref(), id).map(|f| managed::describe_folder(&f).0);
+    let choice = current.filter(|version| listed.iter().any(|l| &l.version == version && !l.is_default));
+    let _ = write_choice(engines, id, choice.as_deref());
+}
+
+/// La version à installer pour ce moteur à la mise à jour de Scriibe (§ 4.2) : la version choisie si le nouveau manifeste la garde pour
+/// ce système et cette variante, sinon la version par défaut, avec un message (et le choix, devenu sans objet, est effacé). `None` : le
+/// moteur n'est pas au manifeste.
+pub fn target_for_update<'a>(
+    engines: &Path,
+    set: &'a managed::Engines,
+    id: &str,
+    system: &str,
+    variant: &str,
+    scriibe: &str,
+) -> Option<(&'a ManagedEngine, Option<String>)> {
+    let default = set.get(id)?;
+    let Some(choice) = read_choice(engines, id) else { return Some((default, None)) };
+    if choice == default.version {
+        let _ = write_choice(engines, id, None);
+        return Some((default, None));
+    }
+    match set.version(id, &choice).filter(|e| e.file(system, variant).is_some()) {
+        Some(chosen) => Some((chosen, None)),
+        None => {
+            let _ = write_choice(engines, id, None);
+            let message = format!("{choice} n'est plus au catalogue de {scriibe} : retour à la version par défaut {}", default.label);
+            Some((default, Some(message)))
+        }
+    }
+}
+
+/// « Mettre en service » une version **déjà installée** à côté (§ 4.3) : essai complet (`--help`, options obligatoires, démarrage avec les
+/// modèles), moteur en service arrêté d'abord (jamais pendant une dictée : `stop_running` refuse), puis seulement bascule, version
+/// quittée gardée comme « précédente » (retour), et choix noté (`default` : version par défaut, le choix est effacé). Échec : rien ne
+/// change, la version en service est intacte. `Ok(None)` : déjà en service.
+#[allow(clippy::too_many_arguments)]
+pub fn put_in_service(
+    engines: &Path,
+    engine: &ManagedEngine,
+    default: bool,
+    system: &str,
+    variant: &str,
+    program: &str,
+    target_scriibe: &str,
+    io: &Io,
+) -> Result<Option<Prepared>, String> {
+    let id = engine.id.as_str();
+    let file = engine.file(system, variant).ok_or_else(|| format!("{id} : pas de fichier {system} {variant} dans le manifeste"))?;
+    let folder = managed::folder_name(&engine.version, variant).ok_or_else(|| format!("{id} : version illisible"))?;
+    let choice = if default { None } else { Some(engine.version.as_str()) };
+    if managed::current_folder(current_text(engines).as_deref(), id).as_deref() == Some(folder.as_str()) {
+        write_choice(engines, id, choice).map_err(|e| format!("{id} : choix non noté ({e})"))?;
+        return Ok(None);
+    }
+    let target = managed::version_folder(engines, id, &engine.version, variant).ok_or_else(|| format!("{id} : version illisible"))?;
+    if !is_verified(&target, program, file) {
+        return Err(format!("{id} {} n'est pas installée (ou a été modifiée) : installe-la d'abord", engine.version));
+    }
+    let Some(ready) = prepare_inner(engines, engine, system, variant, program, target_scriibe, io, false)? else { return Ok(None) };
+    switch(engines, std::slice::from_ref(&ready))?;
+    // Les versions sont rangées côte à côte : celle qui devient en service n'est plus « installée ».
+    let _ = set_installed(engines, id, None);
+    if let Err(e) = write_choice(engines, id, choice) {
+        io.log.write(&format!("moteurs: {id} : choix non noté ({e})"));
+    }
+    io.log.write(&format!("moteurs: {id} {} mis en service à la demande de l'interface", ready.folder));
+    clean(engines, io.log);
+    Ok(Some(ready))
+}
+
+/// Installe (si besoin) puis met en service, d'un seul geste : « Installer et mettre en service », « Revenir à la version par défaut »
+/// (version par défaut, téléchargée si elle n'est plus là). L'installation à côté ne change rien tant que l'essai n'a pas réussi.
+#[allow(clippy::too_many_arguments)]
+pub fn install_and_put_in_service(
+    engines: &Path,
+    engine: &ManagedEngine,
+    default: bool,
+    system: &str,
+    variant: &str,
+    program: &str,
+    target_scriibe: &str,
+    free_space: &dyn Fn(&Path) -> Option<u64>,
+    io: &Io,
+) -> Result<Option<Prepared>, String> {
+    install_beside(engines, engine, system, variant, program, free_space, io)?;
+    put_in_service(engines, engine, default, system, variant, program, target_scriibe, io)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -492,7 +863,8 @@ pub fn restore_for(engines: &Path, scriibe: &str, log: &dyn Log) -> bool {
 pub fn kept_folders(engines: &Path, id: &str) -> Vec<String> {
     let mut kept = Vec::new();
     let before = read_before(engines).and_then(|(_, b)| managed::current_folder(b.0.as_deref(), id));
-    let candidates = [managed::current_folder(current_text(engines).as_deref(), id), rollback::read_state(engines, id).previous, before];
+    let state = rollback::read_state(engines, id);
+    let candidates = [managed::current_folder(current_text(engines).as_deref(), id), state.previous, state.installed, before];
     for folder in candidates.into_iter().flatten() {
         if !kept.contains(&folder) {
             kept.push(folder);

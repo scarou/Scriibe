@@ -52,6 +52,22 @@ pub struct EngineInstall {
     pub engine: scriibe_engines::managed::ManagedEngine,
     /// Adresse du zip dans la Release de Scriibe.
     pub url: String,
+    /// Vrai : installé puis mis en service (essai, bascule). Faux (« Installer » d'une version du catalogue) : installé à côté seulement.
+    pub switch: bool,
+    /// Vrai : la version par défaut du manifeste (la mettre en service efface le choix de l'utilisateur).
+    pub default: bool,
+}
+
+/// `llama-metal@b12977` (installer et mettre en service) ou `llama-metal@b12977#a-cote` (installer à côté, sans bascule) : le programme
+/// de la page Installation, puis la version du catalogue voulue. Sans `@`, la version par défaut du manifeste.
+fn split_version(id: &str) -> (&str, Option<(&str, bool)>) {
+    match id.split_once('@') {
+        Some((base, rest)) => match rest.split_once('#') {
+            Some((version, "a-cote")) => (base, Some((version, false))),
+            _ => (base, Some((rest, true))),
+        },
+        None => (id, None),
+    }
 }
 
 /// Installe un moteur du manifeste **comme la mise à jour** : téléchargement plafonné et en https seulement (reprise du `.part`), taille et
@@ -136,7 +152,7 @@ fn hub_file(repo: &str, file: &str) -> Result<(String, u64, String), String> {
 }
 
 /// Le programme d'un moteur d'après le manifeste signé de la version installée (`update::installed`, relu et vérifié par sa signature).
-fn engine_resolved(engine: &str, variant: &str, engines: &Path) -> Result<Resolved, String> {
+fn engine_resolved(engine: &str, variant: &str, engines: &Path, wanted: Option<(&str, bool)>) -> Result<Resolved, String> {
     use super::update::{self, Verification};
     let latest = update::installed_once().map_err(|e| format!("la Release de la version installée est introuvable ({e})"))?;
     match &latest.verification {
@@ -150,10 +166,21 @@ fn engine_resolved(engine: &str, variant: &str, engines: &Path) -> Result<Resolv
             return Err("le manifeste de la version installée est d'un format plus récent : mets Scriibe à jour d'abord".into())
         }
     }
-    let entry = latest
+    let default = latest
         .engines
         .get(engine)
         .ok_or_else(|| format!("le manifeste de la version {} n'épingle pas ce moteur (versions d'avant le lot 3)", latest.version))?;
+    // R1 : seules la version par défaut et celles du catalogue du manifeste signé sont installables.
+    let (entry, switch) = match wanted {
+        None => (default, true),
+        Some((version, switch)) => (
+            latest
+                .engines
+                .version(engine, version)
+                .ok_or_else(|| format!("{version} n'est pas au catalogue de la version {} de Scriibe", latest.version))?,
+            switch,
+        ),
+    };
     let file = entry
         .file(update::system_key(), variant)
         .ok_or_else(|| format!("le manifeste de la version {} n'a pas de fichier « {variant} » pour ce système", latest.version))?;
@@ -161,8 +188,15 @@ fn engine_resolved(engine: &str, variant: &str, engines: &Path) -> Result<Resolv
         latest.asset_url(&file.name).ok_or_else(|| format!("{} n'est pas dans la Release de la version {}", file.name, latest.version))?;
     let folder = scriibe_engines::managed::folder_name(&entry.version, variant).ok_or("version de moteur illisible dans le manifeste")?;
     let dest = engines.join(engine).join(&folder);
-    let install =
-        EngineInstall { id: engine.to_string(), folder, variant: variant.to_string(), engine: entry.clone(), url: url.to_string() };
+    let install = EngineInstall {
+        id: engine.to_string(),
+        folder,
+        variant: variant.to_string(),
+        engine: entry.clone(),
+        url: url.to_string(),
+        switch,
+        default: entry.version == default.version,
+    };
     Ok(Resolved { name: file.name.clone(), size: file.size, url: url.to_string(), dest, engine: Some(install) })
 }
 
@@ -173,12 +207,13 @@ pub fn resolve(id: &str, data: &Path) -> Result<Resolved, String> {
     if let Some((repo, file, _)) = hub::parse_download_id(id) {
         return hub_resolved(&repo, &file, models);
     }
-    if let Some((engine, variant)) = engine_of(id) {
-        if !offered(id) {
-            return Err(format!("{id} : ce programme n'est pas celui de ce système"));
+    let (plain, wanted) = split_version(id);
+    if let Some((engine, variant)) = engine_of(plain) {
+        if !offered(plain) {
+            return Err(format!("{plain} : ce programme n'est pas celui de ce système"));
         }
         let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
-        return engine_resolved(engine, variant, &engines);
+        return engine_resolved(engine, variant, &engines, wanted);
     }
     let found = match id {
         "whisper-base" => hub_file("ggerganov/whisper.cpp", "ggml-base.bin")?,

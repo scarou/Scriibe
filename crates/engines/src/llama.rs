@@ -297,6 +297,10 @@ impl Launcher for LlamaLauncher {
         self.binary.path()
     }
 
+    fn verify_binary(&self, binary: &Path) -> Result<(), String> {
+        crate::managed::verify_managed(&self.binary, binary, "llama.cpp")
+    }
+
     fn model_exists(&self, model: &str) -> bool {
         // Un fichier iCloud ou OneDrive pas encore téléchargé n'est jamais lancé : il forcerait un téléchargement en pleine dictée.
         self.fs.exists(Path::new(model)) && !self.fs.is_dataless(Path::new(model))

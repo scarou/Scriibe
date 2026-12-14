@@ -171,13 +171,23 @@ pub fn installer(app: Arc<App>) -> downloads::EngineInstaller {
             |id: &str, program: &Path, file: &managed::EngineFile| try_program(&rt, id, program, &file.required_options, &settings, &data);
         let io = Io { fetch: &fetch, extract: &extract, stop_running: &stop_running, trial: &try_it, log: log.as_ref() };
         let program = program_name(&install.id);
-        match engine_update::install_chosen(
+        let free = scriibe_platform::disk::free_space;
+        let system = update::system_key();
+        if !install.switch {
+            // « Installer » une version du catalogue : à côté de celle en service, sans bascule (rien n'est arrêté ni essayé).
+            let state = engine_update::install_beside(&engines, &install.engine, system, &install.variant, program, &free, &io)?;
+            log.write(&format!("moteurs: {} {} : {state:?}", install.id, install.folder));
+            return Ok(());
+        }
+        match engine_update::install_and_put_in_service(
             &engines,
             &install.engine,
-            update::system_key(),
+            install.default,
+            system,
             &install.variant,
             program,
             update::current_version(),
+            &free,
             &io,
         )? {
             Some(_) => {}
@@ -195,7 +205,28 @@ pub fn step(app: Arc<App>) -> update::EngineStep {
         let _operation = engine_update::operation_lock();
         let settings = app.config.settings();
         let system = update::system_key();
-        let wanted: Vec<&ManagedEngine> = in_service(&settings).into_iter().filter_map(|id| latest.engines.get(id)).collect();
+        let current_text = std::fs::read_to_string(engines.join(CURRENT_ENGINES_FILE)).ok();
+        // La version choisie par l'utilisateur est gardée si le nouveau manifeste la garde pour ce système et cette variante (§ 4.2) ; sinon
+        // la version par défaut, avec une ligne au journal.
+        let mut wanted: Vec<&ManagedEngine> = Vec::new();
+        for id in in_service(&settings) {
+            let current = managed::current_folder(current_text.as_deref(), id);
+            let legacy_vulkan = engines.join(id).join("ggml-vulkan.dll").exists();
+            let Some(default) = latest.engines.get(id) else { continue };
+            let variant = variant_for(default, system, current.as_deref(), legacy_vulkan, id == "llama" && capable_gpu());
+            let target = variant
+                .as_deref()
+                .and_then(|v| engine_update::target_for_update(&engines, &latest.engines, id, system, v, &latest.version));
+            match target {
+                Some((engine, message)) => {
+                    if let Some(message) = message {
+                        log.write(&format!("mise à jour: {id} : {message}"));
+                    }
+                    wanted.push(engine);
+                }
+                None => wanted.push(default),
+            }
+        }
         if wanted.is_empty() {
             return Ok((engines, Vec::new()));
         }
@@ -203,7 +234,6 @@ pub fn step(app: Arc<App>) -> update::EngineStep {
         if app.controller.is_recording() || app.controller.is_busy() {
             return Err("dictée en cours : réessaie quand elle est finie".into());
         }
-        let current_text = std::fs::read_to_string(engines.join(CURRENT_ENGINES_FILE)).ok();
         let rt = runtime(log.clone());
         let data = app.config.folder().to_path_buf();
         let fetch = |file: &managed::EngineFile| {
@@ -302,6 +332,31 @@ pub fn previous_for_page(id: &str, serving_is_managed: bool) -> Option<String> {
     engine_update::previous_folder(&scriibe_engines::engines_folder()?, id, program_name(id))
 }
 
+/// Les versions du catalogue livré pour un moteur et leur état sur cet ordinateur, pour la variante en service (`[]` : moteur inconnu ou
+/// dossier des moteurs introuvable). Lecture seule, hors ligne.
+pub fn versions_view(id: &str) -> serde_json::Value {
+    let (Some(engines), true) = (scriibe_engines::engines_folder(), matches!(id, "whisper" | "llama")) else {
+        return serde_json::json!([]);
+    };
+    let current = managed::current_folder(std::fs::read_to_string(engines.join(CURRENT_ENGINES_FILE)).ok().as_deref(), id);
+    let variant = current.as_deref().and_then(|f| managed::describe_folder(f).1).unwrap_or_else(default_variant);
+    let choice = engine_update::read_choice(&engines, id);
+    let rows = engine_update::version_states(&engines, id, &variant, &managed::embedded_versions(id));
+    serde_json::Value::Array(
+        rows.into_iter()
+            .map(|(l, state)| {
+                serde_json::json!({"version": l.version, "label": l.label, "default": l.is_default, "recommended": l.recommended,
+                                   "state": state, "chosen": choice.as_deref() == Some(l.version.as_str())})
+            })
+            .collect(),
+    )
+}
+
+/// La variante à montrer quand aucun moteur géré n'est en service : celle du processeur (Metal sur Mac).
+fn default_variant() -> String {
+    if cfg!(target_os = "macos") { "metal" } else { "cpu" }.to_string()
+}
+
 /// Retour manuel d'un moteur à sa version précédente gardée : même essai que la bascule (moteur arrêté s'il n'y a pas de dictée, essai
 /// par cycle de vie avec les modèles réellement configurés) ; raté = rien ne change, l'erreur dit pourquoi. Réussi : `actuels.json`
 /// réécrit, `record_switch`, le programme du moteur change pour la prochaine dictée.
@@ -320,6 +375,8 @@ pub fn go_back(app: &Arc<App>, id: &str) -> Result<engine_update::GoneBack, Stri
     let trial = |program: &Path| try_program(&rt, id, program, &[], &settings, &data);
     let io = engine_update::BackIo { stop_running: &stop_running, trial: &trial, log: log.as_ref() };
     let gone = engine_update::go_back(&engines, id, label_of(id), program_name(id), &io)?;
+    // Le choix suit la version en service : revenir à la version par défaut l'efface, revenir à une autre version du catalogue la choisit.
+    engine_update::sync_choice(&engines, id, &managed::embedded_versions(id));
     // Le serveur a été arrêté pour l'essai : la prochaine dictée lance le programme rétabli.
     let program = engines.join(id).join(&gone.to).join(program_name(id));
     if id == "whisper" {

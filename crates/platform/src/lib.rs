@@ -10,6 +10,7 @@ pub mod audio;
 pub mod autostart;
 pub mod bench_store;
 mod chord;
+pub mod disk;
 pub mod indicator;
 pub mod installed_apps;
 pub mod instance;

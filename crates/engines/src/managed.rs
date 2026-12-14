@@ -493,6 +493,16 @@ impl Binary {
     }
 }
 
+/// Contrôle avant lancement d'un programme : seulement s'il est **géré** (dossier versionné de Scriibe) ; un moteur du système, ou rangé
+/// avant les moteurs gérés, n'est pas contrôlé (choix explicite de la personne, dit par l'écran).
+pub fn verify_managed(binary: &Binary, program: &Path, label: &str) -> Result<(), String> {
+    if binary.origin() != Some(Origin::Managed) {
+        return Ok(());
+    }
+    let (Some(folder), Some(name)) = (program.parent(), program.file_name()) else { return Ok(()) };
+    crate::engine_update::verify_folder(folder, &name.to_string_lossy(), label)
+}
+
 /// Les emplacements où chercher un programme, par origine.
 #[derive(Debug, Clone, Default)]
 pub struct Places {

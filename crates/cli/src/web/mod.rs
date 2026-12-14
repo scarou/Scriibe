@@ -791,6 +791,12 @@ fn handle(ctx: &Context, mut request: Request) {
                 Err(e) => fail(request, 502, &e),
             }
         }
+        // Les versions du catalogue livré et leur état sur cet ordinateur ; l'installation passe par `api/downloads/start` avec l'identifiant
+        // `programme@version` (mise en service) ou `programme@version#a-cote` (installée à côté, sans bascule).
+        (Method::Post, "api/engines/versions") => {
+            let id = input["id"].as_str().unwrap_or("");
+            ok(request, engines_step::versions_view(id))
+        }
         (Method::Post, "api/engines/back") => {
             let id = input["id"].as_str().unwrap_or("");
             match engines_step::go_back(&ctx.app, id) {
