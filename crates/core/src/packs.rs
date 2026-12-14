@@ -415,7 +415,7 @@ fn read_typography(raw: &Value) -> Result<Typography, String> {
 /// Les consignes de mise au propre d'une langue (`consignes.json`) : les lignes de la consigne au modèle, dans l'ordre où l'assemblage les
 /// pose, les phrases de style des modes, les exemples. Une seule fonction d'assemblage (`cleaner::system_prompt_in`) les lit : le pack
 /// donne les mots, jamais l'ordre ni la logique (« seulement » avant la fin, tutoiement ou vouvoiement, genre, vocabulaire).
-/// Le gabarit de la dictée porte `{dictation}` et `{how}`. Tous les champs sont obligatoires, sauf `styles` (une phrase absente reste celle
+/// Le gabarit de la dictée porte `{dictation}` et `{how}`. Tous les champs sont obligatoires, sauf `infinitif` (absent : pas de ligne), `styles` (une phrase absente reste celle
 /// du français) et `exemples.apaise` (absent : les exemples du mode Apaisé restent ceux du français).
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -433,6 +433,10 @@ pub struct Prompts {
     pub reprise: String,
     pub ponctuation: String,
     pub signes: String,
+    /// Ligne propre à Scriibe, posée juste après `signes` (son exception) : un titre cité entendu à l'impératif s'écrit à l'infinitif.
+    /// Absente ou vide : pas de ligne (l'empreinte de Scribe se calcule sans elle).
+    #[serde(default)]
+    pub infinitif: String,
     pub typographie: String,
     pub langue: String,
     pub genre_masculin: String,

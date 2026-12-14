@@ -34,6 +34,20 @@ AGREEMENT = [
     ("les test sont passé", "Les tests sont passés."),
     ("une nouvelle fonctionnalité est ajouté", "Une nouvelle fonctionnalité est ajoutée."),
 ]
+# Titres cités entendus à l'impératif par Whisper (chantier fidélité, tâche 4) : attendu = infinitif. Dictées avec guillemets déjà posés
+# (le modèle reçoit le texte après les règles). Phrases neutres écrites pour le banc.
+INFINITIVE = [
+    ("on retrouve cette procédure sous le titre « supervisez une idée »", "On retrouve cette procédure sous le titre « Superviser une idée »."),
+    ("le deuxième chapitre s'appelle « préparez le terrain »", "Le deuxième chapitre s'appelle « Préparer le terrain »."),
+    ("la fiche est rangée dans le dossier « vérifiez la facture »", "La fiche est rangée dans le dossier « Vérifier la facture »."),
+    ("sous le titre « supprimez un compte » il y a trois étapes", "Sous le titre « Supprimer un compte » il y a trois étapes."),
+]
+# Garde-fous : une phrase adressée à « vous » ou un titre déjà juste ne changent pas.
+INFINITIVE_KEEP = [
+    ("il m'a dit « venez demain à midi » et je suis venu", "Il m'a dit « venez demain à midi » et je suis venu."),
+    ("vous devez vérifier la facture avant vendredi", "Vous devez vérifier la facture avant vendredi."),
+    ("le titre est « Superviser une idée »", "Le titre est « Superviser une idée »."),
+]
 
 
 def norm(w):
@@ -94,6 +108,8 @@ def prepare():
     random.Random(7).shuffle(clean)
     corpus = [{"raw": d["raw"], "groupe": "ecart"} for d in div] + [{"raw": r, "groupe": "sans-ecart"} for r in clean[:60]]
     corpus += [{"raw": r, "groupe": "accord", "attendu": a} for r, a in AGREEMENT]
+    corpus += [{"raw": r, "groupe": "infinitif", "attendu": a} for r, a in INFINITIVE]
+    corpus += [{"raw": r, "groupe": "infinitif-garde", "attendu": a} for r, a in INFINITIVE_KEEP]
     json.dump(corpus, open(os.path.join(BANCS, "corpus-banc.json"), "w"), ensure_ascii=False)
     json.dump({"words": sorted(set(dictionary))}, open(os.path.join(BANCS, "dictionnaire-banc.json"), "w"), ensure_ascii=False)
     print(f"corpus : {len(div)} avec écart, {min(60, len(clean))} sans écart (sur {len(clean)}), {len(AGREEMENT)} accords")
@@ -160,6 +176,9 @@ def report(with_control=False):
         acc = [r for r in res if r["groupe"] == "accord"]
         row["accord_ok"] = (sum(1 for r in acc if norm(" ".join(tokens(r["out"]))) == norm(" ".join(tokens(r["attendu"])))), len(acc))
         row["accord_intact"] = sum(1 for r in acc if not r["diffs"])
+        for g in ("infinitif", "infinitif-garde"):  # tâche 4 : titre cité à l'infinitif ; garde-fous inchangés
+            sub = [r for r in res if r["groupe"] == g]
+            row[g + "_ok"] = (sum(1 for r in sub if norm(" ".join(tokens(r["out"]))) == norm(" ".join(tokens(r["attendu"])))), len(sub))
         times = sorted(r["secs"] for r in res if r["secs"] >= 0)
         row["median_s"] = times[len(times) // 2] if times else None
         row["echecs"] = sum(1 for r in res if r["secs"] < 0 or not r["out"])

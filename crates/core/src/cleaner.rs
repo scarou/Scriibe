@@ -401,6 +401,13 @@ fn localized_style<'a>(style: &'a str, prompts: &'a Prompts) -> &'a str {
 
 /// Comme [`system_prompt`], dans la langue de la consigne : une seule assemblée pour toutes les langues, les mots viennent du pack.
 pub fn system_prompt_in(vocabulary: &[String], profile: &ModeProfile, language: PromptLanguage) -> String {
+    system_prompt_with(vocabulary, profile, language, true)
+}
+
+/// Assemblage de la consigne. `scriibe_lines` : les lignes propres à Scriibe, absentes de Scribe (aujourd'hui la ligne `infinitif`, qui
+/// vaut seulement pour les langues dont le pack la porte). Faux pour la seule empreinte de comparaison avec Scribe
+/// ([`built_in_prompts_fingerprint`]) ; vrai pour tout ce qui part au modèle.
+fn system_prompt_with(vocabulary: &[String], profile: &ModeProfile, language: PromptLanguage, scriibe_lines: bool) -> String {
     let p = language.prompts();
     let rewrites = profile.rewrites;
     let style_line = match &profile.style {
@@ -410,6 +417,7 @@ pub fn system_prompt_in(vocabulary: &[String], profile: &ModeProfile, language: 
     };
     // Le genre de la personne qui dicte ne sert qu'à un mode qui réécrit (un mode fidèle garde ses mots) ; sans lui, le prompt est inchangé.
     let speaker_line = if rewrites { profile.speaker.prompt_line_in(p) } else { None };
+    let infinitive = if scriibe_lines && !p.infinitif.is_empty() { Some(p.infinitif.clone()) } else { None };
     let mut lines = vec![
         p.tete.clone(),
         p.question.clone(),
@@ -425,6 +433,11 @@ pub fn system_prompt_in(vocabulary: &[String], profile: &ModeProfile, language: 
     ];
     if let Some(line) = speaker_line {
         lines.insert(lines.len() - 1, line.to_string());
+    }
+    if let Some(line) = infinitive {
+        // Juste après la ligne des signes gardés « tels quels » : c'est son exception.
+        let at = lines.iter().position(|l| *l == p.signes).map_or(lines.len() - 1, |i| i + 1);
+        lines.insert(at, line);
     }
     let mut prompt = lines.join("\n");
     let terms: Vec<&str> = vocabulary.iter().map(String::as_str).filter(|t| !t.is_empty()).collect();
@@ -462,10 +475,15 @@ pub fn messages(text: &str, vocabulary: &[String], profile: &ModeProfile) -> Vec
 /// Comme [`messages`], dans la langue de la consigne (même ordre : consigne, exemples, dictée encadrée). Ne passe pas par `ModeProfile` :
 /// son `Debug` sert d'empreinte de mode au banc.
 pub fn messages_in(text: &str, vocabulary: &[String], profile: &ModeProfile, language: PromptLanguage) -> Vec<Message> {
+    messages_with(text, vocabulary, profile, language, true)
+}
+
+/// Comme [`messages_in`] ; `scriibe_lines` faux : sans les lignes propres à Scriibe (voir [`system_prompt_with`]).
+fn messages_with(text: &str, vocabulary: &[String], profile: &ModeProfile, language: PromptLanguage, scriibe_lines: bool) -> Vec<Message> {
     let p = language.prompts();
     let pairs = |list: &[(String, String)]| -> Vec<(String, String)> { list.to_vec() };
     let faithful = || pairs(&p.exemples.fideles);
-    let mut list = vec![message("system", system_prompt_in(vocabulary, profile, language))];
+    let mut list = vec![message("system", system_prompt_with(vocabulary, profile, language, scriibe_lines))];
     let shots: Vec<(String, String)> = match &profile.examples {
         Examples::Faithful => faithful(),
         Examples::Style => pairs(&p.exemples.style),
@@ -570,7 +588,8 @@ pub fn built_in_prompts_fingerprint() -> String {
     let vocabulary = vec!["Claude Code".to_string()];
     // Les huit modes de Scribe seulement : Apaisé (CNV) est propre à Scriibe (docs/ECARTS.md) et ne doit pas casser la comparaison.
     for mode in RewriteMode::ALL.into_iter().filter(|m| *m != RewriteMode::Calm) {
-        for m in messages_for_mode("dictée témoin", &vocabulary, mode) {
+        // Sans les lignes propres à Scriibe (ECARTS.md, « infinitif d'un titre cité ») : l'empreinte reste celle de Scribe.
+        for m in messages_with("dictée témoin", &vocabulary, &mode.profile(), PromptLanguage::FR, false) {
             for byte in format!("{}|{}\n", m.role, m.content).bytes() {
                 hash = (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3);
             }

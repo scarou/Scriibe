@@ -94,7 +94,6 @@ fn r0_a_dotted_name_without_address_words_stays_untouched() {
 /// contrôle mot à mot du mode Simple le défait : `stems` ne connaît pas les terminaisons -er/-ez/-é, homophones. Voulu : le modèle
 /// peut choisir entre ces homophones d'un même verbe (tâche 4 du chantier fidélité).
 #[test]
-#[ignore = "constat I1 du 14/12 : le contrôle mot à mot défait « Superviser » remis par le modèle"]
 fn i1_the_word_check_lets_the_model_turn_a_misheard_imperative_back_into_an_infinitive() {
     let dictation = "On retrouve cette procédure sous le titre « Supervisez une idée ».";
     let model = "On retrouve cette procédure sous le titre « Superviser une idée ».";

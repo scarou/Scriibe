@@ -266,3 +266,16 @@ fn prompts_019_warm_up_details() {
     // Un profil « own » : le garde-fou de l'énumération reste cohérent.
     assert!(matches!(RewriteMode::Letter.profile().examples, Examples::None));
 }
+
+/// Chantier fidélité, tâche 4 : la consigne française porte l'exception « titre cité à l'infinitif » (propre à Scriibe), dans tous les
+/// modes, juste après la ligne des signes gardés ; l'empreinte de Scribe se calcule sans elle.
+#[test]
+fn prompts_infinitive_line_is_scriibe_only_and_after_the_signs_line() {
+    for mode in RewriteMode::ALL {
+        let prompt = system_prompt(&no_words(), &mode.profile());
+        let lines: Vec<&str> = prompt.lines().collect();
+        let at = lines.iter().position(|l| l.starts_with("- Exception aux guillemets")).expect("ligne infinitif");
+        assert!(lines[at - 1].starts_with("- Garde tels quels les signes"));
+    }
+    assert_eq!(cleaner::built_in_prompts_fingerprint(), "4ed86f0c1c154918");
+}

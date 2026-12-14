@@ -143,22 +143,42 @@ const NUMBER_WORDS: &[&str] = &[
     "h",
 ];
 
-/// Le mot et ce qu'il devient sans une terminaison d'accord (genre, nombre, troisième personne du pluriel).
-fn stems(word: &str) -> Vec<&str> {
+/// Le mot et ce qu'il devient sans une terminaison d'accord (genre, nombre, troisième personne du pluriel). `infinitive` : aussi sans
+/// « -er » / « -ez » (homophones d'un verbe du premier groupe : « supervisez » ↔ « superviser » ↔ « supervisé »).
+fn stems(word: &str, infinitive: bool) -> Vec<&str> {
     let mut forms = vec![word];
     forms.extend(["ees", "ee", "es", "ent", "e", "s", "x"].iter().filter_map(|tail| word.strip_suffix(tail)));
+    if infinitive {
+        forms.extend(["er", "ez"].iter().filter_map(|tail| word.strip_suffix(tail)));
+    }
     forms
 }
 
-/// Même mot au genre, au nombre ou à la personne près.
-fn agrees(a: &str, b: &str) -> bool {
+/// Même mot au genre, au nombre ou à la personne près ; dans un titre ou une citation (`quoted`), aussi à l'infinitif près.
+fn agrees(a: &str, b: &str, quoted: bool) -> bool {
     if a == b {
         return true;
     }
     if FAMILIES.iter().any(|f| f.contains(&a) && f.contains(&b)) {
         return true;
     }
-    stems(a).iter().any(|x| x.len() >= 4 && stems(b).contains(x))
+    stems(a, quoted).iter().any(|x| x.len() >= 4 && stems(b, quoted).contains(x))
+}
+
+/// Le texte est-il entre guillemets à cette place (« … », “ … ” ou " … ") : un guillemet ouvert et pas encore fermé.
+fn inside_quotes(text: &str, at: usize) -> bool {
+    let (mut french, mut curly, mut straight) = (false, false, false);
+    for c in text[..at].chars() {
+        match c {
+            '«' => french = true,
+            '»' => french = false,
+            '“' => curly = true,
+            '”' => curly = false,
+            '"' => straight = !straight,
+            _ => {}
+        }
+    }
+    french || curly || straight
 }
 
 fn has_digit(words: &[&str]) -> bool {
@@ -170,14 +190,14 @@ fn number_words(words: &[&str]) -> bool {
 }
 
 /// Un remplacement `old` (dicté) → `new` (sortie du modèle) qu'on laisse passer ?
-fn accept_replacement(old: &[&str], new: &[&str], kept: &HashSet<String>) -> bool {
+fn accept_replacement(old: &[&str], new: &[&str], kept: &HashSet<String>, quoted: bool) -> bool {
     if new.iter().all(|w| kept.contains(*w)) {
         return true; // mot du dictionnaire (« scrib » → « scriibe »)
     }
     if is_sign_zone(&old.iter().chain(new).copied().collect::<Vec<_>>()) {
         return true;
     }
-    if old.len() == new.len() && old.iter().zip(new).all(|(a, b)| agrees(a, b)) {
+    if old.len() == new.len() && old.iter().zip(new).all(|(a, b)| agrees(a, b, quoted)) {
         return true;
     }
     // Chiffres ↔ lettres, et chiffres regroupés (« 1 000 » → « 1000 »).
@@ -250,7 +270,7 @@ pub fn restore_dictated_words(dictation: &str, output: &str, vocabulary: &[Strin
         let old: Vec<&str> = a[ai..aj].iter().map(|w| w.norm.as_str()).collect();
         let new: Vec<&str> = b[bi..bj].iter().map(|w| w.norm.as_str()).collect();
         let ok = match (old.is_empty(), new.is_empty()) {
-            (false, false) => accept_replacement(&old, &new, &kept),
+            (false, false) => accept_replacement(&old, &new, &kept, inside_quotes(dictation, a[ai].start)),
             (false, true) => accept_deletion(&old),
             (true, false) => accept_insertion(&new, &kept),
             (true, true) => true,
@@ -368,6 +388,19 @@ mod tests {
     #[test]
     fn punctuation_case_and_accents_pass() {
         assert_eq!(fix("on part a midi", "On part à midi."), "On part à midi.");
+    }
+
+    /// Tâche 4 du chantier fidélité : dans un titre ou une citation, « -ez » ↔ « -er » ↔ « -é » passe (Whisper entend « supervisez »).
+    #[test]
+    fn infinitive_homophones_pass_inside_quotes_only() {
+        assert_eq!(fix("Le titre « supervisez une idée ».", "Le titre « Superviser une idée »."), "Le titre « Superviser une idée ».");
+        assert_eq!(fix("Le titre \"supprimez un compte\".", "Le titre \"Supprimer un compte\"."), "Le titre \"Supprimer un compte\".");
+        // Hors guillemets, le mot dicté revient : « vous arrivez » n'est pas « arriver ».
+        assert_eq!(fix("Vous arrivez demain.", "Vous arriver demain."), "Vous arrivez demain.");
+        // Après la fermeture des guillemets, plus de tolérance.
+        assert_eq!(fix("Le titre « Idée » et vous arrivez.", "Le titre « Idée » et vous arriver."), "Le titre « Idée » et vous arrivez.");
+        // Un radical trop court ne suffit pas : « chez » n'est pas « cher ».
+        assert_eq!(fix("Le titre « chez nous ».", "Le titre « cher nous »."), "Le titre « chez nous ».");
     }
 
     #[test]

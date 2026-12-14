@@ -12,6 +12,7 @@
   "reprise": "- Quand la personne se reprend (« non pardon », « enfin je veux dire », « lundi, enfin mardi »), garde seulement la version corrigée. Ailleurs, « enfin » reste (« il est enfin arrivé »).",
   "ponctuation": "- Mets la ponctuation, les majuscules et les accents. Découpe en phrases, et en paragraphes si le texte est long.",
   "signes": "- Garde tels quels les signes déjà présents (parenthèses, guillemets, crochets, retours à la ligne) et le texte qu'ils entourent.",
+  "infinitif": "- Exception aux guillemets : un titre ou le nom d'une procédure entre guillemets qui commence par un verbe entendu à l'impératif (« supervisez une idée », « créez un compte ») s'écrit à l'infinitif (« Superviser une idée », « Créer un compte »), sauf si la phrase s'adresse à « vous ».",
   "typographie": "- En français, respecte la typographie : une espace avant « ? », « ! », « : » et « ; ».",
   "langue": "- Garde la langue de la dictée : ne traduis jamais.",
   "genreMasculin": "- La personne qui dicte est un homme : accorde au masculin ce qui la concerne (« je suis ravi », « je me sens délaissé »).",
