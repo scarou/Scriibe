@@ -281,8 +281,12 @@ impl Launcher for WhisperLauncher {
 /// Les écritures sans espace (chinois, japonais) comptent un caractère par mot, deux caractères valant un mot : « ありがとう » trois
 /// fois de suite est une boucle, « はいはい » (deux fois « はい ») non, comme « oui, oui ».
 ///
-/// Limite voulue : deux passages courts de suite sans reprise (« Fé. Fait. Fé. Fait. », « Lance yogurt. Lance yogurt. ») restent du
-/// texte ordinaire, indiscernable d'une répétition dite exprès.
+/// Un texte qui n'est **que** le même passage deux fois (« Ouvre TextEdit Ouvre TextEdit », « Oui, oui. », un mot ou plus) est aussi une
+/// boucle (chantier fidélité, tâche 2, 14/12/2026) : la boucle la plus fréquente d'une prise courte, presque toujours une commande
+/// vocale que le doublon fait échouer. Le plein contexte tranche, et rend tel quel ce qui était voulu (comme « oui, oui »).
+///
+/// Limite voulue : deux passages courts de suite **au milieu** d'un texte (« Oui, oui, c'est très très bien. », « et cetera, et cetera,
+/// puis… ») restent du texte ordinaire, indiscernables d'une répétition dite exprès.
 pub fn repeats_itself(text: &str) -> bool {
     // L'apostrophe typographique vaut l'apostrophe droite ; apostrophe et trait d'union restent dans le mot (« c'est-à-dire »).
     let text = text.replace('\u{2019}', "'");
@@ -315,6 +319,12 @@ pub fn repeats_itself(text: &str) -> bool {
         }
     }
     let n = words.len();
+    // Tâche 2 du chantier fidélité (14/12/2026) : un texte qui n'est **que** la même phrase deux fois (de un mot ou plus) est la boucle
+    // la plus fréquente d'une prise courte (31 dictées sur 874), presque toujours une commande vocale que le doublon fait échouer.
+    // Texte entier seulement : un passage doublé au milieu d'une phrase (« et cetera, et cetera ») reste du texte.
+    if n >= 2 && n % 2 == 0 && words[..n / 2] == words[n / 2..] {
+        return true;
+    }
     (1..=n / 2).any(|len| {
         (0..=n - 2 * len).any(|at| {
             if words[at..at + len] != words[at + len..at + 2 * len] {
@@ -430,8 +440,8 @@ impl Whisper {
     ///
     /// Le contexte audio réduit fait parfois boucler Whisper : la phrase revient deux à quatre fois dans le texte (S13, 7 dictées sur
     /// 74 le 01/11/2026, aucune en plein contexte). Si la réponse d'une prise courte se répète (`repeats_itself` : 4 mots ou plus deux
-    /// fois, 1 à 3 mots trois fois ou deux fois et un début de troisième) ou si elle n'est qu'une suite de chiffres sur une prise de
-    /// 2 s ou moins, la prise est refaite **sur le même serveur, sans `audio_ctx`** (plein contexte) ; si cette reprise échoue, on garde
+    /// fois, 1 à 3 mots trois fois ou deux fois et un début de troisième, ou le texte entier dit deux fois) ou si elle n'est qu'une
+    /// suite de chiffres sur une prise de 2 s ou moins, la prise est refaite **sur le même serveur, sans `audio_ctx`** (plein contexte) ; si cette reprise échoue, on garde
     /// la première réponse.
     pub fn transcribe(
         &self,

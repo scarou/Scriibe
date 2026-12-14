@@ -438,18 +438,22 @@ fn transcribe_short(said: &'static str) -> (String, usize, usize) {
     (got, calls, world.spawns().len())
 }
 
-/// Une répétition voulue (deux fois un mot ou un court passage) n'est pas une boucle : texte intact, une seule transcription, le
-/// serveur normal ne démarre pas.
+/// Une répétition voulue **au milieu** d'un texte n'est pas une boucle : texte intact, une seule transcription, le serveur normal ne
+/// démarre pas. (Tâche 2 du chantier fidélité : « Lance yogurt. Lance yogurt. », « C'est fait. C'est fait. » et « Un deux trois. Un
+/// deux trois. », qui sont le texte entier dit deux fois, sont refaits : voir `a_wanted_double_comes_back_intact_when_the_normal_server_confirms_it`.)
 #[test]
 fn a_wanted_short_repetition_is_kept_untouched() {
-    for said in [
-        "Très très bien.",
-        "Oui, oui, c'est très très bien.",
-        "Lance yogurt. Lance yogurt.",
-        "C'est fait. C'est fait.",
-        "Un deux trois. Un deux trois.",
-    ] {
+    for said in ["Très très bien.", "Oui, oui, c'est très très bien.", "Et cetera, et cetera, et puis voilà."] {
         assert_eq!(transcribe_short(said), (said.to_string(), 1, 1), "« {said} » ne doit pas être refait");
+    }
+}
+
+/// Tâche 2 : les anciens cas « voulus » qui sont le texte entier dit deux fois sont refaits en plein contexte, et reviennent intacts
+/// quand le serveur normal les entend de même (rien n'est perdu : une seconde transcription, 0,5 à 2 s).
+#[test]
+fn a_wanted_double_comes_back_intact_when_the_normal_server_confirms_it() {
+    for said in ["Lance yogurt. Lance yogurt.", "C'est fait. C'est fait.", "Un deux trois. Un deux trois.", "Oui, oui."] {
+        assert_eq!(transcribe_short_and_confirmed(said), (said.to_string(), 2), "« {said} » doit revenir intact");
     }
 }
 
@@ -463,9 +467,8 @@ fn a_short_phrase_said_three_times_is_redone() {
 /// entière dite **deux fois** (« Ouvre TextEdit Ouvre TextEdit », 2 s) : 31 dictées de moins de 4 s sur 874 depuis novembre, presque
 /// toutes des commandes vocales, que le doublon fait échouer. La limite voulue de `repeats_itself` (deux passages courts restent du
 /// texte) les laisse passer. Voulu : une réponse qui n'est **que** la même phrase deux fois est refaite en plein contexte, qui tranche.
-/// Rouge tant que la tâche 2 du chantier fidélité n'est pas faite (`cargo test -p scriibe-engines --test services -- --ignored`).
+/// Corrigé par la tâche 2 du chantier fidélité (`whisper::repeats_itself`).
 #[test]
-#[ignore = "constat du 14/12 : phrase courte doublée en entier non refaite"]
 fn a_short_take_that_is_only_one_phrase_said_twice_is_redone() {
     for said in [
         "Ouvre TextEdit Ouvre TextEdit",
@@ -473,6 +476,9 @@ fn a_short_take_that_is_only_one_phrase_said_twice_is_redone() {
         "Ouvrir Brave, ouvrir Brave.",
         "Est-ce un problème ? Est-ce un problème ?",
         "Mon adresse mail, Mon adresse mail,",
+        "Lancer TextEdit Lancer TextEdit",
+        "Ouvrir, BraveR, Ouvrir, BraveR.",
+        "Suivons ta recommandation Suivons ta recommandation",
     ] {
         assert_eq!(transcribe_short(said), ("Non.".to_string(), 2, 1), "« {said} » doit être refait en plein contexte");
     }
@@ -542,20 +548,32 @@ fn a_run_of_numbers_on_a_very_short_take_is_redone_but_not_on_a_longer_one() {
 #[test]
 fn the_edges_of_the_loop_rule() {
     for not_a_loop in [
+        // Deux passages au milieu d'un texte, ou à des longueurs inégales : pas le texte entier dit deux fois.
+        "Fé. Fé. Fait.",
+        "Fait. Fé. Fé.",
+        "C'est fait. C'est fait. Merci.",
+        "Fé. Fait. Fé.",
+        // Le début d'une troisième copie compte seulement s'il va jusqu'à la fin du texte (boucle coupée), pas au milieu d'une phrase.
+        "Il y a il y a il pleut",
+        "ありがとうありがとうございます",
+        "はいはい、ありがとう",
+        "C’est-à-dire, c’est-à-dire que oui",
+        "L’un l’autre, l’un l’autre aussi",
+        "Un deux trois. Un deux quatre.",
+    ] {
+        assert!(!whisper::repeats_itself(not_a_loop), "« {not_a_loop} » n'est pas une boucle");
+    }
+    for a_loop in [
+        // Tâche 2 : le texte entier est le même passage deux fois (un mot ou plus).
         "Fé. Fé.",
         "C'est fait. C'est fait.",
         "Fé. Fait. Fé. Fait.",
-        // Le début d'une troisième copie compte seulement s'il va jusqu'à la fin du texte (boucle coupée), pas au milieu d'une phrase.
-        "Il y a il y a il pleut",
+        "Ouvre TextEdit Ouvre TextEdit",
         "ありがとうありがとう",
         "はいはい",
         "の\nの",
         "C’est-à-dire, c’est-à-dire",
         "L’un l’autre, l’un l’autre",
-    ] {
-        assert!(!whisper::repeats_itself(not_a_loop), "« {not_a_loop} » n'est pas une boucle");
-    }
-    for a_loop in [
         "Alors fé fé fé merci",
         "の\nの\nの",
         "C’est fait. C’est fait. C’est fait.",
