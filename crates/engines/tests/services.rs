@@ -459,6 +459,25 @@ fn a_short_phrase_said_three_times_is_redone() {
     assert_eq!(transcribe_short("Non non non"), ("Non.".to_string(), 2, 1), "reprise sur le même serveur");
 }
 
+/// Constat du 14/12/2026 sur l'historique réel : la boucle la plus fréquente d'une prise courte n'est pas « Fé. » ×4 mais la phrase
+/// entière dite **deux fois** (« Ouvre TextEdit Ouvre TextEdit », 2 s) : 31 dictées de moins de 4 s sur 874 depuis novembre, presque
+/// toutes des commandes vocales, que le doublon fait échouer. La limite voulue de `repeats_itself` (deux passages courts restent du
+/// texte) les laisse passer. Voulu : une réponse qui n'est **que** la même phrase deux fois est refaite en plein contexte, qui tranche.
+/// Rouge tant que la tâche 2 du chantier fidélité n'est pas faite (`cargo test -p scriibe-engines --test services -- --ignored`).
+#[test]
+#[ignore = "constat du 14/12 : phrase courte doublée en entier non refaite"]
+fn a_short_take_that_is_only_one_phrase_said_twice_is_redone() {
+    for said in [
+        "Ouvre TextEdit Ouvre TextEdit",
+        "Lance un slot, Lance un slot.",
+        "Ouvrir Brave, ouvrir Brave.",
+        "Est-ce un problème ? Est-ce un problème ?",
+        "Mon adresse mail, Mon adresse mail,",
+    ] {
+        assert_eq!(transcribe_short(said), ("Non.".to_string(), 2, 1), "« {said} » doit être refait en plein contexte");
+    }
+}
+
 /// Comme `transcribe_short`, mais le serveur normal confirme ce que le court a dit (la personne l'a bien dit trois fois) : le texte
 /// dicté revient intact, après deux transcriptions.
 fn transcribe_short_and_confirmed(said: &'static str) -> (String, usize) {

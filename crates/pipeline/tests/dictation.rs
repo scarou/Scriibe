@@ -3265,3 +3265,20 @@ fn unchecked_strict_offline_leaves_every_engine_as_before() {
     assert_eq!(r.paster.pasted()[0].0, "Bonjour tout le monde, on commence. ");
     assert_eq!(r.transcription_requests(), 1);
 }
+
+/// Constat A3 du 14/12/2026 (essai réel du 07/12) : un signe **dicté** (« virgule », « point de suspension ») écrit par les règles
+/// est retiré par le modèle de mise au propre, et rien ne le remet (le contrôle mot à mot ne voit que les mots). Voulu : le signe
+/// dicté revient après le modèle. Rouge tant que la tâche 3 du chantier fidélité n'est pas faite (`-- --ignored`).
+#[test]
+#[ignore = "constat A3 du 14/12 : signe dicté retiré par le modèle"]
+fn a3_a_dictated_sign_removed_by_the_model_comes_back() {
+    for (heard, model, kept) in [
+        ("Bonjour virgule Marc virgule comment vas-tu point d'interrogation", "Bonjour Marc, comment vas-tu ?", "Bonjour, Marc,"),
+        ("Et puis point de suspension on verra bien", "Et puis, on verra bien.", "Et puis…"),
+    ] {
+        let r = rig(heard, model);
+        r.dictate();
+        let pasted = r.paster.pasted()[0].0.clone();
+        assert!(pasted.starts_with(kept), "« {kept} » attendu en tête : {pasted}");
+    }
+}
