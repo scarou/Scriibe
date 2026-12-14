@@ -11,6 +11,13 @@ export interface HistoryFilter {
   search: string;
   /** Ne garder que les dictées reformulées (voir `isRewritten`). */
   rewrittenOnly?: boolean;
+  /** Ne garder que les commandes vocales (voir `isCommand`). */
+  commandsOnly?: boolean;
+}
+
+/** Une entrée de l'historique est une commande vocale (et non un texte dicté) quand le serveur lui a posé `command`. */
+export function isCommand(item: { command?: { id: string; ok: boolean } | null }): boolean {
+  return !!item.command;
 }
 
 /** Une dictée est « reformulée » quand la mise au propre par le modèle a été retenue et que le texte final diffère du brut. Écartée par le garde-fou (texte brut collé), sautée, courte ou en échec : non. Texte non gardé (rien à comparer) : reformulée dès que le modèle a répondu. */
@@ -37,9 +44,10 @@ function firstDay(period: Period, now: Date, from: string): string {
 }
 
 /** La dictée passe-t-elle les filtres ? Le texte cherché se compare sans tenir compte des majuscules, dans le texte final et le texte brut. */
-export function matchesHistory(item: { date: string; app: string; text: string; raw: string; has_text?: boolean; timing?: { outcome: string } | null }, filter: HistoryFilter, now: Date): boolean {
+export function matchesHistory(item: { date: string; app: string; text: string; raw: string; has_text?: boolean; timing?: { outcome: string } | null; command?: { id: string; ok: boolean } | null }, filter: HistoryFilter, now: Date): boolean {
   if (filter.app && item.app !== filter.app) return false;
   if (filter.rewrittenOnly && !isRewritten(item)) return false;
+  if (filter.commandsOnly && !isCommand(item)) return false;
   const day = dayKey(new Date(item.date));
   const first = firstDay(filter.period, now, filter.from);
   if (first && day < first) return false;

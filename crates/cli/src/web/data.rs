@@ -53,6 +53,7 @@ fn dictation(d: &Dictation) -> Value {
         "timing": d.timing,
         "mode": d.mode,
         "model": d.model,
+        "command": d.command,
     })
 }
 
@@ -115,6 +116,18 @@ mod tests {
         assert_eq!(view["items"].as_array().unwrap().len(), 3);
         assert_eq!(view["items"][0]["text"], "propre");
         assert_eq!(view["apps"], json!(["Bloc-notes", "Chrome"]));
+    }
+
+    #[test]
+    fn a_voice_command_is_listed_with_its_id_and_leaves_the_dashboard_numbers_alone() {
+        let (mut store, now) = store();
+        let before = stats(&store, &Calendar::new(Utc), now);
+        store.history.insert(0, Dictation::voice_command(now, "Bloc-notes", "mets en gras", "format.gras", false));
+        let view = history(&store);
+        assert_eq!(view["items"][0]["command"], json!({"id": "format.gras", "ok": false}));
+        assert_eq!(view["items"][0]["text"], "mets en gras");
+        assert!(view["items"][1]["command"].is_null(), "une dictée n'a pas de commande");
+        assert_eq!(stats(&store, &Calendar::new(Utc), now), before);
     }
 
     #[test]

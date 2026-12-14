@@ -8,7 +8,8 @@
   import { i18n, t } from '../lib/i18n.svelte';
   import { outcomeLabels } from '../lib/timings';
   import { settings } from '../lib/settings.svelte';
-  import { dayKey, groupByDay, isRewritten, matchesHistory, timeSaved, type Period } from '../lib/historyfilter';
+  import { dayKey, groupByDay, isCommand, isRewritten, matchesHistory, timeSaved, type Period } from '../lib/historyfilter';
+  import { commandLabelStyle } from '../lib/appearance';
   import { spoken } from '../lib/format';
 
   let items = $state<HistoryItem[]>([]);
@@ -19,15 +20,18 @@
   let from = $state('');
   let to = $state('');
   let rewrittenOnly = $state(false);
+  let commandsOnly = $state(false);
   let copied = $state('');
 
   let keepText = $state(true);
   let keepDays = $state<number | null>(null);
   let preview = $state('');
 
-  let shown = $derived(items.filter((d) => matchesHistory(d, { period, from, to, app, search, rewrittenOnly }, new Date())));
+  let shown = $derived(items.filter((d) => matchesHistory(d, { period, from, to, app, search, rewrittenOnly, commandsOnly }, new Date())));
   let groups = $derived(groupByDay(shown));
-  let filtered = $derived(period !== 'all' || !!app || !!search.trim() || rewrittenOnly);
+  let filtered = $derived(period !== 'all' || !!app || !!search.trim() || rewrittenOnly || commandsOnly);
+  /** L'étiquette « Commande vocale » prend la couleur de « Couleur en commande » (Réglages → Apparence de l'indicateur) et la suit quand elle change. */
+  let commandStyle = $derived(commandLabelStyle(settings.value?.captureCommandColor));
 
   const periods: { id: Period; label: () => string }[] = [
     { id: 'today', label: () => t('Aujourd’hui') },
@@ -62,6 +66,7 @@
     to = '';
     app = '';
     rewrittenOnly = false;
+    commandsOnly = false;
     search = '';
   }
 
@@ -170,6 +175,7 @@
       {#each apps as a (a)}<option value={a}>{a}</option>{/each}
     </select>
     <label class="rewritten"><input type="checkbox" bind:checked={rewrittenOnly} /> {t('Dictées reformulées')}</label>
+    <label class="rewritten"><input type="checkbox" bind:checked={commandsOnly} /> {t('Commandes vocales')}</label>
     {#if groups.length}
       <span class="seg" role="group">
         <button onclick={() => setAllFolded(false)}>{t('Tout déplier')}</button>
@@ -202,7 +208,7 @@
 </div>
 
 {#each groups as g (g.day)}
-  <Card id={'historique-' + g.day} title={dayTitle(g.day) + ' · ' + t('{n} dictée(s) · {words} mots · {saved} gagnés', { n: g.items.length, words: g.items.reduce((sum, d) => sum + d.words, 0), saved: spoken(timeSaved(g.items, settings.value?.typingWPM ?? 40)) })}>
+  <Card id={'historique-' + g.day} title={dayTitle(g.day) + ' · ' + t('{n} dictée(s) · {words} mots · {saved} gagnés', { n: g.items.filter((d) => !isCommand(d)).length, words: g.items.reduce((sum, d) => sum + d.words, 0), saved: spoken(timeSaved(g.items, settings.value?.typingWPM ?? 40)) })}>
       <div class="day-bar">
         <label><input type="checkbox" checked={g.items.every((d) => isOn(d.id))} indeterminate={g.items.some((d) => isOn(d.id)) && !g.items.every((d) => isOn(d.id))} onchange={(e) => setSelected(g.items.map((d) => d.id), e.currentTarget.checked)} /> {t('Cocher ce jour')}</label>
         <button class="danger" onclick={() => removeMany(g.items.map((d) => d.id), t('les {n} dictée(s) de ce jour', { n: g.items.length }))}>🗑 {t('Effacer ce jour')}</button>
@@ -212,12 +218,12 @@
           <input type="checkbox" class="pick" checked={isOn(d.id)} onchange={(e) => setSelected([d.id], e.currentTarget.checked)} aria-label={t('Cocher cette dictée')} />
           <span class="muted time">{timeOf(d.date)}</span>
           <div class="body">
-            <div class="meta"><span class="chip">{d.app}</span> {#if isRewritten(d)}<span class="chip rewritten-chip" title={t('Le texte a été changé par la mise au propre.')}>{t('Reformulée')}</span> {/if}<span class="muted">{t('{n} mots · {s} s', { n: d.words, s: fmt(d.duration) })}{d.translation ? t(' · traduit en {language}', { language: d.translation }) : ''}</span></div>
+            <div class="meta"><span class="chip">{d.app}</span> {#if isCommand(d)}<span class="chip command-chip" style={commandStyle} title={t('Commande vocale : la phrase entendue, jamais le texte sélectionné ni le résultat.')}>{t('Commande vocale')}</span> {/if}{#if isRewritten(d)}<span class="chip rewritten-chip" title={t('Le texte a été changé par la mise au propre.')}>{t('Reformulée')}</span> {/if}{#if d.command}<span class="muted">{d.command.id} · {d.command.ok ? t('réussie') : t('échec')}</span>{:else}<span class="muted">{t('{n} mots · {s} s', { n: d.words, s: fmt(d.duration) })}{d.translation ? t(' · traduit en {language}', { language: d.translation }) : ''}</span>{/if}</div>
             {#if d.has_text}
               <div class="text">{d.text}</div>
               {#if d.raw && d.raw !== d.text}<details><summary class="muted">{t('Ce que Whisper a entendu')}</summary><div class="text muted">{d.raw}</div></details>{/if}
             {:else}
-              <div class="muted">{t('Texte non gardé (réglage « Garder le texte des dictées »).')}</div>
+              <div class="muted">{d.command ? t('Phrase non gardée (réglage « Garder le texte des dictées »).') : t('Texte non gardé (réglage « Garder le texte des dictées »).')}</div>
             {/if}
             {#if d.mode || d.timing || d.model}
               <div class="muted">
@@ -228,7 +234,7 @@
             {/if}
           </div>
           <span class="actions">
-            {#if d.has_text}<button onclick={() => copy(d.text)}>{t('Copier')}</button>{/if}
+            {#if d.has_text && !d.command}<button onclick={() => copy(d.text)}>{t('Copier')}</button>{/if}
             <button onclick={() => remove(d.id)}>{t('Supprimer')}</button>
           </span>
         </div>
@@ -256,6 +262,7 @@
   .time { width: 46px; flex: none; font-variant-numeric: tabular-nums; padding-top: 2px; }
   .body { flex: 1; min-width: 0; }
   .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .command-chip { box-shadow: 0 0 0 1px var(--edge, transparent); }
   .rewritten-chip { background: transparent; border: 1px solid var(--accent); }
   .rewritten { display: inline-flex; align-items: center; gap: 4px; font-size: .9rem; }
   .chip { background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: .78rem; padding: 1px 9px; border-radius: 999px; }

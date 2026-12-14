@@ -181,3 +181,96 @@ fn history_retention_013_retention_runs_once_a_day() {
     store.add(&c, now(), Dictation::new(now() - Duration::days(30), "Mail", "", "", 5, 2.0, 0));
     assert!(store.history.iter().any(|d| d.words == 5));
 }
+
+// ---- Commandes vocales dans l'historique (tâche 4 du chantier C2, décision du 14/12/2026) ----
+
+fn command_at(date: DateTime<Utc>) -> Dictation {
+    Dictation::voice_command(date, "Notes", "mets en gras", "format.gras", true)
+}
+
+/// Les statistiques ne bougent pas quand on ajoute des commandes, avant comme après une purge.
+#[test]
+fn voice_commands_4_06_statistics_ignore_commands() {
+    let c = cal();
+    let mut store = store_with_ten_days();
+    let snapshot = |s: &Store| {
+        (
+            s.total_words(),
+            s.dictation_count(),
+            s.average_wpm(),
+            s.time_saved().round() as i64,
+            s.streak(&c, now()),
+            s.top_apps().into_iter().map(|a| (a.name, a.words)).collect::<Vec<_>>(),
+            s.corrections_this_week(&c, now()),
+            s.today_words(&c, now()),
+        )
+    };
+    let before = snapshot(&store);
+    // Une commande un jour sans aucune dictée ne prolonge pas la série non plus.
+    for offset in [0, 3, 40] {
+        store.add(&c, now(), command_at(c.add_days(now(), -offset)));
+    }
+    store.add(&c, now(), Dictation::voice_command(now(), "Seule", "mets en gras", "format.gras", false));
+    assert_eq!(snapshot(&store), before);
+    assert_eq!(store.history.iter().filter(|d| d.is_command()).count(), 4);
+    store.purge_history(&c, now(), 3);
+    assert!(store.archive.iter().all(|d| d.dictations == 2), "la purge d'une commande ne laisse aucun total");
+    assert!(store.archive.iter().all(|d| !d.apps.contains_key("Seule")));
+    assert_eq!(store.dictation_count(), before.1);
+}
+
+/// Une commande ne devient pas « la dernière dictée » (barre des menus).
+#[test]
+fn voice_commands_4_07_a_command_is_not_the_last_dictation() {
+    let c = cal();
+    let mut store = Store::default();
+    store.add(&c, now(), Dictation::new(now(), "Mail", "brut", "texte dicté", 2, 1.0, 0));
+    store.add(&c, now(), command_at(now()));
+    assert_eq!(store.last_dictation_text.as_deref(), Some("texte dicté"));
+}
+
+/// « Garder le texte des dictées » décoché : la phrase entendue est effacée comme un texte dicté, la fiche (id, réussite) reste.
+#[test]
+fn voice_commands_4_08_keep_text_off_erases_the_heard_phrase_only() {
+    let c = cal();
+    let mut store = Store::default();
+    store.settings.keep_dictation_text = false;
+    store.add(&c, now(), command_at(now()));
+    let entry = &store.history[0];
+    assert!(entry.raw_text.is_empty() && entry.final_text.is_empty());
+    assert_eq!(entry.command.as_ref().map(|k| (k.id.as_str(), k.ok)), Some(("format.gras", true)));
+    // Réglage coché puis décoché plus tard : même effacement.
+    let mut store = Store::default();
+    store.add(&c, now(), command_at(now()));
+    assert_eq!(store.history[0].raw_text, "mets en gras");
+    store.apply_history_change(&c, now(), false, None);
+    assert!(store.history[0].raw_text.is_empty() && store.history[0].is_command());
+}
+
+/// La durée de conservation supprime aussi les commandes anciennes, texte compris.
+#[test]
+fn voice_commands_4_09_retention_purges_old_commands() {
+    let c = cal();
+    let mut store = Store::default();
+    store.add(&c, now(), command_at(now() - Duration::days(40)));
+    store.add(&c, now(), command_at(now()));
+    store.apply_history_change(&c, now(), true, Some(30));
+    assert_eq!(store.history.len(), 1);
+    assert_eq!(store.history[0].date, now());
+    assert!(store.archive.is_empty());
+}
+
+/// L'entrée se relit telle qu'elle a été écrite ; une dictée ancienne (sans `command`) se relit toujours.
+#[test]
+fn voice_commands_4_10_the_entry_round_trips_and_old_entries_still_load() {
+    let entry = command_at(now());
+    let json = serde_json::to_value(&entry).unwrap();
+    assert_eq!(json["command"], serde_json::json!({"id": "format.gras", "ok": true}));
+    let back = Dictation::from_value(&json).unwrap();
+    assert_eq!(back.command, entry.command);
+    let mut old = serde_json::to_value(Dictation::new(now(), "Mail", "brut", "texte", 1, 1.0, 0)).unwrap();
+    assert!(old.get("command").is_none());
+    assert!(Dictation::from_value(&old).unwrap().command.is_none());
+    old["command"] = serde_json::json!("illisible");
+    assert!(Dictation::from_value(&old).unwrap().command.is_none(), "une valeur illisible ne fait pas perdre l'entrée");
+}

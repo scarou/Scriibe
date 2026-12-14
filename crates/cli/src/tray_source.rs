@@ -224,9 +224,9 @@ impl TrayMenuSource for TraySource {
     }
 
     fn copy_last_dictation(&self) {
-        let text = self
-            .history
-            .read(|store, _, _| store.last_dictation_text.clone().or_else(|| store.history.first().map(|d| d.final_text.clone())));
+        let text = self.history.read(|store, _, _| {
+            store.last_dictation_text.clone().or_else(|| store.history.iter().find(|d| !d.is_command()).map(|d| d.final_text.clone()))
+        });
         if let Some(text) = text.filter(|t| !t.is_empty()) {
             self.paster.copy(&text);
         }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caption, colors, gradient, listeningOpacity, listeningText, modeColor, modeSign, rimStyle } from './appearance';
+import { caption, colors, commandLabelStyle, gradient, listeningOpacity, listeningText, modeColor, modeSign, rimStyle } from './appearance';
 
 /** Rapport de contraste WCAG d'une teinte `#RRGGBB` avec le blanc. */
 function contrastWithWhite(hex: string): number {
@@ -30,6 +30,22 @@ describe('apparence de l’indicateur', () => {
   it('garde l’avertissement de micro lisible malgré la transparence', () => {
     expect(listeningOpacity('ok', 0.4)).toBe(0.4);
     expect(listeningOpacity('silent', 0.4)).toBe(1);
+  });
+});
+
+describe('l’étiquette « Commande vocale » de l’Historique', () => {
+  it('prend la couleur choisie dans « Couleur en commande », rose par défaut', () => {
+    expect(commandLabelStyle(undefined)).toContain(gradient('pink'));
+    expect(commandLabelStyle('red')).toContain(gradient('red'));
+    expect(commandLabelStyle('teal')).toContain(gradient('teal'));
+  });
+  it('suit tout changement de la couleur : une couleur différente donne un style différent, et chacune de la liste est prise telle quelle', () => {
+    expect(commandLabelStyle('red')).not.toBe(commandLabelStyle('blue'));
+    for (const c of colors) expect(commandLabelStyle(c.id)).toContain(gradient(c.id));
+  });
+  it('garde le liseré sur les couleurs sombres, comme la pastille', () => {
+    expect(commandLabelStyle('black')).toContain('--edge');
+    expect(commandLabelStyle('red')).not.toContain('--edge');
   });
 });
 

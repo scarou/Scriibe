@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupByDay, isRewritten, matchesHistory, timeSaved, type HistoryFilter } from './historyfilter';
+import { groupByDay, isCommand, isRewritten, matchesHistory, timeSaved, type HistoryFilter } from './historyfilter';
 
 const now = new Date(2026, 9, 22, 15, 0);
 const item = (day: number, app = 'Mail', text = 'Bonjour Marie') => ({ date: new Date(2026, 9, day, 9, 30).toISOString(), app, text, raw: text.toLowerCase() });
@@ -79,5 +79,28 @@ describe('timeSaved', () => {
   it('vaut zéro sans dictée, et une vitesse nulle ne divise pas par zéro', () => {
     expect(timeSaved([], 40)).toBe(0);
     expect(Number.isFinite(timeSaved([{ words: 5, duration: 1 }], 0))).toBe(true);
+  });
+
+  it('ne compte pas une commande vocale (0 mot, 0 s) dans le temps gagné', () => {
+    const dictations = [{ words: 40, duration: 10 }];
+    expect(timeSaved([...dictations, { words: 0, duration: 0 }], 40)).toBe(timeSaved(dictations, 40));
+  });
+});
+
+describe('commandes vocales dans l’historique', () => {
+  const command = { ...item(20, 'Notes', 'mets en gras'), command: { id: 'format.gras', ok: true } };
+  const failed = { ...item(21, 'Notes', 'mets en gras'), command: { id: 'format.gras', ok: false } };
+  const dictation = item(20, 'Notes', 'bonjour');
+
+  it('la case « Commandes vocales » ne garde que les commandes, réussies ou non', () => {
+    const only: HistoryFilter = { ...base, commandsOnly: true };
+    expect([command, failed, dictation].map((d) => matchesHistory(d, only, now))).toEqual([true, true, false]);
+    expect(isCommand(command) && isCommand(failed) && !isCommand(dictation)).toBe(true);
+  });
+
+  it('case décochée : commandes et dictées passent, et la recherche lit la phrase entendue', () => {
+    expect([command, dictation].map((d) => matchesHistory(d, base, now))).toEqual([true, true]);
+    expect(matchesHistory(command, { ...base, search: 'en gras' }, now)).toBe(true);
+    expect(matchesHistory(command, { ...base, commandsOnly: true, app: 'Mail' }, now)).toBe(false);
   });
 });

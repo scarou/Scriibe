@@ -186,7 +186,10 @@ pub struct SwitchHistory(pub Arc<TestSinks>);
 impl HistorySink for SwitchHistory {
     fn record(&self, dictation: Dictation) {
         if self.0.capturing() {
-            lock(&self.0.captured).dictation = Some(dictation);
+            // L'essai de la page ne garde que la dictée d'essai : une commande n'y est pas notée.
+            if !dictation.is_command() {
+                lock(&self.0.captured).dictation = Some(dictation);
+            }
         } else {
             self.0.history.record(dictation);
         }

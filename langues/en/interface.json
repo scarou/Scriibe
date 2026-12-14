@@ -1587,5 +1587,9 @@
   "« {word} » est aussi un mot courant ; Scriibe ne le lit comme puce qu’en début de ligne. Cette entrée le remplace partout.": "“{word}” is also a common word; Scriibe only reads it as a bullet at the start of a line. This entry replaces it everywhere.",
   "« {word} » est aussi un mot courant ; Scriibe ne le lit comme puce qu’en début de ligne. Cette entrée le remplace partout (« {before} » → « {after} »).": "“{word}” is also a common word; Scriibe only reads it as a bullet at the start of a line. This entry replaces it everywhere (“{before}” → “{after}”).",
   "Scriibe le fait déjà, avec ses précautions : cette entrée n’est pas appliquée.": "Scriibe already does this, with its safeguards: this entry is not applied.",
+  "Commande vocale": "Voice command",
+  "Commande vocale : la phrase entendue, jamais le texte sélectionné ni le résultat.": "Voice command: the phrase heard, never the selected text nor the result.",
+  "réussie": "succeeded",
+  "Phrase non gardée (réglage « Garder le texte des dictées »).": "Phrase not kept (“Keep the text of dictations” setting).",
   "Le micro n'a pas pu s'ouvrir : un autre programme l'utilise peut-être, ou il vient d'être reconfiguré. Débranche-le puis rebranche-le, et réessaie.": "The microphone could not be opened: another program may be using it, or it has just been reconfigured. Unplug it and plug it back in, then try again."
 }

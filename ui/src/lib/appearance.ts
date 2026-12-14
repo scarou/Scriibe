@@ -40,6 +40,12 @@ export function gradient(color: CaptureColor): string {
   return `linear-gradient(to right, ${light}, ${dark})`;
 }
 
+/** Le style de l'étiquette « Commande vocale » de l'Historique : la couleur choisie dans « Couleur en commande » (rose par défaut, comme la pastille), texte blanc comme sur la pastille. Appelée avec le réglage courant, elle suit tout changement de couleur. */
+export function commandLabelStyle(commandColor?: CaptureColor): string {
+  const color = commandColor ?? 'pink';
+  return `background: ${gradient(color)}; color: #fff; border-color: transparent; ${rimStyle(color)}`;
+}
+
 /** Les couleurs qui se perdent sur un fond sombre (ombre quasi invisible, « Noir » sur noir) : la pastille y porte un fin liseré clair. */
 export const needsRim: CaptureColor[] = ['indigo', 'purple', 'black'];
 

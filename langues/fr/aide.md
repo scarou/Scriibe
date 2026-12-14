@@ -324,7 +324,7 @@ Whisper entend mal les adresses : il efface souvent « arobase » et « gmail »
 
 ## Commandes vocales {#commands}
 
-Quand du texte est sélectionné, une phrase dite seule (rien d’autre dans la dictée) agit sur lui au lieu d’être collée. Sans sélection, ou avec d’autres mots autour, la phrase reste du texte ordinaire. Ni le texte sélectionné ni la commande ne sont gardés dans l’historique.
+Quand du texte est sélectionné, une phrase dite seule (rien d’autre dans la dictée) agit sur lui au lieu d’être collée. Sans sélection, ou avec d’autres mots autour, la phrase reste du texte ordinaire. Chaque commande reconnue laisse une entrée dans l’Historique, marquée « Commande vocale » : la phrase entendue, la commande reconnue, réussie ou échec. Jamais le texte sélectionné ni le résultat de la commande. L’entrée suit « Garder le texte des dictées » et la durée de conservation, et ne compte dans aucune statistique.
 
 **La touche de commande.** Tiens **{{if command}}{{command}}{{/if}}{{if !command}}une touche de commande (aucune n’est réglée : à choisir dans Dicter){{/if}}** en plus de la touche de dictée : ce que tu dis est alors une commande, **jamais du texte collé**. Elle marche même si l’interrupteur des commandes est coupé, et les commandes ci-dessous marchent aussi sous cette touche. Si ce que tu dis n’est pas une commande, Scriibe le dit sur la pastille et **ne colle rien** : « Commande inconnue », « Commande non reconnue » (la phrase ressemble à une commande : essaie de la redire), « Commande trop longue » (plus de 25 mots) ou « Aucune sélection ». Une dictée prise par mégarde sous cette touche disparaît donc sans trace, et rien n’entre dans l’historique. La commande l’emporte sur la traduction. Pour changer la touche : Commandes vocales, « Touche tenue en plus pour dicter une commande ».{{if linux}} Sous GNOME (Wayland), c’est un troisième raccourci de GNOME, au même endroit que les deux autres.{{/if}} *Pourquoi :* une touche à part évite qu’une phrase dictée normalement déclenche une action par erreur.
 
@@ -591,7 +591,7 @@ Un modèle en ligne (OpenRouter) envoie la phrase chez le service, comme pour un
 
 #### Comment retrouver les dictées que le modèle a retouchées ?
 
-Dans l’Historique, coche « Dictées reformulées » : seules restent les dictées dont la mise au propre a changé le texte (la pastille « Reformulée » les marque aussi), quel que soit le mode, Simple compris. Le filtre se combine avec la période, l’appli et les mots cherchés. Ne comptent pas : une dictée que le garde-fou a écartée (ton texte brut a été collé), une dictée sautée ou trop courte pour le modèle, ou dont le texte n’a pas bougé. Si le texte des dictées n’est pas gardé, on ne peut pas comparer : la dictée compte dès que le modèle a répondu.
+Dans l’Historique, coche « Dictées reformulées » : seules restent les dictées dont la mise au propre a changé le texte (la pastille « Reformulée » les marque aussi), quel que soit le mode, Simple compris. Le filtre se combine avec la période, l’appli et les mots cherchés. Ne comptent pas : une dictée que le garde-fou a écartée (ton texte brut a été collé), une dictée sautée ou trop courte pour le modèle, ou dont le texte n’a pas bougé. Si le texte des dictées n’est pas gardé, on ne peut pas comparer : la dictée compte dès que le modèle a répondu. De la même façon, la case « Commandes vocales » ne garde que les commandes (leur étiquette « Commande vocale » prend la couleur de « Couleur en commande », dans Apparence de l’indicateur).
 
 #### Combien de temps j’attends ?
 

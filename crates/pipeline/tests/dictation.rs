@@ -293,6 +293,16 @@ fn rig(heard: &'static str, cleaned: &'static str) -> Rig {
 }
 
 impl Rig {
+    /// Les dictées de l'historique, sans les commandes vocales (qui y ont leur propre entrée depuis le 14/12/2026).
+    fn dictations(&self) -> Vec<scriibe_core::history::Dictation> {
+        self.history.items().into_iter().filter(|d| !d.is_command()).collect()
+    }
+
+    /// Les commandes vocales de l'historique.
+    fn command_entries(&self) -> Vec<scriibe_core::history::Dictation> {
+        self.history.items().into_iter().filter(|d| d.is_command()).collect()
+    }
+
     fn key_down(&self) {
         self.controller.handle_key(KeyEvent::Changed { changed: Key::RightControl, down: true, held: vec![Key::RightControl] });
     }
@@ -415,7 +425,7 @@ fn another_key_while_holding_cancels_without_a_trace() {
     assert_eq!(r.indicator.states(), vec![IndicatorState::Listening, IndicatorState::Hidden]);
     assert_eq!(r.media.calls(), vec!["pause(false)", "resume"]);
     assert_eq!(r.transcription_requests(), 0);
-    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert!(r.paster.pasted().is_empty() && r.dictations().is_empty());
 }
 
 #[test]
@@ -443,7 +453,7 @@ fn a_silent_microphone_sends_nothing() {
     let last = r.indicator.last().unwrap();
     assert!(matches!(&last, IndicatorState::Message(m) if m.starts_with("Aucun son capté — vérifie le micro (micro simulé)")), "{last:?}");
     assert_eq!(r.transcription_requests(), 0);
-    assert!(r.history.items().is_empty());
+    assert!(r.dictations().is_empty());
 }
 
 #[test]
@@ -451,7 +461,7 @@ fn an_empty_transcript_says_nothing_was_heard() {
     let r = rig("   ", "x");
     r.dictate();
     assert_eq!(r.indicator.last(), Some(message("Rien entendu")));
-    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert!(r.paster.pasted().is_empty() && r.dictations().is_empty());
     assert!(!r.controller.is_busy());
 }
 
@@ -667,7 +677,7 @@ fn a_missing_deepgram_key_is_explained() {
     let r = rig_full(local_settings(), "x", "x", true, StaticSecrets::default(), Arc::new(NoGuesser));
     r.dictate();
     assert_eq!(r.indicator.last(), Some(message("Clé Deepgram manquante — voir Profil")));
-    assert!(!r.controller.is_busy() && r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert!(!r.controller.is_busy() && r.paster.pasted().is_empty() && r.dictations().is_empty());
 }
 
 #[test]
@@ -787,7 +797,7 @@ fn a_phrase_invented_by_whisper_is_dropped() {
     r.world.route_fixed("/inference", 200, r#"{"text": " Sous-titres réalisés para la communauté d'Amara.org"}"#);
     r.dictate();
     assert_eq!(r.indicator.last(), Some(message("Rien entendu")));
-    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert!(r.paster.pasted().is_empty() && r.dictations().is_empty());
     let log = r.world.log.lines().join("\n");
     assert!(log.contains("phrase inventée par Whisper"), "{log}");
 }
@@ -1373,7 +1383,7 @@ fn hands_free_escape_cancels_the_listening_without_a_trace() {
     assert_eq!(r.indicator.states(), vec![IndicatorState::Listening, IndicatorState::Hidden]);
     assert_eq!(r.media.calls(), vec!["pause(false)", "resume"]);
     assert_eq!(r.transcription_requests(), 0);
-    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert!(r.paster.pasted().is_empty() && r.dictations().is_empty());
     let log = r.world.log.lines().join("\n");
     assert!(log.contains("dictée: annulée (Échap) après 3.0 s d'écoute"), "{log}");
     // Le prochain appui court recommence normalement.
@@ -1500,7 +1510,7 @@ fn commands_101_the_phrase_on_a_selection_adds_it_to_the_dictionary_and_pastes_n
     r.dictate();
     assert_eq!(*r.commands.heard.lock().unwrap(), vec!["cri be".to_string()]);
     assert!(r.paster.pasted().is_empty(), "rien n'est collé");
-    assert!(r.history.items().is_empty(), "une commande n'entre pas dans l'historique");
+    assert!(r.dictations().is_empty(), "une commande n'entre pas dans l'historique");
     assert!(r.cleanup_requests().is_empty(), "le modèle de mise au propre n'est pas appelé");
     assert!(r.indicator.states().contains(&message("Ajouter au dictionnaire — complète « Écrit »")), "{:?}", r.indicator.states());
     assert!(!r.controller.is_busy());
@@ -1660,7 +1670,7 @@ fn commands_201_parentheses_replace_the_selection_with_one_paste() {
     use scriibe_core::settings::DictationLanguage as Lang;
     let (pasted, r) = surrounded("Entre parenthèses.", "cri be", Lang::FR);
     assert_eq!(pasted, vec!["(cri be)".to_string()], "un seul collage : un seul ⌘Z annule");
-    assert!(r.history.items().is_empty(), "une commande n'entre pas dans l'historique");
+    assert!(r.dictations().is_empty(), "une commande n'entre pas dans l'historique");
     assert!(r.cleanup_requests().is_empty(), "le modèle de mise au propre n'est pas appelé");
     assert_eq!(r.paster.selected_reads(), 1);
     assert!(r.indicator.states().contains(&IndicatorState::Done), "{:?}", r.indicator.states());
@@ -1865,7 +1875,7 @@ fn commands_301_bold_italic_underline_press_the_app_shortcut_and_paste_nothing()
         let r = formatted(raw, language, local_settings());
         assert_eq!(r.paster.shortcuts(), vec![mod_key(letter)], "{raw}");
         assert!(r.paster.pasted().is_empty(), "rien n'est collé : le raccourci agit sur la sélection restée active ({raw})");
-        assert!(r.history.items().is_empty(), "une commande n'entre pas dans l'historique");
+        assert!(r.dictations().is_empty(), "une commande n'entre pas dans l'historique");
         assert!(r.cleanup_requests().is_empty());
         assert!(r.indicator.states().contains(&IndicatorState::Done), "{:?}", r.indicator.states());
     }
@@ -1955,7 +1965,7 @@ fn commands_309_a_custom_command_presses_its_own_shortcut_on_a_selection() {
     let expected = scriibe_core::shortcut::Shortcut::parse("Mod+Alt+1").unwrap().to_string();
     assert_eq!(r.paster.shortcuts(), vec![expected]);
     assert!(r.paster.pasted().is_empty());
-    assert!(r.history.items().is_empty());
+    assert!(r.dictations().is_empty());
 }
 
 #[test]
@@ -2081,7 +2091,7 @@ fn under_the_command_key_a_known_command_runs_and_nothing_is_pasted_or_recorded(
     r.dictate_under_key();
     assert_eq!(*r.commands.heard.lock().unwrap(), vec!["cri be".to_string()]);
     assert!(r.paster.pasted().is_empty());
-    assert!(r.history.items().is_empty(), "une commande n'entre pas dans l'historique");
+    assert!(r.dictations().is_empty(), "une commande n'entre pas dans l'historique");
     assert!(r.cleanup_requests().is_empty(), "le modèle de mise au propre n'est pas appelé");
     assert!(!r.controller.is_busy());
 }
@@ -2120,7 +2130,7 @@ fn under_the_command_key_a_phrase_that_is_no_command_gives_a_fixed_message_and_p
         r.dictate_under_key();
         assert!(r.paster.pasted().is_empty(), "{expected} : rien n'est collé");
         assert!(r.paster.shortcuts().is_empty());
-        assert!(r.history.items().is_empty());
+        assert!(r.dictations().is_empty());
         assert!(r.cleanup_requests().is_empty());
         assert_eq!(r.paster.selected_reads(), 0, "{expected} : la sélection n'est pas lue");
         assert!(r.indicator.states().contains(&message(expected)), "{expected} : {:?}", r.indicator.states());
@@ -2134,13 +2144,13 @@ fn under_the_command_key_a_phrase_that_is_no_command_gives_a_fixed_message_and_p
 fn under_the_command_key_no_selection_or_an_unreadable_one_never_pastes_the_phrase() {
     let r = command_rig("Mets en gras");
     r.dictate_under_key();
-    assert!(r.paster.pasted().is_empty() && r.paster.shortcuts().is_empty() && r.history.items().is_empty());
+    assert!(r.paster.pasted().is_empty() && r.paster.shortcuts().is_empty() && r.dictations().is_empty());
     assert!(r.indicator.states().contains(&message("Aucune sélection")), "{:?}", r.indicator.states());
     for why in [Unreadable::NotTrusted, Unreadable::ClipboardNotText, Unreadable::Failed] {
         let r = command_rig("Mets en gras");
         r.paster.set_selected(FakeSelected::Unreadable(why));
         r.dictate_under_key();
-        assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+        assert!(r.paster.pasted().is_empty() && r.dictations().is_empty());
         assert!(r.indicator.states().contains(&message("Sélection illisible")), "{:?}", r.indicator.states());
     }
     // Une commande sur sélection qui a sa sélection appuie son raccourci, sans rien coller.
@@ -2205,7 +2215,7 @@ fn the_command_key_wins_over_the_translation_key() {
     assert_eq!(r.indicator.translations(), vec![Some("anglais".to_string()), None], "l'indicateur de traduction est effacé");
     r.option_up(vec![translate, command]);
     assert_eq!(*r.commands.heard.lock().unwrap(), vec!["cri be".to_string()]);
-    assert!(r.cleanup_requests().is_empty() && r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert!(r.cleanup_requests().is_empty() && r.paster.pasted().is_empty() && r.dictations().is_empty());
     // La traduction demandée après la commande ne reprend pas la main.
     let r = command_rig("Ajoute au dictionnaire");
     r.paster.set_selected(FakeSelected::Text("cri be".into()));
@@ -2239,7 +2249,7 @@ fn a_recording_processed_as_a_command_never_pastes() {
     r.paster.set_selected(FakeSelected::Text("cri be".into()));
     let recording = scriibe_platform::audio::read_wav(&scriibe_platform::audio::wav(&vec![1000i16; 32_000])).unwrap();
     r.controller.process_recording(recording, scriibe_pipeline::Intent::Command, "fichier");
-    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert!(r.paster.pasted().is_empty() && r.dictations().is_empty());
     assert_eq!(r.paster.shortcuts().len(), 1);
 }
 
@@ -2270,14 +2280,14 @@ fn under_the_command_key_a_search_opens_the_encoded_address_and_leaves_no_trace(
     r.dictate_under_key();
     assert_eq!(r.paster.opened(), vec!["https://www.youtube.com/results?search_query=SECRET-123%20chats%20%26%20a%2Fb".to_string()]);
     assert!(r.paster.pasted().is_empty() && r.paster.shortcuts().is_empty());
-    assert!(r.history.items().is_empty(), "une recherche n'entre pas dans l'historique");
+    assert!(r.dictations().is_empty(), "une recherche n'entre pas dans l'historique");
     assert!(r.cleanup_requests().is_empty(), "le modèle de mise au propre n'est pas appelé");
     assert_eq!(r.paster.selected_reads(), 0, "une recherche ne lit pas la sélection");
     assert!(r.indicator.states().contains(&IndicatorState::Done), "{:?}", r.indicator.states());
     assert!(!r.controller.is_busy());
     let log = r.world.log.lines().join("\n");
     assert!(log.contains("commande: recherche.2 (requête : 22 signes)"), "{log}");
-    let everything = format!("{log}|{:?}|{:?}", r.indicator.states(), r.history.items());
+    let everything = format!("{log}|{:?}|{:?}", r.indicator.states(), r.dictations());
     for forbidden in ["SECRET", "chats", "YouTube", "youtube"] {
         assert!(!everything.contains(forbidden), "{forbidden} : trace dans le journal ou la pastille : {everything}");
     }
@@ -2316,7 +2326,7 @@ fn a_search_that_cannot_be_done_gives_a_fixed_message_and_opens_nothing_wrong() 
         let r = search_rig(heard, command_settings());
         r.paster.set_selected(FakeSelected::Text("SECRET-456".into()));
         r.dictate_under_key();
-        assert!(r.paster.opened().is_empty() && r.paster.pasted().is_empty() && r.history.items().is_empty(), "{heard}");
+        assert!(r.paster.opened().is_empty() && r.paster.pasted().is_empty() && r.dictations().is_empty(), "{heard}");
         assert!(r.cleanup_requests().is_empty(), "{heard} : le modèle n'est pas appelé, ce n'est pas une consigne");
         assert_eq!(r.paster.selected_reads(), 0);
         assert!(r.indicator.states().contains(&message(expected)), "{heard} : {:?}", r.indicator.states());
@@ -2380,7 +2390,7 @@ fn under_the_command_key_a_snippet_is_pasted_verbatim_and_leaves_no_trace() {
         "collé tel quel : sauts de ligne, espaces doubles, espace avant la virgule"
     );
     assert!(r.paster.pasted().is_empty(), "jamais par le collage ordinaire (qui est celui d'une dictée)");
-    assert!(r.history.items().is_empty(), "un extrait n'entre pas dans l'historique");
+    assert!(r.dictations().is_empty(), "un extrait n'entre pas dans l'historique");
     assert!(r.cleanup_requests().is_empty(), "ni modèle ni mise au propre");
     assert_eq!(r.paster.selected_reads(), 0, "un extrait ne lit pas la sélection");
     assert!(r.paster.shortcuts().is_empty() && r.paster.opened().is_empty());
@@ -2388,7 +2398,7 @@ fn under_the_command_key_a_snippet_is_pasted_verbatim_and_leaves_no_trace() {
     assert!(!r.controller.is_busy());
     let log = r.world.log.lines().join("\n");
     assert!(log.contains("commande: extrait.1 (extrait : 55 signes)"), "{log}");
-    let everything = format!("{log}|{:?}|{:?}", r.indicator.states(), r.history.items());
+    let everything = format!("{log}|{:?}|{:?}", r.indicator.states(), r.dictations());
     for forbidden in ["SECRET", "Dupont", "Lilas", "adresse", "Coordonn"] {
         assert!(!everything.contains(forbidden), "{forbidden} : trace dans le journal ou la pastille : {everything}");
     }
@@ -2415,14 +2425,14 @@ fn a_snippet_that_cannot_be_pasted_gives_a_fixed_message() {
     let empty = scriibe_core::snippet::Snippet { text: "  \n ".into(), ..adresse() };
     let r = rig_with(AppSettings { snippets: vec![empty], ..command_settings() }, "Insérer mon adresse SECRET-PHRASE", "x", true);
     r.dictate_under_key();
-    assert!(r.paster.pasted_transient().is_empty() && r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert!(r.paster.pasted_transient().is_empty() && r.paster.pasted().is_empty() && r.dictations().is_empty());
     assert!(r.indicator.states().contains(&message("Extrait impossible")), "{:?}", r.indicator.states());
 
     let r = rig_with(snippet_settings(), "Insérer mon adresse SECRET-PHRASE", "x", true);
     r.paster.set_outcome(PasteOutcome::CopiedOnly("autorisation manquante".into()));
     r.dictate_under_key();
     assert_eq!(r.paster.pasted_transient().len(), 1);
-    assert!(r.history.items().is_empty() && r.paster.pasted().is_empty());
+    assert!(r.dictations().is_empty() && r.paster.pasted().is_empty());
     let states = format!("{:?}", r.indicator.states());
     assert!(states.contains("Extrait copié, à coller avec") && states.contains("autorisation manquante"), "{states}");
     assert!(!states.contains("Dupont") && !states.contains("SECRET"), "{states}");
@@ -2453,14 +2463,14 @@ fn under_the_command_key_new_mail_opens_the_encoded_subject_and_leaves_no_trace(
     r.dictate_under_key();
     assert_eq!(r.paster.opened(), vec!["mailto:?subject=SECRET-OBJET%20%26%20to%3Dx".to_string()]);
     assert!(r.paster.pasted().is_empty() && r.paster.pasted_transient().is_empty() && r.paster.shortcuts().is_empty());
-    assert!(r.history.items().is_empty(), "un nouveau mail n'entre pas dans l'historique");
+    assert!(r.dictations().is_empty(), "un nouveau mail n'entre pas dans l'historique");
     assert!(r.cleanup_requests().is_empty(), "le modèle de mise au propre n'est pas appelé");
     assert_eq!(r.paster.selected_reads(), 0, "un nouveau mail ne lit pas la sélection");
     assert!(r.indicator.states().contains(&IndicatorState::Done), "{:?}", r.indicator.states());
     assert!(!r.controller.is_busy());
     let log = r.world.log.lines().join("\n");
     assert!(log.contains("commande: mail.nouveau (objet : 19 signes)"), "{log}");
-    let everything = format!("{log}|{:?}|{:?}", r.indicator.states(), r.history.items());
+    let everything = format!("{log}|{:?}|{:?}", r.indicator.states(), r.dictations());
     for forbidden in ["SECRET", "OBJET", "to=x"] {
         assert!(!everything.contains(forbidden), "{forbidden} : trace dans le journal ou la pastille : {everything}");
     }
@@ -2469,7 +2479,7 @@ fn under_the_command_key_new_mail_opens_the_encoded_subject_and_leaves_no_trace(
     let r = rig_with(command_settings(), "Nouveau mail", "ne doit pas servir", true);
     r.dictate_under_key();
     assert_eq!(r.paster.opened(), vec!["mailto:".to_string()]);
-    assert!(r.history.items().is_empty() && r.paster.pasted().is_empty());
+    assert!(r.dictations().is_empty() && r.paster.pasted().is_empty());
 
     // La messagerie ne s'ouvre pas : message fixe.
     let r = rig_with(command_settings(), "Nouveau courriel SECRET-OBJET", "ne doit pas servir", true);
@@ -2501,14 +2511,14 @@ fn under_the_command_key_an_app_of_the_list_opens_and_leaves_no_trace() {
     r.dictate_under_key();
     assert_eq!(r.paster.opened_apps(), vec!["com.SECRET-ID.App".to_string()]);
     assert!(r.paster.pasted().is_empty() && r.paster.pasted_transient().is_empty() && r.paster.opened().is_empty());
-    assert!(r.history.items().is_empty(), "une application ouverte à la voix n'entre pas dans l'historique");
+    assert!(r.dictations().is_empty(), "une application ouverte à la voix n'entre pas dans l'historique");
     assert!(r.cleanup_requests().is_empty());
     assert_eq!(r.paster.selected_reads(), 0);
     assert!(r.indicator.states().contains(&message("Ouverture de l'application")), "{:?}", r.indicator.states());
     assert!(!r.controller.is_busy());
     let log = r.world.log.lines().join("\n");
     assert!(log.contains("commande: appli.1"), "{log}");
-    let everything = format!("{log}|{:?}|{:?}", r.indicator.states(), r.history.items());
+    let everything = format!("{log}|{:?}|{:?}", r.indicator.states(), r.dictations());
     for forbidden in ["SECRET", "Navigateur", "navigateur", "com."] {
         assert!(!everything.contains(forbidden), "{forbidden} : trace dans le journal ou la pastille : {everything}");
     }
@@ -2528,7 +2538,7 @@ fn an_app_outside_the_fresh_list_is_refused_with_a_fixed_message() {
         r.paster.set_installed_apps(&installed);
         r.dictate_under_key();
         assert!(r.paster.opened_apps().is_empty(), "rien n'est lancé");
-        assert!(r.paster.pasted().is_empty() && r.history.items().is_empty() && r.paster.opened().is_empty());
+        assert!(r.paster.pasted().is_empty() && r.dictations().is_empty() && r.paster.opened().is_empty());
         assert!(r.indicator.states().contains(&message("Application introuvable")), "{:?}", r.indicator.states());
         let log = r.world.log.lines().join("\n");
         let everything = format!("{log}|{:?}", r.indicator.states());
@@ -2570,7 +2580,7 @@ fn rewrite_requests(r: &Rig) -> Vec<scriibe_engines::http::HttpRequest> {
 }
 
 fn nothing_said_or_selected_in(r: &Rig) {
-    let traces = format!("{}|{:?}|{:?}", r.world.log.lines().join("\n"), r.indicator.states(), r.history.items());
+    let traces = format!("{}|{:?}|{:?}", r.world.log.lines().join("\n"), r.indicator.states(), r.dictations());
     assert!(!traces.contains("SECRET") && !traces.contains("amical"), "trace de la sélection ou de la consigne : {traces}");
 }
 
@@ -2582,7 +2592,7 @@ fn under_the_command_key_an_instruction_rewrites_the_selection_with_an_engine_on
     r.dictate_under_key();
     assert_eq!(r.paster.pasted_transient(), vec!["Coucou ! La réunion est annulée.".to_string()]);
     assert!(r.paster.pasted().is_empty(), "jamais un collage ordinaire");
-    assert!(r.history.items().is_empty());
+    assert!(r.dictations().is_empty());
     assert_eq!(r.paster.selected_reads(), 1);
     let requests = rewrite_requests(&r);
     let sent: Vec<&scriibe_engines::http::HttpRequest> =
@@ -2788,7 +2798,7 @@ fn a_microphone_that_will_not_open_keeps_a_dictation_failure_without_the_error_s
     r.key_down();
     r.key_up();
     assert_eq!(r.indicator.failures().len(), 2, "un appui répété redonne la même erreur");
-    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert!(r.paster.pasted().is_empty() && r.dictations().is_empty());
 }
 
 /// Relecture C5, lacune : une transcription en échec garde l'erreur (genre Dictation), sans son, sans collage ni historique, et la
@@ -2801,7 +2811,7 @@ fn a_transcription_that_fails_keeps_a_dictation_failure_and_pastes_nothing() {
     let failures = r.indicator.failures();
     assert!(matches!(failures.as_slice(), [f] if f.kind == FailureKind::Dictation && !f.message.is_empty()), "{failures:?}");
     assert_eq!(error_sounds(&r), 0);
-    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty() && !r.controller.is_busy());
+    assert!(r.paster.pasted().is_empty() && r.dictations().is_empty() && !r.controller.is_busy());
     r.transcription_fails.store(false, Ordering::SeqCst);
     r.dictate();
     assert_eq!(r.paster.pasted().len(), 1, "la dictée suivante réussit");
@@ -2952,7 +2962,7 @@ fn under_the_key_a_disabled_command_says_so_stays_on_screen_and_does_nothing() {
     r.dictate_under_key();
     assert_eq!(r.indicator.failures(), vec![failure(FailureKind::NotRecognised, "Commande désactivée")]);
     assert_eq!(error_sounds(&r), 1);
-    assert!(r.paster.pasted().is_empty() && r.paster.shortcuts().is_empty() && r.history.items().is_empty());
+    assert!(r.paster.pasted().is_empty() && r.paster.shortcuts().is_empty() && r.dictations().is_empty());
     assert!(r.cleanup_requests().is_empty());
     assert_eq!(r.paster.selected_reads(), 0, "la sélection n'est pas lue");
     nothing_said_or_selected_in(&r);
@@ -3020,7 +3030,7 @@ fn commands_502_the_written_word_replaces_the_selection_in_the_origin_app() {
     assert_eq!(r.controller.correct_origin(&text_edit(), &original, "Scriibe"), Ok(()));
     assert_eq!(r.paster.focused(), vec![text_edit()]);
     assert_eq!(r.paster.pasted(), vec![("Scriibe".to_string(), true)], "un seul collage : un seul ⌘Z");
-    assert!(r.history.items().is_empty(), "une correction n'entre pas dans l'historique");
+    assert!(r.dictations().is_empty(), "une correction n'entre pas dans l'historique");
     assert!(r.indicator.states().contains(&IndicatorState::Done));
     assert!(r.indicator.failures().is_empty());
     assert!(r.world.log.lines().iter().any(|l| l.contains("correction du texte d'origine: faite (sélection : 6 signes)")));
@@ -3115,7 +3125,7 @@ fn commands_508_the_selection_and_the_written_word_leave_no_trace() {
     for secret in ["SECRET-123", "ÉCRIT-456"] {
         assert!(!log.contains(secret) && !shown.contains(secret), "{secret} dans la trace");
     }
-    assert!(r.history.items().is_empty());
+    assert!(r.dictations().is_empty());
 }
 
 /// espagnol-023 : en `es`, aucune retouche de typographie après le modèle (pas d'espace insécable avant « ? » ni « h »).
@@ -3170,7 +3180,7 @@ fn strict_offline_deepgram_dictation_is_refused_at_the_press_and_sends_nothing()
     assert!(r.recorder.starts().is_empty());
     assert_eq!(r.indicator.last(), Some(message(scriibe_core::offline::DEEPGRAM)));
     r.key_up();
-    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert!(r.paster.pasted().is_empty() && r.dictations().is_empty());
     assert!(r.world.requests().is_empty(), "aucune requête : {:?}", r.world.requests());
     assert!(r.world.spawns().is_empty(), "pas de repli silencieux sur Whisper");
 }
@@ -3193,7 +3203,7 @@ fn strict_offline_openrouter_dictation_is_refused_and_nothing_is_pasted() {
     assert!(r.recorder.starts().is_empty(), "refusée dès l'appui");
     assert_eq!(r.indicator.last(), Some(message(scriibe_core::offline::OPENROUTER)));
     assert!(r.paster.pasted().is_empty(), "pas de texte brut collé faute de mise au propre");
-    assert!(r.history.items().is_empty());
+    assert!(r.dictations().is_empty());
     assert!(r.world.requests().is_empty(), "aucune requête : {:?}", r.world.requests());
 }
 
@@ -3217,7 +3227,7 @@ fn strict_offline_checked_during_the_take_refuses_the_dictation_at_the_release()
     r.config.change(|s| s.strict_offline = true);
     r.key_up();
     assert_eq!(r.indicator.last(), Some(message(scriibe_core::offline::OPENROUTER)));
-    assert!(r.paster.pasted().is_empty() && r.history.items().is_empty());
+    assert!(r.paster.pasted().is_empty() && r.dictations().is_empty());
     assert_eq!(r.world.requests().len(), before, "aucune requête après le relâchement");
 }
 
@@ -3302,4 +3312,79 @@ fn a3_a_comma_written_by_whisper_and_removed_by_the_model_stays_removed() {
     r.dictate();
     let pasted = r.paster.pasted()[0].0.clone();
     assert!(pasted.starts_with("Bonjour Marc, on commence"), "{pasted}");
+}
+
+// ---- Historique des commandes vocales (tâche 4 du chantier C2, décision du 14/12/2026) ----
+
+/// Une commande réussie laisse une entrée : la phrase entendue, l'identifiant reconnu, « réussie ». Distincte d'une dictée.
+#[test]
+fn voice_commands_4_01_a_successful_command_leaves_its_own_history_entry() {
+    let r = command_rig("Mets en gras");
+    r.paster.set_selected(FakeSelected::Text("cri be".into()));
+    r.dictate_under_key();
+    assert!(r.dictations().is_empty(), "ce n'est pas une dictée");
+    let entries = r.command_entries();
+    assert_eq!(entries.len(), 1, "{:?}", r.history.items());
+    let entry = &entries[0];
+    assert_eq!(entry.raw_text, "Mets en gras", "la phrase entendue");
+    let command = entry.command.as_ref().unwrap();
+    assert!(command.ok && command.id.starts_with("format."), "{command:?}");
+    assert_eq!((entry.words, entry.duration, entry.corrections), (0, 0.0, 0), "rien qui entre dans les statistiques");
+}
+
+/// Sans la touche de commande, la phrase d'une commande reconnue et faite est notée de la même façon.
+#[test]
+fn voice_commands_4_02_a_command_said_without_the_key_is_recorded_too() {
+    let r = rig("Ajoute au Dictionnaire !", "ne doit pas servir");
+    r.paster.set_selected(FakeSelected::Text("cri be".into()));
+    r.dictate();
+    assert!(r.dictations().is_empty());
+    let entries = r.command_entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].command.as_ref().unwrap().id, "dictionnaire.ajouter");
+    assert_eq!(entries[0].raw_text, "Ajoute au Dictionnaire !");
+}
+
+/// Une commande reconnue qui ne peut pas se faire (ici : pas de sélection) est notée « échec ».
+#[test]
+fn voice_commands_4_03_a_failed_command_is_recorded_as_failed() {
+    let r = command_rig("Mets en gras");
+    r.dictate_under_key();
+    let entries = r.command_entries();
+    assert_eq!(entries.len(), 1, "{:?}", r.history.items());
+    assert!(!entries[0].command.as_ref().unwrap().ok);
+    assert!(r.indicator.states().contains(&message("Aucune sélection")));
+}
+
+/// Jamais le texte sélectionné ni le résultat de la commande dans l'historique, ni dans le journal.
+#[test]
+fn voice_commands_4_04_the_selection_and_the_result_are_never_stored() {
+    for under_key in [true, false] {
+        let r = if under_key {
+            command_rig("Entre parenthèses")
+        } else {
+            rig_with(local_settings(), "Entre parenthèses", "ne doit pas servir", true)
+        };
+        r.paster.set_selected(FakeSelected::Text("SECRET-456".into()));
+        if under_key {
+            r.dictate_under_key();
+        } else {
+            r.dictate();
+        }
+        assert_eq!(r.paster.pasted().len(), 1, "la commande a bien collé le résultat");
+        assert_eq!(r.command_entries().len(), 1);
+        let stored = format!("{:?}", r.history.items());
+        assert!(!stored.contains("SECRET-456") && !stored.contains("(SECRET"), "{stored}");
+        assert!(!r.world.log.lines().join("\n").contains("SECRET-456"));
+    }
+}
+
+/// Une phrase qui n'est pas une commande reste une dictée : aucune entrée de commande.
+#[test]
+fn voice_commands_4_05_a_plain_dictation_leaves_no_command_entry() {
+    let r = rig("bonjour tout le monde", "Bonjour tout le monde.");
+    r.dictate();
+    assert_eq!(r.dictations().len(), 1);
+    assert!(r.command_entries().is_empty());
+    assert!(r.dictations()[0].command.is_none());
 }

@@ -83,9 +83,31 @@ pub struct Dictation {
     /// Le modèle qui a servi à la mise au propre ou à la traduction (absent : aucun appel, ou ancienne dictée ; Scriibe seulement).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Présent : l'entrée est une commande vocale, pas un texte dicté (décision du 14/12/2026). Elle ne compte dans aucune statistique.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command: Option<VoiceCommand>,
+}
+
+/// Ce que l'historique garde d'une commande vocale : son identifiant et si elle a réussi. La phrase entendue est `raw_text`/`final_text` (elle
+/// suit « Garder le texte des dictées ») ; jamais le texte sélectionné ni le résultat de la commande.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VoiceCommand {
+    pub id: String,
+    pub ok: bool,
 }
 
 impl Dictation {
+    /// Une commande vocale : la phrase entendue (et rien d'autre), sans mots, durée ni corrections (hors statistiques).
+    pub fn voice_command(date: DateTime<Utc>, app_name: &str, heard: &str, id: &str, ok: bool) -> Self {
+        let mut entry = Self::new(date, app_name, heard, heard, 0, 0.0, 0);
+        entry.command = Some(VoiceCommand { id: id.into(), ok });
+        entry
+    }
+
+    pub fn is_command(&self) -> bool {
+        self.command.is_some()
+    }
+
     pub fn new(date: DateTime<Utc>, app_name: &str, raw_text: &str, final_text: &str, words: i64, duration: f64, corrections: i64) -> Self {
         Self {
             id: new_id(),
@@ -101,6 +123,7 @@ impl Dictation {
             timing: None,
             mode: None,
             model: None,
+            command: None,
         }
     }
 
@@ -138,6 +161,7 @@ impl Dictation {
             timing: o.get("timing").and_then(|v| serde_json::from_value(v.clone()).ok()),
             mode: s("mode"),
             model: s("model"),
+            command: o.get("command").and_then(|v| serde_json::from_value(v.clone()).ok()),
         })
     }
 }
@@ -238,7 +262,8 @@ pub mod retention_calc {
     /// Les totaux de ces dictées, jour par jour (aucun texte), du plus récent au plus ancien.
     pub fn totals<Tz: TimeZone>(cal: &Calendar<Tz>, items: &[Dictation]) -> Vec<DayTotal> {
         let mut by_day: HashMap<DateTime<Utc>, DayTotal> = HashMap::new();
-        for item in items {
+        // Une commande vocale purgée ne laisse aucune trace, pas même un total.
+        for item in items.iter().filter(|d| !d.is_command()) {
             let day = cal.start_of_day(item.date);
             let total = by_day.entry(day).or_insert_with(|| DayTotal {
                 day,
@@ -326,7 +351,10 @@ impl Store {
 
     /// Sans « Garder le texte des dictées », seule la fiche chiffrée (date, appli, mots, durée, temps) est gardée.
     pub fn add<Tz: TimeZone>(&mut self, cal: &Calendar<Tz>, now: DateTime<Utc>, dictation: Dictation) {
-        self.last_dictation_text = Some(dictation.final_text.clone());
+        // Une commande n'est pas une dictée : « Copier la dernière dictée » ne la reprend pas.
+        if !dictation.is_command() {
+            self.last_dictation_text = Some(dictation.final_text.clone());
+        }
         let mut kept = dictation;
         if !self.settings.keep_dictation_text {
             kept.raw_text.clear();
@@ -415,7 +443,7 @@ impl Store {
 
     /// Dictées gardées avec leur fiche, plus celles dont il ne reste que les totaux du jour.
     pub fn dictation_count(&self) -> i64 {
-        self.history.len() as i64 + self.archive.iter().map(|d| d.dictations).sum::<i64>()
+        self.history.iter().filter(|d| !d.is_command()).count() as i64 + self.archive.iter().map(|d| d.dictations).sum::<i64>()
     }
 
     pub fn total_words(&self) -> i64 {
@@ -480,6 +508,7 @@ impl Store {
         let days: HashSet<NaiveDate> = self
             .history
             .iter()
+            .filter(|d| !d.is_command())
             .map(|d| cal.day_of(d.date))
             .chain(self.archive.iter().filter(|d| d.dictations > 0).map(|d| cal.day_of(d.day)))
             .collect();
@@ -502,7 +531,7 @@ impl Store {
     pub fn top_apps(&self) -> Vec<AppShare> {
         let total = self.total_words().max(1);
         let mut grouped: BTreeMap<String, i64> = BTreeMap::new();
-        for d in &self.history {
+        for d in self.history.iter().filter(|d| !d.is_command()) {
             *grouped.entry(d.app_name.clone()).or_insert(0) += d.words;
         }
         for day in &self.archive {

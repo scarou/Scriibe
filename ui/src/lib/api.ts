@@ -385,6 +385,8 @@ export interface HistoryItem {
   mode?: string | null;
   /** Le modèle qui a servi à la mise au propre ou à la traduction (absent : aucun appel, ou ancienne dictée). */
   model?: string | null;
+  /** Présent : l'entrée est une commande vocale (identifiant, réussie ou non) ; `text` et `raw` sont alors la phrase entendue. */
+  command?: { id: string; ok: boolean } | null;
 }
 
 export interface Stats {

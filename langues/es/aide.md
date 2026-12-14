@@ -324,7 +324,7 @@ Whisper oye mal las direcciones: a menudo borra «arroba» y «gmail», o escrib
 
 ## Comandos de voz {#commands}
 
-Cuando hay texto seleccionado, una frase dicha sola (nada más en el dictado) actúa sobre él en lugar de pegarse. Sin selección, o con otras palabras alrededor, la frase sigue siendo texto normal. Ni el texto seleccionado ni el comando se guardan en el historial.
+Cuando hay texto seleccionado, una frase dicha sola (nada más en el dictado) actúa sobre él en lugar de pegarse. Sin selección, o con otras palabras alrededor, la frase sigue siendo texto normal. Cada comando reconocido deja una entrada en el Historial, marcada «Comando de voz»: la frase oída, el comando reconocido, correcto o fallo. Nunca el texto seleccionado ni el resultado del comando. La entrada sigue «Guardar el texto de los dictados» y el periodo de conservación, y no cuenta en ninguna estadística.
 
 **La tecla de comando.** Mantén **{{if command}}{{command}}{{/if}}{{if !command}}una tecla de comando (no hay ninguna configurada: elígela en Dictar){{/if}}** además de la tecla de dictado: lo que dices es entonces un comando, **nunca texto pegado**. Funciona aunque el interruptor de los comandos esté apagado, y los comandos de abajo también funcionan bajo esa tecla. Si lo que dices no es un comando, Scriibe lo dice en el indicador y **no pega nada**: «Comando desconocido», «Comando no reconocido» (la frase se parece a un comando: prueba a repetirla), «Comando demasiado largo» (más de 25 palabras) o «Ninguna selección». Un dictado hecho por descuido con esta tecla desaparece, pues, sin dejar rastro, y nada entra en el historial. El comando prevalece sobre la traducción. Para cambiar la tecla: Comandos de voz, «Tecla mantenida además para dictar un comando».{{if linux}} En GNOME (Wayland), es un tercer atajo de GNOME, en el mismo sitio que los otros dos.{{/if}} *Por qué:* una tecla aparte evita que una frase dictada con normalidad dispare una acción por error.
 
@@ -591,7 +591,7 @@ Un modelo en línea (OpenRouter) envía la frase al servicio, como en un dictado
 
 #### ¿Cómo encontrar los dictados que el modelo ha retocado?
 
-En el Historial, marca «Dictados reformulados»: solo quedan los dictados cuya corrección ha cambiado el texto (la etiqueta «Reformulado» también los marca), sea cual sea el modo, Simple incluido. El filtro se combina con el periodo, la aplicación y las palabras buscadas. No cuentan: un dictado que la protección ha descartado (se ha pegado tu texto en bruto), un dictado omitido o demasiado corto para el modelo, o cuyo texto no se ha movido. Si el texto de los dictados no se guarda, no se puede comparar: el dictado cuenta en cuanto el modelo ha respondido.
+En el Historial, marca «Dictados reformulados»: solo quedan los dictados cuya corrección ha cambiado el texto (la etiqueta «Reformulado» también los marca), sea cual sea el modo, Simple incluido. El filtro se combina con el periodo, la aplicación y las palabras buscadas. No cuentan: un dictado que la protección ha descartado (se ha pegado tu texto en bruto), un dictado omitido o demasiado corto para el modelo, o cuyo texto no se ha movido. Si el texto de los dictados no se guarda, no se puede comparar: el dictado cuenta en cuanto el modelo ha respondido. De la misma manera, la casilla «Comandos de voz» solo deja los comandos (su etiqueta «Comando de voz» toma el color de «Color en comando», en Apariencia del indicador).
 
 #### ¿Cuánto tiempo espero?
 

@@ -324,7 +324,7 @@ Whisper mishears addresses: it often drops “arobase” and “gmail”, or wri
 
 ## Voice commands {#commands}
 
-When text is selected, a phrase said on its own (nothing else in the dictation) acts on it instead of being pasted. With no selection, or with other words around it, the phrase stays ordinary text. Neither the selected text nor the command is kept in the history.
+When text is selected, a phrase said on its own (nothing else in the dictation) acts on it instead of being pasted. With no selection, or with other words around it, the phrase stays ordinary text. Each recognised command leaves an entry in the History, marked “Voice command”: the phrase heard, the command recognised, succeeded or failed. Never the selected text nor the result of the command. The entry follows “Keep the text of dictations” and the retention period, and counts in no statistics.
 
 **The command key.** Hold **{{if command}}{{command}}{{/if}}{{if !command}}a command key (none is set: choose one in Dictate){{/if}}** in addition to the dictation key: what you say is then a command, **never pasted text**. It works even if the commands switch is off, and the commands below also work under this key. If what you say is not a command, Scriibe says so on the indicator and **pastes nothing**: “Unknown command”, “Command not recognised” (the phrase looks like a command: try saying it again), “Command too long” (more than 25 words) or “No selection”. A dictation made by mistake under this key therefore disappears without a trace, and nothing goes into the history. The command wins over translation. To change the key: Voice commands, “Key held in addition to dictate a command”.{{if linux}} On GNOME (Wayland), it is a third GNOME shortcut, in the same place as the other two.{{/if}} *Why:* a separate key stops a phrase dictated normally from triggering an action by mistake.
 
@@ -591,7 +591,7 @@ An online model (OpenRouter) sends the sentence to the service, as for a dictati
 
 #### How do I find the dictations the model touched up?
 
-In the History, tick “Rewritten dictations”: only the dictations whose cleanup changed the text remain (the “Rewritten” badge marks them too), whatever the mode, Simple included. The filter combines with the period, the app and the searched words. Not counted: a dictation the guard rejected (your raw text was pasted), one that was skipped or too short for the model, or whose text did not change. If the text of dictations is not kept, there is nothing to compare: the dictation counts as soon as the model answered.
+In the History, tick “Rewritten dictations”: only the dictations whose cleanup changed the text remain (the “Rewritten” badge marks them too), whatever the mode, Simple included. The filter combines with the period, the app and the searched words. Not counted: a dictation the guard rejected (your raw text was pasted), one that was skipped or too short for the model, or whose text did not change. If the text of dictations is not kept, there is nothing to compare: the dictation counts as soon as the model answered. In the same way, the “Voice commands” box keeps only the commands (their “Voice command” badge takes the colour of “Command colour”, in Appearance of the indicator).
 
 #### How long do I wait?
 

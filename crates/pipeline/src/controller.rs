@@ -197,6 +197,8 @@ struct Inner {
     page_without_text_field: std::sync::atomic::AtomicBool,
     /// Le conseil « mise au propre lente » (D4) n'est montré qu'une fois par lancement.
     slow_cleanup_tip_shown: std::sync::atomic::AtomicBool,
+    /// Vrai quand une commande vient d'échouer (`fail_command`) : l'historique note « échec » au lieu de « réussie ».
+    command_failed: std::sync::atomic::AtomicBool,
 }
 
 /// Le dernier collage d'une dictée, gardé en mémoire seulement (jamais au journal) et écrasé quand il est remplacé.
@@ -280,6 +282,7 @@ impl Controller {
                 ),
                 page_without_text_field: std::sync::atomic::AtomicBool::new(false),
                 slow_cleanup_tip_shown: std::sync::atomic::AtomicBool::new(false),
+                command_failed: std::sync::atomic::AtomicBool::new(false),
             }),
         }
     }
@@ -984,7 +987,29 @@ impl Controller {
         let Some(command) = scriibe_core::commands::recognize_for(raw, settings, scriibe_core::commands::Context::NoKey) else {
             return CommandOutcome::Text(None);
         };
-        self.run_command(command, settings, scriibe_core::commands::Context::NoKey)
+        self.run_and_record(raw, command, settings, scriibe_core::commands::Context::NoKey)
+    }
+
+    /// Exécute la commande puis, si elle est menée à son terme (réussie ou refusée sans rien coller), l'écrit dans l'historique : la phrase
+    /// entendue, l'identifiant de la commande, réussite ou échec. Jamais la sélection lue, ni le texte produit, ni l'argument traité (décision
+    /// du 14/12/2026). Une commande dont la phrase est collée comme du texte (`Text*`) est une dictée : l'historique la note comme telle.
+    fn run_and_record(
+        &self,
+        heard: &str,
+        command: scriibe_core::commands::Recognized,
+        settings: &AppSettings,
+        context: scriibe_core::commands::Context,
+    ) -> CommandOutcome {
+        use std::sync::atomic::Ordering;
+        let deps = &self.inner.deps;
+        let id = command.id.clone();
+        self.inner.command_failed.store(false, Ordering::SeqCst);
+        let outcome = self.run_command(command, settings, context);
+        if matches!(outcome, CommandOutcome::Handled) {
+            let ok = !self.inner.command_failed.swap(false, Ordering::SeqCst);
+            deps.history.record(Dictation::voice_command((deps.wall_clock)(), &deps.apps.current().name, heard, &id, ok));
+        }
+        outcome
     }
 
     /// Sous la touche de commande : jamais rien de collé comme du texte. Une phrase qui n'est pas une commande donne un message fixe de la
@@ -995,7 +1020,7 @@ impl Controller {
         match scriibe_core::commands::route_under_key(raw, settings) {
             Route::Command(command) => {
                 // Le résultat est ignoré : sous la touche, `run_command` ne rend jamais « du texte à coller ».
-                let _ = self.run_command(command, settings, Context::UnderKey);
+                let _ = self.run_and_record(raw, command, settings, Context::UnderKey);
             }
             Route::Close => {
                 deps.log.write("commande: phrase proche d'une commande, non reconnue — rien n'est collé");
@@ -1185,6 +1210,7 @@ impl Controller {
     /// personne a coupé les sons (volume à 0, ou « Aucun » au début et à la fin).
     fn fail_command(&self, kind: FailureKind, message: impl Into<String>) {
         let deps = &self.inner.deps;
+        self.inner.command_failed.store(true, std::sync::atomic::Ordering::SeqCst);
         deps.indicator.fail(Failure::new(kind, message));
         let settings = deps.config.settings();
         let no_sound = scriibe_core::settings::NO_SOUND;
