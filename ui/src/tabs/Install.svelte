@@ -5,6 +5,7 @@
   import { onMount } from 'svelte';
   import { api, type DownloadProgress, type EngineFound } from '../lib/api';
   import { settings } from '../lib/settings.svelte';
+  import EngineVersions from '../components/EngineVersions.svelte';
   import HubSearch from '../components/HubSearch.svelte';
   import InstalledModels from '../components/InstalledModels.svelte';
   import ModelsFolder from '../components/ModelsFolder.svelte';
@@ -167,6 +168,8 @@
     </div>
   {/each}
 </Card>
+
+<EngineVersions />
 
 {#snippet offer(it: Item)}
   {@const p = it.progress}

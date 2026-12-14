@@ -4,6 +4,7 @@
 //! la partie qui se vérifie sans lancer de processus (choix des modèles, options, état annoncé) ; le lancement et les clients HTTP
 //! viennent ensuite.
 
+pub mod compare;
 pub mod engine_update;
 pub mod fs;
 pub mod http;
@@ -16,6 +17,7 @@ pub mod server;
 pub mod services;
 pub mod testing;
 pub mod trial;
+pub mod watch;
 pub mod whisper;
 
 /// Nom de l'appli, tel qu'il apparaît dans les messages.

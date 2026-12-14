@@ -95,12 +95,12 @@ pub fn program_name(id: &str) -> &'static str {
     }
 }
 
-fn runtime(log: Arc<dyn Log>) -> Runtime {
+pub(crate) fn runtime(log: Arc<dyn Log>) -> Runtime {
     Runtime { http: Arc::new(UreqHttp::default()), spawner: Arc::new(RealSpawner), clock: Arc::new(SystemClock::default()), log }
 }
 
 /// Le modèle configuré pour ce moteur (celui que la dictée chargerait).
-fn configured_model(id: &str, settings: &AppSettings, data: &Path) -> String {
+pub(crate) fn configured_model(id: &str, settings: &AppSettings, data: &Path) -> String {
     let library = crate::app::model_library_once(data, &settings.extra_models_folder);
     if id == "whisper" {
         whisper::resolved_model(&RealFs, &settings.whisper_model_path, &library.whisper_models())
@@ -135,7 +135,7 @@ pub fn try_program(
 }
 
 /// Arrête le serveur de ce moteur (il se relance à la demande) pour l'essai, sauf si une dictée est en cours : l'arrêter la perdrait.
-fn stop_if_idle(app: &App, id: &str) -> Result<(), String> {
+pub(crate) fn stop_if_idle(app: &App, id: &str) -> Result<(), String> {
     if app.controller.is_recording() || app.controller.is_busy() {
         return Err("dictée en cours : réessaie quand elle est finie".into());
     }
@@ -342,11 +342,21 @@ pub fn versions_view(id: &str) -> serde_json::Value {
     let variant = current.as_deref().and_then(|f| managed::describe_folder(f).1).unwrap_or_else(default_variant);
     let choice = engine_update::read_choice(&engines, id);
     let rows = engine_update::version_states(&engines, id, &variant, &managed::embedded_versions(id));
+    // Le bouton du programme de cette variante sur ce système (`llama-server-mac`…) : c'est son identifiant que les actions envoient.
+    let program = super::catalog::ITEMS
+        .iter()
+        .find(|i| {
+            i.kind == "program"
+                && i.engine == Some((if id == "whisper" { "whisper" } else { "llama" }, variant.as_str()))
+                && super::downloads::offered(i.id)
+        })
+        .map(|i| i.id);
     serde_json::Value::Array(
         rows.into_iter()
             .map(|(l, state)| {
                 serde_json::json!({"version": l.version, "label": l.label, "default": l.is_default, "recommended": l.recommended,
-                                   "state": state, "chosen": choice.as_deref() == Some(l.version.as_str())})
+                                   "state": state, "chosen": choice.as_deref() == Some(l.version.as_str()), "program": program,
+                                   "variant": variant})
             })
             .collect(),
     )

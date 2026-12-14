@@ -11,6 +11,7 @@ pub(crate) mod data;
 mod dictionary_io;
 pub(crate) mod downloads;
 pub(crate) mod engines_step;
+mod engines_test;
 mod export;
 pub(crate) mod hub;
 mod import;
@@ -74,6 +75,8 @@ pub struct Context {
     downloads: Arc<Downloads>,
     /// Installe un moteur des boutons de la page Installation avec essai et bascule (comme la mise à jour).
     engine_installer: downloads::EngineInstaller,
+    /// « Tester » une version d'un moteur et la veille des nouvelles versions : résultats et prises du micro en mémoire seulement.
+    engine_test: Arc<engines_test::EngineTest>,
     updater: Arc<update::Updater>,
     /// Dernière version trouvée par « Chercher » : c'est elle, vue et confirmée, que « Installer » télécharge.
     found: Mutex<Option<update::Latest>>,
@@ -132,6 +135,7 @@ pub fn start(
         sinks,
         downloads: Arc::new(Downloads::default()),
         engine_installer,
+        engine_test: Arc::default(),
         updater,
         found: Mutex::new(None),
         token,
@@ -807,6 +811,32 @@ fn handle(ctx: &Context, mut request: Request) {
                 Err(e) => fail(request, 409, &e),
             }
         }
+        // « Tester » une version (résultats en mémoire, rien n'est basculé) et la veille (lecture seule, refusée hors ligne strict).
+        (Method::Post, "api/engines/test/state") => ok(request, ctx.engine_test.state(&ctx.app.config.settings())),
+        (Method::Post, "api/engines/test/start") => {
+            match ctx.engine_test.start(&ctx.app, input["id"].as_str().unwrap_or(""), input["version"].as_str().unwrap_or("")) {
+                Ok(()) => ok(request, json!({"ok": true})),
+                Err(e) => fail(request, 409, &e),
+            }
+        }
+        (Method::Post, "api/engines/test/record/start") => match record_start(ctx) {
+            Ok(description) => ok(request, json!({"ok": true, "description": description})),
+            Err(e) => fail(request, 409, &e),
+        },
+        (Method::Post, "api/engines/test/record/stop") => {
+            *lock(&ctx.recording_since) = None;
+            let recording = ctx.app.platform.recorder.stop();
+            let index = input["index"].as_u64().map_or(usize::MAX, |i| i as usize);
+            match ctx.engine_test.keep_take(index, recording.wav.clone(), recording.duration) {
+                Ok(()) => ok(request, json!({"ok": true, "duration": recording.duration, "verdict": verdict(recording.level)})),
+                Err(e) => fail(request, 409, &e),
+            }
+        }
+        (Method::Post, "api/engines/test/clear") => {
+            ctx.engine_test.clear();
+            ok(request, json!({"ok": true}))
+        }
+        (Method::Post, "api/engines/watch") => ok(request, ctx.engine_test.watch(ctx, input["refresh"].as_bool().unwrap_or(false))),
         (Method::Get, "api/update") => ok(request, update_state(ctx)),
         (Method::Post, "api/keys") => {
             let kind = match input["kind"].as_str() {
@@ -1635,7 +1665,10 @@ fn downloads_state(ctx: &Context) -> Value {
     // Les téléchargements choisis sur Hugging Face (`hf:<dépôt>/<fichier>`) : la page les retrouve par leur identifiant.
     let chosen: serde_json::Map<String, Value> =
         progress.iter().filter(|(id, _)| id.starts_with("hf:")).map(|(id, p)| (id.clone(), progress_json(Some(p)))).collect();
-    json!({"items": items, "chosen": chosen})
+    // Les installations d'une version du catalogue (`programme@version`, `programme@version#a-cote`) : la page les retrouve par leur identifiant.
+    let versions: serde_json::Map<String, Value> =
+        progress.iter().filter(|(id, _)| id.contains('@')).map(|(id, p)| (id.clone(), progress_json(Some(p)))).collect();
+    json!({"items": items, "chosen": chosen, "versions": versions})
 }
 
 /// Le message d'une mise à jour qui n'a pas abouti (retour automatique, retour impossible, mise à jour interrompue) : un code, que la page
