@@ -173,9 +173,14 @@ pub const MODIFIED: &str = "{engine} {version} a été modifié depuis son insta
 /// (moteur d'avant les marques) ; une ancienne marque est acceptée si le programme est conforme, puis réécrite au nouveau format ; une
 /// marque au nouveau format exige tous les fichiers intacts et aucun exécutable ajouté. `Err` : le message à montrer.
 pub fn verify_folder(folder: &Path, program: &str, label: &str) -> Result<(), String> {
-    let Some(mark) = read_mark(folder) else { return Ok(()) };
-    let version = folder.file_name().map(|n| managed::describe_folder(&n.to_string_lossy()).0).unwrap_or_default();
+    let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let version = managed::describe_folder(&name).0;
     let modified = || MODIFIED.replace("{engine}", label).replace("{version}", &version);
+    let Some(mark) = read_mark(folder) else {
+        // Un dossier versionné par Scriibe a toujours sa marque (`is_verified` l'exige à l'installation) : sans marque (supprimée,
+        // illisible), rien ne prouve son contenu. Seul l'ancien rangement (`engines/<id>/`, sans nom versionné) reste non jugé.
+        return if is_engine_folder(&name) { Err(modified()) } else { Ok(()) };
+    };
     let Ok(program_sum) = hash_file(&folder.join(program)) else { return Err(modified()) };
     if mark["programme"].as_str() != Some(program_sum.as_str()) {
         return Err(modified());

@@ -111,6 +111,9 @@ pub fn server_trial<L: Launcher>(
     request: impl Fn(&Runtime, u16) -> Result<(), String>,
 ) -> Result<(), TrialError> {
     let program = launcher.binary().ok_or_else(|| fail(Step::Help, "programme absent du dossier d'essai"))?;
+    // R2 : même contrôle que le lancement du serveur, **avant** tout programme exécuté (y compris `--help`, retour manuel ou automatique
+    // compris : le dossier précédent n'échappe pas à la marque).
+    launcher.verify_binary(&program).map_err(|e| fail(Step::Help, e))?;
     check_help(rt, &program, required)?;
     // Aucun modèle installé (installation neuve) : le serveur ne peut pas démarrer sans lui, l'essai s'arrête aux options. Sans cela,
     // le moteur était refusé et la personne devait deviner qu'il faut d'abord le modèle (essai Windows C7 du 08/12). Le démarrage

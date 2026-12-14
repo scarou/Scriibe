@@ -241,7 +241,8 @@ impl Watch {
     }
 
     fn try_return(&self, state: &mut EngineState, current: &str) {
-        let Some(previous) = state.previous.clone() else { return };
+        // `etat.json` n'est pas une source sûre : seul un nom de dossier de Scriibe est repris (jamais un chemin absolu ou `..`).
+        let Some(previous) = state.previous.clone().filter(|p| crate::engine_update::is_engine_folder(p)) else { return };
         let program = self.engines.join(self.id).join(&previous).join(self.program);
         let failed_version = Self::version_of(current);
         let previous_version = Self::version_of(&previous);

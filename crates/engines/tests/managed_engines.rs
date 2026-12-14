@@ -77,6 +77,29 @@ fn a_server_engine_passes_its_trial_on_the_reserve_port_and_is_stopped_after() {
 }
 
 #[test]
+fn a_trial_never_runs_a_managed_program_whose_folder_fails_the_mark_not_even_for_help() {
+    // Relecture C3 (M1, M2) : le retour (manuel ou automatique) essaie un dossier précédent ; sans marque, ou modifié, `--help` n'est pas lancé.
+    let root = std::env::temp_dir().join(format!("scriibe-essai-marque-{}", std::process::id()));
+    let folder = root.join("b7-cpu");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("whisper-server"), b"programme").unwrap();
+    let world = FakeWorld::new();
+    world.set_runner(help_with(&["-m", "-ac"]));
+    let program = folder.join("whisper-server");
+    let err = trial::server_trial(
+        &world.runtime(),
+        whisper_trial_launcher(&program.to_string_lossy()),
+        WHISPER_MODEL,
+        &options(&["-m", "-ac"]),
+        trial::whisper_request,
+    )
+    .unwrap_err();
+    assert!(err.reason.contains("modifié depuis son installation"), "{err}");
+    assert!(world.spawns().is_empty());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn each_failed_step_of_a_server_trial_is_named() {
     // Étape 1 : une option obligatoire manque à --help ; le serveur n'est pas lancé.
     let world = FakeWorld::new();

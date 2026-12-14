@@ -704,7 +704,7 @@ pub fn capacity_problem(plan: &Plan) -> Option<String> {
     }
 }
 
-const KEY_ACCOUNTS: [&str; 3] = ["deepgram", "openrouter", "github"];
+const KEY_ACCOUNTS: [&str; 4] = ["deepgram", "openrouter", "github", "unsloth"];
 
 /// Efface les clés d'API du coffre du système : `(nom, résultat)`, `Ok(false)` si absente. Linux : le trousseau du bureau (`secret-tool`).
 pub fn delete_credentials() -> Vec<(String, Result<bool, String>)> {

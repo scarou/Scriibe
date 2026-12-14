@@ -409,10 +409,16 @@ fn every_file_of_a_managed_folder_is_checked_before_launch_and_an_old_mark_is_up
     assert!(upgraded["fichiers"]["llama-server"]["sha256"].is_string(), "réécrite au nouveau format : {upgraded}");
     std::fs::write(old.join("llama-server"), b"change").unwrap();
     assert!(engine_update::verify_folder(&old, "llama-server", "llama.cpp").is_err());
-    // Pas de marque du tout (moteur d'avant les marques) : pas jugé, jamais bloqué.
+    // Dossier versionné sans marque (supprimée) ou marque illisible : refus (relecture C3, M2).
     let none = engines.join("llama/b00-cpu");
     std::fs::create_dir_all(&none).unwrap();
-    assert_eq!(engine_update::verify_folder(&none, "llama-server", "llama.cpp"), Ok(()));
+    std::fs::write(none.join("llama-server"), b"x").unwrap();
+    assert!(engine_update::verify_folder(&none, "llama-server", "llama.cpp").is_err());
+    std::fs::write(none.join(".scriibe-verifie.json"), b"{ tronque").unwrap();
+    assert!(engine_update::verify_folder(&none, "llama-server", "llama.cpp").is_err());
+    // Ancien rangement (dossier au nom non versionné, d'avant les moteurs gérés) : pas jugé, jamais bloqué.
+    let legacy = engines.join("llama");
+    assert_eq!(engine_update::verify_folder(&legacy, "llama-server", "llama.cpp"), Ok(()));
     let _ = std::fs::remove_dir_all(engines);
 }
 
