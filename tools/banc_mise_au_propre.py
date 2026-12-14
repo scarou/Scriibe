@@ -83,7 +83,8 @@ def diffs(raw, out, dictionary):
 
 
 def chat(messages):
-    body = json.dumps({"model": "banc", "temperature": 0, "max_tokens": 1200, "messages": messages}).encode()
+    # reasoning_effort none comme en production (services.rs) : sans lui, Qwen 3.5 réfléchit jusqu'à la limite de jetons.
+    body = json.dumps({"model": "banc", "temperature": 0, "max_tokens": 1200, "reasoning_effort": "none", "messages": messages}).encode()
     req = urllib.request.Request(f"http://127.0.0.1:{PORT}/v1/chat/completions", body, {"Content-Type": "application/json"})
     t = time.time()
     with urllib.request.urlopen(req, timeout=120) as r:
