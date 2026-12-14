@@ -6,8 +6,11 @@
 #   tools/ajouter_version_moteur.sh llama ggml-org/llama.cpp b12977 "b12977 (v1.1.1)"
 #   tools/ajouter_version_moteur.sh whisper ggml-org/whisper.cpp b5454 "b5454 (v1.9.5)"
 # Règles du catalogue (cadrage versions des moteurs, § 3.2) : au plus 3 versions par moteur, par défaut comprise ; une version déjà au verrou
-# est refusée ; jamais de variante CUDA ; source = liste fermée (ggml-org/llama.cpp, ggml-org/whisper.cpp ; unslothai/llama.cpp viendra avec
-# sa propre structure de fichiers). La version ajoutée n'est ni par défaut ni recommandée : changer la version par défaut se fait à la main,
+# est refusée ; jamais de variante CUDA ; source = liste fermée (ggml-org/llama.cpp, ggml-org/whisper.cpp, unslothai/llama.cpp).
+# Unsloth (tâche 6) : l'étiquette amont est « bNNNN-mix-<7 hex> » ; l'identifiant Scriibe en est « bNNNN.unsloth.<7 hex> » (sans tiret) ; les
+# fichiers s'appellent app-<étiquette>-windows-x64-cpu.zip (et -vulkan), app-<étiquette>-linux-x64-cpu.tar.gz et
+# llama-<étiquette>-bin-macos-arm64.tar.gz ; libellé par défaut « bNNNN (Unsloth) ».
+#   tools/ajouter_version_moteur.sh llama unslothai/llama.cpp b13171-mix-fb9792b La version ajoutée n'est ni par défaut ni recommandée : changer la version par défaut se fait à la main,
 # en relisant le verrou. Les options obligatoires sont celles de la version par défaut, pour le même système et la même variante.
 # Variables (essais, sans réseau) : SCRIIBE_RELEASE_JSON = fichier à lire au lieu de l'API (release), SCRIIBE_COMMIT = commit de l'étiquette
 # (whisper), SCRIIBE_DATE = date d'entrée, LOCK = autre verrou.
@@ -20,19 +23,28 @@ command -v jq >/dev/null || fail "jq est nécessaire"
 lock="${LOCK:-engines.lock.json}"
 case "$engine/$repo" in
   whisper/ggml-org/whisper.cpp|llama/ggml-org/llama.cpp) ;;
-  llama/unslothai/llama.cpp) fail "unslothai/llama.cpp : structure des fichiers pas encore prise en charge (tâche 6 du chantier des versions)" ;;
+  llama/unslothai/llama.cpp) ;;
   *) fail "moteur « $engine » et dépôt « $repo » : couple refusé (whisper ggml-org/whisper.cpp, llama ggml-org/llama.cpp)" ;;
 esac
 # Identifiant Scriibe : lettres, chiffres, point, souligné, sans tiret (le tiret sépare la variante dans le nom du dossier).
-[[ "$tag" =~ ^[A-Za-z0-9._]+$ ]] || fail "étiquette « $tag » : lettres, chiffres, « . » et « _ » seulement (pas de tiret)"
+if [ "$repo" = "unslothai/llama.cpp" ]; then
+  [[ "$tag" =~ ^(b[0-9]+)-mix-([0-9a-f]{7})$ ]] || fail "étiquette « $tag » : « bNNNN-mix-<7 chiffres hexadécimaux> » attendu pour unslothai/llama.cpp"
+  ver="${BASH_REMATCH[1]}.unsloth.${BASH_REMATCH[2]}"
+  [ "$label" != "$tag" ] || label="${BASH_REMATCH[1]} (Unsloth)"
+else
+  [[ "$tag" =~ ^[A-Za-z0-9._]+$ ]] || fail "étiquette « $tag » : lettres, chiffres, « . » et « _ » seulement (pas de tiret)"
+  ver="$tag"
+fi
 [ "${#label}" -le 64 ] || fail "libellé trop long (64 caractères au plus)"
 [ "$(jq -r .format "$lock")" = "2" ] || fail "$lock n'est pas au format 2"
 jq -e --arg e "$engine" '.engines[$e]' "$lock" >/dev/null || fail "moteur « $engine » absent de $lock"
-jq -e --arg e "$engine" --arg v "$tag" '[.engines[$e] | .version, (.catalogue // [])[].version] | index($v) | not' "$lock" >/dev/null \
-  || fail "$engine $tag est déjà au verrou"
+jq -e --arg e "$engine" --arg v "$ver" '[.engines[$e] | .version, (.catalogue // [])[].version] | index($v) | not' "$lock" >/dev/null \
+  || fail "$engine $ver est déjà au verrou"
 jq -e --arg e "$engine" '1 + ((.engines[$e].catalogue // []) | length) < 3' "$lock" >/dev/null \
   || fail "$engine a déjà 3 versions (par défaut comprise) : retire-en une du verrou avant d'en ajouter"
-jq -e --arg e "$engine" --arg u "$repo" '.engines[$e].upstream == $u' "$lock" >/dev/null || fail "$repo n'est pas la source du moteur $engine dans $lock"
+# Une version du catalogue peut venir d'un autre dépôt que la version par défaut (Unsloth) : le couple moteur/dépôt est déjà contrôlé plus haut.
+[ "$repo" = "unslothai/llama.cpp" ] || jq -e --arg e "$engine" --arg u "$repo" '.engines[$e].upstream == $u' "$lock" >/dev/null \
+  || fail "$repo n'est pas la source du moteur $engine dans $lock"
 
 # La release : API GitHub, ou fichier d'essai.
 if [ -n "${SCRIIBE_RELEASE_JSON:-}" ]; then
@@ -61,8 +73,22 @@ upstream_file() { # système variante nom_scriibe nom_amont [root]
     '{name: $n} + (if $a != $n then {asset: $a} else {} end) + {from: "upstream"} + $i + (if $r != "" then {root: $r} else {} end) + {requiredOptions: $o}'
 }
 
-case "$engine" in
-  llama)
+case "$engine/$repo" in
+  llama/unslothai/llama.cpp)
+    # Windows : zip de l'amont recopié tel quel sous un nom qui porte l'identifiant ; Linux et Mac : archive remballée en zip par la CI.
+    files="$(jq -n -c \
+      --argjson wcpu "$(upstream_file windows-x64 cpu "llama-$ver-bin-win-cpu-x64.zip" "app-$tag-windows-x64-cpu.zip")" \
+      --argjson wvk "$(upstream_file windows-x64 vulkan "llama-$ver-bin-win-vulkan-x64.zip" "app-$tag-windows-x64-vulkan.zip")" \
+      --argjson lsrc "$(jq -n -c --arg n "app-$tag-linux-x64-cpu.tar.gz" --argjson i "$(asset "app-$tag-linux-x64-cpu.tar.gz")" '{name: $n} + $i')" \
+      --argjson msrc "$(jq -n -c --arg n "llama-$tag-bin-macos-arm64.tar.gz" --argjson i "$(asset "llama-$tag-bin-macos-arm64.tar.gz")" '{name: $n} + $i')" \
+      --argjson lopt "$(options linux-x64 cpu)" --argjson mopt "$(options macos-arm64 metal)" \
+      --arg lname "llama-server-$ver-linux-x64.zip" --arg mname "llama-server-$ver-macos-arm64.zip" \
+      '{"windows-x64": {cpu: $wcpu, vulkan: $wvk},
+        "linux-x64": {cpu: {name: $lname, from: "ci", workflow: "release-moteurs.yml", source: $lsrc, requiredOptions: $lopt}},
+        "macos-arm64": {metal: {name: $mname, from: "ci", workflow: "release-moteurs.yml", source: $msrc, requiredOptions: $mopt}}}')"
+    commit="null"
+    ;;
+  llama/*)
     files="$(jq -n -c \
       --argjson wcpu "$(upstream_file windows-x64 cpu "llama-$tag-bin-win-cpu-x64.zip" "llama-$tag-bin-win-cpu-x64.zip")" \
       --argjson wvk "$(upstream_file windows-x64 vulkan "llama-$tag-bin-win-vulkan-x64.zip" "llama-$tag-bin-win-vulkan-x64.zip")" \
@@ -75,7 +101,7 @@ case "$engine" in
         "macos-arm64": {metal: {name: $mname, from: "ci", workflow: "release-moteurs.yml", source: $msrc, requiredOptions: $mopt}}}')"
     commit="null"
     ;;
-  whisper)
+  whisper/*)
     # whisper.cpp ne publie pas de whisper-server pour Linux ni pour Mac : compilé par la CI depuis le commit de l'étiquette.
     commit="${SCRIIBE_COMMIT:-}"
     if [ -z "$commit" ]; then
@@ -94,11 +120,11 @@ case "$engine" in
     ;;
 esac
 
-entry="$(jq -n -c --arg v "$tag" --arg r "$repo" --arg l "$label" --arg d "${SCRIIBE_DATE:-$(date +%F)}" --argjson c "$commit" --argjson f "$files" \
-  '{version: $v, tag: $v, upstream: $r, label: $l, added: $d} + (if $c != null then {commit: $c} else {} end) + {files: $f}')"
+entry="$(jq -n -c --arg v "$ver" --arg t "$tag" --arg r "$repo" --arg l "$label" --arg d "${SCRIIBE_DATE:-$(date +%F)}" --argjson c "$commit" --argjson f "$files" \
+  '{version: $v, tag: $t, upstream: $r, label: $l, added: $d} + (if $c != null then {commit: $c} else {} end) + {files: $f}')"
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 jq --arg e "$engine" --argjson entry "$entry" '.engines[$e].catalogue = ((.engines[$e].catalogue // []) + [$entry])' "$lock" > "$tmp"
 cp "$tmp" "$lock"
-echo "Ajouté à $lock : $engine $tag ($label), $(jq -r '[.. | objects | select(has("sha256"))] | length' <<<"$entry") sommes lues sur GitHub, rien téléchargé."
+echo "Ajouté à $lock : $engine $ver ($label), $(jq -r '[.. | objects | select(has("sha256"))] | length' <<<"$entry") sommes lues sur GitHub, rien téléchargé."
 echo "À faire : relire le verrou (git diff), lancer cargo test -p scriibe-engines --test lock, puis publier avec la version de Scriibe suivante."

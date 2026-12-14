@@ -718,6 +718,9 @@ fn the_cleaning_removes_only_folders_scriibe_made() {
         "llama/b2-cpu",
         "llama/v1.2.3-vulkan",
         "llama/.essai-b4-cpu",
+        // Tâche 6 : une build d'Unsloth (identifiant « bNNNN.unsloth.<7 hex> ») est rangée par Scriibe, son essai aussi.
+        "llama/b13171.unsloth.fb9792b-metal",
+        "llama/.essai-b13171.unsloth.fb9792b-metal",
         // À l'utilisateur ou à un autre outil : jamais touchés.
         "llama/modeles-fr",
         "llama/mes-modeles",
@@ -726,6 +729,11 @@ fn the_cleaning_removes_only_folders_scriibe_made() {
         "llama/.essai-perso",
         "llama/.essai-b4",
         "llama/b7",
+        "llama/b13171.unsloth.FB9792B-cpu",
+        "llama/b13171.unsloth.fb9792-cpu",
+        "llama/b13171.unsloth.-cpu",
+        "llama/b.unsloth.fb9792b-cpu",
+        "llama/b13171.autre.fb9792b-cpu",
     ] {
         std::fs::create_dir_all(engines.join(folder)).unwrap();
     }
@@ -733,8 +741,22 @@ fn the_cleaning_removes_only_folders_scriibe_made() {
     let removed = engine_update::clean(&engines, &MemoryLog::default());
     let mut names: Vec<String> = removed.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
     names.sort();
-    assert_eq!(names, [".essai-b4-cpu", "b1-cpu", "v1.2.3-vulkan"]);
-    for kept in ["b2-cpu", "modeles-fr", "mes-modeles", "b9-autre", "v1-gpu", ".essai-perso", ".essai-b4", "b7"] {
+    assert_eq!(names, [".essai-b13171.unsloth.fb9792b-metal", ".essai-b4-cpu", "b1-cpu", "b13171.unsloth.fb9792b-metal", "v1.2.3-vulkan"]);
+    for kept in [
+        "b2-cpu",
+        "modeles-fr",
+        "mes-modeles",
+        "b9-autre",
+        "v1-gpu",
+        ".essai-perso",
+        ".essai-b4",
+        "b7",
+        "b13171.unsloth.FB9792B-cpu",
+        "b13171.unsloth.fb9792-cpu",
+        "b13171.unsloth.-cpu",
+        "b.unsloth.fb9792b-cpu",
+        "b13171.autre.fb9792b-cpu",
+    ] {
         assert!(engines.join("llama").join(kept).exists(), "{kept} intact");
     }
     let _ = std::fs::remove_dir_all(engines);

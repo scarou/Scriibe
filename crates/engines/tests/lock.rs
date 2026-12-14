@@ -121,11 +121,25 @@ fn the_lock_is_read_by_the_manifest_code_without_ignoring_anything() {
 fn the_catalogue_starts_with_one_more_version_per_engine_and_installs_nothing_outside_the_manifest() {
     let parsed = managed::parse_engines(&as_manifest(&lock()), KNOWN_ENGINES);
     let ids = |id: &str| parsed.versions(id).iter().map(|v| (v.version.clone(), v.label.clone())).collect::<Vec<_>>();
-    assert_eq!(ids("llama"), [("b12864".into(), "b12864".into()), ("b12977".into(), "b12977 (v1.1.1)".into())]);
+    assert_eq!(
+        ids("llama"),
+        [
+            ("b12864".into(), "b12864".into()),
+            ("b12977".into(), "b12977 (v1.1.1)".into()),
+            ("b13171.unsloth.fb9792b".into(), "b13171 (Unsloth)".into())
+        ]
+    );
     assert_eq!(ids("whisper"), [("b5907".into(), "b5907 (v1.9.6)".into()), ("b5454".into(), "b5454 (v1.9.5)".into())]);
     // R1 : une version vue ailleurs (la veille, un autre dépôt, le verrou d'une autre version) n'est ni listée ni installable.
-    assert!(parsed.version("llama", "b13267").is_none() && parsed.version("llama", "b13171.unsloth.fb9792b").is_none());
+    assert!(parsed.version("llama", "b13267").is_none() && parsed.version("llama", "b13171").is_none());
     assert!(parsed.version("llama", "b12977").is_some() && parsed.version("whisper", "b5454").is_some());
+    // Tâche 6 : la build Unsloth est installable comme les autres, jamais par défaut ni recommandée, et vient de son dépôt.
+    let unsloth = parsed.version("llama", "b13171.unsloth.fb9792b").expect("build Unsloth au catalogue");
+    assert_eq!(unsloth.upstream.as_deref(), Some("unslothai/llama.cpp"));
+    assert_eq!(unsloth.tag, "b13171-mix-fb9792b");
+    assert!(!unsloth.recommended);
+    assert_eq!(unsloth.variants("windows-x64"), ["cpu", "vulkan"]);
+    assert_eq!(managed::folder_name(&unsloth.version, "metal").as_deref(), Some("b13171.unsloth.fb9792b-metal"));
     // Seule la version par défaut est parcourue par la mise à jour : le catalogue ne s'installe pas tout seul.
     let mut defaults: Vec<&str> = parsed.list.iter().map(|e| e.version.as_str()).collect();
     defaults.sort();
@@ -342,6 +356,8 @@ fn the_add_script_writes_the_catalogue_entries_of_the_lock_from_the_github_data_
     for (args, release, commit) in [
         (["llama", "ggml-org/llama.cpp", "b12977", "b12977 (v1.1.1)"], "release_llama_b12977.json", ""),
         (["whisper", "ggml-org/whisper.cpp", "b5454", "b5454 (v1.9.5)"], "release_whisper_b5454.json", WHISPER_B5454_COMMIT),
+        // Tâche 6 : Unsloth, libellé par défaut « bNNNN (Unsloth) », identifiant sans tiret.
+        (["llama", "unslothai/llama.cpp", "b13171-mix-fb9792b", "b13171-mix-fb9792b"], "release_llama_unsloth_b13171.json", ""),
     ] {
         let Some(out) = add_version(&path, &args, release, commit) else { return };
         assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
@@ -372,7 +388,10 @@ fn the_add_script_refuses_what_the_catalogue_rules_forbid() {
     refused(&["llama", "ggml-org/llama.cpp", "b12864"], "release_llama_b12977.json", "déjà au verrou");
     refused(&["llama", "ggml-org/whisper.cpp", "b1"], "release_llama_b12977.json", "couple refusé");
     refused(&["llama", "evil/llama.cpp", "b1"], "release_llama_b12977.json", "couple refusé");
-    refused(&["llama", "unslothai/llama.cpp", "b13171"], "release_llama_b12977.json", "tâche 6");
+    refused(&["llama", "unslothai/llama.cpp", "b13171"], "release_llama_b12977.json", "bNNNN-mix");
+    refused(&["whisper", "unslothai/llama.cpp", "b13171-mix-fb9792b"], "release_llama_unsloth_b13171.json", "couple refusé");
+    refused(&["llama", "unslothai/llama.cpp", "b13172-mix-fb9792b"], "release_llama_unsloth_b13171.json", "la release lue n'est pas");
+    refused(&["llama", "unslothai/llama.cpp", "b13171-mix-fb9792b"], "release_llama_b12977.json", "la release lue n'est pas");
     refused(&["llama", "ggml-org/llama.cpp", "b13171-mix-fb9792b"], "release_llama_b12977.json", "pas de tiret");
     refused(&["llama", "ggml-org/llama.cpp", "b13000"], "release_llama_b12977.json", "la release lue n'est pas b13000");
     // Une release dont un fichier n'a pas de somme publiée par GitHub : refusée, jamais une somme inventée.
@@ -445,4 +464,10 @@ fn the_rows_read_by_the_ci_and_the_signer_cover_the_catalogue_with_their_own_tag
     assert_eq!(asset["asset"], "whisper-bin-x64.zip", "le nom amont diffère du nom dans la Release de Scriibe");
     let llama = row("llama-b12977-bin-win-cpu-x64.zip");
     assert_eq!((llama["tag"].as_str(), llama["upstream"].as_str()), (Some("b12977"), Some("ggml-org/llama.cpp")));
+    // Tâche 6 : l'étiquette amont d'Unsloth (avec tirets) et son dépôt, pas ceux de la version par défaut ; le zip Windows garde son nom amont.
+    let unsloth = row("llama-b13171.unsloth.fb9792b-bin-win-cpu-x64.zip");
+    assert_eq!((unsloth["tag"].as_str(), unsloth["upstream"].as_str()), (Some("b13171-mix-fb9792b"), Some("unslothai/llama.cpp")));
+    assert_eq!(unsloth["asset"], "app-b13171-mix-fb9792b-windows-x64-cpu.zip");
+    let mac = row("llama-server-b13171.unsloth.fb9792b-macos-arm64.zip");
+    assert_eq!(mac["source"]["name"], "llama-b13171-mix-fb9792b-bin-macos-arm64.tar.gz");
 }

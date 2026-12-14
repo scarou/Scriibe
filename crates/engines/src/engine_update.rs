@@ -876,11 +876,14 @@ pub fn kept_folders(engines: &Path, id: &str) -> Vec<String> {
 /// Les variantes que Scriibe sait ranger (celles du manifeste) : un dossier d'une autre variante n'est pas de Scriibe.
 const VARIANTS: [&str; 4] = ["cpu", "vulkan", "metal", "cuda"];
 
-/// `b12859` (llama.cpp, whisper.cpp) ou `v1.9.5` : la version d'un moteur de Scriibe.
+/// `b12859` (llama.cpp, whisper.cpp), `b13171.unsloth.fb9792b` (build d'Unsloth) ou `v1.9.5` : la version d'un moteur de Scriibe.
 fn is_engine_version(text: &str) -> bool {
     let digits = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
     match text.strip_prefix('b') {
-        Some(build) => digits(build),
+        Some(build) => match build.split_once(".unsloth.") {
+            Some((number, commit)) => digits(number) && commit.len() == 7 && commit.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')),
+            None => digits(build),
+        },
         None => text.strip_prefix('v').is_some_and(|v| v.split('.').all(digits)),
     }
 }
