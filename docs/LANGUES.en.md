@@ -24,8 +24,8 @@ Easiest: Settings → Appearance → “Languages” card → **Open the languag
 |---|---|---|
 | `langue.json` | **yes** | `code` (same as the folder name), `nom` (in the language itself), `nomFr` (in French), `dictee` settings (`multi`, `signesCommuns`, `listesDictees`, `aLaLigneSeul`, `motAMot`, `amorcesPartout`; missing key = false) and `typographie` (`espaceInsecableAvant`, `guillemets`, `signesOuvrants`). Copy one from a close language (`langues/es/langue.json`). |
 | `interface.json` | **yes** | “French text” → translation, for the interface (`langues/en/interface.json` is the model; every `{value}` must stay identical). **`{}` is enough**: everything then shows in English. |
-| `dictee.json` | no | What can be dictated: `signes` (spoken signs such as “comma”, “question mark”, with `dit`, a `motif` regex, `ecrit`, `nature`), `commandes` (the 13 voice commands → phrases), `sites` (search URLs, `{q}`), `amorcesRecherche`, `objetsCourriel`, `pivots`, `guillemets`, `mots`. |
-| `consignes.json` | no | The clean-up instruction sent to the model, in your language (model: `langues/es/consignes.json`, 29 keys + `styles` + `exemples`). |
+| `dictee.json` | no | What can be dictated: `signes` (spoken signs such as “comma”, “question mark”, with `dit`, a `motif` regex, `ecrit`, `nature`), `commandes` (the 13 voice commands → phrases), `sites` (search URLs, `{q}`), `amorcesRecherche`, `objetsCourriel`, `pivots`, `guillemets`, `mots`, and, for the Dictionary page's warning (optional), `motsLusEnContexte` (words a rule only reads in context) and `exemplesLusEnContexte` (an example sentence per word). |
+| `consignes.json` | no | The clean-up instruction sent to the model, in your language (model: `langues/es/consignes.json`, 29 keys + `styles` + `exemples`; the `infinitif` key is French-only and optional). |
 | `aide.md` | no | The Help in your language (format in `docs/I18N.md`). |
 
 Other files in the folder are ignored (and reported). No symbolic link is followed; each file must be UTF-8 and at most 8 MB.

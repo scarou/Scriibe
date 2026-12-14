@@ -288,7 +288,7 @@ regex!(
 // Mots qui disent « un site » : la phrase parle d'une page, pas d'une personne (« l'adresse du site est docs.exemple.org »).
 regex!(
     SITE_WORDS,
-    r"(?i)(?<![\p{L}\p{N}])(?:sites?|web|url|liens?|pages?|blog|serveur|domaine|dossier|fichier|https?|www|sur\s+(?:le|la|l'|internet))(?![\p{L}\p{N}])"
+    r"(?i)(?<![\p{L}\p{N}])(?:sites?|web|url|liens?|pages?|blog|serveur|domaine|dossier|fichier|https?|www|api|d[ée]p[ôo]t|repo|ip|dns|h[ôo]te|host|wiki|portail|intranet|applis?|applications?|plateforme|sur\s+(?:le|la|l'|internet))(?![\p{L}\p{N}])"
 );
 
 /// Les derniers mots (de la même phrase) avant `at` disent-ils qu'il s'agit d'une adresse de courriel, et non d'un site ?
@@ -594,8 +594,11 @@ fn replace_with(core: &str, kind: Kind, written: &str, text: &str, (describing, 
     };
     // C1 tâche 3 (2a) : à la pause, Whisper met lui-même la commande entre guillemets (« « ouvrez les guillemets » ») ou ouvre un guillemet
     // droit avant la commande ouvrante et le ferme après la fermante. Ces guillemets-là font double emploi avec le signe écrit : ils sautent.
+    // Rejeu du 14/12 : « « ouvrez les guillemets dossier » fermez les guillemets » : le guillemet fermant que Whisper a posé, après un blanc,
+    // juste avant la commande fermante fait double emploi lui aussi (jamais collé à la fin d'un mot : `"bonjour" fermez…` garde le sien).
+    let closing_quote = if matches!(kind, Kind::Closing) { r#"(?:(?<=\s)[»”"](?>[ \t\n]*))?"# } else { "" };
     let (before, after) = if matches!(kind, Kind::Opening | Kind::Closing) && matches!(written.trim(), "«" | "»" | "\"" | "“" | "”") {
-        (format!("{before}{WHISPER_QUOTE_BEFORE}"), format!("{WHISPER_QUOTE_AFTER}{after}"))
+        (format!("{before}{closing_quote}{WHISPER_QUOTE_BEFORE}"), format!("{WHISPER_QUOTE_AFTER}{after}"))
     } else {
         (before, after)
     };

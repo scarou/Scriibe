@@ -279,7 +279,7 @@ impl Launcher for WhisperLauncher {
 /// transcription, sur le serveur normal, dont la réponse remplace l'autre (le texte dicté n'est donc jamais retouché ici).
 ///
 /// Les écritures sans espace (chinois, japonais) comptent un caractère par mot, deux caractères valant un mot : « ありがとう » trois
-/// fois de suite est une boucle, « はいはい » (deux fois « はい ») non, comme « oui, oui ».
+/// fois de suite est une boucle ; « はいはい » (deux fois « はい ») n'en est une que si c'est tout le texte, comme « Oui, oui. » (voir ci-dessous).
 ///
 /// Un texte qui n'est **que** le même passage deux fois (« Ouvre TextEdit Ouvre TextEdit », « Oui, oui. », un mot ou plus) est aussi une
 /// boucle (chantier fidélité, tâche 2, 14/12/2026) : la boucle la plus fréquente d'une prise courte, presque toujours une commande
@@ -367,7 +367,7 @@ const NUMBER_RUN_MIN: usize = 6;
 /// Durée de prise (secondes) en dessous de laquelle une suite de nombres est refaite sur le serveur normal.
 pub const NUMBER_RUN_MAX_SECONDS: f64 = 2.0;
 
-/// Longueur minimale (en mots) d'un passage répété deux fois pour être pris pour une boucle : « oui, oui » ou « très très bien » n'en sont pas.
+/// Longueur minimale (en mots) d'un passage répété deux fois pour être pris pour une boucle au milieu d'un texte : « oui, oui, c'est très très bien » n'en est pas une ; un texte entier doublé se traite à part.
 const MIN_LOOP_WORDS: usize = 4;
 
 /// Whisper sur cet ordinateur : le serveur et la transcription.

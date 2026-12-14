@@ -77,11 +77,9 @@ fn the_signal_matches_what_the_dictation_does() {
     let text = "Un calcul en virgule flottante, virgule, fin.";
     assert_eq!(apply(&[("Virgule", ",")], text), apply(&[], text), "doublon : sans effet");
     assert_eq!(apply(&[("Tiré", "tiret")], "J'ai tiré la porte."), "J'ai tiret la porte.", "contexte : remplacé partout");
-    assert_ne!(
-        apply(&[("slash", "/"), ("double slash", "//")], "Un slash dans la phrase."),
-        apply(&[], "Un slash dans la phrase."),
-        "cède : le comportement change"
-    );
+    let with_conflict = apply(&[("slash", "/"), ("double slash", "//")], "Un slash dans la phrase.");
+    assert_eq!(with_conflict, "Un / dans la phrase.", "cède : le signe s'applique sans ses précautions");
+    assert_ne!(with_conflict, apply(&[], "Un slash dans la phrase."), "cède : le comportement change");
 }
 
 /// Le signal ne modifie jamais le dictionnaire : mêmes entrées avant et après, dans le même ordre.

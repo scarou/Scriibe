@@ -24,8 +24,8 @@ Le plus simple : Réglages → Apparence → carte « Langues » → **Ouvrir le
 |---|---|---|
 | `langue.json` | **oui** | `code` (le même que le nom du dossier), `nom` (dans la langue), `nomFr` (en français), réglages `dictee` (`multi`, `signesCommuns`, `listesDictees`, `aLaLigneSeul`, `motAMot`, `amorcesPartout` ; clé absente = faux) et `typographie` (`espaceInsecableAvant`, `guillemets`, `signesOuvrants`). Copie celui d'une langue proche (`langues/es/langue.json`). |
 | `interface.json` | **oui** | « texte français » → traduction, pour l'interface (`langues/en/interface.json` est le modèle ; `{valeur}` doit rester identique). **Un `{}` suffit** : tout s'affiche alors en anglais. |
-| `dictee.json` | non | Ce qui se dicte : `signes` (« virgule », « point d'interrogation »…, avec `dit`, `motif` regex, `ecrit`, `nature`), `commandes` (13 commandes vocales → phrases), `sites` (adresses de recherche, `{q}`), `amorcesRecherche`, `objetsCourriel`, `pivots`, `guillemets`, `mots`. |
-| `consignes.json` | non | La consigne de mise au propre envoyée au modèle, dans ta langue (modèle : `langues/es/consignes.json`, 29 clés + `styles` + `exemples`). |
+| `dictee.json` | non | Ce qui se dicte : `signes` (« virgule », « point d'interrogation »…, avec `dit`, `motif` regex, `ecrit`, `nature`), `commandes` (13 commandes vocales → phrases), `sites` (adresses de recherche, `{q}`), `amorcesRecherche`, `objetsCourriel`, `pivots`, `guillemets`, `mots`, et pour le signal du Dictionnaire (facultatifs) `motsLusEnContexte` (mots qu'une règle ne lit qu'en contexte) et `exemplesLusEnContexte` (phrase d'exemple par mot). |
+| `consignes.json` | non | La consigne de mise au propre envoyée au modèle, dans ta langue (modèle : `langues/es/consignes.json`, 29 clés + `styles` + `exemples` ; la clé `infinitif`, propre au français, est facultative). |
 | `aide.md` | non | L'Aide dans ta langue (voir `docs/I18N.md` pour le format). |
 
 Les autres fichiers du dossier sont ignorés (signalés). Aucun lien symbolique n'est suivi ; chaque fichier est en UTF-8 et fait 8 Mo au plus.

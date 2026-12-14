@@ -154,7 +154,7 @@ fn stems(word: &str, infinitive: bool) -> Vec<&str> {
     forms
 }
 
-/// Même mot au genre, au nombre ou à la personne près ; dans un titre ou une citation (`quoted`), aussi à l'infinitif près.
+/// Même mot au genre, au nombre ou à la personne près ; pour le premier mot d'un titre ou d'une citation (`quoted`), aussi à l'infinitif près.
 fn agrees(a: &str, b: &str, quoted: bool) -> bool {
     if a == b {
         return true;
@@ -165,20 +165,16 @@ fn agrees(a: &str, b: &str, quoted: bool) -> bool {
     stems(a, quoted).iter().any(|x| x.len() >= 4 && stems(b, quoted).contains(x))
 }
 
-/// Le texte est-il entre guillemets à cette place (« … », “ … ” ou " … ") : un guillemet ouvert et pas encore fermé.
-fn inside_quotes(text: &str, at: usize) -> bool {
-    let (mut french, mut curly, mut straight) = (false, false, false);
-    for c in text[..at].chars() {
-        match c {
-            '«' => french = true,
-            '»' => french = false,
-            '“' => curly = true,
-            '”' => curly = false,
-            '"' => straight = !straight,
-            _ => {}
-        }
+/// Le mot qui commence à `at` est-il le premier d'un titre ou d'une citation (juste après « « », « “ » ou un `"` ouvrant) ? Le titre
+/// commence par le verbe (« Superviser une idée ») : c'est le seul endroit où Whisper entend « -ez » pour « -er ». Plus loin dans la
+/// citation, « boucher » et « bouche » restent deux mots (relecture C1 : la tolérance ne s'étend pas à tout le texte cité).
+fn opens_a_quote(text: &str, at: usize) -> bool {
+    let before = text[..at].trim_end();
+    match before.chars().next_back() {
+        Some('«' | '“') => true,
+        Some('"') => before.matches('"').count() % 2 == 1,
+        _ => false,
     }
-    french || curly || straight
 }
 
 fn has_digit(words: &[&str]) -> bool {
@@ -270,7 +266,7 @@ pub fn restore_dictated_words(dictation: &str, output: &str, vocabulary: &[Strin
         let old: Vec<&str> = a[ai..aj].iter().map(|w| w.norm.as_str()).collect();
         let new: Vec<&str> = b[bi..bj].iter().map(|w| w.norm.as_str()).collect();
         let ok = match (old.is_empty(), new.is_empty()) {
-            (false, false) => accept_replacement(&old, &new, &kept, inside_quotes(dictation, a[ai].start)),
+            (false, false) => accept_replacement(&old, &new, &kept, opens_a_quote(dictation, a[ai].start)),
             (false, true) => accept_deletion(&old),
             (true, false) => accept_insertion(&new, &kept),
             (true, true) => true,
@@ -399,6 +395,8 @@ mod tests {
         assert_eq!(fix("Vous arrivez demain.", "Vous arriver demain."), "Vous arrivez demain.");
         // Après la fermeture des guillemets, plus de tolérance.
         assert_eq!(fix("Le titre « Idée » et vous arrivez.", "Le titre « Idée » et vous arriver."), "Le titre « Idée » et vous arrivez.");
+        // Plus loin dans la citation, deux mots restent deux mots : « marcher » n'est pas « marche ».
+        assert_eq!(fix("Le titre « on va marcher ».", "Le titre « on va marche »."), "Le titre « on va marcher ».");
         // Un radical trop court ne suffit pas : « chez » n'est pas « cher ».
         assert_eq!(fix("Le titre « chez nous ».", "Le titre « cher nous »."), "Le titre « chez nous ».");
     }

@@ -41,6 +41,17 @@ fn g3_a_quote_belonging_to_the_speaker_is_never_absorbed() {
     assert!(out.ends_with("\"merci"), "{out}");
 }
 
+/// G4 — Whisper enferme dans ses guillemets la commande ouvrante et le nom, et pose son guillemet fermant juste avant la commande fermante
+/// (rejeu du 14/12/2026, historique du 04/12 23:05) : un seul guillemet ouvrant et un seul fermant ; celui de la personne, collé au mot, reste.
+#[test]
+fn g4_a_whisper_closing_quote_before_the_closing_command_is_absorbed() {
+    let out = signed("Le dossier proposé est « ouvrez les guillemets dossier personnel » fermez les guillemets.");
+    assert_eq!(out.matches('«').count(), 1, "{out}");
+    assert_eq!(out.matches('»').count(), 1, "{out}");
+    let kept = signed("Il dit ouvrez les guillemets \"bonjour\" fermez les guillemets.");
+    assert!(kept.contains('"'), "{kept}");
+}
+
 /// G0 — Garde-fou : sans pause, la règle marche (historique du 12/12/2026 22:57).
 #[test]
 fn g0_spoken_quotes_without_a_pause_stay_right() {
@@ -71,6 +82,8 @@ fn r2_an_address_word_next_to_a_site_does_not_make_an_address() {
         "Mon adresse est www.exemple.fr",
         "Mon adresse est jean.exemple.xyz",
         "Mon adresse est jean.exemple.fr/accueil",
+        "L'adresse de l'API est api.exemple.com",
+        "L'adresse du dépôt est github.monorg.com",
     ] {
         assert_eq!(signed(keep), keep);
     }
