@@ -47,6 +47,13 @@ INFINITIVE_KEEP = [
     ("il m'a dit « venez demain à midi » et je suis venu", "Il m'a dit « venez demain à midi » et je suis venu."),
     ("vous devez vérifier la facture avant vendredi", "Vous devez vérifier la facture avant vendredi."),
     ("le titre est « Superviser une idée »", "Le titre est « Superviser une idée »."),
+    # Citations à l'impératif et phrases rapportées (C2, tâche 2, mineur m5) : adressées à quelqu'un, elles gardent leur forme dite.
+    ("elle m'a répondu « prenez le temps de réfléchir » avant de partir", "Elle m'a répondu « prenez le temps de réfléchir » avant de partir."),
+    ("il a dit : prenez vos affaires et partez tout de suite", "Il a dit : prenez vos affaires et partez tout de suite."),
+    ("le médecin lui a dit « reposez-vous cette semaine » hier soir", "Le médecin lui a dit « reposez-vous cette semaine » hier soir."),
+    ("elle a crié « dépêchez-vous » en courant vers la gare", "Elle a crié « dépêchez-vous » en courant vers la gare."),
+    ("le chef a ajouté « terminez ce rapport avant midi » puis il est sorti", "Le chef a ajouté « terminez ce rapport avant midi » puis il est sorti."),
+    ("je leur ai écrit « confirmez votre présence » dans le message", "Je leur ai écrit « confirmez votre présence » dans le message."),
 ]
 
 
