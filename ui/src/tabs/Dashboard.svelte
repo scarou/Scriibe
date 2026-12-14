@@ -57,7 +57,7 @@
     void settings.load();
     const load = () => {
       void api<Stats>('stats').then((r) => (s = r));
-      void api<{ items: HistoryItem[] }>('history').then((r) => (recent = r.items.slice(0, 5)));
+      void api<{ items: HistoryItem[] }>('history').then((r) => (recent = r.items.filter((d) => !d.command).slice(0, 5)));
     };
     load();
     const timer = setInterval(load, 5000);

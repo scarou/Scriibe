@@ -181,6 +181,8 @@ impl Recorder for CpalRecorder {
 
     fn start(&self, microphone_uid: &str) -> Result<StartInfo, String> {
         let _ = self.stop();
+        // Une trace d'un départ précédent arrivé trop tard ne doit pas être journalisée avec celui-ci.
+        lock(&self.shared.trace).clear();
         let uid = microphone_uid.to_string();
         let shared = Arc::clone(&self.shared);
         let (ready_tx, ready_rx) = mpsc::channel::<Result<StartInfo, String>>();

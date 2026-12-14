@@ -1003,6 +1003,9 @@ impl Controller {
         use std::sync::atomic::Ordering;
         let deps = &self.inner.deps;
         let id = command.id.clone();
+        // Une commande qui porte un texte dicté (recherche, objet de mail) ne laisse que son identifiant : la phrase entendue contiendrait
+        // la requête ou l'objet, que l'Aide promet de ne pas garder.
+        let heard = if command.argument.is_some() { "" } else { heard };
         self.inner.command_failed.store(false, Ordering::SeqCst);
         let outcome = self.run_command(command, settings, context);
         if matches!(outcome, CommandOutcome::Handled) {

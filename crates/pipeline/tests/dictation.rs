@@ -2280,14 +2280,18 @@ fn under_the_command_key_a_search_opens_the_encoded_address_and_leaves_no_trace(
     r.dictate_under_key();
     assert_eq!(r.paster.opened(), vec!["https://www.youtube.com/results?search_query=SECRET-123%20chats%20%26%20a%2Fb".to_string()]);
     assert!(r.paster.pasted().is_empty() && r.paster.shortcuts().is_empty());
-    assert!(r.dictations().is_empty(), "une recherche n'entre pas dans l'historique");
+    assert!(r.dictations().is_empty(), "une recherche n'est pas une dictée");
     assert!(r.cleanup_requests().is_empty(), "le modèle de mise au propre n'est pas appelé");
     assert_eq!(r.paster.selected_reads(), 0, "une recherche ne lit pas la sélection");
     assert!(r.indicator.states().contains(&IndicatorState::Done), "{:?}", r.indicator.states());
     assert!(!r.controller.is_busy());
     let log = r.world.log.lines().join("\n");
     assert!(log.contains("commande: recherche.2 (requête : 22 signes)"), "{log}");
-    let everything = format!("{log}|{:?}|{:?}", r.indicator.states(), r.dictations());
+    // L'entrée de commande (identifiant seul) ne garde ni la requête ni la phrase entendue qui la contient.
+    let entries = r.command_entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].command.as_ref().map(|c| c.id.as_str()), Some("recherche.2"));
+    let everything = format!("{log}|{:?}|{:?}", r.indicator.states(), r.history.items());
     for forbidden in ["SECRET", "chats", "YouTube", "youtube"] {
         assert!(!everything.contains(forbidden), "{forbidden} : trace dans le journal ou la pastille : {everything}");
     }

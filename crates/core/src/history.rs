@@ -366,7 +366,7 @@ impl Store {
 
     pub fn delete(&mut self, id: &str) {
         // La dernière dictée supprimée ne doit pas rester copiable depuis la barre des menus.
-        if self.history.first().is_some_and(|d| d.id == id) {
+        if self.history.first().is_some_and(|d| d.id == id && !d.is_command()) {
             self.last_dictation_text = None;
         }
         self.history.retain(|d| d.id != id);
