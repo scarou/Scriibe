@@ -1042,7 +1042,7 @@ fn status(ctx: &Context) -> Value {
         scriibe_engines::engines_folder().and_then(|e| std::fs::read_to_string(e.join(scriibe_engines::fs::CURRENT_ENGINES_FILE)).ok());
     let shown = |binary: &Option<std::path::PathBuf>, origin, id| {
         let found = binary.clone().zip(origin);
-        managed::describe(found.as_ref(), managed::current_folder(current.as_deref(), id).as_deref())
+        managed::annotate(managed::describe(found.as_ref(), managed::current_folder(current.as_deref(), id).as_deref()), id)
     };
     let whisper_engine = shown(&whisper_binary, whisper_launcher.origin(), "whisper");
     let llama_engine = shown(&llama_binary, llama_launcher.origin(), "llama");

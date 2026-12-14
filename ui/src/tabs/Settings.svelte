@@ -12,6 +12,7 @@
   import { nav } from '../lib/nav.svelte';
   import { i18n, keyName, t, tx } from '../lib/i18n.svelte';
   import { idleOptions } from '../lib/idle';
+  import { engineVersionLine } from '../lib/engineVersion';
   import { offlineView } from '../lib/offline';
   import { settings } from '../lib/settings.svelte';
   import { status } from '../lib/status.svelte';
@@ -215,6 +216,7 @@
       {/if}
     </div>
     {#if v.transcriptionEngine === 'whisper'}
+      {#if engineVersionLine(s.whisper.engine, t)}<p class="muted" data-testid="whisper-version">{engineVersionLine(s.whisper.engine, t)}</p>{/if}
       <div class="row">
         <label>{t('Libérer Whisper au repos :')}
           <select value={String(v.whisperIdleMinutes)} onchange={(e) => settings.change({ whisperIdleMinutes: Number(e.currentTarget.value) })}>
@@ -301,6 +303,7 @@
       <p class="muted">{t('L’accord pour envoyer une sélection à ce moteur (reformulation) se donne dans Commandes vocales.')} <button onclick={() => nav.go('commands', 'commandes-reformulation')}>{t('Voir')}</button></p>
     {/if}
     {#if v.cleanupEngine === 'llamaCpp'}
+      {#if engineVersionLine(s.llama.engine, t)}<p class="muted" data-testid="llama-version">{engineVersionLine(s.llama.engine, t)}</p>{/if}
       <div class="row">
         <label>{t('Carte graphique :')}
           <select value={v.llamaDevice} onchange={(e) => settings.change({ llamaDevice: e.currentTarget.value })}>

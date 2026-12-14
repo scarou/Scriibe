@@ -124,6 +124,10 @@ export interface EngineFound {
   origin: 'managed' | 'app' | 'system';
   version: string | null;
   variant: string | null;
+  /** Libellé de la version au catalogue livré (« b12977 (v1.1.1) ») ; `null` : version qui n'y figure plus. Moteur géré seulement. */
+  label?: string | null;
+  /** Place au catalogue livré : version par défaut, recommandée par le banc, ou autre version du catalogue ; `null` : hors catalogue. */
+  role?: 'default' | 'recommended' | 'catalogue' | null;
 }
 
 /** Les réglages, avec les clés du fichier de réglages (le format de Scribe). */

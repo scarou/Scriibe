@@ -378,12 +378,12 @@ mod tests {
 
     fn engine(variants: &[&str]) -> ManagedEngine {
         let file = EngineFile { name: "z.zip".into(), size: 1, sha256: [0; 32], root: None, required_options: Vec::new() };
-        ManagedEngine {
-            id: "llama".into(),
-            lifecycle: Lifecycle::Server,
-            version: "b2".into(),
-            files: variants.iter().map(|v| ("windows-x64".to_string(), v.to_string(), file.clone())).collect(),
-        }
+        ManagedEngine::new(
+            "llama",
+            Lifecycle::Server,
+            "b2",
+            variants.iter().map(|v| ("windows-x64".to_string(), v.to_string(), file.clone())).collect(),
+        )
     }
 
     #[test]

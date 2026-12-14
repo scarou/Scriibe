@@ -1,0 +1,10 @@
+{
+  "tag_name": "b5454",
+  "assets": [
+    {
+      "name": "whisper-bin-x64.zip",
+      "size": 8928640,
+      "digest": "sha256:6ba69e3482d7826214f90a6a9c84ca07782aec1e1d0c6a7c30c994fd5d816ccb"
+    }
+  ]
+}

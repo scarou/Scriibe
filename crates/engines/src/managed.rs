@@ -77,13 +77,41 @@ pub struct EngineFile {
 pub struct ManagedEngine {
     pub id: String,
     pub lifecycle: Lifecycle,
-    /// Étiquette de la version épinglée (`v1.9.5`, `b8123`).
+    /// Identifiant Scriibe de la version épinglée (`b8123`, `b13171.unsloth.fb9792b`) : sert au dossier versionné.
     pub version: String,
+    /// Étiquette de la release amont (peut contenir des tirets) ; la version elle-même quand le manifeste ne la dit pas.
+    pub tag: String,
+    /// Texte court affiché (`b12977 (v1.1.1)`) ; la version quand le manifeste ne le dit pas.
+    pub label: String,
+    /// Dépôt d'origine, parmi `UPSTREAMS` (absent d'un manifeste d'avant le catalogue).
+    pub upstream: Option<String>,
+    /// Date d'entrée au catalogue (`AAAA-MM-JJ`).
+    pub added: Option<String>,
+    /// Vrai pour la version que le banc de mesure recommande (toujours la version par défaut, § 3.2 du cadrage).
+    pub recommended: bool,
     /// `(système, variante, fichier)` lisibles ; les autres sont ignorés.
     pub files: Vec<(String, String, EngineFile)>,
 }
 
+/// Les dépôts amont acceptés (liste fermée, comme dans les scripts du dépôt) : un autre est refusé.
+pub const UPSTREAMS: &[&str] = &["ggml-org/llama.cpp", "ggml-org/whisper.cpp", "unslothai/llama.cpp"];
+
 impl ManagedEngine {
+    /// Une version sans autre renseignement : étiquette et libellé égaux à la version.
+    pub fn new(id: &str, lifecycle: Lifecycle, version: &str, files: Vec<(String, String, EngineFile)>) -> Self {
+        Self {
+            id: id.to_string(),
+            lifecycle,
+            version: version.to_string(),
+            tag: version.to_string(),
+            label: version.to_string(),
+            upstream: None,
+            added: None,
+            recommended: false,
+            files,
+        }
+    }
+
     pub fn file(&self, system: &str, variant: &str) -> Option<&EngineFile> {
         self.files.iter().find(|(s, v, _)| s == system && v == variant).map(|(_, _, f)| f)
     }
@@ -97,13 +125,29 @@ impl ManagedEngine {
 /// Ce que cette version retient de `engines`, et ce qu'elle a ignoré (une raison par entrée, pour le journal).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Engines {
+    /// Une entrée par moteur : sa version **par défaut** (celle que l'étape de mise à jour installe). Jamais les versions du catalogue,
+    /// pour que ce qui parcourt cette liste (mise à jour, premier lancement) ne les installe pas toutes.
     pub list: Vec<ManagedEngine>,
+    /// Les autres versions testées de chaque moteur (`catalogue` du manifeste), dans l'ordre du manifeste. Seules ces versions et la
+    /// version par défaut sont installables (R1) : rien n'est lu ailleurs.
+    pub catalogue: Vec<ManagedEngine>,
     pub ignored: Vec<String>,
 }
 
 impl Engines {
+    /// La version par défaut du moteur.
     pub fn get(&self, id: &str) -> Option<&ManagedEngine> {
         self.list.iter().find(|e| e.id == id)
+    }
+
+    /// Les versions installables d'un moteur : la version par défaut, puis celles du catalogue.
+    pub fn versions(&self, id: &str) -> Vec<&ManagedEngine> {
+        self.list.iter().chain(self.catalogue.iter()).filter(|e| e.id == id).collect()
+    }
+
+    /// Une version installable précise ; `None` pour toute version absente du manifeste (R1).
+    pub fn version(&self, id: &str, version: &str) -> Option<&ManagedEngine> {
+        self.versions(id).into_iter().find(|e| e.version == version)
     }
 }
 
@@ -118,11 +162,43 @@ pub fn parse_engines(value: &Value, known: &[(&str, Lifecycle)]) -> Engines {
     };
     for (id, entry) in entries {
         match parse_engine(id, entry, known) {
-            Ok(engine) => out.list.push(engine),
+            Ok(engine) => {
+                parse_catalogue(&engine, &entry["catalogue"], &mut out);
+                out.list.push(engine);
+            }
             Err(why) => out.ignored.push(format!("moteur « {id} » ignoré : {why}")),
         }
     }
     out
+}
+
+/// Les versions du catalogue d'un moteur. Une entrée illisible, en double, ou qui se dit recommandée est ignorée avec sa raison, jamais
+/// une erreur : le moteur garde sa version par défaut.
+fn parse_catalogue(default: &ManagedEngine, value: &Value, out: &mut Engines) {
+    let id = &default.id;
+    let items = match value {
+        Value::Null => return,
+        Value::Array(items) => items,
+        _ => {
+            out.ignored.push(format!("moteur « {id} » : catalogue illisible, ignoré"));
+            return;
+        }
+    };
+    for item in items {
+        let at = item["version"].as_str().unwrap_or("?");
+        let parsed = if item["recommended"].is_null() {
+            parse_version(id, default.lifecycle, item)
+        } else {
+            Err("recommandée seulement en tête du moteur".to_string())
+        };
+        match parsed {
+            Ok(engine) if engine.version == default.version || out.catalogue.iter().any(|e| e.id == *id && e.version == engine.version) => {
+                out.ignored.push(format!("moteur « {id} », version « {} » : déjà au manifeste, ignorée", engine.version));
+            }
+            Ok(engine) => out.catalogue.push(engine),
+            Err(why) => out.ignored.push(format!("moteur « {id} », version « {at} » du catalogue ignorée : {why}")),
+        }
+    }
 }
 
 fn parse_engine(id: &str, entry: &Value, known: &[(&str, Lifecycle)]) -> Result<ManagedEngine, String> {
@@ -134,6 +210,11 @@ fn parse_engine(id: &str, entry: &Value, known: &[(&str, Lifecycle)]) -> Result<
     if lifecycle != expected {
         return Err(format!("cycle de vie {} au lieu de {}", lifecycle.name(), expected.name()));
     }
+    parse_version(id, lifecycle, entry)
+}
+
+/// Une version : celle du haut du moteur ou une entrée du catalogue (mêmes champs).
+fn parse_version(id: &str, lifecycle: Lifecycle, entry: &Value) -> Result<ManagedEngine, String> {
     let version = entry["version"].as_str().filter(|v| is_plain_name(v)).ok_or("version absente ou illisible")?;
     let mut files = Vec::new();
     for &system in SYSTEMS {
@@ -147,7 +228,23 @@ fn parse_engine(id: &str, entry: &Value, known: &[(&str, Lifecycle)]) -> Result<
             }
         }
     }
-    Ok(ManagedEngine { id: id.to_string(), lifecycle, version: version.to_string(), files })
+    let mut engine = ManagedEngine::new(id, lifecycle, version, files);
+    match &entry["tag"] {
+        Value::Null => {}
+        Value::String(tag) if is_tag(tag) => engine.tag = tag.clone(),
+        _ => return Err("étiquette amont illisible".into()),
+    }
+    match &entry["upstream"] {
+        Value::Null => {}
+        Value::String(repo) if UPSTREAMS.contains(&repo.as_str()) => engine.upstream = Some(repo.clone()),
+        _ => return Err("dépôt d'origine hors de la liste acceptée".into()),
+    }
+    if let Some(label) = entry["label"].as_str().filter(|l| is_label(l)) {
+        engine.label = label.to_string();
+    }
+    engine.added = entry["added"].as_str().filter(|d| is_date(d)).map(str::to_string);
+    engine.recommended = entry["recommended"].is_object();
+    Ok(engine)
 }
 
 /// Une variante illisible est ignorée : ce système n'a alors pas cette variante.
@@ -186,6 +283,25 @@ pub fn is_plain_name(text: &str) -> bool {
         && text.len() <= 64
         && !text.starts_with('.')
         && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
+}
+
+/// Étiquette de release amont : comme une version, mais le tiret est permis (`b13171-mix-fb9792b`).
+pub fn is_tag(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= 64
+        && !text.starts_with(['.', '-'])
+        && text.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+}
+
+/// Libellé affiché : une ligne courte, sans caractère de commande.
+fn is_label(text: &str) -> bool {
+    !text.trim().is_empty() && text.chars().count() <= 64 && !text.chars().any(char::is_control)
+}
+
+/// `AAAA-MM-JJ`.
+fn is_date(text: &str) -> bool {
+    let b = text.as_bytes();
+    b.len() == 10 && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
 }
 
 /// Une variante : minuscules et chiffres (`cpu`, `vulkan`, `metal`).
@@ -418,6 +534,73 @@ pub fn describe(found: Option<&(PathBuf, Origin)>, current: Option<&str>) -> Val
         _ => (None, None),
     };
     serde_json::json!({"path": path.display().to_string(), "origin": origin.name(), "version": version, "variant": variant})
+}
+
+/// Le verrou livré avec cette version : le catalogue du manifeste signé de cette même version, lisible sans réseau pour **afficher**
+/// (libellé, « par défaut », « recommandée »). Il ne sert jamais à installer : seules les entrées du manifeste signé le sont (R1).
+const EMBEDDED_LOCK: &str = include_str!("../../../engines.lock.json");
+
+/// Une version du catalogue livré, telle que l'écran la montre.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedVersion {
+    pub version: String,
+    pub label: String,
+    pub is_default: bool,
+    pub recommended: bool,
+}
+
+/// Les versions d'un moteur au catalogue livré avec cette version de Scriibe, la version par défaut d'abord.
+pub fn embedded_versions(id: &str) -> Vec<ListedVersion> {
+    listed_versions(EMBEDDED_LOCK, id)
+}
+
+fn listed_versions(lock_text: &str, id: &str) -> Vec<ListedVersion> {
+    let Ok(lock) = serde_json::from_str::<Value>(lock_text) else { return Vec::new() };
+    let engine = &lock["engines"][id];
+    let make = |entry: &Value, is_default: bool| {
+        let version = entry["version"].as_str().filter(|v| is_plain_name(v))?;
+        let label = entry["label"].as_str().filter(|l| is_label(l)).unwrap_or(version);
+        Some(ListedVersion {
+            version: version.into(),
+            label: label.into(),
+            is_default,
+            recommended: is_default && entry["recommended"].is_object(),
+        })
+    };
+    let mut out: Vec<ListedVersion> = make(engine, true).into_iter().collect();
+    for entry in engine["catalogue"].as_array().into_iter().flatten() {
+        out.extend(make(entry, false));
+    }
+    out
+}
+
+/// `describe` complété, pour un moteur géré, de son libellé et de son rôle au catalogue (`default`, `recommended`, `catalogue`) ; `null`
+/// pour une version qui n'y figure plus (rangée par une version plus ancienne de Scriibe).
+pub fn annotate(described: Value, id: &str) -> Value {
+    annotate_with(described, &embedded_versions(id))
+}
+
+fn annotate_with(mut described: Value, listed: &[ListedVersion]) -> Value {
+    if described["origin"] != "managed" {
+        return described;
+    }
+    let found = described["version"].as_str().and_then(|v| listed.iter().find(|l| l.version == v));
+    let (label, role) = match found {
+        Some(l) => (
+            Value::from(l.label.clone()),
+            Value::from(if l.recommended {
+                "recommended"
+            } else if l.is_default {
+                "default"
+            } else {
+                "catalogue"
+            }),
+        ),
+        None => (Value::Null, Value::Null),
+    };
+    described["label"] = label;
+    described["role"] = role;
+    described
 }
 
 #[cfg(test)]

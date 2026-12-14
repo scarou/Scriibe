@@ -1,16 +1,18 @@
 {
-  "format": 1,
+  "format": 2,
   "engines": {
     "whisper": {
       "lifecycle": "Server",
       "version": "b5907",
       "upstream": "ggml-org/whisper.cpp",
       "commit": "5eaee0cc9024eb9e9a99469199920c8b7f5cb9ec",
+      "label": "b5907 (v1.9.6)",
+      "recommended": null,
       "files": {
         "windows-x64": {
           "cpu": {
             "name": "whisper-bin-x64.zip",
-            "from": "ggml-org",
+            "from": "upstream",
             "size": 9168428,
             "sha256": "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b",
             "root": "Release",
@@ -25,7 +27,7 @@
           },
           "cuda": {
             "name": "whisper-bin-win-cuda-12.4.0-x64.zip",
-            "from": "ggml-org",
+            "from": "upstream",
             "size": 735571214,
             "sha256": "34f872ce724ca1ff0a4afca481853e5ee74250f8cb22153e499f953562846039",
             "root": "Release",
@@ -69,17 +71,79 @@
             ]
           }
         }
-      }
+      },
+      "catalogue": [
+        {
+          "version": "b5454",
+          "tag": "b5454",
+          "upstream": "ggml-org/whisper.cpp",
+          "label": "b5454 (v1.9.5)",
+          "added": "2026-12-14",
+          "commit": "d1be6fde11ac6e0407606b4e42fe72d34add8037",
+          "files": {
+            "windows-x64": {
+              "cpu": {
+                "name": "whisper-b5454-bin-x64.zip",
+                "asset": "whisper-bin-x64.zip",
+                "from": "upstream",
+                "size": 8928640,
+                "sha256": "6ba69e3482d7826214f90a6a9c84ca07782aec1e1d0c6a7c30c994fd5d816ccb",
+                "root": "Release",
+                "requiredOptions": [
+                  "--model",
+                  "--host",
+                  "--port",
+                  "--language",
+                  "--threads",
+                  "--audio-ctx"
+                ]
+              }
+            },
+            "linux-x64": {
+              "cpu": {
+                "name": "whisper-server-b5454-linux-x64.zip",
+                "from": "ci",
+                "workflow": "release-moteurs.yml",
+                "requiredOptions": [
+                  "--model",
+                  "--host",
+                  "--port",
+                  "--language",
+                  "--threads",
+                  "--audio-ctx"
+                ]
+              }
+            },
+            "macos-arm64": {
+              "metal": {
+                "name": "whisper-server-b5454-macos-arm64.zip",
+                "from": "ci",
+                "workflow": "release-moteurs.yml",
+                "requiredOptions": [
+                  "--model",
+                  "--host",
+                  "--port",
+                  "--language",
+                  "--threads",
+                  "--audio-ctx"
+                ]
+              }
+            }
+          }
+        }
+      ]
     },
     "llama": {
       "lifecycle": "Server",
       "version": "b12864",
       "upstream": "ggml-org/llama.cpp",
+      "label": "b12864",
+      "recommended": null,
       "files": {
         "windows-x64": {
           "cpu": {
             "name": "llama-b12864-bin-win-cpu-x64.zip",
-            "from": "ggml-org",
+            "from": "upstream",
             "size": 25421270,
             "sha256": "758fc7c4e1d1e80e5657367c4327673045972b1d92687c6293889577c01261f0",
             "requiredOptions": [
@@ -97,7 +161,7 @@
           },
           "vulkan": {
             "name": "llama-b12864-bin-win-vulkan-x64.zip",
-            "from": "ggml-org",
+            "from": "upstream",
             "size": 39437467,
             "sha256": "9d2ceff2e3c27cea02e6ccdacce21519e18487dd72c973d0737c386df7188e85",
             "requiredOptions": [
@@ -162,7 +226,104 @@
             ]
           }
         }
-      }
+      },
+      "catalogue": [
+        {
+          "version": "b12977",
+          "tag": "b12977",
+          "upstream": "ggml-org/llama.cpp",
+          "label": "b12977 (v1.1.1)",
+          "added": "2026-12-14",
+          "files": {
+            "windows-x64": {
+              "cpu": {
+                "name": "llama-b12977-bin-win-cpu-x64.zip",
+                "from": "upstream",
+                "size": 25598865,
+                "sha256": "1c61e1b217253870cd32b1f8b066c8d9873776b30a3f26720f33468361dd78f8",
+                "requiredOptions": [
+                  "--spec-type",
+                  "draft-mtp",
+                  "--spec-draft-model",
+                  "--spec-draft-n-max",
+                  "--kv-unified",
+                  "--flash-attn",
+                  "--parallel",
+                  "--jinja",
+                  "--gpu-layers",
+                  "--ctx-size"
+                ]
+              },
+              "vulkan": {
+                "name": "llama-b12977-bin-win-vulkan-x64.zip",
+                "from": "upstream",
+                "size": 38599391,
+                "sha256": "7eb25d19b6279242eadcd6bca45a1ffb2660b7de7fe074014ae6e2dc739c511f",
+                "requiredOptions": [
+                  "--spec-type",
+                  "draft-mtp",
+                  "--spec-draft-model",
+                  "--spec-draft-n-max",
+                  "--kv-unified",
+                  "--flash-attn",
+                  "--parallel",
+                  "--jinja",
+                  "--gpu-layers",
+                  "--ctx-size"
+                ]
+              }
+            },
+            "linux-x64": {
+              "cpu": {
+                "name": "llama-server-b12977-linux-x64.zip",
+                "from": "ci",
+                "workflow": "release-moteurs.yml",
+                "source": {
+                  "name": "llama-b12977-bin-ubuntu-x64.tar.gz",
+                  "size": 23770604,
+                  "sha256": "59087e9af2e630a53bc41949c297b69a34d8c2b5aa6b60e1aa1fe11804d0a76b"
+                },
+                "requiredOptions": [
+                  "--spec-type",
+                  "draft-mtp",
+                  "--spec-draft-model",
+                  "--spec-draft-n-max",
+                  "--kv-unified",
+                  "--flash-attn",
+                  "--parallel",
+                  "--jinja",
+                  "--gpu-layers",
+                  "--ctx-size"
+                ]
+              }
+            },
+            "macos-arm64": {
+              "metal": {
+                "name": "llama-server-b12977-macos-arm64.zip",
+                "from": "ci",
+                "workflow": "release-moteurs.yml",
+                "source": {
+                  "name": "llama-b12977-bin-macos-arm64.tar.gz",
+                  "size": 17066377,
+                  "sha256": "3eca6041c3a4e1a42c56136c34b88c55f5dc52028b8947f3e688548de1d7b1c9"
+                },
+                "requiredOptions": [
+                  "--spec-type",
+                  "draft-mtp",
+                  "--spec-draft-model",
+                  "--spec-draft-n-max",
+                  "--kv-unified",
+                  "--flash-attn",
+                  "--parallel",
+                  "--jinja",
+                  "--gpu-layers",
+                  "--ctx-size"
+                ]
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

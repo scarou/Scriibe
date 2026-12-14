@@ -4,8 +4,9 @@
 #   tools/signer_manifeste.sh 0.14.0
 # Contrôles, dans l'ordre : version jamais signée (journal local), Release en brouillon sans manifeste, commit de l'étiquette = commit de ce
 # Mac, attestation de provenance de chaque fichier Windows et Linux (bon dépôt, bon workflow, commit de l'étiquette), zip Mac identique à
-# celui déposé par publier_macos.sh et signé, **moteurs** (si le commit a un engines.lock.json : chaque zip du verrou est dans le brouillon,
-# attesté par release-moteurs.yml, et ceux repris de ggml-org ont la taille et la somme épinglées dans le verrou), workflows changés depuis
+# celui déposé par publier_macos.sh et signé, **moteurs** (si le commit a un engines.lock.json, format 2 : chaque zip du verrou, version par
+# défaut et catalogue compris, est dans le brouillon, attesté par release-moteurs.yml, et ceux recopiés de l'amont (`from: upstream`) ont la taille
+# et la somme épinglées dans le verrou ; le bloc `engines` du manifeste porte le catalogue), workflows changés depuis
 # la dernière version signée (montrés, « oui » demandé). Les sommes sont recalculées ici, sur les fichiers téléchargés ; rien de ce que dit
 # GitHub n'est repris tel quel. Le manifeste porte alors `engines` (lot 3).
 # Clé : la clé courante (mot de passe demandé) ; clé de secours : SCRIIBE_CLE=<fichier>. Dépôt d'essai : SCRIIBE_DEPOT=scarou/scriibe-essai
@@ -61,11 +62,17 @@ atteste "$lin" release-linux.yml
 verrou="$(git show "$commit:engines.lock.json" 2>/dev/null || true)"
 sums='{}'
 if [ -n "$verrou" ]; then
-  jq -e '.format == 1 and (.engines | type == "object")' <<<"$verrou" >/dev/null || { echo "engines.lock.json : format inconnu ou illisible : refusé."; exit 1; }
-  [ -z "$(jq -r '[.engines[].files[][] | .name] | group_by(.) | map(select(length > 1)) | .[][0]' <<<"$verrou")" ] \
+  jq -e '.format == 2 and (.engines | type == "object")' <<<"$verrou" >/dev/null || { echo "engines.lock.json : format inconnu (2 attendu) ou illisible : refusé."; exit 1; }
+  # Une ligne par fichier, catalogue compris (tools/engines_lignes.jq, lu aussi par la CI) : la version par défaut puis les autres.
+  moteurs="$(jq -c -f tools/engines_lignes.jq <<<"$verrou")" || { echo "engines.lock.json : illisible : refusé."; exit 1; }
+  [ -n "$moteurs" ] || { echo "engines.lock.json : aucun fichier de moteur : refusé."; exit 1; }
+  [ -z "$(jq -r .name <<<"$moteurs" | sort | uniq -d)" ] \
     || { echo "engines.lock.json : un même nom de zip sert à deux fichiers : refusé."; exit 1; }
+  # Au plus 3 versions par moteur, par défaut comprise, et une source dans la liste fermée (sinon le catalogue gonflerait la Release).
+  jq -e '[.engines[] | 1 + ((.catalogue // []) | length)] | all(. <= 3)' <<<"$verrou" >/dev/null || { echo "engines.lock.json : plus de 3 versions pour un moteur : refusé."; exit 1; }
+  jq -e '[.engines[] | .upstream, (.catalogue // [])[].upstream] | all(. == "ggml-org/llama.cpp" or . == "ggml-org/whisper.cpp" or . == "unslothai/llama.cpp")' <<<"$verrou" >/dev/null \
+    || { echo "engines.lock.json : dépôt d'origine hors de la liste (ggml-org/llama.cpp, ggml-org/whisper.cpp, unslothai/llama.cpp) : refusé."; exit 1; }
   mkdir "$tmp/moteurs"
-  moteurs="$(jq -c '.engines | to_entries[] | .key as $id | .value.files | to_entries[] | .key as $sys | .value | to_entries[] | .value + {id: $id, system: $sys, variant: .key}' <<<"$verrou")"
   echo; echo "── Moteurs (engines.lock.json) ──"
   while IFS= read -r ligne <&3; do
     nom="$(jq -r .name <<<"$ligne")"; origine="$(jq -r .from <<<"$ligne")"
@@ -74,7 +81,7 @@ if [ -n "$verrou" ]; then
       || { echo "$nom manque dans le brouillon : attends la fin de release-moteurs.yml (gh run list --repo $depot --branch $tag)."; exit 1; }
     [ -f "$tmp/moteurs/$nom" ] || { echo "$nom manque dans le brouillon : attends la fin de release-moteurs.yml."; exit 1; }
     taille="$(stat -f %z "$tmp/moteurs/$nom")"; somme="$(shasum -a 256 "$tmp/moteurs/$nom" | cut -d' ' -f1)"
-    if [ "$origine" = "ggml-org" ]; then
+    if [ "$origine" = "upstream" ] || [ "$origine" = "ggml-org" ]; then
       [ "$taille" = "$(jq -r .size <<<"$ligne")" ] && [ "$somme" = "$(jq -r .sha256 <<<"$ligne")" ] \
         || { echo "$nom : taille ou SHA-256 différents de ceux épinglés dans le verrou : refusé."; exit 1; }
     elif [ "$origine" != "ci" ]; then

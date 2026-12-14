@@ -216,12 +216,7 @@ fn temp(name: &str) -> PathBuf {
 fn llama_entry(version: &str) -> ManagedEngine {
     let sha256: [u8; 32] = Sha256::digest(ZIP).into();
     let file = EngineFile { name: "llama.zip".into(), size: ZIP.len() as u64, sha256, root: None, required_options: options(&["--jinja"]) };
-    ManagedEngine {
-        id: "llama".into(),
-        lifecycle: Lifecycle::Server,
-        version: version.into(),
-        files: vec![("linux-x64".into(), "cpu".into(), file)],
-    }
+    ManagedEngine::new("llama", Lifecycle::Server, version, vec![("linux-x64".into(), "cpu".into(), file)])
 }
 
 struct Calls {
@@ -1172,12 +1167,7 @@ fn whisper_cuda_lives_in_its_own_folder_without_mixing_ggml_dlls_with_llama_or_t
         root: Some("Release".into()),
         required_options: options(&["--model"]),
     };
-    let entry = ManagedEngine {
-        id: "whisper".into(),
-        lifecycle: Lifecycle::Server,
-        version: "b5907".into(),
-        files: vec![("windows-x64".into(), "cuda".into(), file)],
-    };
+    let entry = ManagedEngine::new("whisper", Lifecycle::Server, "b5907", vec![("windows-x64".into(), "cuda".into(), file)]);
     let tried = RefCell::new(Vec::new());
     let fetch_fn = |_: &EngineFile| Ok(ZIP.to_vec());
     let extract_fn = |_: &[u8], dest: &Path, root: Option<&str>| {
