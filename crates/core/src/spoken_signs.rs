@@ -265,7 +265,103 @@ fn restore_dropped_at(text: &str) -> String {
     if !text.contains('.') {
         return text.to_string();
     }
-    DROPPED_AT.replace_all(text, "${1}@${2}.${3}").into_owned()
+    let known = DROPPED_AT.replace_all(text, "${1}@${2}.${3}");
+    restore_dropped_at_any(&known)
+}
+
+// C1 tâche 3 (2c) : même oubli de Whisper pour un domaine quelconque (« jean.exemple.fr »). Un nom à points se distingue d'un site
+// seulement par la phrase : on ne rattrape donc que si les mots qui précèdent disent qu'il s'agit d'une adresse (voir `says_address`).
+regex!(
+    DROPPED_AT_ANY,
+    r"(?i)(?<![\p{L}\p{N}_.@%+/-])([\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*)\.([\p{L}\p{N}-]+)\.(fr|com|net|org|eu|be|ch|ca|io|info)(?![\p{L}\p{N}/])"
+);
+// Mots qui disent « adresse de courriel » (français, anglais, espagnol) ; « écris-moi à », « contactez-moi à » montrent la même chose.
+regex!(
+    ADDRESS_WORDS,
+    r"(?i)(?<![\p{L}\p{N}])(?:adresses?|e-?mails?|mails?|courriels?|correos?|direcci[oó]n|address|(?:[ée]cri(?:s|vez|re)|contact(?:e|ez|er))(?:-(?:moi|nous|lui))?\s+(?:à|a))(?![\p{L}\p{N}])"
+);
+// Mots qui disent « un site » : la phrase parle d'une page, pas d'une personne (« l'adresse du site est docs.exemple.org »).
+regex!(
+    SITE_WORDS,
+    r"(?i)(?<![\p{L}\p{N}])(?:sites?|web|url|liens?|pages?|blog|serveur|domaine|dossier|fichier|https?|www|sur\s+(?:le|la|l'|internet))(?![\p{L}\p{N}])"
+);
+
+/// Les derniers mots (de la même phrase) avant `at` disent-ils qu'il s'agit d'une adresse de courriel, et non d'un site ?
+fn says_address(text: &str, at: usize) -> bool {
+    let before = &text[..at];
+    // Dans la même phrase seulement ; six mots au plus, pour qu'« adresse » dit plus tôt ne qualifie pas n'importe quel nom à points.
+    let sentence = before.rfind(['.', '!', '?', '\n']).map_or(before, |i| &before[i + 1..]);
+    let words: Vec<&str> = sentence.split_whitespace().collect();
+    let near = words[words.len().saturating_sub(6)..].join(" ");
+    is_match(&ADDRESS_WORDS, &near) && !is_match(&SITE_WORDS, &near)
+}
+
+fn restore_dropped_at_any(text: &str) -> String {
+    let mut out = text.to_string();
+    let found: Vec<_> = DROPPED_AT_ANY.captures_iter(text).filter_map(Result::ok).collect();
+    // De la fin vers le début, pour que les positions restent justes.
+    for c in found.into_iter().rev() {
+        let (Some(whole), Some(local), Some(domain), Some(tld)) = (c.get(0), c.get(1), c.get(2), c.get(3)) else { continue };
+        let first = local.as_str().split('.').next().unwrap_or("");
+        if first.eq_ignore_ascii_case("www") || !says_address(text, whole.start()) {
+            continue;
+        }
+        out.replace_range(whole.range(), &format!("{}@{}.{}", local.as_str(), domain.as_str(), tld.as_str()));
+    }
+    out
+}
+
+/// Un signe de ponctuation **dicté** (« virgule », « point d'interrogation ») et les mots qui l'entouraient dans la dictée, en minuscules
+/// et sans accents (A3 du chantier fidélité : le modèle de mise au propre le retire parfois, voir `word_guard::restore_dictated_signs`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DictatedSign {
+    pub before: String,
+    pub sign: char,
+    /// `None` : le signe terminait la dictée.
+    pub after: Option<String>,
+}
+
+/// Repère interne : colle devant le signe écrit par la règle, pour le distinguer d'une ponctuation posée par Whisper.
+const DICTATED_MARK: char = '\u{E000}';
+
+fn is_dictated_punctuation(sign: &Sign, active: Active) -> bool {
+    sign.kind == Kind::Closing && !sign.isolated && active.allows(sign) && matches!(sign.written.trim(), "," | ";" | ":" | "?" | "!" | "…")
+}
+
+/// Les signes de ponctuation que la personne a **dits** dans le texte brut de Whisper, avec le mot avant et le mot après. Jamais une
+/// ponctuation posée par Whisper : seule une commande reconnue par les règles compte. Un signe collé à autre chose qu'un mot, ou suivi
+/// d'un saut de ligne ou d'un autre signe, est laissé de côté.
+pub fn dictated_signs(raw: &str, active: Active) -> Vec<DictatedSign> {
+    // Les signes de ponctuation reçoivent un repère (à la place de leur écriture), puis les autres signes (« à la ligne », parenthèses…)
+    // s'appliquent comme dans la dictée : « liste virgule à la ligne » garde sa virgule avant la coupure de ligne.
+    let mut text = raw.to_string();
+    for sign in crate::packs::signs().iter().filter(|s| is_dictated_punctuation(s, active)) {
+        let marked = format!("{DICTATED_MARK}{}", sign.written.trim());
+        text = replace_with(sign.pattern, Kind::Closing, &marked, &text, sign.words_of()).0;
+    }
+    let text = apply_skipping(&text, ListBullet::Dash, false, active, &|s| is_dictated_punctuation(s, active));
+    let mut found = Vec::new();
+    for (i, _) in text.match_indices(DICTATED_MARK) {
+        let rest = &text[i + DICTATED_MARK.len_utf8()..];
+        // Un autre signe a pu absorber le signe (« virgule retour à la ligne » : la virgule saute devant la coupure de ligne).
+        let Some(sign) = rest.chars().next().filter(|c| ",;:?!…".contains(*c)) else { continue };
+        let before: String = text[..i].chars().rev().take_while(|c| c.is_alphanumeric()).collect::<Vec<_>>().into_iter().rev().collect();
+        if before.is_empty() {
+            continue;
+        }
+        let tail = rest[sign.len_utf8()..].trim_start_matches([' ', '\t', '\u{a0}', '\u{202f}']);
+        let after = if tail.is_empty() {
+            None
+        } else {
+            let word: String = tail.chars().take_while(|c| c.is_alphanumeric()).collect();
+            if word.is_empty() {
+                continue;
+            }
+            Some(crate::text::fold_accents(&word))
+        };
+        found.push(DictatedSign { before: crate::text::fold_accents(&before), sign, after });
+    }
+    found
 }
 
 /// « à la ligne » dit seul (« Les courses, à la ligne, du lait ») coupe la ligne comme « retour à la ligne » ;
@@ -449,6 +545,13 @@ pub fn replace(core: &str, kind: Kind, written: &str, text: &str) -> (String, us
     replace_with(core, kind, written, text, (describing, keeps))
 }
 
+/// Guillemet ouvrant que Whisper a mis juste avant une commande de guillemets : posé en début de mot (après un blanc ou une ouverture),
+/// jamais collé à la fin d'un mot ou d'une ponctuation (`"Bonjour" ouvrez les guillemets` garde les siens).
+const WHISPER_QUOTE_BEFORE: &str = r#"(?:(?<![^\s(\[{])[«"“][ \t\n]*)?"#;
+/// Guillemet fermant que Whisper a mis juste après la commande : suivi d'un blanc, d'une ponctuation ou de la fin du texte, jamais d'un mot
+/// (`ouvrez les guillemets "bonjour` : c'est un guillemet ouvrant de la personne).
+const WHISPER_QUOTE_AFTER: &str = r#"(?:[ \t]*[»"”](?![^\s.,;:!?)\]}]))?"#;
+
 fn replace_with(core: &str, kind: Kind, written: &str, text: &str, (describing, keeps): (&[&str], &str)) -> (String, usize) {
     let (before, after) = match kind {
         Kind::Opening => (r"[ \t]*,?[ \t]*".to_string(), r"[ \t]*[,.;:]?[ \t]*".to_string()),
@@ -483,6 +586,13 @@ fn replace_with(core: &str, kind: Kind, written: &str, text: &str, (describing, 
             let before = if written.starts_with('.') { r"(?>[ \t\n]*)[,.]?(?>[ \t\n]*)" } else { r"(?>[ \t\n]*),?(?>[ \t\n]*)" };
             (before.to_string(), r"(?>[ \t\n]*)[,.;:]?(?>[ \t\n]*)".to_string())
         }
+    };
+    // C1 tâche 3 (2a) : à la pause, Whisper met lui-même la commande entre guillemets (« « ouvrez les guillemets » ») ou ouvre un guillemet
+    // droit avant la commande ouvrante et le ferme après la fermante. Ces guillemets-là font double emploi avec le signe écrit : ils sautent.
+    let (before, after) = if matches!(kind, Kind::Opening | Kind::Closing) && matches!(written.trim(), "«" | "»" | "\"" | "“" | "”") {
+        (format!("{before}{WHISPER_QUOTE_BEFORE}"), format!("{WHISPER_QUOTE_AFTER}{after}"))
+    } else {
+        (before, after)
     };
     // Pas d'apostrophe juste avant : « j'ouvre une parenthèse » se raconte, ne se dicte pas.
     let pattern = format!(r"(?i){before}(?<![\p{{L}}\p{{N}}'’])({core})(?![\p{{L}}\p{{N}}]){after}");

@@ -304,6 +304,59 @@ pub fn restore_dictated_words(dictation: &str, output: &str, vocabulary: &[Strin
     result
 }
 
+/// A3 (chantier fidélité, tâche 3) : remet, après le modèle, un signe de ponctuation **dicté** que le modèle a retiré. `signs` vient de
+/// [`crate::spoken_signs::dictated_signs`] (le texte brut, avant les règles), donc jamais une ponctuation posée par Whisper.
+///
+/// Le signe revient seulement entre ses deux mots voisins de la dictée, s'ils sont encore côte à côte dans `output` :
+/// - rien entre eux : le signe s'insère (« Bonjour Marc » → « Bonjour, Marc ») ;
+/// - le signe y est déjà : rien à faire ;
+/// - une simple virgule du modèle à la place de « … », « ? », « ! », « ; » ou « : » dictés : le signe dicté la remplace (« Et puis, on » → « Et puis… on ») ;
+/// - toute autre ponctuation (point, saut de ligne, tiret…) : le choix du modèle reste ;
+/// - signe en fin de dictée : ajouté si le texte finit là, remplace le point final pour « ? », « ! » et « … ».
+pub fn restore_dictated_signs(output: &str, signs: &[crate::spoken_signs::DictatedSign]) -> String {
+    let mut result = output.to_string();
+    // Un signe dicté ne se retrouve que dans l'ordre de la dictée : la recherche reprend où la précédente s'est arrêtée.
+    let mut from = 0;
+    for dictated in signs {
+        let words = split(&result);
+        let Some(i) = (from..words.len()).find(|&i| {
+            words[i].norm == dictated.before
+                && match &dictated.after {
+                    Some(after) => words.get(i + 1).is_some_and(|w| &w.norm == after),
+                    None => i + 1 == words.len(),
+                }
+        }) else {
+            continue;
+        };
+        from = i;
+        let gap_start = words[i].end;
+        let gap_end = words.get(i + 1).map_or(result.len(), |w| w.start);
+        let gap = result[gap_start..gap_end].to_string();
+        let sign = dictated.sign;
+        let blank = |c: char| c == ' ' || c == '\t' || c == '\u{a0}' || c == '\u{202f}';
+        let strong = "?!…".contains(sign);
+        let replacement = if gap.contains(sign) {
+            continue; // déjà là
+        } else if dictated.after.is_none() {
+            // Fin de dictée : « ? », « ! » et « … » s'ajoutent (ou remplacent le point final) ; une virgule finale n'a pas de sens.
+            match gap.trim() {
+                "" if strong => format!("{sign}{gap}"),
+                "." if strong => sign.to_string(),
+                _ => continue,
+            }
+        } else if !gap.is_empty() && gap.chars().all(blank) {
+            format!("{sign}{gap}")
+        } else if gap.trim() == "," {
+            // Une virgule du modèle seule : la dictée disait autre chose (« … », « ? », « ; »…).
+            format!("{sign}{}", gap.trim_start_matches(blank).trim_start_matches(','))
+        } else {
+            continue;
+        };
+        result.replace_range(gap_start..gap_end, &replacement);
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

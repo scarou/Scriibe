@@ -3268,9 +3268,8 @@ fn unchecked_strict_offline_leaves_every_engine_as_before() {
 
 /// Constat A3 du 14/12/2026 (essai réel du 07/12) : un signe **dicté** (« virgule », « point de suspension ») écrit par les règles
 /// est retiré par le modèle de mise au propre, et rien ne le remet (le contrôle mot à mot ne voit que les mots). Voulu : le signe
-/// dicté revient après le modèle. Rouge tant que la tâche 3 du chantier fidélité n'est pas faite (`-- --ignored`).
+/// dicté revient après le modèle (tâche 3 du chantier fidélité : `restore_dictated_signs`).
 #[test]
-#[ignore = "constat A3 du 14/12 : signe dicté retiré par le modèle"]
 fn a3_a_dictated_sign_removed_by_the_model_comes_back() {
     for (heard, model, kept) in [
         ("Bonjour virgule Marc virgule comment vas-tu point d'interrogation", "Bonjour Marc, comment vas-tu ?", "Bonjour, Marc,"),
@@ -3281,4 +3280,13 @@ fn a3_a_dictated_sign_removed_by_the_model_comes_back() {
         let pasted = r.paster.pasted()[0].0.clone();
         assert!(pasted.starts_with(kept), "« {kept} » attendu en tête : {pasted}");
     }
+}
+
+/// A3, garde-fou : une virgule posée par Whisper (non dictée) que le modèle retire n'est jamais remise.
+#[test]
+fn a3_a_comma_written_by_whisper_and_removed_by_the_model_stays_removed() {
+    let r = rig("Bonjour, Marc, on commence", "Bonjour Marc, on commence.");
+    r.dictate();
+    let pasted = r.paster.pasted()[0].0.clone();
+    assert!(pasted.starts_with("Bonjour Marc, on commence"), "{pasted}");
 }

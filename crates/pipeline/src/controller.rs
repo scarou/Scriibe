@@ -1585,7 +1585,10 @@ impl Controller {
             match deps.cleaner.cleanup(&text, settings, &dictionary.words) {
                 Ok(cleaned) => {
                     let fixed = dictionary::apply_for(&dictionary, &cleaned, settings.list_bullet, settings.lists_on(), signs_for);
-                    text = fixed.text;
+                    // A3 : un signe de ponctuation dicté que le modèle a retiré revient (jamais une ponctuation posée par Whisper : on relit
+                    // les signes dans le texte brut, avant les règles). Ni signe ni traduction : rien à remettre.
+                    let dictated = scriibe_core::spoken_signs::dictated_signs(&join_spelled_code(&raw), signs_for);
+                    text = scriibe_core::word_guard::restore_dictated_signs(&fixed.text, &dictated);
                     corrections += fixed.count as i64;
                     // Après une traduction écartée, la décision reste « Traduction écartée ».
                     if translate_to.is_none() {
