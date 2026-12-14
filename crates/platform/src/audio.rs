@@ -51,6 +51,11 @@ pub trait Recorder: Send + Sync {
     fn input_description(&self) -> String;
     /// Niveau instantané (0 à 1), appelé à chaque tampon pendant la prise.
     fn set_level_listener(&self, listener: Option<LevelListener>);
+    /// Pour le journal : ce qui s'est passé à la dernière ouverture refusée (étape, format lu, formats annoncés, micros, essais). Vide
+    /// si rien à dire. Le message montré à la personne reste celui de `start`.
+    fn open_failure_trace(&self) -> String {
+        String::new()
+    }
 }
 
 /// Niveau visé pour un micro faible : celui d'une voix normale (0,019 à 0,083).

@@ -17,6 +17,7 @@ pub mod keys;
 pub mod locale;
 pub mod machine;
 pub mod media;
+pub mod mic_open;
 pub mod migration;
 pub mod motion;
 pub mod open;

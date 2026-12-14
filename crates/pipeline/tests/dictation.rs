@@ -671,6 +671,19 @@ fn a_missing_deepgram_key_is_explained() {
 }
 
 #[test]
+fn a_refused_microphone_shows_the_clear_message_and_the_journal_keeps_the_system_text() {
+    let r = rig("x", "x");
+    r.recorder.fail_to_start(scriibe_platform::mic_open::MIC_UNAVAILABLE);
+    r.recorder.set_open_failure_trace("étape « ouverture » : The requested stream configuration is not supported by the device");
+    r.key_down();
+    assert!(!r.controller.is_recording());
+    assert_eq!(r.indicator.states(), vec![message(scriibe_platform::mic_open::MIC_UNAVAILABLE)]);
+    let log = r.world.log.lines().join("\n");
+    assert!(log.contains("not supported by the device"), "{log}");
+    assert!(!format!("{:?}", r.indicator.states()).contains("not supported"));
+}
+
+#[test]
 fn a_microphone_that_will_not_open_is_reported_and_nothing_starts() {
     let r = rig("x", "x");
     r.recorder.fail_to_start("Aucun micro disponible");

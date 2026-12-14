@@ -689,7 +689,13 @@ impl Controller {
             return;
         }
         let app = deps.apps.current();
-        let info = match deps.recorder.start(&settings.microphone_uid) {
+        let started = deps.recorder.start(&settings.microphone_uid);
+        // Ce que le système a répondu (étape, formats, essais) : au journal seulement, jamais à l'écran.
+        let trace = deps.recorder.open_failure_trace();
+        if !trace.is_empty() {
+            deps.log.write(&format!("micro: trace d'ouverture refusée ({trace})"));
+        }
+        let info = match started {
             Ok(info) => info,
             Err(message) => {
                 deps.log.write(&format!("micro: ouverture impossible ({message})"));

@@ -27,6 +27,7 @@ pub struct FakeRecorder {
 struct RecorderState {
     next: Recording,
     fail: Option<String>,
+    trace: String,
     started: Vec<String>,
     stops: usize,
     open: bool,
@@ -48,6 +49,7 @@ impl FakeRecorder {
             state: Mutex::new(RecorderState {
                 next: Recording { wav: wav(&samples), duration, level, gain: 1.0 },
                 fail: None,
+                trace: String::new(),
                 started: Vec::new(),
                 stops: 0,
                 open: false,
@@ -61,6 +63,11 @@ impl FakeRecorder {
         let mut s = lock(&self.state);
         s.next = Recording { wav: wav(&vec![0i16; (duration * 16_000.0) as usize]), duration, level, gain: 1.0 };
         s.loudest = level;
+    }
+
+    /// La trace que la prochaine ouverture rendra au journal (`Recorder::open_failure_trace`).
+    pub fn set_open_failure_trace(&self, trace: &str) {
+        lock(&self.state).trace = trace.to_string();
     }
 
     pub fn fail_to_start(&self, message: &str) {
@@ -116,6 +123,10 @@ impl Recorder for FakeRecorder {
 
     fn input_description(&self) -> String {
         "micro simulé".into()
+    }
+
+    fn open_failure_trace(&self) -> String {
+        std::mem::take(&mut lock(&self.state).trace)
     }
 
     fn set_level_listener(&self, listener: Option<LevelListener>) {
