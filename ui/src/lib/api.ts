@@ -331,6 +331,8 @@ export interface Correction {
 export interface Dictionary {
   words: string[];
   corrections: Correction[];
+  /** Les entrées qui contredisent un comportement programmé, calculées par le serveur à l'enregistrement et à la lecture (C1, tâche 5). */
+  conflicts?: import('./dictionary').Conflict[];
 }
 
 export interface ModeExample {

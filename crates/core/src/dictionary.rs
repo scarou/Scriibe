@@ -62,6 +62,68 @@ pub fn dedup_corrections(corrections: Vec<Correction>) -> Vec<Correction> {
     corrections.into_iter().filter(|c| seen.insert(heard_key(&c.heard))).collect()
 }
 
+/// Ce qu'une entrée « Entendu → Écrit » contredit dans le comportement programmé de Scriibe (C1, tâche 5). Un signal pour la page, jamais
+/// une modification : l'entrée reste telle que l'utilisateur l'a écrite.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ConflictKind {
+    /// L'« Entendu » contient un signe dicté intégré et écrit autre chose : le signe cède (`yields_to`), donc ses précautions ne jouent plus.
+    Yields,
+    /// L'« Entendu » est un mot qu'une règle ne lit qu'en contexte : l'entrée le remplace partout.
+    Context,
+    /// L'entrée refait un signe intégré : elle est sautée (`duplicates_builtin`), le signe et ses précautions tiennent.
+    Duplicate,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Conflict {
+    /// Rang de l'entrée dans `dictionary.corrections`.
+    pub index: usize,
+    pub kind: ConflictKind,
+    /// Le signe (`Yields`) ou le mot (`Context`) concerné ; vide pour `Duplicate`.
+    pub subject: String,
+    /// Un exemple sûr (avant → après) pour `Context`, quand le pack en donne un ; sinon `None`.
+    pub example: Option<(String, String)>,
+}
+
+/// Les entrées du dictionnaire qui contredisent un comportement programmé, telles que la dictée les traitera : mêmes fonctions et même
+/// `skip` que [`apply_for`], donc jamais une approximation. L'ordre suit celui des entrées.
+pub fn conflicts(dictionary: &UserDictionary, active: Active) -> Vec<Conflict> {
+    let skip = |sign: &spoken_signs::Sign| dictionary.corrections.iter().any(|c| spoken_signs::yields_to(sign, c.heard.trim(), &c.written));
+    // Un exemple sûr : une phrase du pack où `word` est un mot courant, avec `word` remplacé par ce que l'entrée écrirait.
+    let example_for = |word: &str, written: &str| {
+        active
+            .languages()
+            .flat_map(|l| l.context_examples.iter())
+            .find(|(w, _)| *w == word)
+            .map(|(_, phrase)| (phrase.to_string(), phrase.replace(word, written)))
+    };
+    let mut found = Vec::new();
+    for (index, correction) in dictionary.corrections.iter().enumerate() {
+        let heard = correction.heard.trim_matches(|c: char| c == ' ' || c == '\t');
+        if heard.is_empty() {
+            continue;
+        }
+        if spoken_signs::duplicates_builtin(heard, &correction.written, active, &skip) {
+            found.push(Conflict { index, kind: ConflictKind::Duplicate, subject: String::new(), example: None });
+            continue;
+        }
+        for sign in crate::packs::signs().iter().filter(|s| active.allows(s) && spoken_signs::yields_to(s, heard, &correction.written)) {
+            // L'exemple d'un signe qui cède : sa phrase, avec le signe remplacé par ce qu'il écrit (« un slash » → « un / »).
+            let example = example_for(&sign.said.to_lowercase(), sign.written);
+            found.push(Conflict { index, kind: ConflictKind::Yields, subject: sign.said.to_string(), example });
+        }
+        // Mot lu en contexte : l'« Entendu » **entier** (« tiret du 6 » → « - » ne sort pas), et seulement si l'entrée change quelque chose.
+        let key = heard_key(heard);
+        let written_key = heard_key(&correction.written);
+        if written_key != key && active.languages().any(|l| l.lists && l.context_words.contains(&key.as_str())) {
+            let example = example_for(&key, &correction.written);
+            found.push(Conflict { index, kind: ConflictKind::Context, subject: key.clone(), example });
+        }
+    }
+    found
+}
+
 /// Le texte corrigé et le nombre de corrections du dictionnaire appliquées.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Applied {

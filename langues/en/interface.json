@@ -1577,5 +1577,14 @@
   "Hors ligne strict : une recherche ou un téléchargement va sur Internet (Hugging Face, GitHub), seulement quand tu cliques.": "Strict offline: a search or a download goes on the Internet (Hugging Face, GitHub), only when you click.",
   "Sans effet tant que « Hors ligne strict » est coché.": "No effect while “Strict offline” is ticked.",
   "{name} (dossier choisi)": "{name} (chosen folder)",
-  "Fichier : {path}": "File: {path}"
+  "Fichier : {path}": "File: {path}",
+  "Avertissement": "Warning",
+  "Information": "Information",
+  "Une entrée contredit une règle de Scriibe.": "One entry contradicts a Scriibe rule.",
+  "{n} entrées contredisent une règle de Scriibe.": "{n} entries contradict a Scriibe rule.",
+  "Contient « {sign} », un signe dicté que Scriibe connaît : tant que cette entrée existe, Scriibe n’applique plus ce signe ni ses précautions.": "Contains “{sign}”, a dictated sign that Scriibe knows: as long as this entry exists, Scriibe no longer applies that sign or its safeguards.",
+  "Contient « {sign} », un signe dicté que Scriibe connaît : tant que cette entrée existe, Scriibe n’applique plus ce signe ni ses précautions (« {before} » peut devenir « {after} »).": "Contains “{sign}”, a dictated sign that Scriibe knows: as long as this entry exists, Scriibe no longer applies that sign or its safeguards (“{before}” can become “{after}”).",
+  "« {word} » est aussi un mot courant ; Scriibe ne le lit comme puce qu’en début de ligne. Cette entrée le remplace partout.": "“{word}” is also a common word; Scriibe only reads it as a bullet at the start of a line. This entry replaces it everywhere.",
+  "« {word} » est aussi un mot courant ; Scriibe ne le lit comme puce qu’en début de ligne. Cette entrée le remplace partout (« {before} » → « {after} »).": "“{word}” is also a common word; Scriibe only reads it as a bullet at the start of a line. This entry replaces it everywhere (“{before}” → “{after}”).",
+  "Scriibe le fait déjà, avec ses précautions : cette entrée n’est pas appliquée.": "Scriibe already does this, with its safeguards: this entry is not applied."
 }

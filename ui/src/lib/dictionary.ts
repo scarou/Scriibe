@@ -5,11 +5,11 @@ export function heardKey(heard: string): string {
 }
 
 /** Ce que répond `api/dictionary` à un enregistrement : le dictionnaire enregistré, ou `{ok: false, error}` quand le serveur refuse. */
-export type SaveResult = { words: string[]; corrections: { heard: string; written: string }[] } | { ok: false; error?: string };
+export type SaveResult = { words: string[]; corrections: { heard: string; written: string }[]; conflicts?: Conflict[] } | { ok: false; error?: string };
 
 /** Le dictionnaire enregistré, ou `null` si le serveur a refusé (la réponse d'erreur n'est pas un dictionnaire : la poser dans la page
  *  la casserait). */
-export function storedDictionary(out: SaveResult): { words: string[]; corrections: { heard: string; written: string }[] } | null {
+export function storedDictionary(out: SaveResult): { words: string[]; corrections: { heard: string; written: string }[]; conflicts?: Conflict[] } | null {
   return 'words' in out && Array.isArray(out.words) && Array.isArray(out.corrections) ? out : null;
 }
 
@@ -64,4 +64,46 @@ export function parseWordList(text: string, existing: string[]): WordListResult 
     }
   }
   return out;
+}
+
+/** Une entrée qui contredit un comportement programmé (`dictionary::conflicts`, `crates/core/src/dictionary.rs`) : le signal est calculé par le
+ *  serveur à partir des règles de la dictée, la page ne fait que l'afficher. Il ne modifie jamais l'entrée. */
+export interface Conflict {
+  index: number;
+  kind: 'yields' | 'context' | 'duplicate';
+  subject: string;
+  example: [string, string] | null;
+}
+
+type Translate = (text: string, vars?: Record<string, string | number>) => string;
+
+/** Un avertissement (⚠) ou une simple information (ⓘ, le doublon : l'entrée est sautée, rien n'est perdu). */
+export function conflictSeverity(c: Conflict): 'warning' | 'info' {
+  return c.kind === 'duplicate' ? 'info' : 'warning';
+}
+
+/** Les signaux de l'entrée `index`, dans l'ordre reçu. */
+export function conflictsOf(conflicts: Conflict[], index: number): Conflict[] {
+  return conflicts.filter((c) => c.index === index);
+}
+
+/** La phrase d'explication d'un signal ; l'exemple entre parenthèses est omis quand le serveur n'en a pas de sûr. */
+export function conflictText(c: Conflict, t: Translate): string {
+  if (c.kind === 'duplicate') return t('Scriibe le fait déjà, avec ses précautions : cette entrée n’est pas appliquée.');
+  const [before, after] = c.example ?? ['', ''];
+  if (c.kind === 'yields') {
+    return c.example
+      ? t('Contient « {sign} », un signe dicté que Scriibe connaît : tant que cette entrée existe, Scriibe n’applique plus ce signe ni ses précautions (« {before} » peut devenir « {after} »).', { sign: c.subject, before, after })
+      : t('Contient « {sign} », un signe dicté que Scriibe connaît : tant que cette entrée existe, Scriibe n’applique plus ce signe ni ses précautions.', { sign: c.subject });
+  }
+  return c.example
+    ? t('« {word} » est aussi un mot courant ; Scriibe ne le lit comme puce qu’en début de ligne. Cette entrée le remplace partout (« {before} » → « {after} »).', { word: c.subject, before, after })
+    : t('« {word} » est aussi un mot courant ; Scriibe ne le lit comme puce qu’en début de ligne. Cette entrée le remplace partout.', { word: c.subject });
+}
+
+/** La synthèse en tête de la liste : seuls les avertissements comptent (une entrée sautée ne contredit rien) ; vide s'il n'y en a pas. */
+export function conflictSummary(conflicts: Conflict[], t: Translate): string {
+  const n = new Set(conflicts.filter((c) => conflictSeverity(c) === 'warning').map((c) => c.index)).size;
+  if (n === 0) return '';
+  return n === 1 ? t('Une entrée contredit une règle de Scriibe.') : t('{n} entrées contredisent une règle de Scriibe.', { n });
 }

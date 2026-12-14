@@ -11,7 +11,7 @@
   import { nav } from '../lib/nav.svelte';
   import { api, type Dictionary, type Stats } from '../lib/api';
   import { settings } from '../lib/settings.svelte';
-  import { parseWordList, saveError, storedDictionary, withCorrection, type SaveResult } from '../lib/dictionary';
+  import { conflictSeverity, conflictsOf, conflictSummary, conflictText, parseWordList, saveError, storedDictionary, withCorrection, type Conflict, type SaveResult } from '../lib/dictionary';
   import { i18n, t, tx } from '../lib/i18n.svelte';
 
   let words = $state<string[]>([]);
@@ -28,6 +28,16 @@
   /** Les signes espagnols : montrés quand la dictée peut être en espagnol (langue « Espagnol » ou « Plusieurs langues »). */
   let esSigns = $derived(settings.value?.language === 'es' || settings.value?.language === 'multi' ? allSigns.filter((s) => s.langs === 'es') : []);
   let weekCorrections = $state(0);
+  /** Les signaux du serveur (entrées qui contredisent un comportement programmé) et la liste d'entrées sur laquelle ils ont été calculés :
+   *  une ligne modifiée ou déplacée depuis ne montre plus son signal avant le prochain enregistrement (qui le recalcule). Rien n'est modifié. */
+  let conflicts = $state<Conflict[]>([]);
+  let conflictBase = $state<{ heard: string; written: string }[]>([]);
+  const noticesOf = (i: number): Conflict[] => {
+    const now = corrections[i];
+    const base = conflictBase[i];
+    return now && base && now.heard === base.heard && now.written === base.written ? conflictsOf(conflicts, i) : [];
+  };
+  let conflictLine = $derived(conflictSummary(conflicts.filter((c) => noticesOf(c.index).includes(c)), t));
   /** Filtres de recherche des deux listes (ne touchent pas au dictionnaire enregistré). */
   let filterWords = $state('');
   let filterCorrections = $state('');
@@ -152,6 +162,8 @@
   function apply(d: Dictionary) {
     words = d.words;
     corrections = d.corrections;
+    conflicts = d.conflicts ?? [];
+    conflictBase = d.corrections;
   }
 
   /** Des modifications faites dans la page, pas encore enregistrées. */
@@ -487,6 +499,7 @@
         <button onclick={() => sortCorrections('written')} title={t('Trier de A à Z')}>{t('Trier par « Écrit »')}</button>
       </div>
     {/if}
+    {#if conflictLine}<p class="warn" role="status"><b>⚠ {conflictLine}</b></p>{/if}
     <div class="scroll">
       {#each shownCorrections as { c, i } (i)}
         <div class="edit-row">
@@ -495,6 +508,13 @@
           <input type="text" class="grow cell" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label={t('Écrit')} value={c.written} onchange={(e) => editCorrection(i, 'written', e.currentTarget.value)} />
           <button class="x" title={t('Retirer')} aria-label={t('Retirer')} onclick={() => { corrections = corrections.filter((_, j) => j !== i); changed(); }}>×</button>
         </div>
+        {#each noticesOf(i) as notice}
+          <!-- Toujours visible (clavier, lecteur d'écran), jamais une bulle au survol ; la marque est lue par son libellé. -->
+          <p class="notice" class:warn={conflictSeverity(notice) === 'warning'} class:muted={conflictSeverity(notice) === 'info'}>
+            <span aria-label={conflictSeverity(notice) === 'warning' ? t('Avertissement') : t('Information')} role="img">{conflictSeverity(notice) === 'warning' ? '⚠' : 'ⓘ'}</span>
+            {conflictText(notice, t)}
+          </p>
+        {/each}
       {:else}
         <span class="muted">{t('Aucune correction ne correspond au filtre.')}</span>
       {/each}
@@ -713,6 +733,7 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .edit-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
   .cell { min-width: 0; }
+  .notice { margin: 0 0 6px 4px; font-size: .88rem; line-height: 1.35; }
   .x { flex: none; border: 0; background: transparent; padding: 0 8px; font-size: 1.1rem; color: var(--muted); }
   .x:hover { color: var(--bad); }
 </style>

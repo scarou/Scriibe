@@ -599,11 +599,11 @@ fn handle(ctx: &Context, mut request: Request) {
                 let dictionary = dictionary_io::sheet_pending(&input).map_err(Failure::Refused)?;
                 ctx.app.config.save_dictionary(&dictionary).map_err(|e| Failure::Failed(e.to_string()))?;
                 dictionary_io::sheet_consume();
-                Ok(dictionary_view(&dictionary))
+                Ok(dictionary_view(&dictionary, &ctx.app.config))
             })(),
         ),
         (Method::Post, "api/dictionary/sheet/cancel") => ok(request, dictionary_io::sheet_cancel()),
-        (Method::Get, "api/dictionary") => ok(request, dictionary_view(&ctx.app.config.dictionary())),
+        (Method::Get, "api/dictionary") => ok(request, dictionary_view(&ctx.app.config.dictionary(), &ctx.app.config)),
         (Method::Post, "api/dictionary") => guarded(request, save_dictionary(ctx, &input)),
         // Les utilisateurs : la liste, créer (vide ou copié de l'actif), renommer, supprimer (mis de côté), changer d'utilisateur.
         (Method::Get, "api/profiles") => ok(request, profiles_io::view(&ctx.app.config)),
@@ -1356,10 +1356,13 @@ pub(crate) fn pick_mode(config: &FileConfig, who: Option<Option<&str>>, choice: 
     Ok(data::modes(&settings))
 }
 
-fn dictionary_view(dictionary: &UserDictionary) -> Value {
+fn dictionary_view(dictionary: &UserDictionary, config: &FileConfig) -> Value {
+    // Signal des entrées qui contredisent un comportement programmé (C1, tâche 5) : calculé pour la langue dictée, jamais appliqué.
+    let active = scriibe_core::spoken_signs::Active::of(config.settings().language);
     json!({
         "words": dictionary.words,
         "corrections": dictionary.corrections.iter().map(|c| json!({"heard": c.heard, "written": c.written})).collect::<Vec<_>>(),
+        "conflicts": scriibe_core::dictionary::conflicts(dictionary, active),
     })
 }
 
@@ -1402,7 +1405,7 @@ fn write_dictionary(config: &FileConfig, input: &Value) -> Result<Value, Failure
             Failure::Refused(format!("impossible d'écrire le dictionnaire ({e})"))
         }
     })?;
-    Ok(dictionary_view(&dictionary))
+    Ok(dictionary_view(&dictionary, config))
 }
 
 fn history_choice(input: &Value) -> (bool, Option<i64>) {

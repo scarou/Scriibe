@@ -1,5 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { heardKey, MAX_TOTAL_WORDS, MAX_WORD, parseWordList, saveError, storedDictionary, withCorrection } from './dictionary';
+import { conflictSeverity, conflictsOf, conflictSummary, conflictText, heardKey, MAX_TOTAL_WORDS, MAX_WORD, parseWordList, saveError, storedDictionary, withCorrection, type Conflict } from './dictionary';
+import { fill } from './i18n';
+
+describe('signal de conflit (tâche 5)', () => {
+  const t = (text: string, vars?: Record<string, string | number>) => fill(text, vars);
+  const yields: Conflict = { index: 1, kind: 'yields', subject: 'slash', example: ['un slash', 'un /'] };
+  const context: Conflict = { index: 2, kind: 'context', subject: 'tiré', example: ["J'ai tiré", "J'ai tiret"] };
+  const duplicate: Conflict = { index: 3, kind: 'duplicate', subject: '', example: null };
+
+  it('dit les trois sortes dans les mots fixés par la note, l’exemple généré', () => {
+    expect(conflictText(yields, t)).toBe('Contient « slash », un signe dicté que Scriibe connaît : tant que cette entrée existe, Scriibe n’applique plus ce signe ni ses précautions (« un slash » peut devenir « un / »).');
+    expect(conflictText(context, t)).toBe("« tiré » est aussi un mot courant ; Scriibe ne le lit comme puce qu’en début de ligne. Cette entrée le remplace partout (« J'ai tiré » → « J'ai tiret »).");
+    expect(conflictText(duplicate, t)).toBe('Scriibe le fait déjà, avec ses précautions : cette entrée n’est pas appliquée.');
+  });
+
+  it('omet l’exemple quand il n’y en a pas de sûr', () => {
+    expect(conflictText({ ...context, example: null }, t)).not.toContain('(');
+    expect(conflictText({ ...yields, example: null }, t)).not.toContain('peut devenir');
+  });
+
+  it('classe le doublon en information et les deux autres en avertissement', () => {
+    expect([yields, context, duplicate].map(conflictSeverity)).toEqual(['warning', 'warning', 'info']);
+  });
+
+  it('la synthèse ne compte que les avertissements, une fois par entrée', () => {
+    expect(conflictSummary([yields, context, duplicate], t)).toBe('2 entrées contredisent une règle de Scriibe.');
+    expect(conflictSummary([yields, { ...yields, subject: 'autre' }], t)).toBe('Une entrée contredit une règle de Scriibe.');
+    expect(conflictSummary([duplicate], t)).toBe('');
+    expect(conflictSummary([], t)).toBe('');
+  });
+
+  it('retrouve les signaux d’une entrée', () => {
+    expect(conflictsOf([yields, context, duplicate], 2)).toEqual([context]);
+    expect(conflictsOf([yields], 0)).toEqual([]);
+  });
+});
 
 describe('heardKey', () => {
   it('ignore la casse, les espaces multiples et la forme de l’apostrophe', () => {

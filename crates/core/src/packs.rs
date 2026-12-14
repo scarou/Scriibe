@@ -95,6 +95,11 @@ pub struct Language {
     pub hallucination_formula: Vec<&'static str>,
     /// Les signes de la langue, dans l'ordre du fichier.
     pub signs: Vec<Sign>,
+    /// Mots (minuscules) qu'une règle de cette langue ne lit qu'en contexte (« tiré » = puce après un saut de ligne seulement) : une
+    /// entrée du dictionnaire dont l'« Entendu » est l'un d'eux s'applique partout (`dictionary::conflicts`). Jamais repris d'une autre langue.
+    pub context_words: Vec<&'static str>,
+    /// Pour certains de ces mots, une phrase courte où le mot est un mot courant (« J'ai tiré ») : sert d'exemple au signal ; sans elle, pas d'exemple.
+    pub context_examples: Vec<(&'static str, &'static str)>,
     /// Les mots que les signes de cette langue (ou d'une autre, `mots` d'un signe) consultent.
     pub words: Option<Words>,
     /// Les phrases par défaut des commandes intégrées dans cette langue : identifiant de la commande → phrases.
@@ -225,6 +230,8 @@ struct Dictation {
     hallucinations: (Vec<&'static str>, Vec<&'static str>),
     hallucination_formula: Vec<&'static str>,
     signs: Vec<Sign>,
+    context_words: Vec<&'static str>,
+    context_examples: Vec<(&'static str, &'static str)>,
     words: Option<Words>,
     commands: BTreeMap<String, Vec<String>>,
     sites: BTreeMap<String, String>,
@@ -390,6 +397,8 @@ fn read_with(code: &str, get: &dyn Fn(&str) -> Option<String>) -> Result<Languag
         hallucinations: d.hallucinations,
         hallucination_formula: d.hallucination_formula,
         signs: d.signs,
+        context_words: d.context_words,
+        context_examples: d.context_examples,
         words: d.words,
         commands: d.commands,
         sites: d.sites,
@@ -626,11 +635,29 @@ fn read_dictation(code: &'static str, raw: &str) -> Result<Dictation, String> {
             _ => return Err("dictee.json : « guillemets » veut « ouvrant » et « fermant »".into()),
         },
     };
+    let context_words: Vec<&'static str> = match file.get("motsLusEnContexte") {
+        None => Vec::new(),
+        Some(list) => list
+            .as_array()
+            .ok_or("dictee.json : « motsLusEnContexte » n'est pas une liste")?
+            .iter()
+            .map(|t| {
+                t.as_str().map(|w| leak(&w.to_lowercase())).ok_or("dictee.json : « motsLusEnContexte » : un élément n'est pas un texte")
+            })
+            .collect::<Result<_, _>>()?,
+    };
+    let mut context_examples = Vec::new();
+    for (word, example) in file.get("exemplesLusEnContexte").and_then(Value::as_object).into_iter().flatten() {
+        let example = example.as_str().ok_or_else(|| format!("dictee.json : « exemplesLusEnContexte.{word} » n'est pas un texte"))?;
+        context_examples.push((leak(&word.to_lowercase()), leak(example)));
+    }
     Ok(Dictation {
         lists,
         hallucinations,
         hallucination_formula,
         signs,
+        context_words,
+        context_examples,
         words,
         commands,
         sites,

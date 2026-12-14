@@ -78,6 +78,11 @@ impl Active {
         self.0.is_empty()
     }
 
+    /// Les packs des langues actives (aucun pour `NEUTRAL`).
+    pub(crate) fn languages(self) -> impl Iterator<Item = &'static crate::packs::Language> {
+        self.0.iter().filter_map(|c| crate::packs::get(c))
+    }
+
     fn any(self, test: impl Fn(&crate::packs::Language) -> bool) -> bool {
         self.0.iter().filter_map(|c| crate::packs::get(c)).any(test)
     }

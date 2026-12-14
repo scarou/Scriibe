@@ -67,6 +67,8 @@
     {"dit": "point de suspension", "cede": true, "motif": "(?<!chaque\\s)point\\s+de\\s+suspension", "ecrit": "…", "nature": "fermant", "rang": 92},
     {"dit": "slash", "cede": true, "motif": "(?<!forward[\\s-])(?<!back[\\s-])(?<!anti[\\s-])slash", "ecrit": "/", "nature": "collé", "rang": 93}
   ],
+  "motsLusEnContexte": ["tirer", "tirez", "tiré", "tirée", "pus"],
+  "exemplesLusEnContexte": {"tiré": "J'ai tiré", "slash": "un slash"},
   "listes": {
     "hesitations": "^(e+u+h+|h+e+u+|h+m+|m+h+|hum+|bah|ben|hein|pff+)$",
     "hesitationsMots": ["enfin"],

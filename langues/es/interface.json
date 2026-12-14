@@ -1589,5 +1589,14 @@
   "Hors ligne strict : une recherche ou un téléchargement va sur Internet (Hugging Face, GitHub), seulement quand tu cliques.": "Sin conexión estricta: una búsqueda o una descarga va a Internet (Hugging Face, GitHub), solo cuando haces clic.",
   "Sans effet tant que « Hors ligne strict » est coché.": "Sin efecto mientras «Sin conexión estricta» esté marcada.",
   "{name} (dossier choisi)": "{name} (carpeta elegida)",
-  "Fichier : {path}": "Archivo: {path}"
+  "Fichier : {path}": "Archivo: {path}",
+  "Avertissement": "Advertencia",
+  "Information": "Información",
+  "Une entrée contredit une règle de Scriibe.": "Una entrada contradice una regla de Scriibe.",
+  "{n} entrées contredisent une règle de Scriibe.": "{n} entradas contradicen una regla de Scriibe.",
+  "Contient « {sign} », un signe dicté que Scriibe connaît : tant que cette entrée existe, Scriibe n’applique plus ce signe ni ses précautions.": "Contiene «{sign}», un signo dictado que Scriibe conoce: mientras esta entrada exista, Scriibe ya no aplica ese signo ni sus precauciones.",
+  "Contient « {sign} », un signe dicté que Scriibe connaît : tant que cette entrée existe, Scriibe n’applique plus ce signe ni ses précautions (« {before} » peut devenir « {after} »).": "Contiene «{sign}», un signo dictado que Scriibe conoce: mientras esta entrada exista, Scriibe ya no aplica ese signo ni sus precauciones («{before}» puede pasar a ser «{after}»).",
+  "« {word} » est aussi un mot courant ; Scriibe ne le lit comme puce qu’en début de ligne. Cette entrée le remplace partout.": "«{word}» es también una palabra corriente; Scriibe solo la lee como viñeta al principio de una línea. Esta entrada la sustituye en todas partes.",
+  "« {word} » est aussi un mot courant ; Scriibe ne le lit comme puce qu’en début de ligne. Cette entrée le remplace partout (« {before} » → « {after} »).": "«{word}» es también una palabra corriente; Scriibe solo la lee como viñeta al principio de una línea. Esta entrada la sustituye en todas partes («{before}» → «{after}»).",
+  "Scriibe le fait déjà, avec ses précautions : cette entrée n’est pas appliquée.": "Scriibe ya lo hace, con sus precauciones: esta entrada no se aplica."
 }
