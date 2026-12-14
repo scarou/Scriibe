@@ -370,6 +370,9 @@ fn setup(name: &str, previous_passes: bool, models: &[&str]) -> Setup {
     for folder in ["b1-cpu", "b2-cpu"] {
         std::fs::create_dir_all(engines.join("llama").join(folder)).unwrap();
         std::fs::write(engines.join("llama").join(folder).join("llama-server"), b"programme").unwrap();
+        // Un dossier versionné sans marque est refusé (relecture C3) : on pose celle qu'écrit l'installation.
+        let zip = managed::EngineFile { name: "x.zip".into(), size: 1, sha256: [0; 32], root: None, required_options: vec![] };
+        scriibe_engines::engine_update::mark_verified(&engines.join("llama").join(folder), "llama-server", &zip).unwrap();
     }
     managed::write_current(&engines, "llama", "b2-cpu").unwrap();
     rollback::record_switch(&engines, "llama", Some("b1-cpu")).unwrap();
