@@ -60,6 +60,7 @@ fn cleaner(world: &Arc<FakeWorld>) -> Cleaner {
         llama_models: Arc::new(move || vec![model.to_string()]),
         fs,
         warm_ups: Default::default(),
+        unsloth: Default::default(),
     }
 }
 

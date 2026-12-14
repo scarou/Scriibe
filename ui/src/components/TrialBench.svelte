@@ -17,6 +17,7 @@
     { id: 'openRouter', label: 'OpenRouter', modelKey: 'cleanupModel' },
     { id: 'lmStudio', label: 'LM Studio', modelKey: 'lmStudioModel' },
     { id: 'llamaCpp', label: 'llama.cpp', modelKey: 'llamaCppModel' },
+    { id: 'unsloth', label: 'Unsloth Desktop', modelKey: 'unslothModel' },
     { id: 'ollama', label: 'Ollama', modelKey: 'ollamaModel' },
   ];
   const SUGGESTED = ['anthropic/claude-haiku-4.5', 'openai/gpt-4o-mini', 'google/gemini-2.5-flash'];
@@ -27,7 +28,7 @@
   let text = $state<string | null>(null);
   let results = $state<Record<string, Result>>({});
   let running = $state<string | null>(null);
-  let models = $state<Record<string, string[]>>({ lmStudio: [], ollama: [] });
+  let models = $state<Record<string, string[]>>({ lmStudio: [], unsloth: [], ollama: [] });
 
   const base = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
@@ -37,7 +38,7 @@
   }
 
   async function load() {
-    for (const engine of ['lmStudio', 'ollama']) {
+    for (const engine of ['lmStudio', 'unsloth', 'ollama']) {
       const out = await api<{ models: string[] }>('local-models', { engine });
       models[engine] = out.models;
     }

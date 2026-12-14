@@ -13,7 +13,7 @@
   import { i18n, keyName, t, tx } from '../lib/i18n.svelte';
   import { idleOptions } from '../lib/idle';
   import { engineVersionLine } from '../lib/engineVersion';
-  import { offlineView } from '../lib/offline';
+  import { isLocalAddress, offlineView } from '../lib/offline';
   import { settings } from '../lib/settings.svelte';
   import { status } from '../lib/status.svelte';
 
@@ -38,7 +38,7 @@
   }
   let devices = $state<{ value: string; label: string }[]>([]);
   let listing = $state(false);
-  let keyInput = $state({ deepgram: '', openrouter: '' });
+  let keyInput = $state({ deepgram: '', openrouter: '', unsloth: '' });
   let modelDraft = $state<string | null>(null);
   let urlDraft = $state<string | null>(null);
   let local = $state<{ models: string[]; status: string }>({ models: [], status: '' });
@@ -67,7 +67,9 @@
       ? { id: 'lmStudio', name: 'LM Studio', model: 'lmStudioModel', url: 'lmStudioURL' }
       : v?.cleanupEngine === 'ollama'
         ? { id: 'ollama', name: 'Ollama', model: 'ollamaModel', url: 'ollamaURL' }
-        : null,
+        : v?.cleanupEngine === 'unsloth'
+          ? { id: 'unsloth', name: 'Unsloth Desktop', model: 'unslothModel', url: 'unslothUrl' }
+          : null,
   );
   let localModel = $derived(localEngine && v ? String(v[localEngine.model] ?? '') : '');
   /** « Hors ligne strict » : ce qui est grisé ou signalé. */
@@ -88,7 +90,8 @@
     const out = await api<{ models: string[]; status: string }>('local-models', { engine: engine.id });
     if (localEngine?.id !== engine.id) return;
     local = { models: out.models, status: out.status };
-    if (!localModel && out.models.length) await settings.change({ [engine.model]: out.models[0] });
+    // Unsloth : un réglage vide veut dire « le modèle chargé dans Unsloth » (Scriibe ne choisit ni ne charge rien).
+    if (!localModel && out.models.length && engine.id !== 'unsloth') await settings.change({ [engine.model]: out.models[0] });
   }
 
   /** Relit la liste quand le moteur ou son adresse change (et seulement alors, pas à chaque réglage). */
@@ -111,7 +114,7 @@
     else if (out.path) await settings.change({ whisperModelPath: out.path });
   }
 
-  async function saveKey(kind: 'deepgram' | 'openrouter') {
+  async function saveKey(kind: 'deepgram' | 'openrouter' | 'unsloth') {
     const out = await api('keys', { kind, value: keyInput[kind] });
     keyInput[kind] = '';
     if (!out.ok) void notice(out.error ?? t('réglage refusé'));
@@ -230,13 +233,14 @@
           : t('Sans dictée pendant {n} min, Whisper s’arrête et rend sa mémoire ; il revient à l’appui de la touche (environ 1 s, pendant que tu parles).', { n: v.whisperIdleMinutes })}
       </p>
     {/if}
-    <p class="muted">{t('La mise au propre est le modèle d’IA qui applique le mode choisi : il retire les « euh » et ponctue (voir la page Style d’écriture). llama.cpp, LM Studio ou Ollama le font tourner sur cet ordinateur ; OpenRouter donne accès en ligne à de plus gros modèles.')}</p>
+    <p class="muted">{t('La mise au propre est le modèle d’IA qui applique le mode choisi : il retire les « euh » et ponctue (voir la page Style d’écriture). llama.cpp, LM Studio, Unsloth Desktop ou Ollama le font tourner sur cet ordinateur ; OpenRouter donne accès en ligne à de plus gros modèles.')}</p>
     <div class="row">
       <label>{t('Mise au propre :')}
         <select value={v.cleanupEngine} onchange={(e) => settings.change({ cleanupEngine: e.currentTarget.value as never })}>
           <option value="none">{t('Aucune (transcription littérale)')}</option>
           <option value="llamaCpp">{t('llama.cpp (sur cet ordinateur)')}</option>
           <option value="lmStudio">{t('LM Studio (sur cet ordinateur)')}</option>
+          <option value="unsloth">{t('Unsloth Desktop (sur cet ordinateur)')}</option>
           <option value="ollama">{t('Ollama (sur cet ordinateur)')}</option>
           <option value="openRouter" disabled={offline.disableOpenRouter}>{offline.disableOpenRouter ? t('{label} — refusé en hors ligne strict', { label: t('OpenRouter (cloud)') }) : t('OpenRouter (cloud)')}</option>
         </select>
@@ -275,7 +279,7 @@
       <div class="row">
         <label>{t('Modèle {name} :', { name: localEngine.name })}
           <select value={localModel} onchange={(e) => settings.change({ [localEngine.model]: e.currentTarget.value })}>
-            {#if !localModel}<option value="">{t('Choisir un modèle')}</option>
+            {#if !localModel}<option value="">{localEngine.id === 'unsloth' ? t('(le modèle chargé dans Unsloth Desktop)') : t('Choisir un modèle')}</option>
             {:else if !local.models.includes(localModel)}<option value={localModel}>{localModel}</option>{/if}
             {#each local.models as m (m)}<option value={m}>{m}</option>{/each}
           </select>
@@ -289,7 +293,16 @@
             onchange={async (e) => { await settings.change({ [localEngine.url]: e.currentTarget.value.trim() }); urlDraft = null; }} />
         </label>
       </div>
-      {#if offline.remoteAddress}<p class="warn">{t('Hors ligne strict : cette adresse n’est pas celle de cet ordinateur, le moteur sera refusé. Utilise localhost ou 127.0.0.1, ou décoche l’option.')}</p>{/if}
+      {#if localEngine.id === 'unsloth'}
+        {#if !isLocalAddress(localAddress)}<p class="warn">{t('Unsloth Desktop : seule l’adresse de cet ordinateur (localhost ou 127.0.0.1) est acceptée, car la clé n’est jamais envoyée ailleurs.')}</p>{/if}
+        <div class="row">
+          <b style="min-width: 7em">{t('Clé d’Unsloth Desktop')}</b>
+          {#if s.keys.unsloth}<span class="ok">{t('✔ présente')}</span>{:else}<span class="muted">{t('absente')}</span>{/if}
+          <input type="password" class="grow" placeholder={t('Colle la clé ici')} autocomplete="off" bind:value={keyInput.unsloth} />
+          <button onclick={async () => { await saveKey('unsloth'); await refreshLocal(); }} disabled={!keyInput.unsloth}>{t('Enregistrer')}</button>
+        </div>
+        <p class="muted">{t('Crée la clé dans Unsloth Desktop (Réglages → clés d’API), puis colle-la ici. Scriibe la garde dans le coffre du système, jamais dans un fichier. Il ne charge ni ne décharge aucun modèle : charge le tien dans Unsloth Desktop.')}</p>
+      {:else if offline.remoteAddress}<p class="warn">{t('Hors ligne strict : cette adresse n’est pas celle de cet ordinateur, le moteur sera refusé. Utilise localhost ou 127.0.0.1, ou décoche l’option.')}</p>{/if}
     {/if}
     {#if v.cleanupEngine === 'openRouter'}
       <div class="row">

@@ -19,7 +19,7 @@ pub use crate::settings::SETTINGS_SCHEMA;
 
 /// Les réglages propres à l'ordinateur : touches, micro, sons, chemins de modèles, carte graphique, adresses de serveurs locaux.
 /// Ils ne sont restaurés que si la sauvegarde vient du même système.
-pub const COMPUTER_FIELDS: [&str; 18] = [
+pub const COMPUTER_FIELDS: [&str; 19] = [
     "hotkey",
     "dictationKeys",
     "translateKeys",
@@ -36,6 +36,7 @@ pub const COMPUTER_FIELDS: [&str; 18] = [
     "llamaDevice",
     "lmStudioURL",
     "ollamaURL",
+    "unslothUrl",
     "voiceApps",
     "rewriteConsent",
     // Hors ligne strict : le choix de cet ordinateur, jamais celui d'un fichier venu d'un autre système.

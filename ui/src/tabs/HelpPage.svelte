@@ -69,7 +69,7 @@
     if (command) flags.push('command');
     if (keys) flags.push('keys');
     if (v) {
-      const local = v.cleanupEngine === 'llamaCpp' || v.cleanupEngine === 'lmStudio' || v.cleanupEngine === 'ollama';
+      const local = v.cleanupEngine === 'llamaCpp' || v.cleanupEngine === 'lmStudio' || v.cleanupEngine === 'unsloth' || v.cleanupEngine === 'ollama';
       flags.push('settings', v.transcriptionEngine === 'whisper' ? 'whisper' : 'deepgram');
       flags.push(v.cleanupEngine === 'none' ? 'cleanup-none' : local ? 'cleanup-local' : 'cleanup-online');
       if (v.transcriptionEngine === 'whisper' && local) flags.push('all-local');

@@ -164,6 +164,14 @@ struct Endpoint {
     extra: Map<String, Value>,
 }
 
+/// Une clé refusée par Unsloth Desktop (401, 403) : le message dit où la corriger. Ni en-tête ni corps ne passent dans l'erreur.
+fn unsloth_refused(ep: &Endpoint, e: ServiceError) -> ServiceError {
+    if ep.service == UNSLOTH && matches!(e.status, Some(401 | 403)) {
+        return ServiceError { message: "Clé d'Unsloth Desktop refusée : vérifie-la dans Moteurs et modèles".into(), status: e.status };
+    }
+    e
+}
+
 fn object(value: Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
@@ -180,6 +188,59 @@ pub struct Cleaner {
     pub fs: Arc<dyn crate::fs::FileSystem>,
     /// Préchauffages en cours : la dictée les attend (voir `WarmUps`).
     pub warm_ups: WarmUps,
+    /// Le modèle chargé dans Unsloth Desktop, gardé 60 s (voir `unsloth_ready`).
+    pub unsloth: UnslothState,
+}
+
+/// Le nom d'Unsloth Desktop dans les messages.
+const UNSLOTH: &str = "Unsloth Desktop";
+
+/// Combien de temps le modèle chargé dans Unsloth Desktop est gardé avant d'être relu.
+const UNSLOTH_MODEL_TTL: Duration = Duration::from_secs(60);
+
+/// Le modèle chargé dans Unsloth Desktop, lu par `GET /api/inference/loaded-models` et gardé 60 s en mémoire. Jamais écrit nulle part.
+#[derive(Default)]
+pub struct UnslothState {
+    loaded: std::sync::Mutex<Option<(String, std::time::Instant)>>,
+}
+
+impl UnslothState {
+    fn get(&self) -> Option<String> {
+        let guard = self.loaded.lock().unwrap_or_else(|e| e.into_inner());
+        guard.as_ref().filter(|(_, at)| at.elapsed() < UNSLOTH_MODEL_TTL).map(|(model, _)| model.clone())
+    }
+
+    fn set(&self, model: &str) {
+        *self.loaded.lock().unwrap_or_else(|e| e.into_inner()) = Some((model.to_string(), std::time::Instant::now()));
+    }
+
+    fn forget(&self) {
+        *self.loaded.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+/// Le premier identifiant de modèle de la réponse de `loaded-models` (schéma non publié : lecture tolérante de `model_path`, `id` ou
+/// `model`, dans un objet, une liste, ou sous `models`, `loaded`, `loaded_models` ou `data`).
+fn first_loaded_model(json: &Value) -> Option<String> {
+    fn id_of(item: &Value) -> Option<String> {
+        match item {
+            Value::String(s) => Some(s.clone()),
+            Value::Object(o) => ["model_path", "id", "model"].iter().find_map(|k| o.get(*k).and_then(Value::as_str)).map(str::to_string),
+            _ => None,
+        }
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    }
+    match json {
+        Value::Array(list) => list.iter().find_map(id_of),
+        Value::Object(o) => id_of(json).or_else(|| {
+            ["models", "loaded", "loaded_models", "data"]
+                .iter()
+                .find_map(|k| o.get(*k).and_then(Value::as_array))
+                .and_then(|l| l.iter().find_map(id_of))
+        }),
+        _ => None,
+    }
 }
 
 /// Compte les préchauffages en cours. Sur un processeur lent, lire le prompt prend ≈ 30 s : une dictée envoyée pendant ce temps
@@ -250,6 +311,21 @@ impl Cleaner {
                 local: true,
                 extra: object(json!({"reasoning_effort": "none", "ttl": 1800})),
             },
+            // Unsloth Desktop : adresse de cet ordinateur obligatoire (même hors du hors ligne strict : la clé ne part jamais ailleurs), clé
+            // du magasin du système lue avant toute requête. Réflexion coupée : sans ça, la réponse est lente et peut rester vide.
+            CleanupEngine::Unsloth => {
+                if let Some(message) = scriibe_core::offline::engine_refusal(settings, CleanupEngine::Unsloth) {
+                    return Err(ServiceError::new(message));
+                }
+                let key = self.secrets.get(KeyKind::Unsloth).ok_or_else(|| ServiceError::new("Clé d'Unsloth Desktop manquante"))?;
+                Endpoint {
+                    base: settings.unsloth_url.trim_end_matches('/').to_string(),
+                    key: Some(key),
+                    service: UNSLOTH,
+                    local: true,
+                    extra: object(json!({"chat_template_kwargs": {"enable_thinking": false}})),
+                }
+            }
             CleanupEngine::Ollama => Endpoint {
                 base: settings.ollama_url.clone(),
                 key: None,
@@ -281,6 +357,9 @@ impl Cleaner {
     pub fn model_label(&self, settings: &AppSettings) -> String {
         if settings.cleanup_engine == CleanupEngine::LlamaCpp {
             settings.cleanup_engine.display_model(&self.resolved_llama_model(settings))
+        } else if settings.cleanup_engine == CleanupEngine::Unsloth && settings.unsloth_model.trim().is_empty() {
+            // Réglage vide : le modèle chargé dans Unsloth (lu avant l'appel, voir `prepare`).
+            self.unsloth.get().unwrap_or_default()
         } else {
             settings.active_cleanup_model().to_string()
         }
@@ -288,7 +367,10 @@ impl Cleaner {
 
     /// llama.cpp : le serveur est démarré (ou redémarré après une longue pause) avant l'appel ; les autres moteurs tournent déjà.
     /// `within` : une dictée n'attend pas plus longtemps un serveur qui ne démarre pas ; le préchauffage attend sans limite.
-    fn prepare(&self, settings: &AppSettings, within: Option<Duration>) -> Result<(), ServiceError> {
+    fn prepare(&self, ep: &Endpoint, settings: &AppSettings, within: Option<Duration>) -> Result<(), ServiceError> {
+        if settings.cleanup_engine == CleanupEngine::Unsloth {
+            return self.unsloth_ready(ep, settings).map(|_| ());
+        }
         if settings.cleanup_engine != CleanupEngine::LlamaCpp {
             return Ok(());
         }
@@ -314,7 +396,8 @@ impl Cleaner {
     ) -> Result<Vec<u8>, ServiceError> {
         let mut request = HttpRequest::post(format!("{}{path}", ep.base), body.to_string().into_bytes(), timeout)
             .header("Content-Type", "application/json");
-        if !follow_redirects {
+        // Une requête qui porte une clé ne suit jamais de redirection : elle ne part que vers l'adresse contrôlée.
+        if !follow_redirects || (ep.local && ep.key.is_some()) {
             request = request.without_redirects();
         }
         if let Some(key) = &ep.key {
@@ -323,7 +406,50 @@ impl Cleaner {
         if !ep.local {
             request = request.header("X-Title", crate::APP_NAME);
         }
-        send(self.http.as_ref(), request, ep.service, ep.local)
+        send(self.http.as_ref(), request, ep.service, ep.local).map_err(|e| unsloth_refused(ep, e))
+    }
+
+    /// Unsloth Desktop est ouvert, et le modèle à appeler est connu (celui du réglage, ou celui qui est chargé). Seules requêtes
+    /// permises : `GET /api/health` (sans clé), `GET /api/inference/loaded-models` (avec clé), puis le `POST /v1/chat/completions` de
+    /// l'appelant. **Jamais** de chargement ni de déchargement : la personne choisit et charge son modèle dans Unsloth.
+    fn unsloth_ready(&self, ep: &Endpoint, settings: &AppSettings) -> Result<String, ServiceError> {
+        let health = HttpRequest::get(format!("{}/api/health", ep.base), Duration::from_secs(3)).without_redirects();
+        match self.http.send(health) {
+            Err(_) => return Err(ServiceError::new("Unsloth Desktop est fermé : ouvre-le et charge un modèle")),
+            Ok(r) if !(200..300).contains(&r.status) => {
+                return Err(ServiceError { message: format!("Unsloth Desktop : erreur {}", r.status), status: Some(r.status) });
+            }
+            Ok(_) => {}
+        }
+        let chosen = settings.unsloth_model.trim();
+        if !chosen.is_empty() {
+            return Ok(chosen.to_string());
+        }
+        if let Some(model) = self.unsloth.get() {
+            return Ok(model);
+        }
+        let mut request = HttpRequest::get(format!("{}/api/inference/loaded-models", ep.base), Duration::from_secs(5)).without_redirects();
+        if let Some(key) = &ep.key {
+            request = request.header("Authorization", format!("Bearer {key}"));
+        }
+        let data = send(self.http.as_ref(), request, ep.service, true).map_err(|e| unsloth_refused(ep, e))?;
+        let json: Value = serde_json::from_slice(&data).unwrap_or(Value::Null);
+        match first_loaded_model(&json) {
+            Some(model) => {
+                self.unsloth.set(&model);
+                Ok(model)
+            }
+            None => Err(ServiceError::new("aucun modèle chargé dans Unsloth Desktop")),
+        }
+    }
+
+    /// L'état d'Unsloth Desktop pour la page (Réglages → Moteurs) : le modèle chargé, ou la raison pour laquelle il n'y en a pas. Même
+    /// lecture que celle d'une dictée ; rien n'est chargé.
+    pub fn unsloth_status(&self, settings: &AppSettings) -> Result<String, ServiceError> {
+        let as_unsloth = AppSettings { cleanup_engine: CleanupEngine::Unsloth, unsloth_model: String::new(), ..settings.clone() };
+        let ep = self.endpoint(&as_unsloth)?;
+        self.unsloth.forget();
+        self.unsloth_ready(&ep, &as_unsloth)
     }
 
     fn complete(&self, messages: &[Message], length: usize, settings: &AppSettings) -> Result<String, ServiceError> {
@@ -340,14 +466,16 @@ impl Cleaner {
         settings: &AppSettings,
         follow_redirects: bool,
     ) -> Result<String, ServiceError> {
-        if settings.active_cleanup_model().is_empty() && settings.cleanup_engine != CleanupEngine::LlamaCpp {
+        if settings.active_cleanup_model().is_empty()
+            && !matches!(settings.cleanup_engine, CleanupEngine::LlamaCpp | CleanupEngine::Unsloth)
+        {
             return Err(ServiceError::new(format!("Choisis un modèle {} dans Réglages", ep.service)));
         }
         let waited = self.warm_ups.wait();
         if waited >= Duration::from_secs(1) {
             self.log.write(&format!("mise au propre: attente du préchauffage {:.1} s", waited.as_secs_f64()));
         }
-        self.prepare(settings, Some(Duration::from_secs(15)))?;
+        self.prepare(ep, settings, Some(Duration::from_secs(15)))?;
         let mut body = json!({
             "model": self.model_label(settings),
             "temperature": 0,
@@ -357,8 +485,22 @@ impl Cleaner {
         if let Some(o) = body.as_object_mut() {
             o.extend(ep.extra.clone());
         }
-        let data =
-            self.post_with(ep, "/v1/chat/completions", body, Duration::from_secs(if ep.local { 40 } else { 20 }), follow_redirects)?;
+        let timeout = Duration::from_secs(if ep.local { 40 } else { 20 });
+        let data = match self.post_with(ep, "/v1/chat/completions", body.clone(), timeout, follow_redirects) {
+            // Unsloth : le modèle gardé n'existe plus (déchargé, changé) : relu une fois, sans rien charger.
+            Err(e)
+                if settings.cleanup_engine == CleanupEngine::Unsloth
+                    && settings.unsloth_model.trim().is_empty()
+                    && matches!(e.status, Some(400 | 404 | 422)) =>
+            {
+                self.unsloth.forget();
+                let model = self.unsloth_ready(ep, settings)?;
+                let mut again = body;
+                again["model"] = json!(model);
+                self.post_with(ep, "/v1/chat/completions", again, timeout, follow_redirects)?
+            }
+            other => other?,
+        };
         let unreadable = || ServiceError::new(format!("Réponse {} illisible", ep.service));
         let json: Value = serde_json::from_slice(&data).map_err(|_| unreadable())?;
         let choice = json["choices"].get(0).ok_or_else(unreadable)?;
@@ -492,8 +634,12 @@ impl Cleaner {
         let Ok(ep) = self.endpoint(settings) else { return };
         if ep.local {
             let _running = self.warm_ups.begin();
-            if let Err(e) = self.prepare(settings, None) {
+            if let Err(e) = self.prepare(&ep, settings, None) {
                 self.log.write(&format!("préchauffage: {} pas prêt ({e})", ep.service));
+                return;
+            }
+            // Unsloth Desktop : aucun appel au modèle d'avance (la santé du serveur et le modèle chargé, lus par `prepare`, suffisent).
+            if settings.cleanup_engine == CleanupEngine::Unsloth {
                 return;
             }
             let messages = cleaner::warm_up_messages(settings, vocabulary, translating);

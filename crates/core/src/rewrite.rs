@@ -40,6 +40,7 @@ pub fn binding(settings: &AppSettings) -> Option<RewriteConsent> {
         CleanupEngine::OpenRouter => OPENROUTER_BASE.to_string(),
         CleanupEngine::LmStudio => settings.lm_studio_url.clone(),
         CleanupEngine::Ollama => settings.ollama_url.clone(),
+        CleanupEngine::Unsloth => settings.unsloth_url.clone(),
         CleanupEngine::LlamaCpp | CleanupEngine::None => return None,
     };
     Some(RewriteConsent { engine: settings.cleanup_engine, model: settings.active_cleanup_model().to_string(), address })

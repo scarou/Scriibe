@@ -151,11 +151,12 @@ const PRELOAD_CHECK_EVERY: Duration = Duration::from_millis(500);
 /// Les réglages dont dépendent les modèles chargés et les prompts lus : s'ils changent, ce qui était préchargé ne sert plus.
 fn preload_signature(settings: &AppSettings, words: &[String]) -> String {
     format!(
-        "{:?}|{}|{}|{}|{:?}|{}|{}|{:?}|{}|{}|{:?}|{:?}|{:?}",
+        "{:?}|{}|{}|{}|{}|{:?}|{}|{}|{:?}|{}|{}|{:?}|{:?}|{:?}",
         settings.cleanup_engine,
         settings.active_cleanup_model(),
         settings.lm_studio_url,
         settings.ollama_url,
+        settings.unsloth_url,
         settings.transcription_engine,
         settings.whisper_model_path,
         settings.llama_device,

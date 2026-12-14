@@ -26,6 +26,10 @@ pub const LM_STUDIO_ADDRESS: &str = "Hors ligne strict : l'adresse de LM Studio 
 /// Ollama réglé sur une adresse qui n'est pas cet ordinateur (D6).
 pub const OLLAMA_ADDRESS: &str = "Hors ligne strict : l'adresse d'Ollama n'est pas sur cet ordinateur. Mets 127.0.0.1 ou localhost dans Moteurs et modèles, ou décoche « Hors ligne strict ».";
 
+/// Unsloth Desktop réglé sur une adresse qui n'est pas cet ordinateur : refusé **toujours** (hors ligne strict ou non), car la clé ne
+/// part jamais ailleurs.
+pub const UNSLOTH_ADDRESS: &str = "L'adresse d'Unsloth Desktop doit être celle de cet ordinateur (127.0.0.1 ou localhost) : la clé n'est jamais envoyée ailleurs. Corrige-la dans Moteurs et modèles.";
+
 /// Une connexion qui sort de l'ordinateur, attrapée au dernier rempart (garde du réseau) : aucun chemin connu n'y mène.
 pub const CONNECTION: &str =
     "Hors ligne strict : cette connexion sort de l'ordinateur, elle est refusée. Décoche « Hors ligne strict » pour la permettre.";
@@ -46,6 +50,10 @@ pub fn cleanup_refusal(settings: &AppSettings) -> Option<&'static str> {
 
 /// Comme [`cleanup_refusal`] pour un moteur donné (liste des modèles d'un serveur local, essais), avec les adresses de ces réglages.
 pub fn engine_refusal(settings: &AppSettings, engine: CleanupEngine) -> Option<&'static str> {
+    // Unsloth : l'adresse de cet ordinateur est obligatoire même hors du hors ligne strict (la clé ne part jamais ailleurs).
+    if engine == CleanupEngine::Unsloth {
+        return (!is_loopback_address(&settings.unsloth_url)).then_some(UNSLOTH_ADDRESS);
+    }
     if !settings.strict_offline {
         return None;
     }
@@ -53,7 +61,7 @@ pub fn engine_refusal(settings: &AppSettings, engine: CleanupEngine) -> Option<&
         CleanupEngine::OpenRouter => Some(OPENROUTER),
         CleanupEngine::LmStudio => (!is_loopback_address(&settings.lm_studio_url)).then_some(LM_STUDIO_ADDRESS),
         CleanupEngine::Ollama => (!is_loopback_address(&settings.ollama_url)).then_some(OLLAMA_ADDRESS),
-        CleanupEngine::LlamaCpp | CleanupEngine::None => None,
+        CleanupEngine::LlamaCpp | CleanupEngine::Unsloth | CleanupEngine::None => None,
     }
 }
 
@@ -132,6 +140,21 @@ mod tests {
             assert_eq!(engine_refusal(&s, CleanupEngine::LmStudio), Some(LM_STUDIO_ADDRESS), "{url}");
             assert_eq!(engine_refusal(&s, CleanupEngine::Ollama), Some(OLLAMA_ADDRESS), "{url}");
         }
+    }
+
+    #[test]
+    fn unsloth_needs_this_computer_s_address_even_without_strict_offline() {
+        for strict_offline in [true, false] {
+            for url in ["http://localhost:8888", "http://127.0.0.1:8888", "http://[::1]:8888"] {
+                let s = AppSettings { strict_offline, unsloth_url: url.into(), ..AppSettings::default() };
+                assert_eq!(engine_refusal(&s, CleanupEngine::Unsloth), None, "{url}");
+            }
+            for url in ["http://192.168.1.20:8888", "http://exemple.org:8888", "http://localhost@exemple.org:8888", "localhost:8888", ""] {
+                let s = AppSettings { strict_offline, unsloth_url: url.into(), ..AppSettings::default() };
+                assert_eq!(engine_refusal(&s, CleanupEngine::Unsloth), Some(UNSLOTH_ADDRESS), "{url} (strict : {strict_offline})");
+            }
+        }
+        assert_eq!(AppSettings::default().unsloth_url, "http://localhost:8888", "l'adresse par défaut est celle de cet ordinateur");
     }
 
     #[test]

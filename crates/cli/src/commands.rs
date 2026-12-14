@@ -688,7 +688,8 @@ pub fn key(kind: Option<&str>) -> Result<(), String> {
     let kind = match kind {
         Some("deepgram") => KeyKind::Deepgram,
         Some("openrouter") => KeyKind::OpenRouter,
-        _ => return Err("usage : scriibe cle deepgram|openrouter (puis colle la clé et valide)".into()),
+        Some("unsloth") => KeyKind::Unsloth,
+        _ => return Err("usage : scriibe cle deepgram|openrouter|unsloth (puis colle la clé et valide)".into()),
     };
     if !cfg!(any(windows, target_os = "macos", target_os = "linux")) {
         return Err(format!(
@@ -773,7 +774,7 @@ pub fn check() -> Result<(), String> {
         );
     }
 
-    for (kind, name) in [(KeyKind::Deepgram, "Deepgram"), (KeyKind::OpenRouter, "OpenRouter")] {
+    for (kind, name) in [(KeyKind::Deepgram, "Deepgram"), (KeyKind::OpenRouter, "OpenRouter"), (KeyKind::Unsloth, "Unsloth Desktop")] {
         let present = platform.secrets.get(kind).is_some();
         println!(
             "{} clé {name} : {}",

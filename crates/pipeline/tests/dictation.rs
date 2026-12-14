@@ -236,6 +236,7 @@ fn rig_full(
         llama_models: Arc::new(Vec::new),
         fs,
         warm_ups: Default::default(),
+        unsloth: Default::default(),
     });
     let recorder = Arc::new(FakeRecorder::default());
     let paster = Arc::new(FakePaster::default());

@@ -25,6 +25,7 @@ impl Secrets for Keys {
         match kind {
             KeyKind::Deepgram => self.deepgram,
             KeyKind::OpenRouter => self.openrouter,
+            KeyKind::Unsloth => None,
         }
         .map(str::to_string)
     }
@@ -66,6 +67,7 @@ fn cleaner(world: &Arc<FakeWorld>, keys: Keys) -> Cleaner {
         llama_models: Arc::new(move || vec![model.to_string()]),
         fs,
         warm_ups: Default::default(),
+        unsloth: Default::default(),
     }
 }
 

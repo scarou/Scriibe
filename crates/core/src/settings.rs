@@ -128,6 +128,9 @@ pub enum CleanupEngine {
     OpenRouter,
     #[serde(rename = "lmStudio")]
     LmStudio,
+    /// Unsloth Desktop : serveur local compatible OpenAI, avec une clé (propre à Scriibe, `docs/ECARTS.md`).
+    #[serde(rename = "unsloth")]
+    Unsloth,
     #[serde(rename = "llamaCpp")]
     LlamaCpp,
     #[serde(rename = "ollama")]
@@ -138,12 +141,13 @@ pub enum CleanupEngine {
 }
 
 impl CleanupEngine {
-    pub const ALL: [CleanupEngine; 5] = [Self::OpenRouter, Self::LmStudio, Self::LlamaCpp, Self::Ollama, Self::None];
+    pub const ALL: [CleanupEngine; 6] = [Self::OpenRouter, Self::LmStudio, Self::Unsloth, Self::LlamaCpp, Self::Ollama, Self::None];
 
     pub fn name(self) -> &'static str {
         match self {
             Self::OpenRouter => "OpenRouter",
             Self::LmStudio => "LM Studio",
+            Self::Unsloth => "Unsloth Desktop",
             Self::LlamaCpp => "llama.cpp",
             Self::Ollama => "Ollama",
             Self::None => "Aucun",
@@ -332,6 +336,9 @@ impl TrialCandidate {
 /// **Version 2 (étape 4b des profils)** : les données sont rangées par utilisateur
 /// (`utilisateurs/<id>/`). `schemaVersion >= 2` est **la** marque « migré » ; seule la migration (`scriibe_platform::migration`)
 /// l'écrit. Un fichier sans numéro, ou les réglages par défaut, restent en version 1 : rien d'autre ne peut faire croire à une migration.
+/// L'adresse d'Unsloth Desktop sur cet ordinateur.
+pub const DEFAULT_UNSLOTH_URL: &str = "http://localhost:8888";
+
 pub const SETTINGS_SCHEMA: u64 = 2;
 
 /// La version d'un fichier de réglages sans numéro (ancien rangement, tout à la racine du dossier de données).
@@ -440,6 +447,9 @@ pub struct AppSettings {
     pub lm_studio_model: String,
     #[serde(rename = "ollamaModel")]
     pub ollama_model: String,
+    /// Modèle d'Unsloth Desktop ; vide : celui qui est chargé dans Unsloth.
+    #[serde(rename = "unslothModel")]
+    pub unsloth_model: String,
     /// Chemin du fichier GGUF du moteur llama.cpp intégré (vide : le premier modèle repéré).
     #[serde(rename = "llamaCppModel")]
     pub llama_cpp_model: String,
@@ -450,6 +460,9 @@ pub struct AppSettings {
     pub lm_studio_url: String,
     #[serde(rename = "ollamaURL")]
     pub ollama_url: String,
+    /// Adresse d'Unsloth Desktop : celle de cet ordinateur seulement (la clé n'est jamais envoyée ailleurs).
+    #[serde(rename = "unslothUrl")]
+    pub unsloth_url: String,
     #[serde(rename = "typingWPM")]
     pub typing_wpm: i64,
     /// Garder le texte des dictées dans l'historique ; faux : seule la fiche chiffrée est gardée (confidentialité).
@@ -598,10 +611,12 @@ impl Default for AppSettings {
             cleanup_model: "anthropic/claude-haiku-4.5".into(),
             lm_studio_model: "google/gemma-4-e4b".into(),
             ollama_model: String::new(),
+            unsloth_model: String::new(),
             llama_cpp_model: String::new(),
             extra_models_folder: String::new(),
             lm_studio_url: "http://127.0.0.1:1234".into(),
             ollama_url: "http://127.0.0.1:11434".into(),
+            unsloth_url: DEFAULT_UNSLOTH_URL.into(),
             typing_wpm: 40,
             keep_dictation_text: true,
             whisper_idle_minutes: 10,
@@ -689,11 +704,13 @@ pub const COMPUTER_KEYS: &[&str] = &[
     "cleanupModel",
     "lmStudioModel",
     "ollamaModel",
+    "unslothModel",
     "llamaCppModel",
     "extraModelsFolder",
     "llamaDevice",
     "lmStudioURL",
     "ollamaURL",
+    "unslothUrl",
     "whisperIdleMinutes",
     "llamaIdleMinutes",
     "cleanupEnabled",
@@ -846,10 +863,12 @@ impl AppSettings {
                 cleanup_model: get(o, "cleanupModel").unwrap_or(d.cleanup_model),
                 lm_studio_model: get(o, "lmStudioModel").unwrap_or(d.lm_studio_model),
                 ollama_model: get(o, "ollamaModel").unwrap_or(d.ollama_model),
+                unsloth_model: get(o, "unslothModel").unwrap_or(d.unsloth_model),
                 llama_cpp_model: get(o, "llamaCppModel").unwrap_or(d.llama_cpp_model),
                 extra_models_folder: get(o, "extraModelsFolder").unwrap_or(d.extra_models_folder),
                 lm_studio_url: get(o, "lmStudioURL").unwrap_or(d.lm_studio_url),
                 ollama_url: get(o, "ollamaURL").unwrap_or(d.ollama_url),
+                unsloth_url: get(o, "unslothUrl").unwrap_or(d.unsloth_url),
                 typing_wpm: get(o, "typingWPM").unwrap_or(d.typing_wpm),
                 keep_dictation_text: get(o, "keepDictationText").unwrap_or(d.keep_dictation_text),
                 // Une durée proposée est lue telle quelle ; une valeur écrite à la main (14, -5) devient la plus proche de celles de Scribe : le menu la connaît toujours.
@@ -947,6 +966,7 @@ impl AppSettings {
             CleanupEngine::OpenRouter => &self.cleanup_model,
             CleanupEngine::LmStudio => &self.lm_studio_model,
             CleanupEngine::Ollama => &self.ollama_model,
+            CleanupEngine::Unsloth => &self.unsloth_model,
             CleanupEngine::LlamaCpp => &self.llama_cpp_model,
             CleanupEngine::None => "",
         }
@@ -957,6 +977,7 @@ impl AppSettings {
             CleanupEngine::OpenRouter => self.cleanup_model = model.into(),
             CleanupEngine::LmStudio => self.lm_studio_model = model.into(),
             CleanupEngine::Ollama => self.ollama_model = model.into(),
+            CleanupEngine::Unsloth => self.unsloth_model = model.into(),
             CleanupEngine::LlamaCpp => self.llama_cpp_model = model.into(),
             CleanupEngine::None => {}
         }

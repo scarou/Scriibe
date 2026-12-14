@@ -118,7 +118,11 @@ pub fn build(config: Arc<FileConfig>, log: Arc<FileLog>, platform: Platform, cho
     {
         let warm = secrets.clone();
         std::thread::spawn(move || {
-            for kind in [scriibe_engines::runtime::KeyKind::Deepgram, scriibe_engines::runtime::KeyKind::OpenRouter] {
+            for kind in [
+                scriibe_engines::runtime::KeyKind::Deepgram,
+                scriibe_engines::runtime::KeyKind::OpenRouter,
+                scriibe_engines::runtime::KeyKind::Unsloth,
+            ] {
                 let _ = warm.get(kind);
             }
         });
@@ -146,6 +150,7 @@ pub fn build(config: Arc<FileConfig>, log: Arc<FileLog>, platform: Platform, cho
         llama_models,
         fs,
         warm_ups: Default::default(),
+        unsloth: Default::default(),
     });
 
     let settings_source = config.clone();

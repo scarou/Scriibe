@@ -91,7 +91,7 @@ export interface Status {
   paths: { data: string; settings: string; models: string; log: string; engines: string | null };
   transcription: string;
   transcription_engine: 'whisper' | 'deepgram';
-  cleanup: 'none' | 'llamaCpp' | 'openRouter' | 'lmStudio' | 'ollama';
+  cleanup: 'none' | 'llamaCpp' | 'openRouter' | 'lmStudio' | 'ollama' | 'unsloth';
   cleanup_model: string;
   /** Les sons proposés pour le début et la fin de la dictée. */
   sounds: string[];
@@ -106,7 +106,7 @@ export interface Status {
   llama: { binary: string | null; /** Carte graphique compatible détectée et llama.cpp sur processeur : Vulkan est proposé (jamais imposé). */ vulkan_proposed?: boolean; engine?: EngineFound | null; previous?: EnginePrevious | null; models: string[]; /** Tous les modèles classés pour le sélecteur (essayés, adaptés, non adaptés). */ choices?: import('./modelChoice').LlamaChoice[]; chosen: string };
   /** Reformulation de la sélection : possible sur ce système ; la case d'accord est utile (moteur hors de cet ordinateur) ; accord donné. */
   rewrite: { available: boolean; needsConsent: boolean; given: boolean };
-  keys: { deepgram: boolean; openrouter: boolean };
+  keys: { deepgram: boolean; openrouter: boolean; unsloth: boolean };
   microphones: string[];
   microphone_list: { uid: string; label: string }[];
 }
@@ -140,7 +140,7 @@ export interface Settings {
   whisperModelPath: string;
   transcriptionModel: string;
   whisperIdleMinutes: number;
-  cleanupEngine: 'openRouter' | 'lmStudio' | 'llamaCpp' | 'ollama' | 'none';
+  cleanupEngine: 'openRouter' | 'lmStudio' | 'unsloth' | 'llamaCpp' | 'ollama' | 'none';
   cleanupModel: string;
   llamaCppModel: string;
   /** Dossier de modèles lu en plus de celui de Scriibe, sans y écrire (vide : aucun). */

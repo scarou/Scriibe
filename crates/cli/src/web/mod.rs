@@ -842,6 +842,7 @@ fn handle(ctx: &Context, mut request: Request) {
             let kind = match input["kind"].as_str() {
                 Some("deepgram") => KeyKind::Deepgram,
                 Some("openrouter") => KeyKind::OpenRouter,
+                Some("unsloth") => KeyKind::Unsloth,
                 _ => return fail(request, 400, "clé inconnue"),
             };
             match save_key(ctx, kind, input["value"].as_str().unwrap_or("")) {
@@ -952,6 +953,9 @@ fn verdict(level: f32) -> &'static str {
 
 /// Les modèles que LM Studio ou Ollama proposent, avec la phrase qui dit où on en est (les messages de Scribe).
 fn local_models(ctx: &Context, engine: &str) -> Value {
+    if engine == "unsloth" {
+        return unsloth_models(ctx);
+    }
     let engine = match engine {
         "lmStudio" => CleanupEngine::LmStudio,
         "ollama" => CleanupEngine::Ollama,
@@ -973,6 +977,16 @@ fn local_models(ctx: &Context, engine: &str) -> Value {
             json!({"ok": true, "models": models, "status": status})
         }
         Err(_) => json!({"ok": false, "models": [], "status": local_models_failure(&settings, engine)}),
+    }
+}
+
+/// Unsloth Desktop : la ligne d'état (« ouvert · modèle chargé : … » ou la raison du refus). La page ne reçoit jamais la clé ; Scriibe ne
+/// charge rien dans Unsloth, la liste ne contient que le modèle déjà chargé.
+fn unsloth_models(ctx: &Context) -> Value {
+    let settings = ctx.app.config.settings();
+    match ctx.app.cleaner.unsloth_status(&settings) {
+        Ok(model) => json!({"ok": true, "models": [model], "status": format!("Unsloth Desktop ouvert · modèle chargé : {model}")}),
+        Err(e) => json!({"ok": false, "models": [], "status": e.message}),
     }
 }
 
@@ -1138,6 +1152,7 @@ fn status(ctx: &Context) -> Value {
             CleanupEngine::OpenRouter => "openRouter",
             CleanupEngine::LmStudio => "lmStudio",
             CleanupEngine::Ollama => "ollama",
+            CleanupEngine::Unsloth => "unsloth",
         },
         "cleanup_model": settings.cleanup_model,
         "sounds": scriibe_platform::sounds::NAMES,
@@ -1156,7 +1171,7 @@ fn status(ctx: &Context) -> Value {
             "needsConsent": scriibe_core::rewrite::needs_consent(&settings),
             "given": scriibe_core::rewrite::consent_matches(&settings),
         },
-        "keys": {"deepgram": key(KeyKind::Deepgram), "openrouter": key(KeyKind::OpenRouter)},
+        "keys": {"deepgram": key(KeyKind::Deepgram), "openrouter": key(KeyKind::OpenRouter), "unsloth": key(KeyKind::Unsloth)},
         "microphones": app.platform.recorder.microphones().iter().map(|m| m.label()).collect::<Vec<_>>(),
         "microphone_list": app.platform.recorder.microphones().iter().map(|m| json!({"uid": m.uid, "label": m.label()})).collect::<Vec<_>>(),
     })
@@ -1219,6 +1234,10 @@ fn merge_settings(before: &AppSettings, changes: &Value) -> Result<AppSettings, 
         Some(true) => merged.rewrite_consent = scriibe_core::rewrite::binding(&merged),
         Some(false) => merged.rewrite_consent = None,
         None => {}
+    }
+    // Unsloth Desktop : seule l'adresse de cet ordinateur est enregistrée (la clé ne part jamais ailleurs).
+    if changes.get("unslothUrl").is_some() && !scriibe_core::rewrite::is_loopback_address(&merged.unsloth_url) {
+        return Err(scriibe_core::offline::UNSLOTH_ADDRESS.into());
     }
     scriibe_platform::keys::validate(&merged.dictation_keys, &merged.translate_keys, &merged.command_keys)?;
     Ok(merged)
@@ -2366,6 +2385,27 @@ mod tests {
         );
         let llama = merge_settings(&before, &json!({"cleanupEngine": "llamaCpp", "rewriteConsent": true})).unwrap();
         assert_eq!(llama.rewrite_consent, None, "llama.cpp est toujours sur cet ordinateur : pas d'accord");
+    }
+
+    #[test]
+    fn unsloth_only_accepts_this_computer_s_address_and_an_old_file_reads_without_it() {
+        let before = AppSettings::default();
+        let ok = merge_settings(&before, &json!({"cleanupEngine": "unsloth", "unslothUrl": "http://127.0.0.1:8888", "unslothModel": "m"}))
+            .unwrap();
+        assert_eq!(
+            (ok.cleanup_engine, ok.unsloth_url.as_str(), ok.unsloth_model.as_str()),
+            (CleanupEngine::Unsloth, "http://127.0.0.1:8888", "m")
+        );
+        for url in ["http://192.168.1.20:8888", "http://exemple.org", "http://localhost@exemple.org:8888"] {
+            let err = merge_settings(&before, &json!({"unslothUrl": url})).unwrap_err();
+            assert_eq!(err, scriibe_core::offline::UNSLOTH_ADDRESS, "{url}");
+        }
+        // Un fichier de Scribe (sans ces clés) se relit sans erreur, avec l'adresse par défaut.
+        let old = AppSettings::from_value(&json!({"cleanupEngine": "lmStudio"})).unwrap();
+        assert_eq!((old.unsloth_url.as_str(), old.unsloth_model.as_str()), ("http://localhost:8888", ""));
+        // Aucun champ de clé dans les réglages écrits.
+        let written = serde_json::to_string(&ok).unwrap().to_lowercase();
+        assert!(!written.contains("apikey") && !written.contains("unslothkey"), "{written}");
     }
 
     #[test]

@@ -67,6 +67,8 @@ impl Log for MemoryLog {
 pub enum KeyKind {
     Deepgram,
     OpenRouter,
+    /// Unsloth Desktop (serveur local, clé créée dans Unsloth).
+    Unsloth,
 }
 
 /// Où sont les clés : le gestionnaire d'identifiants du système, puis `.env` (voir `crates/platform`).
