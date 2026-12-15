@@ -28,7 +28,7 @@ describe('assistant de premier lancement', () => {
   });
   it('dit ce qui manque, clé comprise', () => {
     expect(missing(cloud, status())).toEqual({ items: ['whisper-small'], key: true });
-    const ready = status({ keys: { deepgram: false, openrouter: true } });
+    const ready = status({ keys: { deepgram: false, openrouter: true, unsloth: false } });
     expect(missing({ ...cloud, needs: ['whisper-server'] }, ready)).toEqual({ items: [], key: false });
   });
 });
