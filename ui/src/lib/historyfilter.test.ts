@@ -90,7 +90,7 @@ describe('timeSaved', () => {
 describe('commandes vocales dans l’historique', () => {
   const command = { ...item(20, 'Notes', 'mets en gras'), command: { id: 'format.gras', ok: true } };
   const failed = { ...item(21, 'Notes', 'mets en gras'), command: { id: 'format.gras', ok: false } };
-  const dictation = item(20, 'Notes', 'bonjour');
+  const dictation = { ...item(20, 'Notes', 'bonjour'), command: null };
 
   it('la case « Commandes vocales » ne garde que les commandes, réussies ou non', () => {
     const only: HistoryFilter = { ...base, commandsOnly: true };
