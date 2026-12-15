@@ -837,6 +837,18 @@ fn handle(ctx: &Context, mut request: Request) {
             ok(request, json!({"ok": true}))
         }
         (Method::Post, "api/engines/watch") => ok(request, ctx.engine_test.watch(ctx, input["refresh"].as_bool().unwrap_or(false))),
+        // Un lien de la page (Voir sur GitHub) : la fenêtre de Scriibe n'ouvre pas `target="_blank"` ; le navigateur du système l'ouvre, sur un
+        // clic seulement, et seulement pour une adresse https de github.com.
+        (Method::Post, "api/open-link") => {
+            let url = input["url"].as_str().unwrap_or_default();
+            if !url.starts_with("https://github.com/") {
+                return fail(request, 400, "adresse refusée");
+            }
+            match scriibe_platform::open::open_address(url) {
+                Ok(()) => ok(request, json!({"ok": true})),
+                Err(e) => fail(request, 400, e),
+            }
+        }
         (Method::Get, "api/update") => ok(request, update_state(ctx)),
         (Method::Post, "api/keys") => {
             let kind = match input["kind"].as_str() {
@@ -2155,14 +2167,11 @@ mod tests {
 
     /// D2 et D3 : les gestes sur clic (vérifier maintenant, choisir ou réinstaller une version, installer, chercher sur Hugging Face, télécharger)
     /// ne lisent pas l'option : le code des mises à jour et des téléchargements n'en dépend pas, donc ils restent permis. Un garde ajouté là
-    /// par erreur fait échouer ce test.
+    /// par erreur fait échouer ce test. **Exception voulue (15/12, C3 tâche 8)** : `engines_step.rs` lit l'option pour refuser le téléchargement
+    /// d'un programme de moteur (`ENGINE_DOWNLOAD`) ; les mises à jour de Scriibe et la recherche Hugging Face restent permises.
     #[test]
     fn strict_offline_manual_update_and_download_gestures_stay_allowed() {
-        for (name, source) in [
-            ("update.rs", include_str!("update.rs")),
-            ("downloads.rs", include_str!("downloads.rs")),
-            ("engines_step.rs", include_str!("engines_step.rs")),
-        ] {
+        for (name, source) in [("update.rs", include_str!("update.rs")), ("downloads.rs", include_str!("downloads.rs"))] {
             assert!(!source.contains("strict_offline"), "{name} ne doit pas lire hors ligne strict (gestes sur clic permis)");
         }
         let mod_rs = include_str!("mod.rs");

@@ -112,7 +112,7 @@ while IFS= read -r row <&3; do
       case "$id" in
         whisper)
           # whisper.cpp ne publie pas de whisper-server pour Linux ni pour Mac : compilé ici depuis le commit épinglé.
-          src="$work/whisper.cpp"
+          src="$work/whisper.cpp-$tag"
           git clone --depth 1 --branch "$tag" "https://github.com/$upstream" "$src"
           [ -n "$commit" ] && [ "$(git -C "$src" rev-parse HEAD)" = "$commit" ] || fail "whisper.cpp $tag : le commit n'est plus celui du verrou ($commit) : refusé"
           if [ "$system" = "macos-arm64" ]; then

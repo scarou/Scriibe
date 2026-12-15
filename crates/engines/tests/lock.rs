@@ -145,8 +145,15 @@ fn the_catalogue_starts_with_one_more_version_per_engine_and_installs_nothing_ou
     defaults.sort();
     assert_eq!(defaults, ["b12864", "b5907"]);
     assert!(parsed.get("llama").unwrap().file("windows-x64", "vulkan").is_some());
-    // R3 : aucune version recommandée tant que le banc n'a pas parlé.
-    assert!(parsed.versions("llama").iter().chain(parsed.versions("whisper").iter()).all(|v| !v.recommended));
+    // R3 : le banc a parlé pour llama.cpp (la version par défaut), pas pour whisper.cpp.
+    let recommended: Vec<String> = parsed
+        .versions("llama")
+        .iter()
+        .chain(parsed.versions("whisper").iter())
+        .filter(|v| v.recommended)
+        .map(|v| v.version.clone())
+        .collect();
+    assert_eq!(recommended, ["b12864"]);
 }
 
 #[test]

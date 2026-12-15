@@ -165,6 +165,18 @@ pub fn is_verified(folder: &Path, program: &str, file: &EngineFile) -> bool {
         && (mark.get("fichiers").is_none() || check_all_files(folder, &mark).is_ok())
 }
 
+/// Un dossier dont la marque porte la liste des fichiers et dont le programme et tous les fichiers sont intacts : sain, même si la
+/// somme du zip du manifeste courant n'est plus celle de la marque (la CI des moteurs reconstruit les zips à chaque Release : une
+/// version gardée, installée par une Release précédente, était refusée « modifiée » alors qu'elle était intacte, essai du 15/12, D5).
+fn is_intact(folder: &Path, program: &str) -> bool {
+    let Some(mark) = read_mark(folder) else { return false };
+    if mark.get("fichiers").is_none() {
+        return false;
+    }
+    let Ok(program_sum) = hash_file(&folder.join(program)) else { return false };
+    mark["programme"].as_str() == Some(program_sum.as_str()) && check_all_files(folder, &mark).is_ok()
+}
+
 /// Le message d'un moteur modifié depuis son installation, **avec ses valeurs** : la page le reconnaît par ce modèle
 /// (`langues/en/interface.json`, même texte).
 pub const MODIFIED: &str = "{engine} {version} a été modifié depuis son installation : réinstalle-le (Installation → Versions)";
@@ -282,15 +294,21 @@ pub fn install_beside(
     }
     let target = managed::version_folder(engines, id, &engine.version, variant).ok_or_else(|| fail("dossier refusé".into()))?;
     let state = rollback::read_state(engines, id);
-    if is_verified(&target, program, file) {
+    if is_verified(&target, program, file) || is_intact(&target, program) {
         if state.previous.as_deref() != Some(folder.as_str()) {
             set_installed(engines, id, Some(&folder)).map_err(|e| fail(format!("état illisible ({e})")))?;
             clean(engines, io.log);
         }
         return Ok(InstallState::AlreadyInstalled);
     }
-    // Un dossier gardé (précédent, mis de côté) qui ne passe pas la vérification n'est jamais remplacé en silence.
-    if target.exists() && state.installed.as_deref() != Some(folder.as_str()) && kept_folders(engines, id).contains(&folder) {
+    // Un dossier gardé (précédent, mis de côté) dont la marque ne correspond plus (modifié) n'est jamais remplacé en silence. Un dossier
+    // **sans aucune marque** (installé avant les marques : essai réel du 15/12, C3 tâche 8) n'a rien à examiner : l'installation demandée
+    // (le bouton a déjà montré source, taille et destination) le remplace par le zip vérifié.
+    if target.exists()
+        && read_mark(&target).is_some()
+        && state.installed.as_deref() != Some(folder.as_str())
+        && kept_folders(engines, id).contains(&folder)
+    {
         return Err(fail("le dossier gardé a été modifié : pas remplacé (réinstalle la version en service d'abord)".into()));
     }
     std::fs::create_dir_all(engines.join(id)).map_err(|e| fail(format!("dossier des moteurs ({e})")))?;
@@ -379,12 +397,13 @@ pub fn write_choice(engines: &Path, id: &str, version: Option<&str>) -> std::io:
     managed::write_atomic(&path, text.as_bytes())
 }
 
-/// Où en est chaque version du catalogue sur cet ordinateur, pour la variante en service : `in-service`, `previous` (rétablissable par
+/// Où en est chaque version du catalogue sur cet ordinateur, pour la variante en service : `in-service` (ou `damaged` : en service mais refusé au lancement), `previous` (rétablissable par
 /// « Revenir »), `installed` (rangée à côté, prête à être mise en service) ou `to-download`. Lecture du disque seulement.
 pub fn version_states(
     engines: &Path,
     id: &str,
     variant: &str,
+    program: &str,
     listed: &[managed::ListedVersion],
 ) -> Vec<(managed::ListedVersion, &'static str)> {
     let current = managed::current_folder(current_text(engines).as_deref(), id);
@@ -395,8 +414,18 @@ pub fn version_states(
             let folder = managed::folder_name(&l.version, variant);
             let is = |other: &Option<String>| folder.is_some() && *other == folder;
             let kind = if is(&current) {
-                "in-service"
-            } else if is(&state.previous) && engines.join(id).join(folder.as_deref().unwrap_or_default()).is_dir() {
+                // En service mais refusé au lancement : la page propose « Réinstaller ».
+                if folder.as_ref().is_some_and(|f| verify_folder(&engines.join(id).join(f), program, id).is_err()) {
+                    "damaged"
+                } else {
+                    "in-service"
+                }
+            } else if is(&state.previous)
+                && folder.as_ref().is_some_and(|f| verify_folder(&engines.join(id).join(f), program, id).is_ok())
+                && engines.join(id).join(folder.as_deref().unwrap_or_default()).is_dir()
+            {
+                // « Précédente, gardée » seulement si le dossier est sain : un dossier d'avant les marques ne peut pas servir au retour,
+                // la carte le dit « à télécharger » (essai réel du 15/12, C3 tâche 8).
                 "previous"
             } else if folder.as_ref().is_some_and(|f| engines.join(id).join(f).join(VERIFIED_FILE).is_file()) {
                 "installed"
@@ -468,7 +497,7 @@ pub fn put_in_service(
         return Ok(None);
     }
     let target = managed::version_folder(engines, id, &engine.version, variant).ok_or_else(|| format!("{id} : version illisible"))?;
-    if !is_verified(&target, program, file) {
+    if !is_verified(&target, program, file) && !is_intact(&target, program) {
         return Err(format!("{id} {} n'est pas installée (ou a été modifiée) : installe-la d'abord", engine.version));
     }
     let Some(ready) = prepare_inner(engines, engine, system, variant, program, target_scriibe, io, false)? else { return Ok(None) };
@@ -497,8 +526,74 @@ pub fn install_and_put_in_service(
     free_space: &dyn Fn(&Path) -> Option<u64>,
     io: &Io,
 ) -> Result<Option<Prepared>, String> {
+    if repair_in_service(engines, engine, system, variant, program, free_space, io)? {
+        return Ok(None);
+    }
     install_beside(engines, engine, system, variant, program, free_space, io)?;
     put_in_service(engines, engine, default, system, variant, program, target_scriibe, io)
+}
+
+/// « Réinstaller » : la version **en service** dont le dossier est refusé au lancement (modifié, ou sans marque : installée avant les
+/// marques) est retéléchargée, vérifiée contre le manifeste (taille et SHA-256 avant toute décompression), décompressée dans un dossier
+/// d'essai, marquée, puis seulement alors mise à la place du dossier refusé (qui ne sert plus : Scriibe ne le lance pas). `Ok(false)` :
+/// ce n'est pas la version en service, ou son dossier est sain : rien n'est fait. Échec : le dossier d'essai disparaît, rien ne change.
+pub fn repair_in_service(
+    engines: &Path,
+    engine: &ManagedEngine,
+    system: &str,
+    variant: &str,
+    program: &str,
+    free_space: &dyn Fn(&Path) -> Option<u64>,
+    io: &Io,
+) -> Result<bool, String> {
+    let id = engine.id.as_str();
+    let fail = |e: String| format!("{id} {} : {e}", engine.version);
+    let folder = managed::folder_name(&engine.version, variant).ok_or_else(|| format!("{id} : version illisible"))?;
+    if managed::current_folder(current_text(engines).as_deref(), id).as_deref() != Some(folder.as_str()) {
+        return Ok(false);
+    }
+    let target = managed::version_folder(engines, id, &engine.version, variant).ok_or_else(|| fail("dossier refusé".into()))?;
+    if verify_folder(&target, program, id).is_ok() {
+        return Ok(false);
+    }
+    let file = engine.file(system, variant).ok_or_else(|| format!("{id} : pas de fichier {system} {variant} dans le manifeste"))?;
+    let need = needed_space(file.size);
+    if let Some(free) = free_space(&engines.join(id)) {
+        if free < need {
+            return Err(NO_SPACE
+                .replace("{need}", &need.div_ceil(1_048_576).to_string())
+                .replace("{free}", &(free / 1_048_576).to_string()));
+        }
+    }
+    let stage = engines.join(id).join(format!(".essai-{folder}"));
+    let _ = std::fs::remove_dir_all(&stage);
+    let staged = (|| -> Result<(), String> {
+        let bytes = (io.fetch)(file)?;
+        check_zip(&bytes, file)?;
+        std::fs::create_dir_all(&stage).map_err(|e| format!("dossier d'essai ({e})"))?;
+        (io.extract)(&bytes, &stage, file.root.as_deref())?;
+        if !stage.join(program).exists() {
+            return Err(format!("{program} absent du zip"));
+        }
+        mark_verified(&stage, program, file)
+    })();
+    if let Err(e) = staged {
+        let _ = std::fs::remove_dir_all(&stage);
+        io.log.write(&format!("moteurs: réinstallation de {id} {folder} refusée : {e}"));
+        return Err(fail(e));
+    }
+    // Le serveur ne tourne pas sur un dossier refusé, mais s'il tourne encore (lancé avant), il est arrêté avant le remplacement.
+    if let Err(e) = (io.stop_running)(id) {
+        let _ = std::fs::remove_dir_all(&stage);
+        return Err(fail(e));
+    }
+    let _ = std::fs::remove_dir_all(&target);
+    if let Err(e) = managed::rename_dir_retried(&stage, &target) {
+        let _ = std::fs::remove_dir_all(&stage);
+        return Err(fail(format!("rangement du dossier impossible ({e})")));
+    }
+    io.log.write(&format!("moteurs: {id} {folder} réinstallé (le dossier en service était refusé)"));
+    Ok(true)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -527,7 +622,7 @@ fn prepare_inner(
     let target = managed::version_folder(engines, id, &engine.version, variant).ok_or_else(|| fail("dossier refusé".into()))?;
     let stage = engines.join(id).join(format!(".essai-{folder}"));
     // Un dossier déjà là n'est repris que si son contenu est vérifié (marque + programme inchangé), pas à son nom.
-    let kept = is_verified(&target, program, file);
+    let kept = is_verified(&target, program, file) || is_intact(&target, program);
     // Un dossier vérifié (gardé d'avant) est essayé tel quel ; sinon téléchargé, vérifié, décompressé dans un dossier d'essai.
     let tried: PathBuf = if kept {
         target.clone()

@@ -97,9 +97,15 @@ fn only_the_default_version_can_carry_the_recommended_mark() {
 
 #[test]
 fn the_engine_card_names_the_version_in_service_and_its_place_in_the_catalogue() {
-    // Le catalogue livré (verrou embarqué) : la version par défaut d'abord, sans recommandée tant que le banc n'a pas parlé.
+    // Le catalogue livré (verrou embarqué) : la version par défaut d'abord ; llama.cpp la recommande depuis le banc du moteur.
     let llama = managed::embedded_versions("llama");
-    assert!(llama.len() >= 2 && llama[0].is_default && llama[1..].iter().all(|v| !v.is_default) && llama.iter().all(|v| !v.recommended));
+    assert!(
+        llama.len() >= 2
+            && llama[0].is_default
+            && llama[1..].iter().all(|v| !v.is_default)
+            && llama[0].recommended
+            && llama[1..].iter().all(|v| !v.recommended)
+    );
     assert_eq!(llama.iter().find(|v| v.version == "b12977").map(|v| v.label.as_str()), Some("b12977 (v1.1.1)"));
     assert!(managed::embedded_versions("inconnu").is_empty());
     let engine = |version: &str| {
@@ -107,7 +113,7 @@ fn the_engine_card_names_the_version_in_service_and_its_place_in_the_catalogue()
         managed::annotate(managed::describe(Some(&(PathBuf::from("/e/llama-server"), managed::Origin::Managed)), Some(&folder)), "llama")
     };
     let default = &llama[0].version;
-    assert_eq!((engine(default)["role"].as_str(), engine(default)["label"].as_str()), (Some("default"), Some(llama[0].label.as_str())));
+    assert_eq!((engine(default)["role"].as_str(), engine(default)["label"].as_str()), (Some("recommended"), Some(llama[0].label.as_str())));
     assert_eq!(engine("b12977")["role"], "catalogue");
     assert_eq!(
         (engine("b1")["role"].clone(), engine("b1")["label"].clone()),

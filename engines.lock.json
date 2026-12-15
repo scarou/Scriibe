@@ -285,7 +285,7 @@
       },
       "label": "b12864",
       "lifecycle": "Server",
-      "recommended": null,
+      "recommended": {"date": "2026-12-15", "by": "benchmark-ia-locale", "note": "aucun gain mesuré avec b13171"},
       "upstream": "ggml-org/llama.cpp",
       "version": "b12864"
     },

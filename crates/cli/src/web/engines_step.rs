@@ -164,7 +164,14 @@ pub fn installer(app: Arc<App>) -> downloads::EngineInstaller {
         let rt = runtime(log.clone());
         let data = app.config.folder().to_path_buf();
         let folder = engines.join(&install.id);
-        let fetch = |file: &managed::EngineFile| downloads::fetch_engine_zip(&install.url, file, &folder, progress);
+        // Hors ligne strict : aucun programme de moteur ne se télécharge, même sur clic (demande de l'auteur, essai réel du 15/12, C3 tâche 8).
+        let strict = settings.strict_offline;
+        let fetch = |file: &managed::EngineFile| {
+            if strict {
+                return Err(scriibe_core::offline::ENGINE_DOWNLOAD.to_string());
+            }
+            downloads::fetch_engine_zip(&install.url, file, &folder, progress)
+        };
         let extract = |bytes: &[u8], dest: &Path, root: Option<&str>| downloads::unpack_engine(bytes, dest, root);
         let stop_running = |id: &str| stop_if_idle(&app, id);
         let try_it =
@@ -190,7 +197,18 @@ pub fn installer(app: Arc<App>) -> downloads::EngineInstaller {
             &free,
             &io,
         )? {
-            Some(_) => {}
+            Some(_) => {
+                // Mise en service par le bouton : le programme que le serveur lancera à la prochaine dictée change tout de suite (sans cela
+                // il restait l'ancien jusqu'au prochain lancement de Scriibe : essai réel du 15/12, C3 tâche 8).
+                if let Some(folder) = managed::folder_name(&install.engine.version, &install.variant) {
+                    let program = engines.join(&install.id).join(folder).join(program_name(&install.id));
+                    if install.id == "whisper" {
+                        app.whisper.shared_binary().set(program, Origin::Managed);
+                    } else {
+                        app.llama.launcher().shared_binary().set(program, Origin::Managed);
+                    }
+                }
+            }
             None => log.write(&format!("moteurs: {} {} est déjà en service", install.id, install.folder)),
         }
         Ok(())
@@ -341,7 +359,7 @@ pub fn versions_view(id: &str) -> serde_json::Value {
     let current = managed::current_folder(std::fs::read_to_string(engines.join(CURRENT_ENGINES_FILE)).ok().as_deref(), id);
     let variant = current.as_deref().and_then(|f| managed::describe_folder(f).1).unwrap_or_else(default_variant);
     let choice = engine_update::read_choice(&engines, id);
-    let rows = engine_update::version_states(&engines, id, &variant, &managed::embedded_versions(id));
+    let rows = engine_update::version_states(&engines, id, &variant, program_name(id), &managed::embedded_versions(id));
     // Le bouton du programme de cette variante sur ce système (`llama-server-mac`…) : c'est son identifiant que les actions envoient.
     let program = super::catalog::ITEMS
         .iter()

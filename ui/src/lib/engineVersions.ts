@@ -7,7 +7,7 @@ export interface VersionRow {
   label: string;
   default: boolean;
   recommended: boolean;
-  state: 'in-service' | 'previous' | 'installed' | 'to-download';
+  state: 'in-service' | 'damaged' | 'previous' | 'installed' | 'to-download';
   chosen: boolean;
   /** Le bouton de programme dont l'identifiant porte l'installation (`llama-server-mac`) ; vide si ce système n'en a pas. */
   program: string | null;
@@ -19,15 +19,23 @@ export interface RowActions {
   install: boolean;
   putInService: boolean;
   test: boolean;
+  /** La version en service est refusée au lancement (modifiée, ou installée avant les marques) : la retélécharger. */
+  reinstall: boolean;
 }
 
 export function rowActions(row: VersionRow): RowActions {
   const ready = row.state === 'installed' || row.state === 'previous';
-  return { install: row.state === 'to-download' && !!row.program, putInService: ready && !!row.program, test: ready };
+  return {
+    install: row.state === 'to-download' && !!row.program,
+    putInService: ready && !!row.program,
+    test: ready,
+    reinstall: row.state === 'damaged' && !!row.program,
+  };
 }
 
 export function stateLabel(row: VersionRow, t: Translate): string {
   if (row.state === 'in-service') return t('en service');
+  if (row.state === 'damaged') return t('en service, refusée : à réinstaller');
   if (row.state === 'previous') return t('précédente, gardée');
   if (row.state === 'installed') return t('installée');
   return t('à télécharger');

@@ -30,6 +30,10 @@ pub const OLLAMA_ADDRESS: &str = "Hors ligne strict : l'adresse d'Ollama n'est p
 /// part jamais ailleurs.
 pub const UNSLOTH_ADDRESS: &str = "L'adresse d'Unsloth Desktop doit être celle de cet ordinateur (127.0.0.1 ou localhost) : la clé n'est jamais envoyée ailleurs. Corrige-la dans Moteurs et modèles.";
 
+/// Télécharger un programme de moteur (Installer, Réinstaller, Mettre en service une version absente) : refusé en hors ligne strict.
+pub const ENGINE_DOWNLOAD: &str =
+    "Hors ligne strict : télécharger un moteur va sur Internet. Décoche « Hors ligne strict » (Moteurs et modèles) pour le faire.";
+
 /// Une connexion qui sort de l'ordinateur, attrapée au dernier rempart (garde du réseau) : aucun chemin connu n'y mène.
 pub const CONNECTION: &str =
     "Hors ligne strict : cette connexion sort de l'ordinateur, elle est refusée. Décoche « Hors ligne strict » pour la permettre.";

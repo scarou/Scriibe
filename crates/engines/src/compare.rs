@@ -136,10 +136,23 @@ pub fn run_whisper<L: Launcher>(
     Ok(out)
 }
 
+/// Une prise du test, comme la dictée : prise courte en contexte réduit, refaite en plein contexte si la réponse se répète
+/// (`repeats_itself`) ; sans cette reprise, le test montrait des boucles que la dictée réelle ne produit pas (essai du 15/12, D8).
 fn whisper_request(rt: &Runtime, port: u16, wav: &[u8], language: DictationLanguage) -> Measure {
     let short = whisper::wav_seconds(wav).is_some_and(|s| s <= SHORT_MAX_SECONDS);
+    let first = whisper_request_with(rt, port, wav, language, short.then_some(SHORT_AUDIO_CTX));
+    if short && first.error.is_none() && whisper::repeats_itself(&first.text) {
+        let again = whisper_request_with(rt, port, wav, language, None);
+        if again.error.is_none() {
+            return Measure { millis: first.millis + again.millis, ..again };
+        }
+    }
+    first
+}
+
+fn whisper_request_with(rt: &Runtime, port: u16, wav: &[u8], language: DictationLanguage, audio_ctx: Option<u32>) -> Measure {
     let boundary = "scriibe-test";
-    let body = whisper::multipart_body(boundary, wav, language, &[], short.then_some(SHORT_AUDIO_CTX));
+    let body = whisper::multipart_body(boundary, wav, language, &[], audio_ctx);
     let request = HttpRequest::post(format!("http://127.0.0.1:{port}/inference"), body, Duration::from_secs(60))
         .header("Content-Type", format!("multipart/form-data; boundary={boundary}"));
     let started = rt.clock.now();

@@ -2,7 +2,7 @@
   import Card from '../components/Card.svelte';
   import { confirmBox, notice } from '../lib/dialog.svelte';
   import { onMount } from 'svelte';
-  import { api } from '../lib/api';
+  import { api, openLink } from '../lib/api';
   import { percent } from '../lib/format';
   import { mo } from '../lib/display.svelte';
   import { t } from '../lib/i18n.svelte';
@@ -286,7 +286,8 @@
         {#if found.up_to_date}
           <div class="ok">{t('✔ Tu as déjà cette version.')}</div>
         {:else if found.manual}
-          <div class="warn">{t('Cette version se met à jour à la main : télécharge-la depuis sa page sur GitHub.')} <a href={found.release_url} target="_blank" rel="noreferrer">{found.release_url}</a></div>
+          {@const link = found.release_url}
+          <div class="warn">{t('Cette version se met à jour à la main : télécharge-la depuis sa page sur GitHub.')} <a href={found.release_url} onclick={(e) => openLink(e, link)}>{found.release_url}</a></div>
         {:else if found.unverifiable && u.installs}
           <div class="warn">{t('Version publiée, pas encore vérifiable : Scriibe ne l’installe pas. Réessaie plus tard.')}</div>
           <div class="muted">{server(found.unverifiable)}</div>

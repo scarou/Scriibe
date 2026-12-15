@@ -2,6 +2,14 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## 0.27.0 — 2026-12-15 · Versions des moteurs, veille et Unsloth Desktop
+
+- **Ce que tu vois** : (1) **Installation → carte « Versions des moteurs »** : la version en service de llama.cpp et Whisper, des versions à installer à côté, mettre en service, revenir à la précédente ou à la version par défaut ; llama.cpp b12864 est marquée « recommandée » ; (2) **« Tester »** compare deux versions (12 phrases pour llama.cpp, prises au micro pour Whisper) ; (3) bouton de **veille** des nouvelles versions publiées, sans téléchargement ; (4) **Unsloth Desktop** comme moteur de mise au propre (clé rangée dans le coffre du système), et les programmes llama.cpp d'Unsloth au catalogue.
+- **Plus sûr** : la somme de chaque fichier d'un moteur est contrôlée avant de le lancer ; en « Hors ligne strict », aucun programme de moteur n'est téléchargé.
+- **Aide** (fr, en, es) mise à jour.
+- **Essai** (15/12, Mac) : versions, installation à côté, mise en service, retour, tests, veille, Unsloth Desktop.
+- **Connu** : « Mots justes » ne compte pas les mots en trop ; « Unsloth Desktop est fermé » peut s'afficher alors qu'il tourne.
+
 ## 0.26.0 — 2026-12-15 · Fidélité du texte dicté ; micro et commandes vocales
 
 - **Ce que tu vois** : (1) une phrase courte que Whisper écrit deux fois est retranscrite à nouveau au lieu d'être collée en double ; (2) les signes et guillemets dictés sont remis après la mise au propre ; « arobase » fonctionne pour tout domaine ; (3) un titre cité entre guillemets est remis à l'infinitif ; (4) **Dictionnaire** : une entrée qui contredit une règle intégrée est signalée ; (5) l'ouverture du micro est relancée en cas d'échec, avec un message clair ; (6) l'**historique** garde les commandes vocales réussies, avec leur étiquette et un filtre.

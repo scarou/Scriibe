@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import Card from './Card.svelte';
   import { confirmBox, notice } from '../lib/dialog.svelte';
-  import { api, type DownloadProgress } from '../lib/api';
+  import { api, openLink, type DownloadProgress } from '../lib/api';
   import { fmt, mo, when } from '../lib/display.svelte';
   import { t } from '../lib/i18n.svelte';
   import { percent } from '../lib/format';
@@ -65,12 +65,17 @@
     [t('Télécharger {name} ({size})', { name: r.name ?? '', size: mo(r.size ?? 0) }), t('depuis {url}', { url: r.url ?? '' }), t('vers {dest} ?', { dest: r.dest ?? '' })].join('\n');
 
   /** Installer ou mettre en service : nom, taille réelle et source d'abord (comme « Voir la taille et la source »), puis confirmation. */
-  async function fetchVersion(id: string, confirm: string, extra?: string) {
+  async function fetchVersion(id: string, confirm: string, extra?: string, onDisk?: string) {
     busy = id;
     try {
-      const r = await api<Resolved>('downloads/resolve', { id });
-      if (!r.ok) return void (await notice(r.error ? t(r.error) : t('fichier introuvable')));
-      if (!(await confirmBox([question(r), extra].filter(Boolean).join('\n'), { confirm }))) return;
+      if (onDisk) {
+        // Version déjà sur cet ordinateur : rien à télécharger, donc pas de carte de téléchargement (essai réel du 15/12).
+        if (!(await confirmBox([t('{version} est déjà sur cet ordinateur : rien à télécharger.', { version: onDisk }), extra].filter(Boolean).join('\n'), { confirm }))) return;
+      } else {
+        const r = await api<Resolved>('downloads/resolve', { id });
+        if (!r.ok) return void (await notice(r.error ? t(r.error) : t('fichier introuvable')));
+        if (!(await confirmBox([question(r), extra].filter(Boolean).join('\n'), { confirm }))) return;
+      }
       const out = await api('downloads/start', { id, confirmed: true });
       if (!out.ok) await notice(t(out.error));
     } finally {
@@ -82,10 +87,36 @@
 
   const tryFirst = () => t('Scriibe essaie d’abord cette version avec tes modèles ; si elle ne les lit pas, rien ne change. Le changement joue à la prochaine dictée.');
   const install = (row: VersionRow) => fetchVersion(installId(row, true), t('Installer'));
-  const putInService = (row: VersionRow) => fetchVersion(installId(row, false), t('Mettre en service'), tryFirst());
+  const putInService = (row: VersionRow) => fetchVersion(installId(row, false), t('Mettre en service'), tryFirst(), row.label);
+  const reinstall = (row: VersionRow) => fetchVersion(installId(row, false), t('Réinstaller'));
+  /** Le retour de la carte : un seul bouton. La version précédente gardée d'abord (essai avec tes modèles, rien à télécharger) ; sinon la version par défaut. */
+  let going = $state<string | null>(null);
+  function previousOf(id: EngineId): { version: string; label: string } | null {
+    const e = id === 'whisper' ? status.value?.whisper : status.value?.llama;
+    if (e?.engine?.origin !== 'managed' || !e.previous) return null;
+    const version = e.previous.version ?? '';
+    return { version, label: rows[id].find((r) => r.version === version)?.label ?? version };
+  }
+  async function goBack(id: EngineId, label: string, before: string) {
+    if (!(await confirmBox([t('Revenir à {engine} {version} ?', { engine: label, version: before }), tryFirst()].join('\n'), { confirm: t('Revenir') }))) return;
+    going = id;
+    try {
+      const out = await api<{ ok: boolean; error?: string; to?: string }>('engines/back', { id });
+      if (out.ok) await notice(t('{engine} est revenu à la version {version} ; elle sert à la prochaine dictée.', { engine: label, version: before }));
+      else await notice(out.error ? t(out.error) : t('retour impossible'));
+    } finally {
+      going = null;
+      await status.refresh();
+      await load();
+    }
+  }
   const backToDefault = (id: EngineId) => {
     const def = rows[id].find((r) => r.default && r.program);
-    if (def?.program) void fetchVersion(def.program, t('Revenir à la version par défaut'), tryFirst());
+    // `programme@version` (et non le programme seul) : l'avancement et l'échec s'affichent alors sur la ligne de cette version.
+    if (def?.program) {
+      const onDisk = def.state === 'previous' || def.state === 'installed' ? def.label : undefined;
+      void fetchVersion(installId(def, false), t('Revenir à la version par défaut'), tryFirst(), onDisk);
+    }
   };
 
   function openTest(id: EngineId, row: VersionRow) {
@@ -173,15 +204,16 @@
         {/each}
       </tbody>
     </table>
+    <p>{t('Résumé sur {total} phrases. Chaque ligne se lit « version en service → version testée ».', { total: r.summary.of })}</p>
     <ul>
-      <li>{t('Durée médiane : {a} → {b}', { a: seconds(r.summary.a.median_millis, fmt), b: seconds(r.summary.b.median_millis, fmt) })}</li>
+      <li>{t('Durée médiane par phrase : {a} → {b}', { a: seconds(r.summary.a.median_millis, fmt), b: seconds(r.summary.b.median_millis, fmt) })}</li>
       {#if id === 'llama'}
-        <li>{t('Vitesse médiane : {a} → {b} jetons/s', { a: speed(r.summary.a.median_speed), b: speed(r.summary.b.median_speed) })}</li>
-        <li>{t('Garde-fous de Scriibe : {a} → {b} sorties acceptées sur {total}', { a: r.summary.accepted_a ?? 0, b: r.summary.accepted_b ?? 0, total: r.summary.of })}</li>
+        <li>{t('Vitesse médiane de génération : {a} → {b} jetons/s', { a: speed(r.summary.a.median_speed), b: speed(r.summary.b.median_speed) })}</li>
+        <li>{t('Garde-fous de Scriibe (sorties jugées utilisables) : {a} → {b} sur {total}', { a: r.summary.accepted_a ?? 0, b: r.summary.accepted_b ?? 0, total: r.summary.of })}</li>
       {:else if !r.silence_only}
         <li>{t('Mots justes : {a} → {b}', { a: percentOf(r.summary.right_a), b: percentOf(r.summary.right_b) })}</li>
       {/if}
-      <li>{t('Textes identiques : {n} sur {total}', { n: r.summary.identical, total: r.summary.of })}</li>
+      <li>{t('Textes identiques (les deux versions écrivent la même chose) : {n} sur {total}', { n: r.summary.identical, total: r.summary.of })}</li>
     </ul>
     <p class="muted">{t('Pas de verdict : c’est à toi de juger. Le résultat reste en mémoire jusqu’à la fermeture de Scriibe.')}</p>
   </div>
@@ -225,7 +257,7 @@
     <td>{#if stable}{releaseLine('stable', seen, when, t)}{:else}—{/if}</td>
     <td>{releaseLine('latest', seen, when, t)}</td>
     <td>
-      {#if seen?.latest?.url}<a href={seen.latest.url} target="_blank" rel="noreferrer">{t('Voir sur GitHub')}</a>{/if}
+      {#if seen?.latest?.url}{@const link = seen.latest.url}<a href={link} onclick={(e) => openLink(e, link)}>{t('Voir sur GitHub')}</a>{/if}
     </td>
   </tr>
 {/snippet}
@@ -244,22 +276,30 @@
               <tr>
                 <td>{row.label}</td>
                 <td class="muted">{marks(row, t).join(' · ')}</td>
-                <td class={row.state === 'in-service' ? 'ok' : ''}>{stateLabel(row, t)}</td>
-                <td class="buttons">
+                <td class={row.state === 'in-service' ? 'ok' : row.state === 'damaged' ? 'bad' : ''}>{stateLabel(row, t)}</td>
+                <td><div class="buttons">
                   {#if p?.state === 'running'}
                     <span class="muted">{mo(p.done ?? 0)} / {mo(p.total ?? 0)} ({percent(p.done ?? 0, p.total ?? 0)} %)</span>
                   {:else}
-                    {#if actions.install}<button onclick={() => install(row)} disabled={busy !== null}>{t('Installer')}</button>{/if}
+                    {#if actions.install}<button onclick={() => install(row)} disabled={busy !== null || strictOffline}>{t('Installer')}</button>{/if}
+                    {#if actions.reinstall}<button onclick={() => reinstall(row)} disabled={busy !== null || strictOffline}>{t('Réinstaller')}</button>{/if}
                     {#if actions.test}<button onclick={() => openTest(e.id, row)}>{t('Tester')}</button>{/if}
                     {#if actions.putInService}<button onclick={() => putInService(row)} disabled={busy !== null}>{t('Mettre en service')}</button>{/if}
-                    {#if p?.state === 'failed'}<div class="bad">{t('Échec : {error}', { error: p.error ?? '' })}</div>{/if}
+                    {#if p?.state === 'failed' && row.state !== 'in-service'}<div class="bad">{t('Échec : {error}', { error: p.error ?? '' })}</div>{/if}
                   {/if}
-                </td>
+                </div></td>
               </tr>
             {/each}
           </tbody>
         </table>
-        {#if canReturnToDefault(rows[e.id])}
+        {#if strictOffline}<p class="muted">{t('Hors ligne strict : installer ou réinstaller une version va sur Internet ; décoche l’option pour le faire.')}</p>{/if}
+        {#if previousOf(e.id)}
+          {@const before = previousOf(e.id)!}
+          <p class="muted">{t('La version précédente {previous} est gardée.', { previous: before.label })}</p>
+          <button onclick={() => goBack(e.id, e.label, before.label)} disabled={going !== null || busy !== null} title={t('Essaie d’abord la version précédente avec tes modèles ; si elle ne passe pas l’essai, rien ne change.')}>
+            {going === e.id ? t('Essai en cours…') : t('Revenir à la version précédente ({version})', { version: before.label })}
+          </button>
+        {:else if canReturnToDefault(rows[e.id])}
           <button onclick={() => backToDefault(e.id)} disabled={busy !== null}>{t('Revenir à la version par défaut')}</button>
         {/if}
         {#if testing?.id === e.id}{@render testPanel(testing)}{/if}

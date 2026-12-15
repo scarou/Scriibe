@@ -453,3 +453,9 @@ export type DownloadProgress = { state: 'idle' | 'running' | 'done' | 'failed'; 
 export type HubAnswer =
   | { mode: 'files'; repo: string; kind: 'llama' | 'whisper'; files: { name: string; size: number; note: string | null; downloadable: boolean; id: string }[] }
   | { mode: 'search'; repos: { repo: string; downloads: number; likes: number }[] };
+
+/** Un lien de la page vers GitHub : la fenêtre de Scriibe n'ouvre pas `target="_blank"`, c'est le navigateur du système qui l'ouvre, au clic. */
+export function openLink(event: Event, url: string): void {
+  event.preventDefault();
+  void api('open-link', { url });
+}

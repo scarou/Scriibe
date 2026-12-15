@@ -13,15 +13,16 @@ const row = (over: Partial<VersionRow>): VersionRow => ({
 
 describe('versions des moteurs : actions', () => {
   it('une version à télécharger s’installe seulement, une installée ou précédente se teste et se met en service, celle en service ne fait rien', () => {
-    expect(rowActions(row({ state: 'to-download' }))).toEqual({ install: true, putInService: false, test: false });
-    expect(rowActions(row({ state: 'installed' }))).toEqual({ install: false, putInService: true, test: true });
-    expect(rowActions(row({ state: 'previous' }))).toEqual({ install: false, putInService: true, test: true });
-    expect(rowActions(row({ state: 'in-service' }))).toEqual({ install: false, putInService: false, test: false });
+    expect(rowActions(row({ state: 'to-download' }))).toEqual({ install: true, putInService: false, test: false, reinstall: false });
+    expect(rowActions(row({ state: 'installed' }))).toEqual({ install: false, putInService: true, test: true, reinstall: false });
+    expect(rowActions(row({ state: 'previous' }))).toEqual({ install: false, putInService: true, test: true, reinstall: false });
+    expect(rowActions(row({ state: 'damaged' }))).toEqual({ install: false, putInService: false, test: false, reinstall: true });
+    expect(rowActions(row({ state: 'in-service' }))).toEqual({ install: false, putInService: false, test: false, reinstall: false });
   });
 
   it('sans bouton de programme pour ce système, rien ne s’installe ni ne se met en service (mais une version prête se teste)', () => {
     expect(rowActions(row({ state: 'to-download', program: null })).install).toBe(false);
-    expect(rowActions(row({ state: 'installed', program: null }))).toEqual({ install: false, putInService: false, test: true });
+    expect(rowActions(row({ state: 'installed', program: null }))).toEqual({ install: false, putInService: false, test: true, reinstall: false });
   });
 
   it('« Revenir à la version par défaut » seulement quand une autre version est en service', () => {
@@ -41,6 +42,7 @@ describe('versions des moteurs : actions', () => {
 
   it('les états et les repères sont lisibles', () => {
     expect(stateLabel(row({ state: 'in-service' }), t)).toBe('en service');
+    expect(stateLabel(row({ state: 'damaged' }), t)).toBe('en service, refusée : à réinstaller');
     expect(stateLabel(row({ state: 'previous' }), t)).toBe('précédente, gardée');
     expect(marks(row({ default: true }), t)).toEqual(['par défaut']);
     expect(marks(row({ default: true, recommended: true, chosen: true }), t)).toEqual(['recommandée', 'choisie']);
