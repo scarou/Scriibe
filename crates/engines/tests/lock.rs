@@ -357,6 +357,7 @@ fn lock_without_catalogue(dir: &Path) -> PathBuf {
 const WHISPER_B5454_COMMIT: &str = "d1be6fde11ac6e0407606b4e42fe72d34add8037";
 
 #[test]
+#[cfg_attr(windows, ignore = "scripts de maintenance Mac et Linux ; « bash » y désigne celui de WSL")]
 fn the_add_script_writes_the_catalogue_entries_of_the_lock_from_the_github_data_alone() {
     let dir = temp_dir("ajout");
     let path = lock_without_catalogue(&dir);
@@ -378,6 +379,7 @@ fn the_add_script_writes_the_catalogue_entries_of_the_lock_from_the_github_data_
 }
 
 #[test]
+#[cfg_attr(windows, ignore = "scripts de maintenance Mac et Linux ; « bash » y désigne celui de WSL")]
 fn the_add_script_refuses_what_the_catalogue_rules_forbid() {
     let dir = temp_dir("refus");
     let path = lock_without_catalogue(&dir);
@@ -429,6 +431,7 @@ fn the_add_script_refuses_what_the_catalogue_rules_forbid() {
 /// Les scripts qui lisent le verrou sont au moins syntaxiquement corrects (la CI réelle ne tourne qu'à l'essai de la tâche 8) ; `shellcheck`
 /// aussi quand le poste l'a.
 #[test]
+#[cfg_attr(windows, ignore = "scripts de maintenance Mac et Linux ; « bash » y désigne celui de WSL")]
 fn the_scripts_that_read_the_lock_have_a_valid_syntax() {
     let tools = repo_root().join("tools");
     for script in ["moteurs_ci.sh", "signer_manifeste.sh", "ajouter_version_moteur.sh"] {
