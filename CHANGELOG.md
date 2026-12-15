@@ -2,6 +2,13 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## 0.26.0 — 2026-12-15 · Fidélité du texte dicté ; micro et commandes vocales
+
+- **Ce que tu vois** : (1) une phrase courte que Whisper écrit deux fois est retranscrite à nouveau au lieu d'être collée en double ; (2) les signes et guillemets dictés sont remis après la mise au propre ; « arobase » fonctionne pour tout domaine ; (3) un titre cité entre guillemets est remis à l'infinitif ; (4) **Dictionnaire** : une entrée qui contredit une règle intégrée est signalée ; (5) l'ouverture du micro est relancée en cas d'échec, avec un message clair ; (6) l'**historique** garde les commandes vocales réussies, avec leur étiquette et un filtre.
+- **Aide** (fr, en, es) mise à jour.
+- **Essai** (14/12, Mac) : fidélité du texte, micro et commandes vocales.
+- **Connu** : les commandes refusées ou non reconnues ne laissent pas de trace dans l'historique ; avec Qwen3.5-2B, les titres cités restent souvent à l'impératif.
+
 ## 0.25.0 — 2026-12-08 · Dossier des modèles au choix (LM Studio) ; corrections des essais Windows
 
 - **Ce que tu vois** : (1) **Modèles → carte « Dossier des modèles »** : « Dossier de LM Studio » (le bouton n'apparaît que si LM Studio est trouvé), « Choisir un dossier… » ou « Aucun (dossier de Scriibe seul) ». Les modèles de ce dossier sont **lus sur place** : Scriibe ne les copie, ne les déplace, ne les modifie et ne les supprime jamais ; le choix est gardé au redémarrage. (2) **Menu du modèle GGUF** (Moteurs et modèles) rangé en groupes : essayés, adaptés, non adaptés (grisés, avec leur raison : trop gros, en plusieurs parties, pas encore téléchargé depuis iCloud ou OneDrive…) ; un modèle du dossier choisi est suivi de « (dossier choisi) » et le chemin du modèle choisi s'affiche sous le menu. (3) **Carte « Modèles recommandés »**, avec Gemma 4 E4B. (4) La carte « Programmes » ne montre que ceux de ton système.
