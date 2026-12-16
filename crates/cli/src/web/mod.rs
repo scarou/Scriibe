@@ -690,14 +690,14 @@ fn handle(ctx: &Context, mut request: Request) {
         }
         // Sauvegarde complète : l'enregistrer (relue avant de dire « fait »), puis la restaurer (aperçu, accord, relance : les fichiers sont
         // échangés au lancement suivant, avant toute lecture).
-        (Method::Post, "api/backup/export") => ok(
-            request,
+        (Method::Post, "api/backup/export") => ok(request, {
+            ctx.history.purge_commands();
             backup::export(
                 ctx.app.config.folder(),
                 ctx.app.config.profile_folder().as_deref(),
                 &uninstall::protected_roots(&ctx.app.config.settings()),
-            ),
-        ),
+            )
+        }),
         (Method::Post, "api/backup/import/read") => ok(request, backup::read(&input)),
         (Method::Post, "api/backup/import/cancel") => ok(request, backup::cancel()),
         (Method::Post, "api/backup/import/apply") => {
@@ -1493,14 +1493,17 @@ fn history_choice(input: &Value) -> (bool, bool, Option<i64>) {
     (input["keep_text"].as_bool().unwrap_or(true), input["keep_command_text"].as_bool().unwrap_or(false), input["keep_days"].as_i64())
 }
 
-/// Applique « garder le texte » et la durée de conservation : l'historique est purgé ou effacé (définitif, l'aperçu a été montré),
-/// puis les réglages sont enregistrés.
+/// Applique « garder le texte » et la durée de conservation : les réglages sont enregistrés, puis l'historique est purgé ou effacé
+/// (définitif, l'aperçu a été montré).
 fn apply_history_change(ctx: &Context, keep_text: bool, keep_command_text: bool, keep_days: Option<i64>) -> Result<(), String> {
-    let settings = ctx.history.update(|store, calendar, now| {
-        store.apply_history_change(calendar, now, keep_text, keep_command_text, keep_days);
-        store.settings.clone()
-    });
-    ctx.app.config.save_settings(&settings).map_err(|e| e.to_string())
+    // Les réglages d'abord : une commande qui se termine entre les deux lit déjà la nouvelle case, et un refus d'écriture n'efface rien.
+    let mut settings = ctx.app.config.settings();
+    settings.keep_dictation_text = keep_text;
+    settings.keep_command_text = keep_command_text;
+    settings.history_keep_days = keep_days.map(scriibe_core::retention::clamped);
+    ctx.app.config.save_settings(&settings).map_err(|e| e.to_string())?;
+    ctx.history.update(|store, calendar, now| store.apply_history_change(calendar, now, keep_text, keep_command_text, keep_days));
+    Ok(())
 }
 
 fn record_start(ctx: &Context) -> Result<String, String> {

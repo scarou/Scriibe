@@ -154,9 +154,13 @@ pub fn build(config: Arc<FileConfig>, log: Arc<FileLog>, platform: Platform, cho
     });
 
     let settings_source = config.clone();
-    let history: Arc<dyn HistorySink> = choices
-        .history
-        .unwrap_or_else(|| Arc::new(FileHistory::open(config.profile_folder().unwrap_or(folder), move || settings_source.settings())));
+    let history: Arc<dyn HistorySink> = choices.history.unwrap_or_else(|| {
+        let trusted = config.clone();
+        let history = FileHistory::open(config.profile_folder().unwrap_or(folder), move || settings_source.settings())
+            .erase_only_if(move || trusted.problems().is_empty());
+        history.purge_commands();
+        Arc::new(history)
+    });
     let config_dyn: Arc<dyn ConfigSource> = config.clone();
     let prefill = Arc::new(crate::prefill::PrefillSink::default());
     let controller = Controller::new(Deps {

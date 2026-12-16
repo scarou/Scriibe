@@ -716,6 +716,7 @@ struct HistoryState {
 pub struct FileHistory {
     state: Mutex<HistoryState>,
     settings: Box<dyn Fn() -> AppSettings + Send + Sync>,
+    may_erase: Box<dyn Fn() -> bool + Send + Sync>,
 }
 
 /// Lit l'historique d'un dossier. Un fichier qui existe mais ne se lit pas est mis de côté (`.bak`) avant que l'historique vide ne l'écrase.
@@ -754,7 +755,28 @@ impl FileHistory {
     /// `settings` : les réglages courants (« garder le texte », durée de conservation).
     pub fn open(folder: PathBuf, settings: impl Fn() -> AppSettings + Send + Sync + 'static) -> Self {
         let (store, raw_history, raw_archive) = load_store(&folder);
-        Self { state: Mutex::new(HistoryState { folder, store, raw_history, raw_archive }), settings: Box::new(settings) }
+        let state = Mutex::new(HistoryState { folder, store, raw_history, raw_archive });
+        Self { state, settings: Box::new(settings), may_erase: Box::new(|| true) }
+    }
+
+    /// L'effacement des phrases de commandes est définitif : il attend que `check` dise les réglages fiables. Un fichier illisible fait lire
+    /// la case « décochée » par défaut, ce qui n'est pas un choix de la personne.
+    pub fn erase_only_if(mut self, check: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        self.may_erase = Box::new(check);
+        self
+    }
+
+    /// Efface du disque les phrases de commandes que la case ne permet plus de garder, sans attendre la prochaine lecture (au lancement,
+    /// au changement d'utilisateur, avant une sauvegarde). N'écrit rien s'il n'y a rien à effacer.
+    pub fn purge_commands(&self) {
+        self.purge(&mut self.lock());
+    }
+
+    fn purge(&self, state: &mut HistoryState) {
+        state.store.settings = (self.settings)();
+        if (self.may_erase)() && state.store.erase_unkept_command_text() > 0 {
+            Self::persist(state);
+        }
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HistoryState> {
@@ -780,6 +802,7 @@ impl FileHistory {
         }
         let (store, raw_history, raw_archive) = load_store(&folder);
         *state = HistoryState { folder, store, raw_history, raw_archive };
+        self.purge(&mut state);
     }
 
     pub fn dictation_count(&self) -> usize {
@@ -795,7 +818,9 @@ impl FileHistory {
     pub fn update<R>(&self, f: impl FnOnce(&mut Store, &Calendar<Local>, DateTime<Utc>) -> R) -> R {
         let mut state = self.lock();
         state.store.settings = (self.settings)();
-        state.store.erase_unkept_command_text();
+        if (self.may_erase)() {
+            state.store.erase_unkept_command_text();
+        }
         let (calendar, now) = (Calendar::new(Local), Utc::now());
         state.store.apply_retention_if_due(&calendar, now);
         let result = f(&mut state.store, &calendar, now);
@@ -879,6 +904,23 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn kept_command_phrases_are_erased_at_purge_but_never_on_doubtful_settings() {
+        let dir = std::env::temp_dir().join(format!("scriibe-purge-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let kept = || AppSettings { keep_command_text: true, ..AppSettings::default() };
+        let mut command = Dictation::new(Utc::now(), "Notes", "phrase secrète", "phrase secrète", 30, 1.0, 1);
+        command.command = Some(scriibe_core::history::VoiceCommand { id: "inconnue".into(), ok: false });
+        FileHistory::open(dir.clone(), kept).record(command);
+        let on_disk = || std::fs::read_to_string(dir.join("history.json")).unwrap().contains("phrase secrète");
+        FileHistory::open(dir.clone(), AppSettings::default).erase_only_if(|| false).purge_commands();
+        assert!(on_disk(), "réglages douteux : rien n'est effacé");
+        FileHistory::open(dir.clone(), AppSettings::default).purge_commands();
+        assert!(!on_disk(), "case décochée : effacée du disque sans attendre une lecture");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
