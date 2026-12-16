@@ -173,6 +173,23 @@ fn a_closed_unsloth_gives_a_clear_message_after_one_health_request() {
     assert_no_leak(&world, &[err.message]);
 }
 
+/// M-U1 : Unsloth Desktop tourne mais répond lentement (il charge un modèle) : le délai dépassé ne se dit pas « fermé ».
+#[test]
+fn a_slow_unsloth_is_not_reported_as_closed() {
+    let world = FakeWorld::new();
+    world.route("/api/health", |_| {
+        Err(scriibe_engines::http::NetworkError("http://127.0.0.1:8888/api/health: Network Error: timed out reading response".into()))
+    });
+    let c = cleaner(&world, Some(KEY));
+    let err = c.cleanup("euh bonjour", &settings(), &[]).unwrap_err();
+    assert!(err.message.starts_with("Unsloth Desktop ne répond pas à temps"), "{}", err.message);
+    assert!(!err.message.contains("fermé"));
+    assert_eq!(calls(&world), ["GET /api/health"], "rien d'autre n'est tenté");
+    // Le délai laissé à la santé est large (8 s) : un serveur occupé a le temps de répondre.
+    assert_eq!(world.requests()[0].timeout, std::time::Duration::from_secs(8));
+    assert_no_leak(&world, &[err.message]);
+}
+
 #[test]
 fn no_model_loaded_gives_a_clear_message() {
     let world = FakeWorld::new();

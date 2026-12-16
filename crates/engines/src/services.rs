@@ -164,6 +164,12 @@ struct Endpoint {
     extra: Map<String, Value>,
 }
 
+/// L'échec réseau est-il un délai dépassé (le serveur est là mais lent) plutôt qu'une connexion refusée (rien n'écoute) ?
+fn is_timeout(error: &str) -> bool {
+    let low = error.to_lowercase();
+    low.contains("timed out") || low.contains("timeout") || low.contains("10060")
+}
+
 /// Une clé refusée par Unsloth Desktop (401, 403) : le message dit où la corriger. Ni en-tête ni corps ne passent dans l'erreur.
 fn unsloth_refused(ep: &Endpoint, e: ServiceError) -> ServiceError {
     if ep.service == UNSLOTH && matches!(e.status, Some(401 | 403)) {
@@ -413,8 +419,15 @@ impl Cleaner {
     /// permises : `GET /api/health` (sans clé), `GET /api/inference/loaded-models` (avec clé), puis le `POST /v1/chat/completions` de
     /// l'appelant. **Jamais** de chargement ni de déchargement : la personne choisit et charge son modèle dans Unsloth.
     fn unsloth_ready(&self, ep: &Endpoint, settings: &AppSettings) -> Result<String, ServiceError> {
-        let health = HttpRequest::get(format!("{}/api/health", ep.base), Duration::from_secs(3)).without_redirects();
+        // Délai large : Unsloth Desktop qui charge un modèle ou génère répond lentement, sans être fermé (M-U1).
+        let health = HttpRequest::get(format!("{}/api/health", ep.base), Duration::from_secs(8)).without_redirects();
         match self.http.send(health) {
+            // Il tourne mais ne répond pas à temps : ce n'est pas « fermé » (le serveur accepte la connexion, ou la ligne se coupe en route).
+            Err(e) if is_timeout(&e.0) => {
+                return Err(ServiceError::new(
+                    "Unsloth Desktop ne répond pas à temps (il charge peut-être un modèle) : réessaie dans un instant",
+                ));
+            }
             Err(_) => return Err(ServiceError::new("Unsloth Desktop est fermé : ouvre-le et charge un modèle")),
             Ok(r) if !(200..300).contains(&r.status) => {
                 return Err(ServiceError { message: format!("Unsloth Desktop : erreur {}", r.status), status: Some(r.status) });

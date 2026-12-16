@@ -145,10 +145,26 @@
   ];
   let symbol = $derived(bullets.find((b) => b.id === v?.listBullet)?.symbol ?? '-');
   let listSayings = $derived([
-    { said: 'tiret · puce', example: `${symbol} du lait` },
-    { said: 'point un · point 2…', example: '1. 2. 3.' },
-    { said: 'numéro suivant', example: 'le numéro d’après' },
+    { said: t('tiret · puce'), example: `${symbol} ${t('du lait')}` },
+    { said: t('point un · point 2…'), example: '1. 2. 3.' },
+    { said: t('numéro suivant'), example: t('le numéro d’après') },
   ]);
+  /**
+   * Les signes communs sont écrits en français dans le pack : ils s'affichent dans la langue de l'interface (clé = le texte français).
+   * Un signe dont le nom traduit existe déjà dans la liste (ceux de la langue elle-même) n'est pas répété.
+   */
+  const COMMON_SAID = [
+    tx('ouvrez la parenthèse'), tx('fermez la parenthèse'), tx('ouvrez les guillemets'), tx('fermez les guillemets'),
+    tx('ouvrez le crochet'), tx('fermez le crochet'), tx('points de suspension'), tx('point à la ligne'), tx('retour à la ligne'),
+    tx('nouveau paragraphe'), tx('à la ligne (dit seul)'), tx('antislash'), tx('underscore'), tx('tilde'), tx('esperluette'),
+    tx('astérisque'), tx('hashtag'),
+  ];
+  let shownSigns = $derived.by(() => {
+    const seen = new Set<string>();
+    return signs
+      .map((s) => ({ said: COMMON_SAID.includes(s.said) ? t(s.said) : s.said, written: s.written }))
+      .filter((s) => (seen.has(s.said + '\u0000' + s.written) ? false : (seen.add(s.said + '\u0000' + s.written), true)));
+  });
 
   /** Les retours à la ligne et espaces insécables ne se voient pas : on les montre. */
   function shown(written: string): string {
@@ -673,7 +689,7 @@
 
 <Card id="dictionary-signes-dictes" title={t('Signes dictés')} help="dictionary" intro={t('Toujours reconnus, avec leurs variantes (« ouvre » ou « ouvrez », « ferme » ou « fermez la parenthèse », « retour » ou « passe à la ligne »…). Pour un signe à toi, ajoute une correction : « trois points d’exclamation » → !!!')}>
   <div class="chips">
-    {#each signs as sign (sign.said)}
+    {#each shownSigns as sign (sign.said + sign.written)}
       <span class="sign">{sign.said} → <b>{shown(sign.written)}</b></span>
     {/each}
   </div>

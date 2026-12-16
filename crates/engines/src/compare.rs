@@ -196,9 +196,27 @@ pub fn whisper_phrases(language: DictationLanguage) -> [&'static str; 3] {
     }
 }
 
-/// La part des mots de `expected` que `heard` contient (mots significatifs, comme le banc de dictée), de 0 à 1.
+/// Les mots justes (mots significatifs, comme le banc de dictée), de 0 à 1 : les mots attendus retrouvés, **moins les mots en trop**.
+/// Chaque mot attendu ne compte qu'une fois par occurrence ; la part est rapportée au plus grand des deux textes, si bien qu'un mot
+/// ou une phrase répétés (boucle de whisper) font baisser le score au lieu de le laisser à 100 %.
 pub fn words_right(expected: &str, heard: &str) -> f64 {
-    scriibe_core::text::overlap(expected, heard).kept
+    use scriibe_core::text::significant_word_list as words;
+    let (want, got) = (words(expected), words(heard));
+    if want.is_empty() && got.is_empty() {
+        return 1.0;
+    }
+    let mut left = got.clone();
+    let matched = want
+        .iter()
+        .filter(|w| match left.iter().position(|g| g == *w) {
+            Some(at) => {
+                left.swap_remove(at);
+                true
+            }
+            None => false,
+        })
+        .count();
+    matched as f64 / want.len().max(got.len()) as f64
 }
 
 /// Médiane d'une liste (la moyenne des deux du milieu si elle est paire) ; `None` si elle est vide.
@@ -252,6 +270,21 @@ mod tests {
     fn words_right_is_the_share_of_the_displayed_words_that_were_heard() {
         assert_eq!(words_right("il faisait beau ce matin", "il faisait beau ce matin"), 1.0);
         assert!(words_right("il faisait beau ce matin", "il faisait chaud") < 1.0);
+        assert_eq!(words_right("", ""), 1.0);
+    }
+
+    /// D7 : une phrase répétée (boucle d'hallucination de whisper) ou un mot ajouté ne laissent plus le score à 100 %.
+    #[test]
+    fn words_right_counts_the_extra_and_repeated_words_too() {
+        let phrase = "Bonjour, je voudrais réserver une table pour quatre personnes samedi soir.";
+        assert_eq!(words_right(phrase, phrase), 1.0);
+        let looped = [phrase; 9].join(" ");
+        assert!(words_right(phrase, &looped) < 0.2, "{}", words_right(phrase, &looped));
+        let one_more = format!("{phrase} merci beaucoup");
+        let score = words_right(phrase, &one_more);
+        assert!(score < 1.0 && score > 0.7, "{score}");
+        // L'ordre ne compte pas, et la casse non plus.
+        assert_eq!(words_right("beau matin", "MATIN beau"), 1.0);
         assert_eq!(whisper_phrases(DictationLanguage::MULTI), whisper_phrases(DictationLanguage::FR));
     }
 }

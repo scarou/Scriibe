@@ -161,6 +161,11 @@ pub fn looks_clean_in(text: &str, language: DictationLanguage) -> bool {
 // Hésitations et nombres en lettres (le modèle a le droit de les écrire en chiffres) : listes du pack par défaut, pour toutes les langues.
 
 fn significant_words(text: &str) -> HashSet<String> {
+    significant_word_list(text).into_iter().collect()
+}
+
+/// Les mêmes mots significatifs, dans l'ordre du texte et **avec leurs répétitions** (pour compter les mots en trop).
+pub fn significant_word_list(text: &str) -> Vec<String> {
     let lists = packs::default_lists();
     let (fillers, numbers) = (slice(lists.fillers), slice(lists.numbers));
     text.to_lowercase()

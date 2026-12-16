@@ -142,6 +142,21 @@ describe('langue de l’interface', () => {
     expect(orphans, 'traductions que ni la page ni le programme n’utilisent plus').toEqual([]);
   });
 
+  it('écran Dictionnaire : aucune clé (signes dictés et listes comprises) ne retombe sur le français en anglais ni en espagnol', () => {
+    const es = Object.entries(packFiles).find(([file]) => file.includes('/es/'))![1];
+    const source = Object.entries(files).find(([file]) => file.endsWith('/tabs/Dictionary.svelte'))![1];
+    const keys = new Set([...source.matchAll(/(?<![\w.$])tx?\(\s*'((?:[^'\\]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'")));
+    expect(keys.size, 'la lecture de l’écran Dictionnaire ne trouve rien').toBeGreaterThan(40);
+    // Les signes communs du pack français et les phrases d'exemple des listes y figurent bien.
+    for (const said of ['ouvrez la parenthèse', 'astérisque', 'tiret · puce', 'du lait']) expect(keys.has(said), said).toBe(true);
+    // Mots identiques dans les trois langues, voulus (noms de symboles ou de signes).
+    const same = new Set(['underscore', 'tilde', 'hashtag', 'esperluette']);
+    for (const [name, pack] of [['en', en], ['es', es]] as const) {
+      const fallsBack = [...keys].filter((key) => !(key in pack) || (pack[key] === key && !same.has(key)));
+      expect(fallsBack, `clés de l’écran Dictionnaire sans traduction ${name}`).toEqual([]);
+    }
+  });
+
   it('ne renvoie jamais à l’ancien onglet « Réglages → Moteurs » (essai Windows C7 : l’onglet s’appelle « Moteurs et modèles »)', () => {
     const old = /Réglages → Moteurs|Settings → Engines|Ajustes → Motores/;
     const packs = Object.values(packFiles).flatMap((pack) => Object.entries(pack).flat());
