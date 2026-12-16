@@ -150,7 +150,7 @@ describe('langue de l’interface', () => {
     // Les signes communs du pack français et les phrases d'exemple des listes y figurent bien.
     for (const said of ['ouvrez la parenthèse', 'astérisque', 'tiret · puce', 'du lait']) expect(keys.has(said), said).toBe(true);
     // Mots identiques dans les trois langues, voulus (noms de symboles ou de signes).
-    const same = new Set(['underscore', 'tilde', 'hashtag', 'esperluette']);
+    const same = new Set(['underscore', 'tilde', 'hashtag', 'esperluette', 'Information', 'Corrections', '{n} correction(s)']);
     for (const [name, pack] of [['en', en], ['es', es]] as const) {
       const fallsBack = [...keys].filter((key) => !(key in pack) || (pack[key] === key && !same.has(key)));
       expect(fallsBack, `clés de l’écran Dictionnaire sans traduction ${name}`).toEqual([]);

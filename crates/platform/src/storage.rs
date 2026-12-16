@@ -795,6 +795,7 @@ impl FileHistory {
     pub fn update<R>(&self, f: impl FnOnce(&mut Store, &Calendar<Local>, DateTime<Utc>) -> R) -> R {
         let mut state = self.lock();
         state.store.settings = (self.settings)();
+        state.store.erase_unkept_command_text();
         let (calendar, now) = (Calendar::new(Local), Utc::now());
         state.store.apply_retention_if_due(&calendar, now);
         let result = f(&mut state.store, &calendar, now);

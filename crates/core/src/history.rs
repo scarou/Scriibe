@@ -447,6 +447,21 @@ impl Store {
         }
     }
 
+    /// Case « Garder le texte des commandes vocales » décochée : efface les phrases de commandes encore gardées (écrites avant la case, ou
+    /// case décochée ailleurs) ; « aucune trace » vaut aussi pour l'existant. Renvoie le nombre d'entrées changées.
+    pub fn erase_unkept_command_text(&mut self) -> usize {
+        if self.settings.keep_command_text {
+            return 0;
+        }
+        let mut erased = 0;
+        for d in self.history.iter_mut().filter(|d| d.is_command() && d.has_text()) {
+            d.raw_text.clear();
+            d.final_text.clear();
+            erased += 1;
+        }
+        erased
+    }
+
     /// Applique la durée de conservation choisie, une fois par jour (au lancement, à chaque dictée, à l'ouverture des pages).
     pub fn apply_retention_if_due<Tz: TimeZone>(&mut self, cal: &Calendar<Tz>, now: DateTime<Utc>) {
         let Some(days) = self.settings.history_keep_days else { return };

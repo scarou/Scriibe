@@ -262,6 +262,23 @@ fn voice_commands_4_08_keep_command_text_off_erases_the_heard_phrase_only() {
     assert_eq!(store.history[0].final_text, "texte dicté");
 }
 
+/// Case décochée : les phrases de commandes déjà gardées (écrites avant la case) sont effacées à la prochaine lecture de l'historique ;
+/// cochée, rien n'est touché ; les dictées ne bougent jamais.
+#[test]
+fn voice_commands_4_14_unkept_command_text_is_erased_from_existing_entries() {
+    let c = cal();
+    let mut store = Store::default();
+    store.settings.keep_command_text = true;
+    store.add(&c, now(), command_at(now()));
+    store.add(&c, now(), Dictation::new(now(), "Mail", "brut", "texte dicté", 2, 1.0, 0));
+    assert_eq!(store.erase_unkept_command_text(), 0, "cochée : rien n'est touché");
+    store.settings.keep_command_text = false;
+    assert_eq!(store.erase_unkept_command_text(), 1);
+    assert!(store.history[1].raw_text.is_empty() && store.history[1].is_command());
+    assert_eq!(store.history[0].final_text, "texte dicté");
+    assert_eq!(store.erase_unkept_command_text(), 0);
+}
+
 /// Une commande refusée ou non reconnue est une entrée comme les autres : même format, ne compte dans aucune statistique, phrase
 /// gardée seulement si le réglage est coché.
 #[test]
