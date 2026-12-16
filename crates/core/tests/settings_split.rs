@@ -50,7 +50,7 @@ fn the_decision_one_table_is_followed() {
         assert_eq!(owner_of(key), Some(Owner::User), "{key}");
     }
     // L'historique et les statistiques suivent l'utilisateur, avec leurs trois réglages (relecture C1).
-    for key in ["keepDictationText", "historyKeepDays", "typingWPM"] {
+    for key in ["keepDictationText", "keepCommandText", "historyKeepDays", "typingWPM"] {
         assert_eq!(owner_of(key), Some(Owner::User), "{key}");
     }
     for key in ["hotkey", "dictationKeys", "translateKeys", "formatShortcuts", "microphoneUID", "startSoundName", "transcriptionEngine"] {

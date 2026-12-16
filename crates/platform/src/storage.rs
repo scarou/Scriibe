@@ -923,7 +923,7 @@ mod tests {
 
         // Garder 30 jours : la dictée de il y a 40 jours part, ses totaux restent dans l'archive.
         let kept = history.update(|store, calendar, now| {
-            store.apply_history_change(calendar, now, true, Some(30));
+            store.apply_history_change(calendar, now, true, false, Some(30));
             (store.history.len(), store.archive.iter().map(|d| d.words).sum::<i64>())
         });
         assert_eq!(kept, (1, 20));

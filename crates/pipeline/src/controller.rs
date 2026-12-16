@@ -1010,9 +1010,9 @@ impl Controller {
         use std::sync::atomic::Ordering;
         let deps = &self.inner.deps;
         let id = command.id.clone();
-        // Une commande qui porte un texte dicté (recherche, objet de mail) ne laisse que son identifiant : la phrase entendue contiendrait
-        // la requête ou l'objet, que l'Aide promet de ne pas garder.
-        let heard = if command.argument.is_some() { "" } else { heard };
+        // La phrase entendue n'est gardée que si « Garder le texte des commandes vocales » est coché (décoché par défaut) ; sinon l'entrée ne
+        // porte que l'identifiant et le résultat. Cochée, la phrase d'une recherche ou d'un mail avec objet contient la requête ou l'objet.
+        let heard = if settings.keep_command_text { heard } else { "" };
         self.inner.command_failed.store(false, Ordering::SeqCst);
         let outcome = self.run_command(command, settings, context);
         if matches!(outcome, CommandOutcome::Handled) {
@@ -1020,6 +1020,16 @@ impl Controller {
             deps.history.record(Dictation::voice_command((deps.wall_clock)(), &deps.apps.current().name, heard, &id, ok));
         }
         outcome
+    }
+
+    /// Une commande refusée ou non reconnue : ce que Whisper a entendu, au même format qu'une commande réussie (échec, identifiant du
+    /// motif). Sans « Garder le texte des commandes vocales », rien n'est écrit : une entrée sans phrase n'apprendrait rien (règle d'avant).
+    fn record_refused(&self, heard: &str, id: &str, settings: &AppSettings) {
+        if !settings.keep_command_text || heard.trim().is_empty() {
+            return;
+        }
+        let deps = &self.inner.deps;
+        deps.history.record(Dictation::voice_command((deps.wall_clock)(), &deps.apps.current().name, heard, id, false));
     }
 
     /// Sous la touche de commande : jamais rien de collé comme du texte. Une phrase qui n'est pas une commande donne un message fixe de la
@@ -1034,6 +1044,7 @@ impl Controller {
             }
             Route::Close => {
                 deps.log.write("commande: phrase proche d'une commande, non reconnue — rien n'est collé");
+                self.record_refused(raw, "non_reconnue", settings);
                 self.refuse(FailureKind::NotRecognised, "Commande non reconnue");
             }
             // Ni une commande, ni une phrase proche : avec une sélection, la phrase est la consigne de reformulation (étape 4).
@@ -1043,18 +1054,22 @@ impl Controller {
                     "commande: phrase de plus de {} mots, dictée prise par mégarde — rien n'est collé",
                     scriibe_core::commands::INSTRUCTION_MAX_WORDS
                 ));
+                self.record_refused(raw, "trop_longue", settings);
                 self.refuse(FailureKind::NotRecognised, "Commande trop longue");
             }
             Route::Disabled => {
                 deps.log.write("commande: phrase d'une commande désactivée — rien n'est fait");
+                self.record_refused(raw, "desactivee", settings);
                 self.refuse(FailureKind::NotRecognised, "Commande désactivée");
             }
             Route::EmptySearch => {
                 deps.log.write("commande: recherche sans rien à chercher — rien n'est ouvert");
+                self.record_refused(raw, "recherche_vide", settings);
                 self.refuse(FailureKind::NotDone, "Rien à chercher");
             }
             Route::UnknownSearch => {
                 deps.log.write("commande: « nouvelle recherche » avec un site inconnu — rien n'est ouvert");
+                self.record_refused(raw, "site_inconnu", settings);
                 self.refuse(FailureKind::NotRecognised, "Site de recherche inconnu");
             }
         }
@@ -1083,6 +1098,7 @@ impl Controller {
             SelectedRead::Text(text) if !text.expose().trim().is_empty() => text,
             SelectedRead::Text(_) | SelectedRead::NoSelection => {
                 deps.log.write("commande: aucune commande reconnue et aucune sélection — rien n'est collé");
+                self.record_refused(instruction, "inconnue", settings);
                 self.refuse(FailureKind::NotRecognised, "Commande inconnue");
                 return;
             }

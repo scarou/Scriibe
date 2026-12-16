@@ -240,6 +240,7 @@ fn what_the_import_writes_is_only_user_keys_and_never_a_computer_field_from_the_
         ("hotkey", json!("fn")),
         ("openRouterKey", json!("sk-vol")),
         ("keepDictationText", json!(false)),
+        ("keepCommandText", json!(true)),
         ("typingWPM", json!(1)),
         ("history", json!([{"text": "x"}])),
         ("activeProfile", json!("AAAA")),
@@ -253,7 +254,7 @@ fn what_the_import_writes_is_only_user_keys_and_never_a_computer_field_from_the_
     }
     let text = serde_json::to_string(&built.profile).unwrap();
     assert!(!text.contains("pirate") && !text.contains("sk-vol") && !text.contains("activeProfile") && !text.contains("schemaVersion"));
-    for key in ["keepDictationText", "historyKeepDays", "typingWPM"] {
+    for key in ["keepDictationText", "keepCommandText", "historyKeepDays", "typingWPM"] {
         assert!(built.profile.get(key).is_none(), "{key} (statistiques) ne vient jamais d'un fichier");
     }
 }

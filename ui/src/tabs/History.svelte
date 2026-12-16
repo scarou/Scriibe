@@ -24,6 +24,7 @@
   let copied = $state('');
 
   let keepText = $state(true);
+  let keepCommandText = $state(false);
   let keepDays = $state<number | null>(null);
   let preview = $state('');
 
@@ -117,7 +118,7 @@
   }
 
   async function previewChange() {
-    const out = await api<{ purged: number; erased: number }>('history/preview', { keep_text: keepText, keep_days: keepDays });
+    const out = await api<{ purged: number; erased: number }>('history/preview', { keep_text: keepText, keep_command_text: keepCommandText,keep_days: keepDays });
     const parts = [];
     if (out.purged) parts.push(t('{n} dictée(s) plus anciennes seraient supprimées (leurs totaux restent)', { n: out.purged }));
     if (out.erased) parts.push(t('le texte de {n} dictée(s) serait effacé', { n: out.erased }));
@@ -127,7 +128,7 @@
   async function applyChange() {
     await previewChange();
     if (!(await confirmBox(`${preview}\n\n${t('Appliquer ces réglages ? C’est définitif.')}`, { confirm: t('Appliquer'), danger: true }))) return;
-    await api('history/apply', { keep_text: keepText, keep_days: keepDays, confirmed: true });
+    await api('history/apply', { keep_text: keepText, keep_command_text: keepCommandText,keep_days: keepDays, confirmed: true });
     await settings.load();
     await load();
   }
@@ -135,6 +136,7 @@
   onMount(async () => {
     await settings.load();
     keepText = settings.value?.keepDictationText ?? true;
+    keepCommandText = settings.value?.keepCommandText ?? false;
     keepDays = (settings.value?.historyKeepDays as number | null | undefined) ?? null;
     await load();
   });
@@ -148,6 +150,7 @@
 <div class="sticky-top">
 <Card id="conservation" title={t('Confidentialité de l’historique')} help="privacy" intro={t('Pour que ce que tu dictes ne reste pas sur le disque : par exemple un code ou une adresse dictés dans un message. Tu peux ne garder que les statistiques (nombre de mots, durée, appli), ou n’avoir que les derniers jours. Le tableau de bord reste juste dans les deux cas.')}>
   <div class="row"><label><input type="checkbox" bind:checked={keepText} onchange={previewChange} /> {t('Garder le texte des dictées (sinon seule la fiche chiffrée reste)')}</label></div>
+  <div class="row"><label><input type="checkbox" bind:checked={keepCommandText} onchange={previewChange} /> {t('Garder le texte des commandes vocales (sinon seuls la commande et son résultat restent)')}</label></div>
   <div class="row">
     <label>{t('Garder l’historique :')}
       <select value={keepDays === null ? '' : String(keepDays)} onchange={(e) => { keepDays = e.currentTarget.value === '' ? null : Number(e.currentTarget.value); void previewChange(); }}>
@@ -223,7 +226,7 @@
               <div class="text">{d.text}</div>
               {#if d.raw && d.raw !== d.text}<details><summary class="muted">{t('Ce que Whisper a entendu')}</summary><div class="text muted">{d.raw}</div></details>{/if}
             {:else}
-              <div class="muted">{d.command ? t('Phrase non gardée (réglage « Garder le texte des dictées »).') : t('Texte non gardé (réglage « Garder le texte des dictées »).')}</div>
+              <div class="muted">{d.command ? t('Phrase non gardée (réglage « Garder le texte des commandes vocales »).') : t('Texte non gardé (réglage « Garder le texte des dictées »).')}</div>
             {/if}
             {#if d.mode || d.timing || d.model}
               <div class="muted">

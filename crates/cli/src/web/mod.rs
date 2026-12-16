@@ -668,20 +668,22 @@ fn handle(ctx: &Context, mut request: Request) {
             ok(request, json!({"ok": true}))
         }
         (Method::Post, "api/history/preview") => {
-            let (keep_text, keep_days) = history_choice(&input);
-            let change = ctx.history.read(|store, calendar, now| store.preview_history_change(calendar, now, keep_text, keep_days));
+            let (keep_text, keep_command_text, keep_days) = history_choice(&input);
+            let change = ctx
+                .history
+                .read(|store, calendar, now| store.preview_history_change(calendar, now, keep_text, keep_command_text, keep_days));
             ok(request, json!({"ok": true, "purged": change.purged, "erased": change.erased}))
         }
         (Method::Post, "api/history/apply") => {
             if input["confirmed"].as_bool() != Some(true) {
                 return fail(request, 400, "confirmation manquante");
             }
-            let (keep_text, keep_days) = history_choice(&input);
+            let (keep_text, keep_command_text, keep_days) = history_choice(&input);
             let _guard = match guard(&ctx.app.config, given(&input)) {
                 Ok(guard) => guard,
                 Err(f) => return guarded(request, Err(f)),
             };
-            match apply_history_change(ctx, keep_text, keep_days) {
+            match apply_history_change(ctx, keep_text, keep_command_text, keep_days) {
                 Ok(()) => ok(request, json!({"ok": true})),
                 Err(e) => fail(request, 500, &e),
             }
@@ -1487,15 +1489,15 @@ fn write_dictionary(config: &FileConfig, input: &Value) -> Result<Value, Failure
     Ok(dictionary_view(&dictionary, config))
 }
 
-fn history_choice(input: &Value) -> (bool, Option<i64>) {
-    (input["keep_text"].as_bool().unwrap_or(true), input["keep_days"].as_i64())
+fn history_choice(input: &Value) -> (bool, bool, Option<i64>) {
+    (input["keep_text"].as_bool().unwrap_or(true), input["keep_command_text"].as_bool().unwrap_or(false), input["keep_days"].as_i64())
 }
 
 /// Applique « garder le texte » et la durée de conservation : l'historique est purgé ou effacé (définitif, l'aperçu a été montré),
 /// puis les réglages sont enregistrés.
-fn apply_history_change(ctx: &Context, keep_text: bool, keep_days: Option<i64>) -> Result<(), String> {
+fn apply_history_change(ctx: &Context, keep_text: bool, keep_command_text: bool, keep_days: Option<i64>) -> Result<(), String> {
     let settings = ctx.history.update(|store, calendar, now| {
-        store.apply_history_change(calendar, now, keep_text, keep_days);
+        store.apply_history_change(calendar, now, keep_text, keep_command_text, keep_days);
         store.settings.clone()
     });
     ctx.app.config.save_settings(&settings).map_err(|e| e.to_string())

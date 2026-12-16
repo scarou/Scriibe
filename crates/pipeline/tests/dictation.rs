@@ -2202,6 +2202,28 @@ fn under_the_command_key_the_words_said_leave_no_trace() {
     }
 }
 
+/// Variante de la précédente avec « Garder le texte des commandes vocales » coché : la phrase entendue n'est alors que dans l'historique ;
+/// ni le journal, ni la pastille, ni ce qui est collé, ni les requêtes ne la contiennent (tâche 4 du chantier C1).
+#[test]
+fn under_the_command_key_ticked_the_words_said_are_only_in_the_history() {
+    for heard in ["SECRET-123 mot de passe", "SECRET-123 mets en gras", "Mets en gras SECRET-123"] {
+        let r = rig_with(keep_commands(), heard, "ne doit pas servir", true);
+        r.paster.set_selected(FakeSelected::NoSelection);
+        r.dictate_under_key();
+        let stored = r.history.items();
+        assert!(stored.iter().any(|d| d.raw_text.contains("SECRET-123")), "{heard} : la phrase devrait être gardée : {stored:?}");
+        let elsewhere = format!(
+            "{}|{:?}|{:?}|{:?}|{:?}",
+            r.world.log.lines().join("\n"),
+            r.indicator.states(),
+            r.paster.pasted(),
+            r.paster.shortcuts(),
+            r.world.requests().iter().map(|q| String::from_utf8_lossy(&q.body).to_string() + &q.url).collect::<Vec<_>>()
+        );
+        assert!(!elsewhere.contains("SECRET"), "{heard} : trace hors de l'historique : {elsewhere}");
+    }
+}
+
 /// La commande l'emporte sur la traduction : l'indicateur de traduction est effacé et le modèle de traduction n'est jamais appelé.
 #[test]
 fn the_command_key_wins_over_the_translation_key() {
@@ -3321,17 +3343,61 @@ fn a3_a_comma_written_by_whisper_and_removed_by_the_model_stays_removed() {
 
 // ---- Historique des commandes vocales (tâche 4 du chantier C2, décision du 14/12/2026) ----
 
+/// Réglages de commande avec « Garder le texte des commandes vocales » coché.
+fn keep_commands() -> AppSettings {
+    AppSettings { keep_command_text: true, ..command_settings() }
+}
+
+/// Case décochée (par défaut) : l'entrée d'une commande réussie ne garde que l'identifiant ; aucune phrase, même celle d'une recherche.
+#[test]
+fn voice_commands_4_12_unticked_keeps_no_phrase() {
+    let r = command_rig("Mets en gras");
+    r.paster.set_selected(FakeSelected::Text("cri be".into()));
+    r.dictate_under_key();
+    let entries = r.command_entries();
+    assert_eq!(entries.len(), 1);
+    assert!(entries[0].raw_text.is_empty() && entries[0].final_text.is_empty(), "{entries:?}");
+    // Une commande non reconnue ne laisse rien du tout, ni phrase ni entrée.
+    let r = command_rig("SECRET-123 mot de passe");
+    r.dictate_under_key();
+    assert!(r.history.items().is_empty(), "{:?}", r.history.items());
+}
+
+/// Case cochée : une commande refusée ou non reconnue laisse une entrée « échec » avec ce que Whisper a entendu (même format).
+#[test]
+fn voice_commands_4_13_refused_or_unrecognised_commands_are_recorded_when_ticked() {
+    // Phrase proche d'une commande, non reconnue.
+    let r = rig_with(keep_commands(), "Mets en grasse", "ne doit pas servir", true);
+    r.dictate_under_key();
+    let entries = r.command_entries();
+    assert_eq!(entries.len(), 1, "{:?}", r.history.items());
+    let entry = &entries[0];
+    assert_eq!(entry.raw_text, "Mets en grasse");
+    assert_eq!(entry.command.as_ref().map(|c| (c.id.as_str(), c.ok)), Some(("non_reconnue", false)));
+    assert_eq!((entry.words, entry.duration, entry.corrections), (0, 0.0, 0));
+    assert!(r.dictations().is_empty() && r.paster.pasted().is_empty());
+    assert!(r.indicator.states().contains(&message("Commande non reconnue")), "{:?}", r.indicator.states());
+    // Phrase libre sans sélection : « Commande inconnue ».
+    let r = rig_with(keep_commands(), "nouveau mal réunion de lundi", "ne doit pas servir", true);
+    r.dictate_under_key();
+    let entries = r.command_entries();
+    assert_eq!(entries.len(), 1, "{:?}", r.history.items());
+    assert_eq!(entries[0].raw_text, "nouveau mal réunion de lundi");
+    assert_eq!(entries[0].command.as_ref().map(|c| (c.id.as_str(), c.ok)), Some(("inconnue", false)));
+    assert!(r.indicator.states().contains(&message("Commande inconnue")), "{:?}", r.indicator.states());
+}
+
 /// Une commande réussie laisse une entrée : la phrase entendue, l'identifiant reconnu, « réussie ». Distincte d'une dictée.
 #[test]
 fn voice_commands_4_01_a_successful_command_leaves_its_own_history_entry() {
-    let r = command_rig("Mets en gras");
+    let r = rig_with(keep_commands(), "Mets en gras", "ne doit pas servir", true);
     r.paster.set_selected(FakeSelected::Text("cri be".into()));
     r.dictate_under_key();
     assert!(r.dictations().is_empty(), "ce n'est pas une dictée");
     let entries = r.command_entries();
     assert_eq!(entries.len(), 1, "{:?}", r.history.items());
     let entry = &entries[0];
-    assert_eq!(entry.raw_text, "Mets en gras", "la phrase entendue");
+    assert_eq!(entry.raw_text, "Mets en gras", "la phrase entendue (case « Garder le texte des commandes vocales » cochée)");
     let command = entry.command.as_ref().unwrap();
     assert!(command.ok && command.id.starts_with("format."), "{command:?}");
     assert_eq!((entry.words, entry.duration, entry.corrections), (0, 0.0, 0), "rien qui entre dans les statistiques");
@@ -3340,7 +3406,7 @@ fn voice_commands_4_01_a_successful_command_leaves_its_own_history_entry() {
 /// Sans la touche de commande, la phrase d'une commande reconnue et faite est notée de la même façon.
 #[test]
 fn voice_commands_4_02_a_command_said_without_the_key_is_recorded_too() {
-    let r = rig("Ajoute au Dictionnaire !", "ne doit pas servir");
+    let r = rig_with(AppSettings { keep_command_text: true, ..local_settings() }, "Ajoute au Dictionnaire !", "ne doit pas servir", true);
     r.paster.set_selected(FakeSelected::Text("cri be".into()));
     r.dictate();
     assert!(r.dictations().is_empty());

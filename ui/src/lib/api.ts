@@ -177,6 +177,7 @@ export interface Settings {
   microphoneUID: string;
   translationLanguage: 'en' | 'es' | 'de' | 'it' | 'pt';
   keepDictationText: boolean;
+  keepCommandText: boolean;
   typingWPM: number;
   setupDone: boolean;
   overlayEnabled: boolean;

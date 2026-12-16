@@ -472,6 +472,10 @@ pub struct AppSettings {
     /// Garder le texte des dictées dans l'historique ; faux : seule la fiche chiffrée est gardée (confidentialité).
     #[serde(rename = "keepDictationText")]
     pub keep_dictation_text: bool,
+    /// Garder la phrase entendue des commandes vocales (reconnues, refusées ou non reconnues) dans l'historique ; faux (par défaut) :
+    /// l'entrée garde seulement l'identifiant et le résultat, jamais la phrase. Indépendant de `keepDictationText`.
+    #[serde(rename = "keepCommandText")]
+    pub keep_command_text: bool,
     /// Minutes sans dictée avant que `whisper-server` s'arrête ; 0 : jamais. Il revient à l'appui de la touche.
     #[serde(rename = "whisperIdleMinutes")]
     pub whisper_idle_minutes: i64,
@@ -624,6 +628,7 @@ impl Default for AppSettings {
             unsloth_url: DEFAULT_UNSLOTH_URL.into(),
             typing_wpm: 40,
             keep_dictation_text: true,
+            keep_command_text: false,
             whisper_idle_minutes: 10,
             list_bullet: ListBullet::Dash,
             voice_commands_enabled: true,
@@ -684,6 +689,7 @@ pub const USER_KEYS: &[&str] = &[
     "disabledCommands",
     "listBullet",
     "keepDictationText",
+    "keepCommandText",
     "historyKeepDays",
     "typingWPM",
 ];
@@ -892,6 +898,7 @@ impl AppSettings {
                 unsloth_url: get(o, "unslothUrl").unwrap_or(d.unsloth_url),
                 typing_wpm: get(o, "typingWPM").unwrap_or(d.typing_wpm),
                 keep_dictation_text: get(o, "keepDictationText").unwrap_or(d.keep_dictation_text),
+                keep_command_text: get(o, "keepCommandText").unwrap_or(d.keep_command_text),
                 // Une durée proposée est lue telle quelle ; une valeur écrite à la main (14, -5) devient la plus proche de celles de Scribe : le menu la connaît toujours.
                 whisper_idle_minutes: get::<i64>(o, "whisperIdleMinutes")
                     .map(|v| {

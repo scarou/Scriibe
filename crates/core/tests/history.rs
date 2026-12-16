@@ -41,7 +41,7 @@ fn store_with_ten_days() -> Store {
 #[test]
 fn history_retention_003_preview_matches_the_purge() {
     let mut store = store_with_ten_days();
-    let planned = store.preview_history_change(&cal(), now(), true, Some(3));
+    let planned = store.preview_history_change(&cal(), now(), true, true, Some(3));
     let purged = store.purge_history(&cal(), now(), 3);
     assert_eq!((planned.purged, planned.erased), (14, 0));
     assert_eq!(purged, 14);
@@ -117,8 +117,8 @@ fn history_retention_008_erase_existing_texts() {
     store.settings.keep_dictation_text = true;
     store.last_dictation_text = Some("secret".into());
     let words_before = store.total_words();
-    let plan = store.preview_history_change(&c, now(), false, None);
-    store.apply_history_change(&c, now(), false, Some(2));
+    let plan = store.preview_history_change(&c, now(), false, true, None);
+    store.apply_history_change(&c, now(), false, true, Some(2));
     assert_eq!(plan.erased, 6);
     assert!(store.history.iter().all(|d| !d.has_text()));
     assert_eq!(store.total_words(), words_before);
@@ -166,7 +166,7 @@ fn history_retention_011_deleted_last_dictation() {
 fn history_retention_012_retention_applies_by_itself() {
     let mut store = store_with_ten_days();
     let c = cal();
-    store.apply_history_change(&c, now(), false, Some(2));
+    store.apply_history_change(&c, now(), false, true, Some(2));
     let cutoff = retention_calc::cutoff(&c, 2, now());
     assert!(store.history.iter().all(|d| d.date >= cutoff));
     assert!(store.retention_day.is_some());
@@ -177,7 +177,7 @@ fn history_retention_012_retention_applies_by_itself() {
 fn history_retention_013_retention_runs_once_a_day() {
     let mut store = store_with_ten_days();
     let c = cal();
-    store.apply_history_change(&c, now(), false, Some(2));
+    store.apply_history_change(&c, now(), false, true, Some(2));
     store.add(&c, now(), Dictation::new(now() - Duration::days(30), "Mail", "", "", 5, 2.0, 0));
     assert!(store.history.iter().any(|d| d.words == 5));
 }
@@ -229,22 +229,51 @@ fn voice_commands_4_07_a_command_is_not_the_last_dictation() {
     assert_eq!(store.last_dictation_text.as_deref(), Some("texte dicté"));
 }
 
-/// « Garder le texte des dictées » décoché : la phrase entendue est effacée comme un texte dicté, la fiche (id, réussite) reste.
+/// « Garder le texte des commandes vocales » (décoché par défaut) : la phrase entendue n'est pas gardée, la fiche (id, réussite) reste ;
+/// coché, elle est gardée, quel que soit « Garder le texte des dictées » (tâche 4 du chantier C1, 16/12/2026).
 #[test]
-fn voice_commands_4_08_keep_text_off_erases_the_heard_phrase_only() {
+fn voice_commands_4_08_keep_command_text_off_erases_the_heard_phrase_only() {
     let c = cal();
     let mut store = Store::default();
-    store.settings.keep_dictation_text = false;
+    assert!(!store.settings.keep_command_text, "décoché par défaut");
+    assert!(store.settings.keep_dictation_text);
     store.add(&c, now(), command_at(now()));
     let entry = &store.history[0];
     assert!(entry.raw_text.is_empty() && entry.final_text.is_empty());
     assert_eq!(entry.command.as_ref().map(|k| (k.id.as_str(), k.ok)), Some(("format.gras", true)));
-    // Réglage coché puis décoché plus tard : même effacement.
+    // Coché : la phrase est gardée, même si le texte des dictées ne l'est pas.
     let mut store = Store::default();
+    store.settings.keep_command_text = true;
+    store.settings.keep_dictation_text = false;
     store.add(&c, now(), command_at(now()));
-    assert_eq!(store.history[0].raw_text, "mets en gras");
-    store.apply_history_change(&c, now(), false, None);
-    assert!(store.history[0].raw_text.is_empty() && store.history[0].is_command());
+    store.add(&c, now(), Dictation::new(now(), "Mail", "brut", "texte dicté", 2, 1.0, 0));
+    assert_eq!(store.history[1].raw_text, "mets en gras");
+    assert!(store.history[0].raw_text.is_empty(), "la dictée suit son propre réglage");
+    // Coché puis décoché plus tard : la phrase est effacée, les dictées ne bougent pas.
+    let mut store = Store::default();
+    store.settings.keep_command_text = true;
+    store.add(&c, now(), command_at(now()));
+    store.add(&c, now(), Dictation::new(now(), "Mail", "brut", "texte dicté", 2, 1.0, 0));
+    assert_eq!(store.history[1].raw_text, "mets en gras");
+    let plan = store.preview_history_change(&c, now(), true, false, None);
+    assert_eq!(plan.erased, 1);
+    store.apply_history_change(&c, now(), true, false, None);
+    assert!(store.history[1].raw_text.is_empty() && store.history[1].is_command());
+    assert_eq!(store.history[0].final_text, "texte dicté");
+}
+
+/// Une commande refusée ou non reconnue est une entrée comme les autres : même format, ne compte dans aucune statistique, phrase
+/// gardée seulement si le réglage est coché.
+#[test]
+fn voice_commands_4_11_unrecognised_command_entry() {
+    let c = cal();
+    let mut store = Store::default();
+    store.settings.keep_command_text = true;
+    store.add(&c, now(), Dictation::voice_command(now(), "Mail", "nouveau mal réunion de lundi", "unrecognised", false));
+    let entry = &store.history[0];
+    assert_eq!(entry.raw_text, "nouveau mal réunion de lundi");
+    assert_eq!(entry.command.as_ref().map(|k| (k.id.as_str(), k.ok)), Some(("unrecognised", false)));
+    assert_eq!((store.dictation_count(), store.total_words()), (0, 0));
 }
 
 /// La durée de conservation supprime aussi les commandes anciennes, texte compris.
@@ -254,7 +283,7 @@ fn voice_commands_4_09_retention_purges_old_commands() {
     let mut store = Store::default();
     store.add(&c, now(), command_at(now() - Duration::days(40)));
     store.add(&c, now(), command_at(now()));
-    store.apply_history_change(&c, now(), true, Some(30));
+    store.apply_history_change(&c, now(), true, true, Some(30));
     assert_eq!(store.history.len(), 1);
     assert_eq!(store.history[0].date, now());
     assert!(store.archive.is_empty());

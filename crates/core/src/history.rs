@@ -356,7 +356,9 @@ impl Store {
             self.last_dictation_text = Some(dictation.final_text.clone());
         }
         let mut kept = dictation;
-        if !self.settings.keep_dictation_text {
+        // Une commande suit son propre réglage (« Garder le texte des commandes vocales », décoché par défaut), pas celui des dictées.
+        let keep_text = if kept.is_command() { self.settings.keep_command_text } else { self.settings.keep_dictation_text };
+        if !keep_text {
             kept.raw_text.clear();
             kept.final_text.clear();
         }
@@ -403,27 +405,44 @@ impl Store {
         cal: &Calendar<Tz>,
         now: DateTime<Utc>,
         keep_text: bool,
+        keep_command_text: bool,
         keep_days: Option<i64>,
     ) -> HistoryChange {
         let cutoff = keep_days.map(|d| hr::cutoff(cal, d, now));
         let purged = cutoff.map_or(0, |cut| self.history.iter().filter(|d| d.date < cut).count());
-        let erased =
-            if keep_text { 0 } else { self.history.iter().filter(|d| d.has_text() && cutoff.is_none_or(|cut| d.date >= cut)).count() };
+        let erased = self
+            .history
+            .iter()
+            .filter(|d| {
+                let keep = if d.is_command() { keep_command_text } else { keep_text };
+                !keep && d.has_text() && cutoff.is_none_or(|cut| d.date >= cut)
+            })
+            .count();
         HistoryChange { purged, erased }
     }
 
     /// Enregistre les réglages de l'historique et les applique : dictées anciennes supprimées (totaux gardés), textes effacés
     /// (la fiche chiffrée reste). Définitif : l'appelant a montré l'aperçu avant.
-    pub fn apply_history_change<Tz: TimeZone>(&mut self, cal: &Calendar<Tz>, now: DateTime<Utc>, keep_text: bool, keep_days: Option<i64>) {
+    pub fn apply_history_change<Tz: TimeZone>(
+        &mut self,
+        cal: &Calendar<Tz>,
+        now: DateTime<Utc>,
+        keep_text: bool,
+        keep_command_text: bool,
+        keep_days: Option<i64>,
+    ) {
         self.settings.keep_dictation_text = keep_text;
+        self.settings.keep_command_text = keep_command_text;
         self.settings.history_keep_days = keep_days.map(retention::clamped);
         self.retention_day = None;
         self.apply_retention_if_due(cal, now);
-        if !keep_text {
-            for d in &mut self.history {
+        for d in &mut self.history {
+            if !(if d.is_command() { keep_command_text } else { keep_text }) {
                 d.raw_text.clear();
                 d.final_text.clear();
             }
+        }
+        if !keep_text {
             self.last_dictation_text = None;
         }
     }
