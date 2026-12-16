@@ -204,6 +204,8 @@ export interface Settings {
   captureCommandColor?: CaptureColor;
   captureTranslationColor?: CaptureColor;
   captureOpacity: number;
+  /** Secondes pendant lesquelles la pastille garde un message à lire (de 3 à 60, 10 par défaut). */
+  messageSeconds?: number;
   historyKeepDays?: number | null;
   [key: string]: unknown;
 }

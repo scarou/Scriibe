@@ -1,4 +1,5 @@
 import registry from '../../../crates/core/data/menus.json';
+import type { TabId } from './tabs';
 
 /**
  * Le chemin qu'un message cite (« Configurer → Moteurs et modèles → Versions des moteurs »), construit à partir des vrais libellés des menus.
@@ -38,4 +39,27 @@ export function cardPath(id: string, label: (french: string) => string = (s) => 
 export function resolveTokens(text: string, label: (french: string) => string = (s) => s, reg: MenuRegistry = menus): string {
   if (!text.includes('{page:') && !text.includes('{carte:')) return text;
   return text.replace(TOKEN, (whole, kind: string, id: string) => (kind === 'page' ? pagePath(id, label, reg) : cardPath(id, label, reg)) ?? whole);
+}
+
+/** Ce qu'un clic sur la pastille ouvre : la page, et la carte si le message en cite une (l'identifiant de la carte est celui de son élément). */
+export interface NavTarget {
+  kind: 'page' | 'carte';
+  id: string;
+}
+
+/** La première page ou carte d'un texte qui existe au registre ; `null` si le texte ne cite rien (la pastille n'est alors pas cliquable). */
+export function firstTarget(text: string, reg: MenuRegistry = menus): NavTarget | null {
+  for (const m of text.matchAll(TOKEN)) {
+    const kind = m[1] as NavTarget['kind'];
+    const exists = kind === 'page' ? reg.pages.some((p) => p.id === m[2]) : reg.cards.some((c) => c.id === m[2]);
+    if (exists) return { kind, id: m[2] };
+  }
+  return null;
+}
+
+/** Où aller pour ce jeton : la page (menu) et, pour une carte, l'identifiant à montrer ; `null` si le jeton ne vise rien. */
+export function navTarget(kind: string, id: string, reg: MenuRegistry = menus): { tab: TabId; anchor?: string } | null {
+  if (kind === 'page') return reg.pages.some((p) => p.id === id) ? { tab: id as TabId } : null;
+  const card = kind === 'carte' ? reg.cards.find((c) => c.id === id) : undefined;
+  return card ? { tab: card.page as TabId, anchor: card.id } : null;
 }

@@ -438,6 +438,10 @@ pub struct AppSettings {
     /// De 0,3 à 1.
     #[serde(rename = "captureOpacity")]
     pub capture_opacity: f64,
+    /// Secondes pendant lesquelles la pastille garde un message à lire (copie sans collage, refus, conseil) ; de 3 à 60, 10 par défaut.
+    /// Les erreurs de commande ou de dictée, elles, restent jusqu'à la croix. Propre à Scriibe, à l'ordinateur.
+    #[serde(rename = "messageSeconds")]
+    pub message_seconds: f64,
     #[serde(rename = "cleanupEngine")]
     pub cleanup_engine: CleanupEngine,
     /// Modèle OpenRouter.
@@ -607,6 +611,7 @@ impl Default for AppSettings {
             capture_command_color: CaptureColor::Pink,
             capture_translation_color: CaptureColor::Orange,
             capture_opacity: 1.0,
+            message_seconds: MESSAGE_SECONDS_DEFAULT,
             cleanup_engine: CleanupEngine::OpenRouter,
             cleanup_model: "anthropic/claude-haiku-4.5".into(),
             lm_studio_model: "google/gemma-4-e4b".into(),
@@ -683,6 +688,20 @@ pub const USER_KEYS: &[&str] = &[
     "typingWPM",
 ];
 
+/// Durée d'un message de la pastille : 10 s par défaut (4 s avant : trop court pour lire une phrase qui cite un chemin de menus).
+pub const MESSAGE_SECONDS_DEFAULT: f64 = 10.0;
+pub const MESSAGE_SECONDS_MIN: f64 = 3.0;
+pub const MESSAGE_SECONDS_MAX: f64 = 60.0;
+
+/// Ramène la durée choisie dans la plage permise (une valeur absurde ou non numérique redonne le défaut).
+pub fn clamped_message_seconds(seconds: f64) -> f64 {
+    if seconds.is_finite() {
+        seconds.clamp(MESSAGE_SECONDS_MIN, MESSAGE_SECONDS_MAX)
+    } else {
+        MESSAGE_SECONDS_DEFAULT
+    }
+}
+
 /// Les clés d'`AppSettings` qui restent à l'ordinateur (`settings.json`). `soundVolume` (avec les sons) et `animatedLogo` (avec
 /// l'apparence) ne sont pas dans le tableau du cadrage : ils vont avec leur groupe.
 pub const COMPUTER_KEYS: &[&str] = &[
@@ -728,6 +747,7 @@ pub const COMPUTER_KEYS: &[&str] = &[
     "captureCommandColor",
     "captureTranslationColor",
     "captureOpacity",
+    "messageSeconds",
     "animatedLogo",
     "animatedWave",
     "trialCandidates",
@@ -859,6 +879,7 @@ impl AppSettings {
                 capture_command_color: get(o, "captureCommandColor").unwrap_or(d.capture_command_color),
                 capture_translation_color: get(o, "captureTranslationColor").unwrap_or(d.capture_translation_color),
                 capture_opacity: get::<f64>(o, "captureOpacity").unwrap_or(d.capture_opacity).clamp(0.3, 1.0),
+                message_seconds: clamped_message_seconds(get::<f64>(o, "messageSeconds").unwrap_or(d.message_seconds)),
                 cleanup_engine: get(o, "cleanupEngine").unwrap_or(d.cleanup_engine),
                 cleanup_model: get(o, "cleanupModel").unwrap_or(d.cleanup_model),
                 lm_studio_model: get(o, "lmStudioModel").unwrap_or(d.lm_studio_model),

@@ -338,8 +338,20 @@ fn handle(ctx: &Context, mut request: Request) {
         // L'état de la dictée seul, léger : la ligne d'état de la barre latérale le relit chaque seconde.
         (Method::Get, "api/activity") => ok(
             request,
-            json!({"recording": ctx.app.controller.is_recording(), "busy": ctx.app.controller.is_busy(), "keys_error": lock(&ctx.keys_error).clone(), "prefill": ctx.app.prefill.has_pending()}),
+            json!({"recording": ctx.app.controller.is_recording(), "busy": ctx.app.controller.is_busy(), "keys_error": lock(&ctx.keys_error).clone(), "prefill": ctx.app.prefill.has_pending(), "nav": ctx.app.prefill.has_nav()}),
         ),
+        // La pastille d'un message qui cite une carte a été cliquée : la fenêtre principale s'ouvre sur cette carte (la page prend la demande).
+        (Method::Post, "api/overlay/open") => {
+            let opened = ctx.app.prefill.request_nav(input["kind"].as_str().unwrap_or(""), input["id"].as_str().unwrap_or(""));
+            if opened {
+                ctx.overlay.dismiss();
+            }
+            ok(request, json!({"ok": opened}))
+        }
+        (Method::Post, "api/nav") => {
+            let target = ctx.app.prefill.take_nav().map(|(kind, id)| json!({"kind": kind, "id": id}));
+            ok(request, json!({"target": target}))
+        }
         // Une deuxième Scriibe lancée par l'utilisateur demande de montrer cette fenêtre, puis s'arrête.
         (Method::Post, "api/instance/show") => {
             scriibe_platform::open::open(&format!("http://127.0.0.1:{}/{}/", ctx.port, ctx.token));

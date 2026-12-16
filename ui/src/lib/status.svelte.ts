@@ -1,14 +1,16 @@
 import { api, getKnownProfile, setKnownProfile, type Status } from './api';
 import { guessOs } from './theme';
 import { nav } from './nav.svelte';
+import { navTarget } from './menus';
 
 /** L'état de l'installation et des réglages, relu toutes les 8 s et après chaque changement. */
 class StatusStore {
   value = $state<Status | null>(null);
   failed = $state(false);
   /** La dictée en cours, relue chaque seconde par la ligne d'état de la barre latérale. */
-  activity = $state<{ recording: boolean; busy: boolean; keys_error: string | null; prefill?: boolean } | null>(null);
+  activity = $state<{ recording: boolean; busy: boolean; keys_error: string | null; prefill?: boolean; nav?: boolean } | null>(null);
   private fetchingPrefill = false;
+  private fetchingNav = false;
 
   /** Le système : celui du programme dès qu'il a répondu, deviné d'après le navigateur de la fenêtre d'ici là (logo, touches et couleur ne restent pas à Windows pendant l'attente). */
   get os(): string {
@@ -19,8 +21,24 @@ class StatusStore {
     try {
       this.activity = await api('activity');
       if (this.activity?.prefill) void this.takePrefill();
+      if (this.activity?.nav) void this.takeNav();
     } catch {
       /* `refresh` signale déjà l'absence de réponse */
+    }
+  }
+
+  /** Un clic sur la pastille d'un message qui cite une page ou une carte : on prend la demande (une seule fois) et on ouvre cet endroit. */
+  private async takeNav(): Promise<void> {
+    if (this.fetchingNav) return;
+    this.fetchingNav = true;
+    try {
+      const { target } = await api<{ target: { kind: string; id: string } | null }>('nav', {});
+      const place = target ? navTarget(target.kind, target.id) : null;
+      if (place) await nav.go(place.tab, place.anchor);
+    } catch {
+      /* la demande expire d'elle-même côté programme */
+    } finally {
+      this.fetchingNav = false;
     }
   }
 

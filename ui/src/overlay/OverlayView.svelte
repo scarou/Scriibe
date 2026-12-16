@@ -31,6 +31,7 @@
   import { caption, gradient, listeningOpacity, listeningText, modeColor, modeSign, rimStyle } from '../lib/appearance';
   import { t } from '../lib/i18n.svelte';
   import { api } from '../lib/api';
+  import { firstTarget } from '../lib/menus';
 
   /** `inline` : posé dans une page (illustration de l'Aide) au lieu de remplir la fenêtre de la pastille. */
   let { view, levels = [], inline = false }: { view: View; levels?: number[]; inline?: boolean } = $props();
@@ -50,6 +51,8 @@
   let headline = $derived(err?.kind === 'not_recognised' ? t('Commande non reconnue') : err?.kind === 'not_done' ? t('Commande non faite') : '');
   let detail = $derived(err ? t(err.message) : '');
   let showDetail = $derived(detail !== '' && detail !== headline);
+  // Un message qui cite une page ou une carte (jeton) : un clic sur la pastille ouvre la fenêtre de Scriibe à cet endroit.
+  let target = $derived(inline ? null : firstTarget(err ? err.message : v.state === 'message' ? (v.message ?? '') : ''));
 
   /** Mesure la capsule d'erreur et la dit à Scriibe : la fenêtre s'y réduit, et c'est alors seulement qu'elle accepte la souris. */
   function measure(node: HTMLElement) {
@@ -68,6 +71,17 @@
     return { destroy: () => observer.disconnect() };
   }
 
+  function openTarget() {
+    if (target) void api('overlay/open', { kind: target.kind, id: target.id }).catch(() => {});
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openTarget();
+    }
+  }
+
   function dismiss() {
     void api('overlay/dismiss', {}).catch(() => {});
   }
@@ -75,19 +89,25 @@
 
 
 {#if v.state !== 'hidden'}
-  <div class="stage" class:inline class:failing={!!err && !inline} style="align-items: {align}">
+  <div class="stage" class:inline class:failing={(!!err || !!target) && !inline} style="align-items: {align}">
     <div class="wrap" style="align-items: {align}; opacity: {opacity}">
       {#if err}
-        <div class="capsule message failure" style="background: {fill}; {rim}" use:measure>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_to_interactive_role -->
+        <div class="capsule message failure" class:cites={!!target} style="background: {fill}; {rim}" use:measure
+          role={target ? 'button' : undefined} tabindex={target ? 0 : undefined} title={target ? t('Ouvrir dans Scriibe') : undefined}
+          onclick={openTarget} onkeydown={target ? onKey : undefined}>
           <span class="icon">{err.kind === 'not_recognised' ? '?' : '!'}</span>
           <span class="body">
             {#if headline}<span class="text">{headline}</span>{/if}
             {#if showDetail}<span class="detail" class:soft={!!headline}>{detail}</span>{/if}
           </span>
-          <button class="close" type="button" aria-label={t('Fermer')} onclick={dismiss}>✕</button>
+          <button class="close" type="button" aria-label={t('Fermer')} onclick={(e) => { e.stopPropagation(); dismiss(); }}>✕</button>
         </div>
       {:else if v.state === 'message'}
-        <div class="capsule message" style="background: {fill}; {rim}">
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_to_interactive_role -->
+        <div class="capsule message" class:cites={!!target} style="background: {fill}; {rim}" use:measure
+          role={target ? 'button' : undefined} tabindex={target ? 0 : undefined} title={target ? t('Ouvrir dans Scriibe') : undefined}
+          onclick={openTarget} onkeydown={target ? onKey : undefined}>
           <span class="icon">!</span><span class="text">{v.message ? t(v.message) : ''}</span>
         </div>
       {:else if v.appearance.style === 'pill'}
@@ -131,6 +151,8 @@
   .stage { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; font: 600 13px/1 system-ui, 'Segoe UI', sans-serif; color: #fff; }
   /* Erreur qui reste : la fenêtre est réduite à la capsule (Scriibe la place à l'endroit d'une pastille ordinaire). */
   .stage.failing { padding: 0; }
+  .capsule.cites { cursor: pointer; }
+  .capsule.cites:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
   .stage.inline { position: static; padding: 8px; font-size: 13px; }
   .wrap { display: flex; flex-direction: column; gap: 6px; transition: opacity 0.15s ease-out; }
   .capsule { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 18px; border-radius: 999px; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18), 0 0 0 1px var(--edge, transparent); white-space: nowrap; max-width: 100%; }

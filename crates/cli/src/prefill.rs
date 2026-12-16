@@ -26,6 +26,8 @@ pub struct PrefillSink {
     correction: Mutex<Option<Correction>>,
     /// L'adresse de l'interface (avec son jeton), connue quand le serveur local est démarré.
     url: Mutex<Option<String>>,
+    /// Clic sur la pastille d'un message qui cite une page ou une carte : la fenêtre principale s'y ouvre dès que sa page vient le chercher.
+    nav: Mutex<Option<(String, Instant)>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -35,6 +37,36 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 impl PrefillSink {
     pub fn set_url(&self, url: String) {
         *lock(&self.url) = Some(url);
+    }
+
+    /// Clic sur la pastille : retient la page ou la carte à montrer et met la fenêtre principale devant. `kind` : « page » ou « carte »
+    /// (inconnu ou absent du registre des menus : refusé). Rend faux si rien n'a été demandé.
+    pub fn request_nav(&self, kind: &str, id: &str) -> bool {
+        let known = match kind {
+            "page" => scriibe_core::menus::page_exists(id),
+            "carte" => scriibe_core::menus::card_exists(id),
+            _ => false,
+        };
+        let Some(url) = lock(&self.url).clone().filter(|_| known) else { return false };
+        *lock(&self.nav) = Some((format!("{kind}:{id}"), Instant::now()));
+        scriibe_platform::open::open(&url);
+        true
+    }
+
+    /// Une ouverture de page ou de carte attend-elle la fenêtre ? (Lue chaque seconde par la page.)
+    pub fn has_nav(&self) -> bool {
+        let mut nav = lock(&self.nav);
+        if nav.as_ref().is_some_and(|(_, at)| at.elapsed() > KEEP) {
+            *nav = None;
+        }
+        nav.is_some()
+    }
+
+    /// La page prend la demande (une seule fois) : `("carte", "commandes-reformulation")`.
+    pub fn take_nav(&self) -> Option<(String, String)> {
+        let (target, at) = lock(&self.nav).take()?;
+        let (kind, id) = target.split_once(':')?;
+        (at.elapsed() <= KEEP).then(|| (kind.to_string(), id.to_string()))
     }
 
     /// Une demande attend-elle la page ? (Lue chaque seconde par la page : ne rend jamais le texte.)
@@ -131,5 +163,24 @@ mod tests {
         });
         assert!(!sink.can_correct());
         assert!(sink.take_correction().is_none());
+    }
+
+    /// Tâche 2 de C1 : le clic sur la pastille ne retient que ce que le registre des menus connaît, et la page ne le prend qu'une fois.
+    #[test]
+    fn a_nav_request_needs_a_known_target_and_is_taken_once() {
+        let sink = PrefillSink::default();
+        // Sans adresse de l'interface ou avec une cible inconnue : rien n'est retenu ni ouvert (`open` lancerait le navigateur).
+        assert!(!sink.request_nav("carte", "commandes-reformulation"));
+        sink.set_url("http://127.0.0.1:1/x/".into());
+        assert!(!sink.request_nav("carte", "n-existe-pas"));
+        assert!(!sink.request_nav("page", "n-existe-pas"));
+        assert!(!sink.request_nav("script", "commands"));
+        assert!(!sink.has_nav() && sink.take_nav().is_none());
+        *lock(&sink.nav) = Some(("carte:commandes-reformulation".into(), Instant::now()));
+        assert!(sink.has_nav());
+        assert_eq!(sink.take_nav(), Some(("carte".into(), "commandes-reformulation".into())));
+        assert!(!sink.has_nav() && sink.take_nav().is_none(), "une seule fois");
+        *lock(&sink.nav) = Some(("page:commands".into(), Instant::now() - KEEP - Duration::from_secs(1)));
+        assert!(!sink.has_nav(), "une demande ancienne tombe");
     }
 }

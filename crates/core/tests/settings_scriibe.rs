@@ -282,3 +282,16 @@ fn the_cleanup_limit_rule_skips_only_longer_takes_and_never_a_translation() {
     assert!(!skips_long(3600.0, &at(0), false), "Jamais");
     assert!(!skips_long(35.0, &at(30), true), "traduction : jamais sautée");
 }
+
+/// C1, tâche 2 : « Durée des messages » de la pastille (propre à Scriibe, à l'ordinateur).
+#[test]
+fn message_duration_defaults_to_ten_seconds_and_is_kept_within_bounds() {
+    assert_eq!(AppSettings::default().message_seconds, 10.0);
+    let read = |json: &str| AppSettings::from_json(json).unwrap().message_seconds;
+    assert_eq!(read(r#"{"language": "fr"}"#), 10.0, "absent : la durée par défaut");
+    assert_eq!(read(r#"{"messageSeconds": 20}"#), 20.0);
+    assert_eq!(read(r#"{"messageSeconds": 0}"#), 3.0, "trop court pour lire : relevé au minimum");
+    assert_eq!(read(r#"{"messageSeconds": 100000}"#), 60.0, "trop long : ramené au maximum");
+    assert_eq!(read(r#"{"messageSeconds": "long"}"#), 10.0, "pas un nombre : la durée par défaut");
+    assert_eq!(owner_of("messageSeconds"), Some(Owner::Computer));
+}

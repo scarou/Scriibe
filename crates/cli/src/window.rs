@@ -235,8 +235,8 @@ pub fn start_overlay(url: String, model: Arc<OverlayModel>, config: Arc<FileConf
                 model.dismiss();
             }
             let want = settings.overlay_enabled && snapshot.visible();
-            // La fenêtre n'est cliquable que réduite à la capsule d'une erreur mesurée.
-            let shape = if want && snapshot.failure.is_some() { snapshot.shape } else { None };
+            // La fenêtre n'est cliquable que réduite à la capsule mesurée d'une erreur ou d'un message qui cite une carte.
+            let shape = if want && (snapshot.failure.is_some() || snapshot.target().is_some()) { snapshot.shape } else { None };
             if failed || (want == shown && shape == shown_shape) {
                 continue;
             }

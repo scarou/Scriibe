@@ -225,6 +225,12 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
 }
 
+/// Combien de temps la pastille garde un message à lire (réglage « Durée des messages ») : copie sans collage, refus, conseil. Les
+/// confirmations brèves (« Ouverture de l'application », « Rien entendu ») gardent leur durée fixe.
+fn message_seconds(deps: &Deps) -> f64 {
+    deps.config.settings().message_seconds
+}
+
 fn seconds(duration: Duration) -> String {
     format!("{:.2} s", duration.as_secs_f64())
 }
@@ -1130,7 +1136,7 @@ impl Controller {
             ));
             if deps.paster.copy_transient(text.expose()) {
                 let message = format!("Reformulation copiée : l'application a changé, à coller avec {PASTE_SHORTCUT}");
-                deps.indicator.flash(IndicatorState::Message(message), 4.0);
+                deps.indicator.flash(IndicatorState::Message(message), message_seconds(deps));
             } else {
                 self.fail_command(FailureKind::NotDone, "Reformulation non collée : l'application a changé");
             }
@@ -1143,8 +1149,10 @@ impl Controller {
             }
             PasteOutcome::CopiedOnly(reason) => {
                 deps.log.write(&format!("commande: reformulation copiée seulement ({reason}, {took})"));
-                deps.indicator
-                    .flash(IndicatorState::Message(format!("Reformulation copiée, à coller avec {PASTE_SHORTCUT} — {reason}")), 4.0);
+                deps.indicator.flash(
+                    IndicatorState::Message(format!("Reformulation copiée, à coller avec {PASTE_SHORTCUT} — {reason}")),
+                    message_seconds(deps),
+                );
             }
         }
     }
@@ -1157,7 +1165,7 @@ impl Controller {
         let deps = &self.inner.deps;
         let refused = |why: &'static str| {
             deps.log.write(&format!("correction du texte d'origine: refusée ({why})"));
-            deps.indicator.flash(IndicatorState::Message(format!("Texte d'origine non corrigé — {why}")), 4.0);
+            deps.indicator.flash(IndicatorState::Message(format!("Texte d'origine non corrigé — {why}")), message_seconds(deps));
             Err(why)
         };
         if self.is_recording() || self.is_busy() {
@@ -1199,7 +1207,8 @@ impl Controller {
             }
             PasteOutcome::CopiedOnly(reason) => {
                 deps.log.write(&format!("correction du texte d'origine: copiée seulement ({reason})"));
-                deps.indicator.flash(IndicatorState::Message(format!("Copié, à coller avec {PASTE_SHORTCUT} — {reason}")), 4.0);
+                deps.indicator
+                    .flash(IndicatorState::Message(format!("Copié, à coller avec {PASTE_SHORTCUT} — {reason}")), message_seconds(deps));
                 Err("le collage a échoué, le mot corrigé est dans le presse-papiers")
             }
         }
@@ -1275,7 +1284,8 @@ impl Controller {
             }
             PasteOutcome::CopiedOnly(reason) => {
                 deps.log.write(&format!("commande: {} — copié seulement ({reason})", command.id));
-                deps.indicator.flash(IndicatorState::Message(format!("Copié, à coller avec {PASTE_SHORTCUT} — {reason}")), 4.0);
+                deps.indicator
+                    .flash(IndicatorState::Message(format!("Copié, à coller avec {PASTE_SHORTCUT} — {reason}")), message_seconds(deps));
             }
         }
         Some(CommandOutcome::Handled)
@@ -1396,7 +1406,10 @@ impl Controller {
                     PasteOutcome::Pasted => deps.indicator.flash(IndicatorState::Done, 0.9),
                     PasteOutcome::CopiedOnly(reason) => {
                         deps.log.write(&format!("commande: {id} — copié seulement ({reason})"));
-                        deps.indicator.flash(IndicatorState::Message(format!("Copié, à coller avec {PASTE_SHORTCUT} — {reason}")), 4.0);
+                        deps.indicator.flash(
+                            IndicatorState::Message(format!("Copié, à coller avec {PASTE_SHORTCUT} — {reason}")),
+                            message_seconds(deps),
+                        );
                     }
                 }
                 CommandOutcome::Handled
@@ -1432,8 +1445,10 @@ impl Controller {
                     PasteOutcome::Pasted => deps.indicator.flash(IndicatorState::Done, 0.9),
                     PasteOutcome::CopiedOnly(reason) => {
                         deps.log.write(&format!("commande: {id} — copié seulement ({reason})"));
-                        deps.indicator
-                            .flash(IndicatorState::Message(format!("Extrait copié, à coller avec {PASTE_SHORTCUT} — {reason}")), 4.0);
+                        deps.indicator.flash(
+                            IndicatorState::Message(format!("Extrait copié, à coller avec {PASTE_SHORTCUT} — {reason}")),
+                            message_seconds(deps),
+                        );
                     }
                 }
                 CommandOutcome::Handled
@@ -1737,20 +1752,22 @@ impl Controller {
             match command_failure {
                 // Commande ratée et simple copie : l'erreur reste affichée (avec le son) et dit aussi que le texte n'est que copié.
                 Some(failure) => self.fail_command(FailureKind::NotDone, format!("{failure} — {message}")),
-                None => deps.indicator.flash(IndicatorState::Message(message), 4.0),
+                None => deps.indicator.flash(IndicatorState::Message(message), message_seconds(deps)),
             }
         } else if let Some(failure) = command_failure {
             // Une commande reconnue qui n'a pas pu se faire (la phrase est collée comme du texte) : erreur qui reste affichée,
             // même si la traduction a remplacé la note.
             self.fail_command(FailureKind::NotDone, failure);
         } else if let Some(note) = note {
-            deps.indicator.flash(IndicatorState::Message(note), 3.0);
+            deps.indicator.flash(IndicatorState::Message(note), message_seconds(deps));
         } else if weak {
             let language = translated.map(|l| format!(" en {}", l.name())).unwrap_or_default();
-            deps.indicator
-                .flash(IndicatorState::Message(format!("Collé{language} — micro faible : rapproche-toi ou monte le volume d'entrée")), 3.5);
+            deps.indicator.flash(
+                IndicatorState::Message(format!("Collé{language} — micro faible : rapproche-toi ou monte le volume d'entrée")),
+                message_seconds(deps),
+            );
         } else if let Some(message) = self.slow_cleanup_tip(settings, slow_cleanup) {
-            deps.indicator.flash(IndicatorState::Message(message), 6.0);
+            deps.indicator.flash(IndicatorState::Message(message), message_seconds(deps));
         } else {
             deps.indicator.flash(IndicatorState::Done, 0.9);
         }

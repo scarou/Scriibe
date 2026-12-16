@@ -447,6 +447,13 @@
       </label>
       <button onclick={() => api('overlay/preview', {})} disabled={!v.overlayEnabled}>{t('Aperçu')}</button>
     </div>
+    <div class="row">
+      <label>{t('Durée des messages :')}
+        <input type="range" min="3" max="30" step="1" value={v.messageSeconds ?? 10} onchange={(e) => settings.change({ messageSeconds: Number(e.currentTarget.value) })} />
+        {t('{n} s', { n: Math.round(v.messageSeconds ?? 10) })}
+      </label>
+    </div>
+    <p class="muted">{t('Temps pendant lequel la pastille garde un message à lire (texte copié sans être collé, conseil, refus). Une erreur de commande ou de dictée reste affichée jusqu’à la croix. Un clic sur un message qui cite une carte ouvre cette carte dans Scriibe.')}</p>
   </Card>
   {/if}
 

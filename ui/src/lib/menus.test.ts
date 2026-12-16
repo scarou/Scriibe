@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { clearPacks, setPack, translate } from './i18n';
-import { cardPath, menus, pagePath, resolveTokens, TOKEN } from './menus';
+import { cardPath, firstTarget, menus, navTarget, pagePath, resolveTokens, TOKEN } from './menus';
 import { helpTab, tabGroups } from './tabs';
 
 // Les textes dont on lit les jetons : la page (sans ses tests), les sources Rust (sans leurs tests), les packs de langue et leur Aide.
@@ -143,5 +143,23 @@ describe('messages qui citent une page ou une carte', () => {
     expect(translate('Moteur de transcription non installé → {page:engines}', 'en')).toBe(
       `Transcription engine not installed → ${pack('en')['Configurer']} → ${pack('en')['Moteurs et modèles']}`,
     );
+  });
+
+  // C1, tâche 2 : un clic sur la pastille d'un message qui cite une carte ouvre cette carte.
+  it('trouve la page ou la carte qu’un message cite, et où l’ouvrir', () => {
+    expect(firstTarget('Réglage : {carte:commandes-reformulation}')).toEqual({ kind: 'carte', id: 'commandes-reformulation' });
+    expect(firstTarget('Va dans {page:style} puis {carte:sauvegarde}')).toEqual({ kind: 'page', id: 'style' });
+    expect(firstTarget('Rien entendu')).toBeNull();
+    expect(firstTarget('{carte:nulle-part}')).toBeNull();
+    expect(firstTarget('{carte:nulle-part} puis {page:engines}')).toEqual({ kind: 'page', id: 'engines' });
+    expect(navTarget('carte', 'commandes-reformulation')).toEqual({ tab: 'commands', anchor: 'commandes-reformulation' });
+    expect(navTarget('page', 'engines')).toEqual({ tab: 'engines' });
+    expect(navTarget('carte', 'nulle-part')).toBeNull();
+    expect(navTarget('page', 'nulle-part')).toBeNull();
+    expect(navTarget('script', 'commands')).toBeNull();
+  });
+
+  it('chaque carte du registre s’ouvre sur sa page, à son identifiant', () => {
+    for (const c of menus.cards) expect(navTarget('carte', c.id), c.id).toEqual({ tab: c.page, anchor: c.id });
   });
 });
