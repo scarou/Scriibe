@@ -7,6 +7,7 @@
   import { mo } from '../lib/display.svelte';
   import { t } from '../lib/i18n.svelte';
   import { settings } from '../lib/settings.svelte';
+  import { mayGoOnline } from '../lib/offline';
 
   interface UpdateState {
     windows: boolean;
@@ -68,8 +69,7 @@
   let u = $state<UpdateState | null>(null);
   let found = $state<Found | null>(null);
   /** « Hors ligne strict » : les boutons qui vont sur GitHub portent la mention « en ligne » (D2). */
-  let strictOffline = $derived(!!settings.value?.strictOffline);
-  const online = (label: string) => (strictOffline ? t('{label} (en ligne)', { label }) : label);
+  let strictOffline = $derived(!mayGoOnline(!!settings.value?.strictOffline));
   let searching = $state(false);
   /** La liste des versions qu’on peut choisir (vérifiées), une fois demandée. */
   let versions = $state<VersionEntry[] | null>(null);
@@ -209,11 +209,11 @@
         <button onclick={noticeSeen}>{t('J’ai lu')}</button>
       </div>
     {/if}
-    {#if strictOffline}<p class="muted">{t('Hors ligne strict : « Chercher une nouvelle version » va sur GitHub, seulement quand tu cliques. Rien ne se vérifie tout seul.')}</p>{/if}
+    {#if strictOffline}<p class="muted">{t('Hors ligne strict : chercher ou installer une mise à jour de Scriibe va sur Internet. Décoche « Hors ligne strict » ({page:engines}) le temps de la mise à jour, puis recoche-la.')}</p>{/if}
     <div class="row">
-      <button onclick={check} disabled={searching}>{online(t('Chercher une nouvelle version'))}</button>
-      {#if u.installs}<button onclick={reinstall} disabled={searching} title={t('Remet la même version, par exemple si un fichier est abîmé. Tes réglages et ton historique ne changent pas.')}>{online(t('Réinstaller la version {version}', { version: u.current }))}</button>{/if}
-      {#if u.installs}<button onclick={listVersions} disabled={searching} title={t('Liste les versions publiées que Scriibe peut vérifier, pour en installer une autre que la dernière (par exemple revenir de deux versions en arrière).')}>{online(t('Choisir une version'))}</button>{/if}
+      <button onclick={check} disabled={searching || strictOffline}>{t('Chercher une nouvelle version')}</button>
+      {#if u.installs}<button onclick={reinstall} disabled={searching || strictOffline} title={t('Remet la même version, par exemple si un fichier est abîmé. Tes réglages et ton historique ne changent pas.')}>{t('Réinstaller la version {version}', { version: u.current })}</button>{/if}
+      {#if u.installs}<button onclick={listVersions} disabled={searching || strictOffline} title={t('Liste les versions publiées que Scriibe peut vérifier, pour en installer une autre que la dernière (par exemple revenir de deux versions en arrière).')}>{t('Choisir une version')}</button>{/if}
       {#if u.installs && u.previous}<button onclick={revert} disabled={searching} title={t('Remet la version gardée par la dernière mise à jour, sans rien télécharger.')}>{t('Revenir à la version précédente ({version})', { version: u.previous })}</button>{/if}
     </div>
     {#if searching}<span class="muted">{t('Recherche…')}</span>{/if}
@@ -231,7 +231,7 @@
             <li>
               <b>{v.version}</b> — « {v.title} » · {t('publiée le {date}', { date: v.date.slice(0, 10) })} · {mo(v.size)} ·
               {v.action === 'update' ? t('plus récente') : v.action === 'reinstall' ? t('version installée') : t('plus ancienne')}
-              {#if v.action !== 'reinstall'}<button onclick={() => choose(v)} disabled={searching}>{t('Choisir')}</button>{/if}
+              {#if v.action !== 'reinstall'}<button onclick={() => choose(v)} disabled={searching || strictOffline}>{t('Choisir')}</button>{/if}
             </li>
           {/each}
         </ul>
@@ -269,7 +269,7 @@
           <div class="muted">{t('Tes réglages actuels sont gardés. Ton historique, ton dictionnaire et tes utilisateurs ne changent jamais.')}</div>
         {/if}
       {/if}
-      <div class="row"><button class="primary" onclick={() => install()}>{online(t('Revenir à cette version et redémarrer'))}</button></div>
+      <div class="row"><button class="primary" onclick={() => install()} disabled={strictOffline}>{t('Revenir à cette version et redémarrer')}</button></div>
     {:else if found}
       {#if !found.ok}
         <div class="bad">{server(found.error)}</div>
@@ -293,7 +293,7 @@
           <div class="muted">{server(found.unverifiable)}</div>
         {:else if found.installable}
           {#if found.refused}<div class="warn">{t('Cette version n’a pas démarré chez toi la dernière fois. Tu peux la réessayer.')}</div>{/if}
-          <div class="row"><button class="primary" onclick={() => install()}>{online(found.refused ? t('Réessayer et redémarrer') : t('Installer et redémarrer'))}</button></div>
+          <div class="row"><button class="primary" onclick={() => install()} disabled={strictOffline}>{found.refused ? t('Réessayer et redémarrer') : t('Installer et redémarrer')}</button></div>
         {:else if u.installs}
           <div class="warn">{t('Une version plus récente existe, mais elle ne contient pas encore de fichier pour ce système : réessaie plus tard.')}</div>
         {:else}

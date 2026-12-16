@@ -46,3 +46,31 @@ export function offlineView(strict: boolean, transcription: string, cleanup: str
     remoteAddress: strict && localAddress !== null && !isLocalAddress(localAddress),
   };
 }
+
+/** Les moteurs de mise au propre rangés pour le sélecteur (C2, R1) : ceux qu'on voit d'abord, puis le groupe « Avancé » (LM Studio,
+ *  Unsloth Desktop, Ollama : une autre appli à installer et régler à part). La liste des avancés vient de Rust (`advanced_engines`) ; à
+ *  défaut (état pas encore chargé), les trois connus. */
+export const MAIN_ENGINES = ['none', 'llamaCpp', 'openRouter'] as const;
+export const DEFAULT_ADVANCED_ENGINES = ['lmStudio', 'unsloth', 'ollama'];
+
+export function engineGroups(advanced: string[] | undefined): { main: string[]; advanced: string[] } {
+  const adv = advanced && advanced.length ? advanced : DEFAULT_ADVANCED_ENGINES;
+  return { main: [...MAIN_ENGINES], advanced: [...adv] };
+}
+
+/** Le modèle ou le programme se télécharge-t-il ? Jamais en hors ligne strict : la page n'envoie alors aucune requête (le Rust refuse aussi). */
+export function mayGoOnline(strict: boolean): boolean {
+  return !strict;
+}
+
+export interface CardLine {
+  /** Le modèle en service, ou `null` si aucun n'est choisi ; `others` : combien d'autres sont installés (« et N autres »). */
+  name: string | null;
+  size: number | null;
+  others: number;
+}
+
+/** La ligne d'un modèle de la carte « État de l'installation » : celui en service, plus le nombre des autres. */
+export function cardLine(current: string | undefined, others: number | undefined, size: number | null = null): CardLine {
+  return { name: current ? current : null, size: current ? size : null, others: current ? (others ?? 0) : 0 };
+}

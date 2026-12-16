@@ -466,14 +466,16 @@ Los modelos de la carpeta elegida (tarjeta «Carpeta de modelos») también apar
 - El historial, el diccionario, los ajustes y las pasadas del banco se quedan en este ordenador, en la carpeta de datos (Datos y sistema).
 - Historial, tarjeta «Privacidad del historial»: desmarca «Guardar el texto de los dictados» para conservar solo las estadísticas (fecha, aplicación, palabras, duración, tiempos); «Guardar el texto de los comandos de voz» (desmarcado por defecto) regula aparte la frase oída de los comandos; o «Conservar solo los últimos días»: los dictados más antiguos se eliminan, solo quedan totales por día, sin texto, para el Inicio. Antes de cualquier eliminación se muestra una vista previa del número de dictados afectados. Esto no cambia lo que reciben Deepgram u OpenRouter durante el dictado.
 - Las claves de Deepgram y de OpenRouter nunca se muestran ni se escriben en el registro; {{if mac}}se guardan en el llavero del Mac.{{/if}}{{if linux}}en Linux, se guardan en el llavero del escritorio (Secret Service, paquete libsecret-tools); sin llavero, no se guarda nada y las das mediante variables de entorno, antes de iniciar Scriibe.{{/if}}{{if windows}}se guardan en el Administrador de credenciales de Windows.{{/if}}
+- **Motores avanzados**: pasan por otra app (LM Studio, Unsloth Desktop, Ollama) que instalas y configuras tú; llama.cpp, integrado en Scriibe, basta para empezar. En el selector «Corrección» aparecen en el grupo «Avanzado · apps de modelos».
 - **Unsloth Desktop** (motor de limpieza en este equipo): Scriibe solo le habla en la dirección de este equipo (`localhost`, `127.0.0.1` o `::1`), incluso fuera del modo sin conexión estricta, porque su clave nunca va a otro sitio. La clave se crea en Unsloth Desktop y se pega en Motores y modelos; se guarda en el almacén seguro del sistema, nunca en un archivo ni en el registro. Scriibe no carga ni descarga ningún modelo: cargas el tuyo en Unsloth Desktop. Si Unsloth está cerrado, el dictado se pega sin limpieza, con un mensaje.
 
 ### Sin conexión estricta
 
-La casilla «Sin conexión estricta» (Motores y modelos) garantiza que nada de lo que arranca solo sale de este ordenador.
+La casilla «Sin conexión estricta» (Motores y modelos) garantiza que **nada sale de este ordenador**, ni siquiera con un clic.
 
 - **Rechazado**: Deepgram y OpenRouter (el dictado se rechaza con un mensaje, nunca con un cambio silencioso a otro motor), LM Studio u Ollama en una dirección que no sea `localhost`, `127.0.0.1` ni `::1`, la comprobación automática de versión y la puesta en marcha automática de los motores al arrancar.
-- **Permitido cuando haces clic**, con la mención «en línea»: buscar una versión nueva (en GitHub), elegir o reinstalar una versión, instalar, descargar un modelo o un motor, buscar en Hugging Face.
+- **También rechazado, incluso con un clic**: descargar un modelo o un programa (pestaña Instalación), buscar en Hugging Face, buscar o instalar una actualización de Scriibe (pestaña Actualización). Los botones aparecen desactivados, con una frase que dice qué desmarcar. Una descarga en curso se detiene al marcar la casilla (el archivo parcial se conserva).
+- **Para instalar o actualizar**: desmarca «Sin conexión estricta», haz la instalación y vuelve a marcarla.
 - **No afecta**: los comandos de voz que abren una búsqueda (Google, Amazon, YouTube, Wikipedia) o un correo nuevo. Scriibe no envía nada: abre tu navegador o tu correo, a petición tuya.
 - Si Deepgram es tu motor de transcripción, elige primero Whisper: la casilla no cambia de motor por sí sola.
 

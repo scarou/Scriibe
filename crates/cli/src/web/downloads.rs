@@ -3,6 +3,7 @@
 
 use super::hub;
 use super::update::OpenFailure;
+use scriibe_core::offline::Outgoing;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -95,7 +96,29 @@ fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(15)).timeout_read(Duration::from_secs(60)).build()
 }
 
-fn get_json(url: &str) -> Result<Value, String> {
+/// Second rempart du hors ligne strict (C2, R2) : la route a déjà refusé, mais un appelant oublié ne passe pas non plus.
+fn refuse_if_strict(what: Outgoing) -> Result<(), String> {
+    scriibe_core::offline::network_refusal(what).map_or(Ok(()), |message| Err(message.to_string()))
+}
+
+/// Un lecteur qui s'arrête dès que la case « Hors ligne strict » est cochée : un téléchargement en cours est coupé au prochain morceau
+/// (le fichier partiel reste, comme pour une annulation).
+pub(crate) struct StrictReader<R> {
+    pub(crate) inner: R,
+    pub(crate) what: Outgoing,
+}
+
+impl<R: std::io::Read> std::io::Read for StrictReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if let Some(message) = scriibe_core::offline::network_refusal(self.what) {
+            return Err(std::io::Error::other(message));
+        }
+        self.inner.read(buf)
+    }
+}
+
+fn get_json(url: &str, what: Outgoing) -> Result<Value, String> {
+    refuse_if_strict(what)?;
     let response = agent()
         .get(url)
         .set("User-Agent", "scriibe")
@@ -107,7 +130,8 @@ fn get_json(url: &str) -> Result<Value, String> {
 }
 
 /// Comme `get_json`, avec des paramètres d'adresse (encodés par `ureq`).
-fn get_json_query(url: &str, query: &[(&str, &str)]) -> Result<Value, String> {
+fn get_json_query(url: &str, query: &[(&str, &str)], what: Outgoing) -> Result<Value, String> {
+    refuse_if_strict(what)?;
     let mut request = agent().get(url).set("User-Agent", "scriibe").set("Accept", "application/json").timeout(Duration::from_secs(30));
     for (key, value) in query {
         request = request.query(key, value);
@@ -121,7 +145,7 @@ pub fn hub_list(repo: &str, kind: hub::Kind) -> Result<Vec<hub::HubFile>, String
     if !hub::valid_repo(repo) {
         return Err(format!("« {repo} » n'est pas un nom de dépôt (attendu : propriétaire/nom)"));
     }
-    let tree = get_json(&format!("https://huggingface.co/api/models/{repo}/tree/main"))?;
+    let tree = get_json(&format!("https://huggingface.co/api/models/{repo}/tree/main"), Outgoing::HubSearch)?;
     Ok(hub::files_from_tree(&tree, kind))
 }
 
@@ -131,12 +155,12 @@ pub fn hub_search(words: &str, kind: hub::Kind, sort: &str) -> Result<Vec<hub::H
     if kind == hub::Kind::Llama {
         query.push(("filter", "gguf"));
     }
-    Ok(hub::repos_from_search(&get_json_query("https://huggingface.co/api/models", &query)?))
+    Ok(hub::repos_from_search(&get_json_query("https://huggingface.co/api/models", &query, Outgoing::HubSearch)?))
 }
 
 /// Taille d'un fichier d'un dépôt Hugging Face.
 fn hub_file(repo: &str, file: &str) -> Result<(String, u64, String), String> {
-    let tree = get_json(&format!("https://huggingface.co/api/models/{repo}/tree/main"))?;
+    let tree = get_json(&format!("https://huggingface.co/api/models/{repo}/tree/main"), Outgoing::ModelDownload)?;
     let entries = tree.as_array().ok_or("liste de fichiers illisible")?;
     match entries.iter().find(|e| e["path"].as_str() == Some(file)) {
         Some(entry) => {
@@ -202,6 +226,7 @@ fn engine_resolved(engine: &str, variant: &str, engines: &Path, wanted: Option<(
 
 /// Le nom, la taille et la source de ce qu'on téléchargerait.
 pub fn resolve(id: &str, data: &Path) -> Result<Resolved, String> {
+    refuse_if_strict(Outgoing::ModelDownload)?;
     // Toujours le dossier de Scriibe, jamais le dossier de modèles choisi (lecture seule).
     let models = crate::app::models_folder(data);
     if let Some((repo, file, _)) = hub::parse_download_id(id) {
@@ -397,6 +422,7 @@ fn total_from_content_range(header: &str) -> Option<u64> {
 
 impl Source for HttpSource {
     fn open(&self, from: u64) -> Result<Opened, String> {
+        refuse_if_strict(Outgoing::ModelDownload)?;
         // https seulement, au départ comme à chaque redirection (comme le téléchargement de la mise à jour).
         match super::update::open_https(&self.url, from) {
             Ok(response) => {
@@ -407,7 +433,8 @@ impl Source for HttpSource {
                 } else {
                     length
                 };
-                Ok(Opened { reader: Box::new(response.into_reader()), start: if partial { from } else { 0 }, total })
+                let reader = StrictReader { inner: response.into_reader(), what: Outgoing::ModelDownload };
+                Ok(Opened { reader: Box::new(reader), start: if partial { from } else { 0 }, total })
             }
             // Rien à reprendre : le fichier est déjà entier, ou la reprise n'a pas de sens (fichier changé) : on repart de zéro.
             Err(OpenFailure::Status(416, response)) => {

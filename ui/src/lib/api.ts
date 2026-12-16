@@ -102,7 +102,11 @@ export interface Status {
   pause_media: boolean;
   /** Retours automatiques d'un moteur géré faits depuis le lancement (« llama.cpp b8123 n'a pas démarré, retour à b8001 »). */
   engine_notices?: string[];
-  whisper: { binary: string | null; engine?: EngineFound | null; previous?: EnginePrevious | null; models: string[]; chosen: string };
+  /** La carte « État de l'installation » : le moteur de mise au propre en service et son modèle (taille et « et N autres » pour llama.cpp). */
+  cleanup_card?: { engine: string; id: string; model: string; size: number | null; others: number };
+  /** Les moteurs de mise au propre « avancés » (autre appli à installer : LM Studio, Unsloth Desktop, Ollama), source unique côté Rust. */
+  advanced_engines?: string[];
+  whisper: { binary: string | null; engine?: EngineFound | null; previous?: EnginePrevious | null; models: string[]; chosen: string; /** Le modèle en service et le nombre d'autres installés. */ current?: string; others?: number };
   llama: { binary: string | null; /** Carte graphique compatible détectée et llama.cpp sur processeur : Vulkan est proposé (jamais imposé). */ vulkan_proposed?: boolean; engine?: EngineFound | null; previous?: EnginePrevious | null; models: string[]; /** Tous les modèles classés pour le sélecteur (essayés, adaptés, non adaptés). */ choices?: import('./modelChoice').LlamaChoice[]; chosen: string };
   /** Reformulation de la sélection : possible sur ce système ; la case d'accord est utile (moteur hors de cet ordinateur) ; accord donné. */
   rewrite: { available: boolean; needsConsent: boolean; given: boolean };

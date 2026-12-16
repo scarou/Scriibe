@@ -154,8 +154,27 @@ impl CleanupEngine {
         }
     }
 
+    /// L'identifiant que la page et le fichier de réglages emploient (`cleanupEngine`).
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "openRouter",
+            Self::LmStudio => "lmStudio",
+            Self::Unsloth => "unsloth",
+            Self::LlamaCpp => "llamaCpp",
+            Self::Ollama => "ollama",
+            Self::None => "none",
+        }
+    }
+
     pub fn is_local(self) -> bool {
         self != Self::OpenRouter
+    }
+
+    /// Moteur « avancé » : il passe par une autre appli (LM Studio, Unsloth Desktop, Ollama) qu'on installe et règle à part. llama.cpp,
+    /// intégré à Scriibe, suffit à tout le monde ; OpenRouter et « Aucun » restent visibles. Source unique : la page range le groupe
+    /// « Avancé » d'après cette marque, et le mode simple (chantier suivant) s'en servira pour masquer.
+    pub fn is_advanced(self) -> bool {
+        matches!(self, Self::LmStudio | Self::Unsloth | Self::Ollama)
     }
 
     /// Les moteurs qu'on peut comparer ou essayer (tous sauf « Aucun »).

@@ -13,7 +13,7 @@
   import { i18n, keyName, t, tx } from '../lib/i18n.svelte';
   import { idleOptions } from '../lib/idle';
   import { engineVersionLine } from '../lib/engineVersion';
-  import { isLocalAddress, offlineView } from '../lib/offline';
+  import { engineGroups, isLocalAddress, offlineView } from '../lib/offline';
   import { settings } from '../lib/settings.svelte';
   import { status } from '../lib/status.svelte';
 
@@ -21,6 +21,10 @@
   let { section }: { section: 'dictation' | 'identity' | 'engines' | 'keys' | 'places' | 'appearance' } = $props();
 
   let s = $derived(status.value);
+  /** Le nom d'un moteur « avancé » dans le sélecteur (la liste des avancés vient de Rust : `advanced_engines`). */
+  function advancedLabel(id: string): string {
+    return id === 'lmStudio' ? t('LM Studio (sur cet ordinateur)') : id === 'unsloth' ? t('Unsloth Desktop (sur cet ordinateur)') : id === 'ollama' ? t('Ollama (sur cet ordinateur)') : id;
+  }
   let osName = $derived(status.os);
   let v = $derived(settings.value);
   // Sélecteur GGUF : essayés, adaptés, puis non adaptés avec leur raison (règle des 6 Go, `crates/engines/src/library.rs`).
@@ -184,7 +188,7 @@
     <div class="setting stack">
       <label><input type="checkbox" checked={!!v.strictOffline} onchange={(e) => settings.change({ strictOffline: e.currentTarget.checked })} />
         {t('Hors ligne strict')}</label>
-      <p class="muted">{t('Rien ne sort de cet ordinateur : ni Deepgram ni OpenRouter, ni LM Studio ou Ollama à une adresse qui n’est pas celle de cet ordinateur, ni vérification automatique de version. Les boutons qui vont sur Internet (chercher une version, télécharger un modèle) restent à ta main et portent la mention « en ligne ».')}</p>
+      <p class="muted">{t('Rien ne sort de cet ordinateur : ni Deepgram ni OpenRouter, ni LM Studio ou Ollama à une adresse qui n’est pas celle de cet ordinateur, ni vérification automatique de version. Aucune connexion vers Internet : téléchargements, recherches et mises à jour sont refusés tant que la case est cochée.')}</p>
       {#if offline.transcriptionRefused}<p class="warn">{t('Hors ligne strict : Deepgram est un service en ligne, la dictée sera refusée. Choisis Whisper, ou décoche l’option.')}</p>{/if}
       {#if offline.cleanupRefused}<p class="warn">{t('Hors ligne strict : OpenRouter est un service en ligne, la mise au propre sera refusée. Choisis un moteur local, ou décoche l’option.')}</p>{/if}
     </div>
@@ -239,10 +243,10 @@
         <select value={v.cleanupEngine} onchange={(e) => settings.change({ cleanupEngine: e.currentTarget.value as never })}>
           <option value="none">{t('Aucune (transcription littérale)')}</option>
           <option value="llamaCpp">{t('llama.cpp (sur cet ordinateur)')}</option>
-          <option value="lmStudio">{t('LM Studio (sur cet ordinateur)')}</option>
-          <option value="unsloth">{t('Unsloth Desktop (sur cet ordinateur)')}</option>
-          <option value="ollama">{t('Ollama (sur cet ordinateur)')}</option>
           <option value="openRouter" disabled={offline.disableOpenRouter}>{offline.disableOpenRouter ? t('{label} — refusé en hors ligne strict', { label: t('OpenRouter (cloud)') }) : t('OpenRouter (cloud)')}</option>
+          <optgroup label={t('Avancé · applis de modèles')}>
+            {#each engineGroups(s?.advanced_engines).advanced as id (id)}<option value={id}>{advancedLabel(id)}</option>{/each}
+          </optgroup>
         </select>
       </label>
       {#if v.cleanupEngine === 'llamaCpp'}
@@ -276,6 +280,7 @@
       <p class="muted">{t('Ce modèle dépasse 6 Go : trop lent pour une dictée (plusieurs secondes, voire plus). Un modèle « adapté » est conseillé.')}</p>
     {/if}
     {#if localEngine}
+      <p class="muted"><b>{t('Avancé')}</b> · {t('Moteurs avancés : ils passent par une autre appli (LM Studio, Unsloth Desktop, Ollama) que tu installes et règles toi-même ; llama.cpp, intégré à Scriibe, suffit pour commencer.')}</p>
       <div class="row">
         <label>{t('Modèle {name} :', { name: localEngine.name })}
           <select value={localModel} onchange={(e) => settings.change({ [localEngine.model]: e.currentTarget.value })}>

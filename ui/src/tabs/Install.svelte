@@ -13,6 +13,7 @@
   import { mo } from '../lib/display.svelte';
   import { keyName, t } from '../lib/i18n.svelte';
   import { status } from '../lib/status.svelte';
+  import { cardLine, mayGoOnline } from '../lib/offline';
 
   interface Item {
     id: string;
@@ -32,10 +33,9 @@
 
   let s = $derived(status.value);
   let mac = $derived(status.os === 'macos');
-  /** « Hors ligne strict » : les boutons qui vont sur Internet (Hugging Face, GitHub) portent la mention « en ligne » (D3). */
-  let strictOffline = $derived(!!settings.value?.strictOffline);
-  const online = (label: string) => (strictOffline ? t('{label} (en ligne)', { label }) : label);
-  let items = $state<Item[]>([]);
+  /** « Hors ligne strict » : aucun téléchargement (modèles, programmes), même sur clic (C2, R2) ; les boutons sont grisés et une phrase sous
+   *  les cartes dit quoi décocher. Le Rust refuse aussi : cette page n'envoie alors aucune requête. */
+  let strictOffline = $derived(!mayGoOnline(!!settings.value?.strictOffline));  let items = $state<Item[]>([]);
   let chosen = $state<Record<string, DownloadProgress>>({});
   let resolved = $state<Record<string, Resolved>>({});
   let seeing = $state<string | null>(null);
@@ -47,6 +47,7 @@
   }
 
   async function see(id: string) {
+    if (strictOffline) return;
     seeing = id;
     resolved[id] = await api<Resolved>('downloads/resolve', { id });
     seeing = null;
@@ -58,6 +59,7 @@
   }
 
   async function go(id: string) {
+    if (strictOffline) return;
     const r = resolved[id];
     if (!(await confirmBox(question(r), { confirm: t('Télécharger') }))) return;
     const out = await api('downloads/start', { id, confirmed: true });
@@ -69,6 +71,7 @@
 
   /** Un fichier choisi sur Hugging Face : on montre le nom, la taille réelle et la source, puis on demande confirmation. */
   async function downloadChosen(id: string) {
+    if (strictOffline) return;
     const r = await api<Resolved>('downloads/resolve', { id });
     if (!r.ok) {
       await notice(r.error ?? t('fichier introuvable'));
@@ -99,13 +102,33 @@
     return t('rangé par Scriibe avant les moteurs gérés, version inconnue — {path}', { path: found.path });
   }
 
+  /** « et N autres » : les modèles installés en plus de celui qui sert (la liste entière est dans « Modèles installés »). */
+  function andOthers(n: number): string {
+    return n === 0 ? '' : n === 1 ? ' — ' + t('et 1 autre (voir « Modèles installés »)') : ' — ' + t('et {n} autres (voir « Modèles installés »)', { n });
+  }
+
+  /** La ligne « Mise au propre » : le moteur en service et son modèle ; seul llama.cpp a un fichier (taille, « et N autres »). */
+  function cleanupRow(): { ok: boolean; detail: string } {
+    const card = s?.cleanup_card;
+    if (!card) return { ok: true, detail: '' };
+    if (card.id === 'none') return { ok: true, detail: t('aucune (texte collé tel quel)') };
+    if (card.id === 'llamaCpp') {
+      const line = cardLine(card.model, card.others, card.size);
+      if (!line.name) return { ok: false, detail: t('llama.cpp · aucun modèle choisi — à installer ci-dessous') };
+      return { ok: true, detail: t('llama.cpp · {model} ({size})', { model: line.name, size: mo(line.size ?? 0) }) + andOthers(line.others) };
+    }
+    const engine = card.id === 'openRouter' ? t('OpenRouter (en ligne)') : card.engine;
+    const model = card.model || (card.id === 'unsloth' ? t('le modèle chargé dans Unsloth Desktop') : t('modèle à choisir dans les Réglages'));
+    return { ok: true, detail: `${engine} · ${model}` };
+  }
+
   let rows = $derived(
     s
       ? [
           { label: 'whisper-server', ok: !!s.whisper.binary, detail: engineDetail(s.whisper, t('à installer ci-dessous')) },
-          { label: t('Modèle Whisper'), ok: s.whisper.models.length > 0, detail: s.whisper.models.map(base).join(', ') || t('à installer ci-dessous') },
-          { label: 'llama-server', ok: !!s.llama.binary, detail: engineDetail(s.llama, t('à installer ci-dessous — seulement si la mise au propre est activée')) + (s.llama.vulkan_proposed ? ' — ' + t('carte graphique détectée : « llama-server (carte graphique Vulkan) » ci-dessous peut accélérer la mise au propre') : '') },
-          { label: t('Modèle de mise au propre (GGUF)'), ok: s.llama.models.length > 0, detail: s.llama.models.map(base).join(', ') || t('à installer ci-dessous') },
+          { label: t('Modèle Whisper'), ok: s.whisper.models.length > 0, detail: s.whisper.models.length ? base(s.whisper.current ?? s.whisper.models[0]) + andOthers(s.whisper.others ?? 0) : t('à installer ci-dessous') },
+          { label: 'llama-server', ok: !!s.llama.binary || (!!s.cleanup_card && s.cleanup_card.id !== 'llamaCpp'), detail: s.cleanup_card && s.cleanup_card.id !== 'llamaCpp' && !s.llama.binary ? t('non utilisé (moteur : {engine})', { engine: s.cleanup_card.engine }) : engineDetail(s.llama, t('à installer ci-dessous — seulement si la mise au propre est activée')) + (s.llama.vulkan_proposed ? ' — ' + t('carte graphique détectée : « llama-server (carte graphique Vulkan) » ci-dessous peut accélérer la mise au propre') : '') },
+          { label: t('Mise au propre'), ...cleanupRow() },
           { label: t('Micro'), ok: s.microphones.length > 0, detail: s.microphones.join(' | ') || t('aucun micro détecté') },
           { label: t('Touche globale'), ok: !s.keys_error, detail: s.keys_error ?? (s.translate_label ? t('{key} ({translate} : traduire)', { key: keyName(s.dictation_label), translate: keyName(s.translate_label) }) : keyName(s.dictation_label)) },
         ]
@@ -139,13 +162,17 @@
       <span class="ok">{t('✔ installé')}</span>
     {:else if r?.ok}
       <div class="muted">{r.name} — <b>{mo(r.size ?? 0)}</b><br />{t('Source : {url}', { url: r.url ?? '' })}<br />{t('Destination : {dest}', { dest: r.dest ?? '' })}</div>
-      <button class="primary" onclick={() => go(it.id)}>{online(t('Télécharger ({size})', { size: mo(r.size ?? 0) }))}</button>
+      <button class="primary" onclick={() => go(it.id)} disabled={strictOffline}>{t('Télécharger ({size})', { size: mo(r.size ?? 0) })}</button>
     {:else}
-      <button onclick={() => see(it.id)} disabled={seeing === it.id}>{seeing === it.id ? t('Recherche…') : online(t('Voir la taille et la source'))}</button>
+      <button onclick={() => see(it.id)} disabled={seeing === it.id || strictOffline}>{seeing === it.id ? t('Recherche…') : t('Voir la taille et la source')}</button>
       {#if r && !r.ok}<div class="bad">{r.error}</div>{/if}
       {#if p.state === 'failed'}<div class="bad">{t('Échec : {error}', { error: p.error ?? '' })}</div>{/if}
     {/if}
   </div>
+{/snippet}
+
+{#snippet strictNote()}
+  {#if strictOffline}<p class="muted">{t('Hors ligne strict : télécharger un modèle va sur Internet (Hugging Face). Décoche « Hors ligne strict » ({page:engines}) le temps de l\'installer, puis recoche-la.')}</p>{/if}
 {/snippet}
 
 {#snippet systemEngines()}
@@ -164,11 +191,13 @@
     <div class="item"><b>{t('Ou avec Homebrew')}</b> <span class="muted">{t('Un programme de Homebrew ne passe avant ceux de Scriibe que si tu coches « Utiliser d’abord les moteurs du système » ci-dessous.')}</span><pre>brew install whisper-cpp
 brew install llama.cpp</pre></div>
     <p class="muted">{t('La carte graphique du Mac (Metal) est utilisée automatiquement par llama.cpp.')}</p>
+    {@render strictNote()}
     {@render systemEngines()}
   </Card>
 {:else}
   <Card help="engines" id="install-les-programmes" title={t('Les programmes')} intro={t('Rien n’est téléchargé sans ton accord : « Voir » affiche le nom, la taille réelle et la source, puis il faut confirmer.')}>
     {#each items.filter((i) => i.kind === 'program') as it (it.id)}{@render offer(it)}{/each}
+    {@render strictNote()}
     {@render systemEngines()}
   </Card>
 {/if}
@@ -179,6 +208,7 @@ brew install llama.cpp</pre></div>
 
 <Card help="engines" id="install-modeles-recommandes" title={t('Modèles recommandés')} intro={t('Des modèles essayés avec Scriibe, pour démarrer sans chercher. Un modèle déjà dans LM Studio n’a pas besoin d’être retéléchargé : choisis son dossier dans {carte:install-dossier-des-modeles}. D’autres modèles se trouvent dans la carte suivante.')}>
   {#each items.filter((i) => i.kind !== 'program') as it (it.id)}{@render offer(it)}{/each}
+  {@render strictNote()}
 </Card>
 
 <HubSearch {chosen} download={downloadChosen} />

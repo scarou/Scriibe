@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLocalAddress, offlineView } from './offline';
+import { DEFAULT_ADVANCED_ENGINES, cardLine, engineGroups, isLocalAddress, mayGoOnline, offlineView } from './offline';
 
 describe('hors ligne strict : adresses (même lecture que le Rust, D6)', () => {
   it('permet cet ordinateur, refuse tout le reste', () => {
@@ -55,5 +55,26 @@ describe('hors ligne strict : ce que la page grise ou signale', () => {
     expect(offlineView(true, 'whisper', 'ollama', 'http://192.168.1.20:11434').remoteAddress).toBe(true);
     expect(offlineView(true, 'whisper', 'ollama', 'http://127.0.0.1:11434').remoteAddress).toBe(false);
     expect(offlineView(true, 'whisper', 'llamaCpp', null).remoteAddress).toBe(false);
+  });
+});
+
+describe('C2 : moteurs avancés et hors ligne strict sans téléchargement', () => {
+  it('range LM Studio, Unsloth Desktop et Ollama dans le groupe avancé, le reste en tête', () => {
+    const g = engineGroups(['lmStudio', 'unsloth', 'ollama']);
+    expect(g.main).toEqual(['none', 'llamaCpp', 'openRouter']);
+    expect(g.advanced).toEqual(['lmStudio', 'unsloth', 'ollama']);
+    expect(engineGroups(undefined).advanced).toEqual(DEFAULT_ADVANCED_ENGINES);
+    expect(g.main.some((id) => g.advanced.includes(id))).toBe(false);
+  });
+
+  it('aucun téléchargement n’est permis en hors ligne strict', () => {
+    expect(mayGoOnline(true)).toBe(false);
+    expect(mayGoOnline(false)).toBe(true);
+  });
+
+  it('la carte d’état : le modèle en service puis « et N autres », jamais la liste', () => {
+    expect(cardLine('a.gguf', 2, 100)).toEqual({ name: 'a.gguf', size: 100, others: 2 });
+    expect(cardLine('', 3)).toEqual({ name: null, size: null, others: 0 });
+    expect(cardLine(undefined, undefined)).toEqual({ name: null, size: null, others: 0 });
   });
 });

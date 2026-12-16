@@ -282,6 +282,10 @@ fn fetch_release_list() -> Result<Value, String> {
 }
 
 fn fetch_release_at(path: &str, missing: &str) -> Result<Value, String> {
+    // Second rempart du hors ligne strict (C2, R2, U4) : la route a déjà refusé.
+    if let Some(message) = scriibe_core::offline::network_refusal(scriibe_core::offline::Outgoing::ScriibeUpdate) {
+        return Err(message.to_string());
+    }
     let result = agent()
         .get(&releases_url(path))
         .set("Accept", "application/vnd.github+json")
@@ -668,13 +672,18 @@ pub(crate) fn open_https(url: &str, from: u64) -> Result<ureq::Response, OpenFai
 /// Télécharge le zip : GitHub renvoie vers un stockage signé (https seulement).
 /// `max` (0 : sans limite) : au-delà, le téléchargement s'arrête et échoue (le manifeste, ou un fichier plus gros que le manifeste annonce).
 pub(crate) fn download(url: &str, expected: u64, max: u64, progress: &dyn Fn(u64, u64)) -> Result<Vec<u8>, String> {
+    use scriibe_core::offline::{network_refusal, Outgoing};
+    if let Some(message) = network_refusal(Outgoing::ScriibeUpdate) {
+        return Err(message.to_string());
+    }
     let response = match open_https(url, 0) {
         Ok(response) => response,
         Err(OpenFailure::Refused(message)) => return Err(message),
         Err(OpenFailure::Status(code, _)) => return Err(format!("téléchargement refusé (réponse {code})")),
     };
     let total = response.header("Content-Length").and_then(|v| v.parse().ok()).unwrap_or(expected);
-    let mut reader = response.into_reader();
+    // Cocher « Hors ligne strict » en cours de route coupe la réception au prochain morceau.
+    let mut reader = super::downloads::StrictReader { inner: response.into_reader(), what: Outgoing::ScriibeUpdate };
     // Le plafond avant tout : un `Content-Length` énorme ne doit pas faire avorter le processus (relecture du lot 1, M2).
     let mut data = Vec::with_capacity(if max > 0 { total.min(max) } else { total.min(1 << 30) } as usize);
     let mut buffer = vec![0u8; 256 * 1024];

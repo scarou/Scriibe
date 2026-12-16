@@ -38,6 +38,53 @@ pub const ENGINE_DOWNLOAD: &str =
 pub const CONNECTION: &str =
     "Hors ligne strict : cette connexion sort de l'ordinateur, elle est refusée. Décoche « Hors ligne strict » pour la permettre.";
 
+/// Télécharger un modèle (recommandé ou choisi sur Hugging Face) : refusé en hors ligne strict, sur clic comme tout le reste (C2, R2).
+pub const MODEL_DOWNLOAD: &str = "Hors ligne strict : télécharger un modèle va sur Internet (Hugging Face). Décoche « Hors ligne strict » ({page:engines}) le temps de l'installer, puis recoche-la.";
+
+/// Chercher sur Hugging Face (liste des dépôts, liste des fichiers d'un dépôt) : refusé en hors ligne strict.
+pub const HUB_SEARCH: &str = "Hors ligne strict : chercher sur Hugging Face va sur Internet. Décoche « Hors ligne strict » ({page:engines}) le temps de chercher et d'installer, puis recoche-la.";
+
+/// Chercher ou installer une mise à jour de Scriibe (liste des versions, vérifier, réinstaller, télécharger) : refusé en hors ligne strict.
+pub const SCRIIBE_UPDATE: &str = "Hors ligne strict : chercher ou installer une mise à jour de Scriibe va sur Internet. Décoche « Hors ligne strict » ({page:engines}) le temps de la mise à jour, puis recoche-la.";
+
+/// Faire télécharger et charger un modèle par Unsloth Desktop : refusé en hors ligne strict, même pour un modèle déjà téléchargé (Unsloth
+/// peut consulter Hugging Face au chargement, Scriibe ne peut pas le garantir). Utilisé par le catalogue Unsloth (tâche suivante).
+pub const UNSLOTH_LOAD: &str = "Hors ligne strict : Unsloth Desktop peut aller chercher le modèle sur Internet. Charge-le dans Unsloth Desktop, ou décoche « Hors ligne strict » ({page:engines}) le temps de l'installer.";
+
+/// Ce qui sort de l'ordinateur sur un geste de l'utilisateur (le reste est refusé par les fonctions de ce fichier, moteur par moteur).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outgoing {
+    ModelDownload,
+    HubSearch,
+    ScriibeUpdate,
+    UnslothLoad,
+}
+
+/// Le message de refus d'un envoi hors de l'ordinateur, ou rien si l'option est décochée. Appelé **à la route** (réponse 403 avant tout
+/// travail) **et** à l'entrée des fonctions réseau (second rempart, voir [`set_strict`]).
+pub fn outgoing_refusal(strict: bool, what: Outgoing) -> Option<&'static str> {
+    strict.then_some(match what {
+        Outgoing::ModelDownload => MODEL_DOWNLOAD,
+        Outgoing::HubSearch => HUB_SEARCH,
+        Outgoing::ScriibeUpdate => SCRIIBE_UPDATE,
+        Outgoing::UnslothLoad => UNSLOTH_LOAD,
+    })
+}
+
+static STRICT_NOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// L'état de l'option, tel que le serveur local le tient à jour (à chaque requête de la page et à chaque enregistrement des réglages).
+/// Les fonctions qui parlent à Internet sans passer par les réglages (téléchargements, mise à jour de Scriibe) le relisent à l'instant
+/// de se connecter et à chaque morceau reçu : cocher la case arrête donc un téléchargement en cours.
+pub fn set_strict(strict: bool) {
+    STRICT_NOW.store(strict, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Comme [`outgoing_refusal`], d'après l'état tenu par [`set_strict`] (second rempart des fonctions réseau).
+pub fn network_refusal(what: Outgoing) -> Option<&'static str> {
+    outgoing_refusal(STRICT_NOW.load(std::sync::atomic::Ordering::SeqCst), what)
+}
+
 /// La transcription demandée par ces réglages sort-elle de l'ordinateur ? `Some(message)` : refusée, rien n'est envoyé.
 pub fn transcription_refusal(settings: &AppSettings) -> Option<&'static str> {
     (settings.strict_offline && settings.transcription_engine == TranscriptionEngine::Deepgram).then_some(DEEPGRAM)
@@ -180,6 +227,27 @@ mod tests {
         assert_eq!(dictation_refusal(&s, false), Some(OPENROUTER));
         s.cleanup_engine = CleanupEngine::None;
         assert_eq!(dictation_refusal(&s, true), None, "sans moteur, rien n'est appelé");
+    }
+
+    #[test]
+    fn outgoing_gestures_are_refused_only_in_strict_offline_and_name_the_checkbox() {
+        for what in [Outgoing::ModelDownload, Outgoing::HubSearch, Outgoing::ScriibeUpdate, Outgoing::UnslothLoad] {
+            assert_eq!(outgoing_refusal(false, what), None);
+            let message = outgoing_refusal(true, what).expect("refusé");
+            assert!(message.contains("Hors ligne strict") && message.contains("{page:engines}"), "{message}");
+            assert!(message.contains("décoche") || message.contains("Décoche"), "{message}");
+        }
+        assert!(outgoing_refusal(true, Outgoing::ModelDownload).unwrap().contains("recoche"));
+        assert!(outgoing_refusal(true, Outgoing::UnslothLoad).unwrap().contains("Unsloth Desktop"));
+    }
+
+    #[test]
+    fn advanced_engines_are_the_apps_installed_apart() {
+        let advanced: Vec<_> = CleanupEngine::ALL.into_iter().filter(|e| e.is_advanced()).collect();
+        assert_eq!(advanced, [CleanupEngine::LmStudio, CleanupEngine::Unsloth, CleanupEngine::Ollama]);
+        for e in [CleanupEngine::LlamaCpp, CleanupEngine::OpenRouter, CleanupEngine::None] {
+            assert!(!e.is_advanced(), "{e:?}");
+        }
     }
 
     #[test]

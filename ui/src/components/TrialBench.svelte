@@ -4,6 +4,7 @@
   import { settings } from '../lib/settings.svelte';
   import { status } from '../lib/status.svelte';
   import { t } from '../lib/i18n.svelte';
+  import { engineGroups } from '../lib/offline';
   import Card from './Card.svelte';
 
   interface Candidate {
@@ -14,12 +15,16 @@
   type Result = { ok: true; text: string; seconds: number } | { ok: false; error: string };
 
   const ENGINES: { id: Settings['cleanupEngine']; label: string; modelKey: string }[] = [
+    { id: 'llamaCpp', label: 'llama.cpp', modelKey: 'llamaCppModel' },
     { id: 'openRouter', label: 'OpenRouter', modelKey: 'cleanupModel' },
     { id: 'lmStudio', label: 'LM Studio', modelKey: 'lmStudioModel' },
-    { id: 'llamaCpp', label: 'llama.cpp', modelKey: 'llamaCppModel' },
     { id: 'unsloth', label: 'Unsloth Desktop', modelKey: 'unslothModel' },
     { id: 'ollama', label: 'Ollama', modelKey: 'ollamaModel' },
   ];
+  /** Même rangement que les Réglages : les moteurs qu'on voit d'abord, puis le groupe « Avancé » (liste donnée par Rust). */
+  let advancedIds = $derived(engineGroups(status.value?.advanced_engines).advanced);
+  let mainEngines = $derived(ENGINES.filter((e) => !advancedIds.includes(e.id)));
+  let advancedEngines = $derived(advancedIds.map((id) => ENGINES.find((e) => e.id === id)).filter((e) => !!e));
   const SUGGESTED = ['anthropic/claude-haiku-4.5', 'openai/gpt-4o-mini', 'google/gemini-2.5-flash'];
 
   let v = $derived(settings.value);
@@ -109,7 +114,10 @@
       <div class="cand">
         <div class="row">
           <select value={c.engine} onchange={(e) => update(c.id, { engine: e.currentTarget.value as Candidate['engine'], model: defaultModel(e.currentTarget.value as Candidate['engine']) })}>
-            {#each ENGINES as e (e.id)}<option value={e.id}>{e.label}</option>{/each}
+            {#each mainEngines as e (e.id)}<option value={e.id}>{e.label}</option>{/each}
+            <optgroup label={t('Avancé · applis de modèles')}>
+              {#each advancedEngines as e (e.id)}<option value={e.id}>{e.label}</option>{/each}
+            </optgroup>
           </select>
           {#if c.engine === 'openRouter'}
             <input type="text" list="suggested" style="width: 18em" placeholder={t('fournisseur/modèle')} value={c.model} onchange={(e) => update(c.id, { model: e.currentTarget.value })} />

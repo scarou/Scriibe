@@ -118,6 +118,7 @@ pub fn start(
     let port = server.server_addr().to_ip().map(|a| a.port()).ok_or("port inconnu")?;
     let token = scriibe_core::modes::new_id();
     let url = format!("http://127.0.0.1:{port}/{token}/");
+    scriibe_core::offline::set_strict(app.config.settings().strict_offline);
     let bench = BenchStore::open(BenchStore::standard_folder(app.config.folder()));
     let ui_state = UiStateStore::new(app.config.folder());
     app.prefill.set_url(url.clone());
@@ -284,6 +285,23 @@ fn guarded(request: Request, result: Result<Value, Failure>) {
     }
 }
 
+/// Les routes qui font sortir une requête de l'ordinateur sur un geste de l'utilisateur : modèles (résoudre, télécharger), recherche
+/// Hugging Face, mise à jour de Scriibe (chercher, versions, vérifier, réinstaller, installer). Refusées en hors ligne strict.
+fn outgoing_gesture(method: &Method, path: &str) -> Option<scriibe_core::offline::Outgoing> {
+    use scriibe_core::offline::Outgoing;
+    if *method != Method::Post {
+        return None;
+    }
+    match path {
+        "api/downloads/resolve" | "api/downloads/start" => Some(Outgoing::ModelDownload),
+        "api/hub/look" => Some(Outgoing::HubSearch),
+        "api/update/check" | "api/update/versions" | "api/update/version-check" | "api/update/reinstall-check" | "api/update/install" => {
+            Some(Outgoing::ScriibeUpdate)
+        }
+        _ => None,
+    }
+}
+
 fn handle(ctx: &Context, mut request: Request) {
     // Seule la page ouverte depuis cette machine, avec l'adresse secrète, peut parler au serveur.
     let host_ok = request.headers().iter().any(|h| h.field.equiv("Host") && h.value.as_str() == format!("127.0.0.1:{}", ctx.port));
@@ -296,6 +314,14 @@ fn handle(ctx: &Context, mut request: Request) {
     let mut body = String::new();
     let _ = request.as_reader().read_to_string(&mut body);
     let input: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+    // Hors ligne strict (C2, R2) : l'état de l'option est relu à chaque requête, pour les fonctions réseau qui n'ont pas les réglages
+    // (second rempart), et les gestes qui sortent de l'ordinateur sont refusés ici, **avant** tout travail (403, rien n'est envoyé).
+    let strict = ctx.app.config.settings().strict_offline;
+    scriibe_core::offline::set_strict(strict);
+    if let Some(message) = outgoing_gesture(request.method(), &path).and_then(|what| scriibe_core::offline::outgoing_refusal(strict, what))
+    {
+        return fail(request, 403, message);
+    }
     match (request.method().clone(), path.as_str()) {
         (Method::Get, "api/status") => ok(request, status(ctx)),
         // Les packs de langue livrés : la liste (code, nom), puis la traduction de l'interface d'un pack (« texte français » → traduction).
@@ -745,7 +771,10 @@ fn handle(ctx: &Context, mut request: Request) {
         },
         (Method::Get, "api/settings") => ok(request, json!({"settings": ctx.app.config.settings()})),
         (Method::Post, "api/settings") => {
-            guarded(request, patch_settings(ctx, &input).map(|settings| json!({"ok": true, "settings": settings})))
+            let result = patch_settings(ctx, &input).map(|settings| json!({"ok": true, "settings": settings}));
+            // Cocher la case coupe tout de suite un téléchargement en cours (il s'arrête au prochain morceau).
+            scriibe_core::offline::set_strict(ctx.app.config.settings().strict_offline);
+            guarded(request, result)
         }
         (Method::Post, "api/record/start") => match record_start(ctx) {
             Ok(description) => ok(request, json!({"ok": true, "description": description})),
@@ -1101,6 +1130,37 @@ fn lm_studio_folder() -> Option<std::path::PathBuf> {
     scriibe_engines::library::lm_studio_folder(&home, cfg!(target_os = "linux"), |p| std::fs::read_to_string(p).ok(), |p| p.is_dir())
 }
 
+/// Le modèle en service et combien d'autres sont installés : le modèle choisi dans les réglages, sinon le premier trouvé (comme
+/// `effective_models`). La carte « État de l'installation » montre celui-là, jamais la liste entière (C2, R4).
+fn in_service(chosen: &str, found: &[String]) -> (String, usize) {
+    let current = if chosen.is_empty() { found.first().cloned().unwrap_or_default() } else { chosen.to_string() };
+    let others = found.iter().filter(|m| !m.eq_ignore_ascii_case(&current)).count();
+    (current, others)
+}
+
+/// La ligne « Mise au propre » de la carte : le moteur choisi et son modèle. Seul llama.cpp a des fichiers sur le disque (taille,
+/// « et N autres ») ; les autres moteurs montrent le modèle du réglage, sans aucune requête depuis la carte.
+fn cleanup_card(settings: &AppSettings, llama_models: &[String], size_of: &dyn Fn(&str) -> u64) -> Value {
+    let engine = settings.cleanup_engine;
+    let (llama_current, llama_others) = in_service(&settings.llama_cpp_model, llama_models);
+    let model = match engine {
+        CleanupEngine::LlamaCpp => llama_current.clone(),
+        CleanupEngine::LmStudio => settings.lm_studio_model.clone(),
+        CleanupEngine::Ollama => settings.ollama_model.clone(),
+        CleanupEngine::Unsloth => settings.unsloth_model.clone(),
+        CleanupEngine::OpenRouter => settings.cleanup_model.clone(),
+        CleanupEngine::None => String::new(),
+    };
+    let size = (engine == CleanupEngine::LlamaCpp && !llama_current.is_empty()).then(|| size_of(&llama_current));
+    json!({
+        "engine": engine.name(),
+        "id": engine.id(),
+        "model": engine.display_model(&model),
+        "size": size,
+        "others": if engine == CleanupEngine::LlamaCpp { llama_others } else { 0 },
+    })
+}
+
 fn status(ctx: &Context) -> Value {
     let app = &ctx.app;
     let settings = app.config.settings();
@@ -1132,11 +1192,15 @@ fn status(ctx: &Context) -> Value {
     let whisper_previous = previous("whisper", whisper_launcher.origin());
     let llama_previous = previous("llama", llama_launcher.origin());
     let whisper_models = app.library.whisper_models();
+    // La carte « État de l'installation » montre ce qui est **en service** (modèle choisi, sinon le premier trouvé), plus « et N autres ».
+    let (whisper_current, whisper_others) = in_service(&settings.whisper_model_path, &whisper_models);
     // Le sélecteur GGUF : tous les modèles classés (essayés, adaptés, non adaptés avec leur raison) ; `models` reste la liste lançable.
     let llama_choices = app.library.llama_choices();
     let llama_models: Vec<String> = llama_choices.iter().filter(|c| c.fit.launchable()).map(|c| c.path.clone()).collect();
     let llama_choices: Vec<Value> =
         llama_choices.iter().map(|c| json!({"path": c.path, "size": c.size, "fit": c.fit.code(), "own": c.own})).collect();
+    let cleanup_card = cleanup_card(&settings, &llama_models, &|p| std::fs::metadata(p).map_or(0, |m| m.len()));
+    let advanced_engines: Vec<&str> = CleanupEngine::ALL.into_iter().filter(|e| e.is_advanced()).map(|e| e.id()).collect();
     let key = |kind| app.platform.secrets.get(kind).is_some();
     let profiles = app.config.cached_profiles();
     let profile_name = app.config.active_profile_name().unwrap_or_default();
@@ -1187,7 +1251,11 @@ fn status(ctx: &Context) -> Value {
         "llama_idle_minutes": settings.llama_idle_minutes,
         "cleanup_label": settings.cleanup_engine.label(),
         "pause_media": settings.pause_media,
-        "whisper": {"binary": whisper_binary.map(|p| p.display().to_string()), "engine": whisper_engine, "previous": whisper_previous, "models": whisper_models, "chosen": settings.whisper_model_path},
+        "whisper": {"binary": whisper_binary.map(|p| p.display().to_string()), "engine": whisper_engine, "previous": whisper_previous, "models": whisper_models, "chosen": settings.whisper_model_path, "current": whisper_current, "others": whisper_others},
+        // La carte « État de l'installation » : le moteur de mise au propre en service et son modèle (C2, R4) ; `advanced_engines` : les
+        // moteurs « avancés » (R1), source unique pour le groupe « Avancé » des sélecteurs.
+        "cleanup_card": cleanup_card,
+        "advanced_engines": advanced_engines,
         "engine_notices": engines_step::notices(&ctx.engine_watches),
         "llama": {"binary": llama_binary.map(|p| p.display().to_string()), "vulkan_proposed": engines_step::vulkan_proposed(cfg!(windows), llama_engine["variant"].as_str(), engines_step::capable_gpu()), "engine": llama_engine, "previous": llama_previous, "models": llama_models, "choices": llama_choices, "chosen": settings.llama_cpp_model},
         // Reformulation de la sélection : la case « Autoriser l'envoi de la sélection à ce moteur » n'apparaît que pour un moteur hors de
@@ -2174,30 +2242,84 @@ mod tests {
         assert!(local_models_failure(&off, CleanupEngine::LmStudio).starts_with("LM Studio ne répond pas"));
     }
 
-    /// Le texte d'une fonction de ce fichier (de « fn nom » jusqu'à la fonction suivante).
-    fn body_of(source: &str, signature: &str) -> String {
-        let start = source.find(signature).unwrap_or_else(|| panic!("{signature} introuvable"));
-        let rest = &source[start + signature.len()..];
-        let end = rest.find("\nfn ").or_else(|| rest.find("\npub fn ")).unwrap_or(rest.len());
-        rest[..end].to_string()
+    /// R4 : la carte « État de l'installation » montre le moteur et le modèle en service, plus « et N autres », jamais la liste entière.
+    #[test]
+    fn the_install_card_shows_what_is_in_service_not_the_whole_catalog() {
+        let models: Vec<String> = ["/m/a.gguf", "/m/b.gguf", "/m/c.gguf"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(in_service("", &models), ("/m/a.gguf".to_string(), 2), "sans choix : le premier trouvé");
+        assert_eq!(in_service("/m/B.gguf", &models), ("/m/B.gguf".to_string(), 2), "choisi (casse ignorée), 2 autres");
+        assert_eq!(in_service("", &[]), (String::new(), 0));
+        let mut s = AppSettings { cleanup_engine: CleanupEngine::LlamaCpp, llama_cpp_model: "/m/b.gguf".into(), ..AppSettings::default() };
+        let card = cleanup_card(&s, &models, &|_| 4242);
+        assert_eq!(card["engine"], "llama.cpp");
+        assert_eq!((card["model"].as_str(), card["size"].as_u64(), card["others"].as_u64()), (Some("b.gguf"), Some(4242), Some(2)));
+        s.cleanup_engine = CleanupEngine::LmStudio;
+        s.lm_studio_model = "qwen3".into();
+        let card = cleanup_card(&s, &models, &|_| panic!("aucune lecture de disque pour LM Studio"));
+        assert_eq!((card["id"].as_str(), card["model"].as_str(), card["others"].as_u64()), (Some("lmStudio"), Some("qwen3"), Some(0)));
+        assert!(card["size"].is_null());
+        s.cleanup_engine = CleanupEngine::None;
+        assert_eq!(cleanup_card(&s, &models, &|_| 0)["model"], "");
     }
 
-    /// D2 et D3 : les gestes sur clic (vérifier maintenant, choisir ou réinstaller une version, installer, chercher sur Hugging Face, télécharger)
-    /// ne lisent pas l'option : le code des mises à jour et des téléchargements n'en dépend pas, donc ils restent permis. Un garde ajouté là
-    /// par erreur fait échouer ce test. **Exception voulue (15/12, C3 tâche 8)** : `engines_step.rs` lit l'option pour refuser le téléchargement
-    /// d'un programme de moteur (`ENGINE_DOWNLOAD`) ; les mises à jour de Scriibe et la recherche Hugging Face restent permises.
+    /// L'état de l'option est global (second rempart des fonctions réseau) : les tests qui le changent passent l'un après l'autre.
+    static STRICT_LOCK: Mutex<()> = Mutex::new(());
+
+    /// R2 (C2, tâche 2) : en hors ligne strict, **aucune** requête ne part, même sur clic. Remplace l'ancien test (D2, D3) qui figeait
+    /// l'exception des téléchargements, de la recherche Hugging Face et de la mise à jour de Scriibe.
+    /// Premier rempart : chaque route qui sort de l'ordinateur est classée, et la classe est refusée avant tout travail.
     #[test]
-    fn strict_offline_manual_update_and_download_gestures_stay_allowed() {
-        for (name, source) in [("update.rs", include_str!("update.rs")), ("downloads.rs", include_str!("downloads.rs"))] {
-            assert!(!source.contains("strict_offline"), "{name} ne doit pas lire hors ligne strict (gestes sur clic permis)");
+    fn strict_offline_every_outgoing_route_is_refused_before_any_work() {
+        use scriibe_core::offline::{outgoing_refusal, Outgoing};
+        let routes = [
+            ("api/downloads/resolve", Outgoing::ModelDownload),
+            ("api/downloads/start", Outgoing::ModelDownload),
+            ("api/hub/look", Outgoing::HubSearch),
+            ("api/update/check", Outgoing::ScriibeUpdate),
+            ("api/update/versions", Outgoing::ScriibeUpdate),
+            ("api/update/version-check", Outgoing::ScriibeUpdate),
+            ("api/update/reinstall-check", Outgoing::ScriibeUpdate),
+            ("api/update/install", Outgoing::ScriibeUpdate),
+        ];
+        for (path, what) in routes {
+            assert_eq!(outgoing_gesture(&Method::Post, path), Some(what), "{path}");
+            assert_eq!(outgoing_gesture(&Method::Get, path), None, "{path} en GET");
+            assert!(outgoing_refusal(true, what).is_some_and(|m| m.contains("{page:engines}")), "{path}");
+            assert_eq!(outgoing_refusal(false, what), None, "{path} : case décochée, rien ne change");
         }
-        let mod_rs = include_str!("mod.rs");
-        for signature in
-            ["fn check_update(", "fn check_reinstall(", "fn list_versions(", "fn check_chosen(", "fn install_update(", "fn hub_look("]
-        {
-            let body = body_of(mod_rs, signature);
-            assert!(!body.contains("strict_offline"), "{signature} (geste sur clic) ne doit pas lire hors ligne strict");
+        // Les routes locales ne sont pas touchées (liste des modèles installés, état des téléchargements, retour à la version précédente).
+        for path in ["api/models", "api/downloads", "api/update", "api/update/revert", "api/models/delete", "api/settings"] {
+            assert_eq!(outgoing_gesture(&Method::Post, path), None, "{path}");
         }
+    }
+
+    /// Second rempart : même sans passer par la route, chaque fonction qui parle à Internet refuse (message exact, aucune connexion :
+    /// une connexion tentée rendrait une erreur de réseau ou une réponse, jamais ce texte) ; un téléchargement en cours est coupé.
+    #[test]
+    fn strict_offline_network_functions_refuse_without_any_request() {
+        use scriibe_core::offline::{outgoing_refusal, set_strict, Outgoing};
+        use std::io::Read;
+        let _serial = lock(&STRICT_LOCK);
+        set_strict(true);
+        let hub = outgoing_refusal(true, Outgoing::HubSearch).unwrap();
+        let model = outgoing_refusal(true, Outgoing::ModelDownload).unwrap();
+        let scriibe = outgoing_refusal(true, Outgoing::ScriibeUpdate).unwrap();
+        assert_eq!(downloads::hub_list("unsloth/gemma", hub::Kind::Llama).unwrap_err(), hub);
+        assert_eq!(downloads::hub_search("gemma", hub::Kind::Llama, "popular").unwrap_err(), hub);
+        assert_eq!(downloads::resolve("hf:unsloth/gemma/x.gguf", std::path::Path::new(".")).unwrap_err(), model);
+        assert_eq!(update::latest().unwrap_err(), scriibe);
+        assert_eq!(update::installed().unwrap_err(), scriibe);
+        assert_eq!(update::versions().err().unwrap(), scriibe);
+        assert_eq!(update::chosen(update::current_version()).unwrap_err(), scriibe);
+        assert_eq!(update::download("https://exemple.org/x.zip", 0, 0, &|_, _| {}).unwrap_err(), scriibe);
+        // Un téléchargement commencé : le lecteur s'arrête au prochain morceau quand la case est cochée.
+        set_strict(false);
+        let mut reader = downloads::StrictReader { inner: std::io::Cursor::new(vec![1u8; 10]), what: Outgoing::ModelDownload };
+        let mut buffer = [0u8; 4];
+        assert_eq!(reader.read(&mut buffer).unwrap(), 4);
+        set_strict(true);
+        assert_eq!(reader.read(&mut buffer).unwrap_err().to_string(), model);
+        set_strict(false);
     }
 
     /// La page contrôle la phrase d'un extrait (créé ou en projet) : un mot seul est permis, une phrase déjà prise est refusée dans les deux langues.

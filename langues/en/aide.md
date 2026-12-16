@@ -466,14 +466,16 @@ Already have this model in LM Studio? Do not download it a second time: choose L
 - The history, the dictionary, the settings and the bench runs stay on this computer, in the data folder (Data and system).
 - History, “History privacy” card: uncheck “Keep the text of dictations” to keep only the statistics (date, app, words, duration, times); “Keep the text of voice commands” (unchecked by default) sets separately the phrase heard for commands; or “Keep the history” for a number of days: older dictations are deleted, only per-day totals remain, without text, for Home. A preview of the number of dictations affected is shown before any deletion. This does not change what Deepgram or OpenRouter receive during the dictation.
 - The Deepgram and OpenRouter keys are never displayed or written to the log; {{if mac}}they are stored in the Mac’s keychain.{{/if}}{{if linux}}on Linux, they are stored in the desktop keyring (Secret Service, libsecret-tools package); without a keyring nothing is saved and you give them through environment variables, before launching Scriibe.{{/if}}{{if windows}}they are stored in the Windows Credential Manager.{{/if}}
+- **Advanced engines**: they go through another app (LM Studio, Unsloth Desktop, Ollama) that you install and set up yourself; llama.cpp, built into Scriibe, is enough to start. In the “Cleanup” selector they are grouped under “Advanced · model apps”.
 - **Unsloth Desktop** (cleanup engine on this computer): Scriibe only talks to it at this computer’s address (`localhost`, `127.0.0.1` or `::1`), even outside Strict offline, because its key never goes anywhere else. The key is created in Unsloth Desktop and pasted in Engines and models; it is kept in the system’s secure store, never in a file or in the log. Scriibe never loads or unloads a model: you load yours in Unsloth Desktop. If Unsloth is closed, the dictation is pasted without cleanup, with a message.
 
 ### Strict offline
 
-The “Strict offline” checkbox (Engines and models) guarantees that nothing that starts by itself leaves this computer.
+The “Strict offline” checkbox (Engines and models) guarantees that **nothing leaves this computer**, even on a click.
 
 - **Refused**: Deepgram and OpenRouter (the dictation is refused with a message, never silently falling back to another engine), LM Studio or Ollama at an address that is not `localhost`, `127.0.0.1` or `::1`, the automatic version check and the automatic setup of the engines at launch.
-- **Allowed when you click**, marked “online”: look for a new version (on GitHub), choose or reinstall a version, install, download a model or an engine, search on Hugging Face.
+- **Also refused, even on a click**: downloading a model or a program (Installation tab), searching on Hugging Face, looking for or installing a Scriibe update (Update tab). The buttons are greyed out, with a sentence saying what to untick. A download in progress stops when you tick the box (the partial file stays).
+- **To install or update**: untick “Strict offline”, do the installation, then tick it again.
 - **Not concerned**: the voice commands that open a search (Google, Amazon, YouTube, Wikipedia) or a new mail. Scriibe sends nothing: it opens your browser or your mail app, at your request.
 - If Deepgram is your transcription engine, choose Whisper first: the checkbox does not change the engine by itself.
 
