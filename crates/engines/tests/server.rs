@@ -180,12 +180,12 @@ fn missing_binary_and_model_are_reported() {
     let no_binary =
         EngineServer::new(WhisperLauncher::new(Arc::new(FakeFs(vec![PathBuf::from("/m/ggml-a.bin")])), 8178, None), world.runtime());
     let error = no_binary.ensure_running("/m/ggml-a.bin").unwrap_err();
-    assert_eq!(error.message, "Moteur de transcription non installé → Moteurs et modèles");
+    assert_eq!(error.message, "Moteur de transcription non installé → {page:engines}");
     assert!(world.spawns().is_empty());
 
     let server = whisper(&world, files(&[]));
-    assert_eq!(server.ensure_running("/m/absent.bin").unwrap_err().message, "Modèle de transcription absent → Moteurs et modèles");
-    assert_eq!(server.ensure_running("").unwrap_err().message, "Modèle de transcription absent → Moteurs et modèles");
+    assert_eq!(server.ensure_running("/m/absent.bin").unwrap_err().message, "Modèle de transcription absent → {page:engines}");
+    assert_eq!(server.ensure_running("").unwrap_err().message, "Modèle de transcription absent → {page:engines}");
 }
 
 #[test]
@@ -193,11 +193,11 @@ fn missing_binary_and_model_together_give_one_message_and_no_path_or_winget_advi
     let world = FakeWorld::new();
     let neither = EngineServer::new(WhisperLauncher::new(Arc::new(FakeFs(vec![])), 8178, None), world.runtime());
     let both = neither.ensure_running("/m/absent.bin").unwrap_err().message;
-    assert_eq!(both, "Moteur et modèle de transcription non installés → Moteurs et modèles");
+    assert_eq!(both, "Moteur et modèle de transcription non installés → {page:engines}");
     assert!(world.spawns().is_empty());
     let llama = EngineServer::new(LlamaLauncher::new(Arc::new(FakeFs(vec![])), 8179, None, None), world.runtime());
     let message = llama.ensure_running("/m/absent.gguf").unwrap_err().message;
-    assert_eq!(message, "Moteur et modèle de mise au propre non installés → Moteurs et modèles");
+    assert_eq!(message, "Moteur et modèle de mise au propre non installés → {page:engines}");
     for text in [both, message, scriibe_engines::whisper::install_hint().into(), llama::install_hint().into()] {
         assert!(!text.contains("PATH") && !text.contains("winget") && !text.contains("à côté de l'appli"), "{text}");
     }
@@ -447,7 +447,7 @@ fn ensure_running_within_returns_the_result() {
     llama::ensure_running_within(&server, model, Duration::from_secs(5)).unwrap();
     assert!(server.is_ready_for(model));
     let error = llama::ensure_running_within(&server, "/m/absent.gguf", Duration::from_secs(5)).unwrap_err();
-    assert_eq!(error.message, "Modèle de mise au propre absent → Moteurs et modèles");
+    assert_eq!(error.message, "Modèle de mise au propre absent → {page:engines}");
 }
 
 /// Le vrai lancement d'un processus : sur tous les systèmes, `cargo` existe puisque les tests tournent avec lui.

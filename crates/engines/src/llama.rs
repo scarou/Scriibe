@@ -190,7 +190,7 @@ pub fn places() -> Places {
 
 /// Où installer `llama-server` : le téléchargement intégré (voir `whisper::install_hint`).
 pub fn install_hint() -> &'static str {
-    "onglet Moteurs et modèles"
+    "{page:engines}"
 }
 
 /// Le modèle llama.cpp choisi ; à défaut (aucun choix, ou fichier déplacé ou supprimé) le premier repéré.
@@ -328,15 +328,15 @@ impl Launcher for LlamaLauncher {
     }
 
     fn missing_binary(&self) -> String {
-        "Moteur de mise au propre non installé → Moteurs et modèles".into()
+        "Moteur de mise au propre non installé → {page:engines}".into()
     }
 
     fn missing_model(&self) -> String {
-        "Modèle de mise au propre absent → Moteurs et modèles".into()
+        "Modèle de mise au propre absent → {page:engines}".into()
     }
 
     fn missing_both(&self) -> String {
-        "Moteur et modèle de mise au propre non installés → Moteurs et modèles".into()
+        "Moteur et modèle de mise au propre non installés → {page:engines}".into()
     }
 
     fn start_failed(&self, model: &str) -> String {

@@ -149,7 +149,7 @@ fn binary_name() -> &'static str {
 /// Où installer `whisper-server` : le téléchargement intégré (jamais « à côté de l'appli » ni dans le PATH : les archives de whisper.cpp
 /// et de llama.cpp livrent des `ggml*.dll` de versions différentes, les poser ensemble casse tout).
 pub fn install_hint() -> &'static str {
-    "onglet Moteurs et modèles"
+    "{page:engines}"
 }
 
 /// Le modèle Whisper choisi, ou à défaut le meilleur repéré. Comme pour la mise au propre (`llama::resolved_model`) : un fichier choisi
@@ -260,15 +260,15 @@ impl Launcher for WhisperLauncher {
     }
 
     fn missing_binary(&self) -> String {
-        "Moteur de transcription non installé → Moteurs et modèles".into()
+        "Moteur de transcription non installé → {page:engines}".into()
     }
 
     fn missing_model(&self) -> String {
-        "Modèle de transcription absent → Moteurs et modèles".into()
+        "Modèle de transcription absent → {page:engines}".into()
     }
 
     fn missing_both(&self) -> String {
-        "Moteur et modèle de transcription non installés → Moteurs et modèles".into()
+        "Moteur et modèle de transcription non installés → {page:engines}".into()
     }
 
     fn start_failed(&self, model: &str) -> String {

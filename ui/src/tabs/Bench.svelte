@@ -236,7 +236,7 @@
         {/if}
       </div>
     {/each}
-    <p class="muted">{t('Le rapport à copier (carte « Rapport à me coller », plus bas) reprend ces résultats.')}</p>
+    <p class="muted">{t('Le rapport à copier (carte {carte:journal-rapport-a-me-coller}, plus bas) reprend ces résultats.')}</p>
   </Card>
 {/if}
 

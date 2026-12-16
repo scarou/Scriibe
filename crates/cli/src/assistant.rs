@@ -206,9 +206,9 @@ pub fn unfinished(settings: &AppSettings, have: Installed) -> Option<&'static st
         ),
         TranscriptionEngine::Whisper => match (have.whisper_binary, have.whisper_model) {
             (true, true) => None,
-            (false, true) => Some("Il manque le moteur de transcription (whisper-server) : installe-le dans Moteurs et modèles."),
-            (true, false) => Some("Il manque un modèle de transcription : installe-en un dans Moteurs et modèles."),
-            (false, false) => Some("Il manque le moteur et un modèle de transcription : installe-les dans Moteurs et modèles."),
+            (false, true) => Some("Il manque le moteur de transcription (whisper-server) : installe-le dans {page:engines}."),
+            (true, false) => Some("Il manque un modèle de transcription : installe-en un dans {page:engines}."),
+            (false, false) => Some("Il manque le moteur et un modèle de transcription : installe-les dans {page:engines}."),
         },
     }
 }

@@ -1103,7 +1103,8 @@ impl Controller {
             Err(error) => {
                 let message = match &error {
                     RewriteError::NotAllowed => {
-                        "Reformulation impossible : moteur hors de cet ordinateur, sans accord (Commandes vocales → Reformulation de la sélection)".to_string()
+                        "Reformulation impossible : moteur hors de cet ordinateur, sans accord ({carte:commandes-reformulation})"
+                            .to_string()
                     }
                     RewriteError::TooLong => "Sélection trop longue pour la reformulation (3 000 signes au plus)".to_string(),
                     RewriteError::Unchanged => "Rien à changer".to_string(),
@@ -1767,7 +1768,7 @@ impl Controller {
             return None;
         }
         Some(format!(
-            "Mise au propre lente ({:.0} s). Pour les longues dictées : Style d’écriture → « Sauter la mise au propre au-delà de », ou le mode Littéral.",
+            "Mise au propre lente ({:.0} s). Pour les longues dictées : {{page:style}} → « Sauter la mise au propre au-delà de », ou le mode Littéral.",
             spent
         ))
     }

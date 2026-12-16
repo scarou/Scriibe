@@ -356,7 +356,7 @@
       <h3>{t('Installer à la main une version d’avant la 0.14.0')}</h3>
       <p>{t('Les versions d’avant la 0.14.0 n’ont pas de signature que Scriibe puisse vérifier : il ne les installe pas. Si tu veux quand même en remettre une :')}</p>
       <ol>
-        <li>{t('Sauvegarde d’abord tes données (onglet Données et système → Sauvegarde).')}</li>
+        <li>{t('Sauvegarde d’abord tes données ({carte:sauvegarde}).')}</li>
         <li>{t('Ouvre https://github.com/scarou/Scriibe/releases, choisis la version voulue et télécharge le fichier de ton système :')} {u.mac ? 'Scriibe-…-macos.zip' : u.windows ? 'scriibe-windows-x64.zip' : 'scriibe-linux-x64.zip'}.</li>
         <li>{t('Ferme Scriibe (icône de la barre des menus ou de la zone de notification → Quitter).')}</li>
         <li>{u.mac ? t('Décompresse le fichier et remplace Scriibe.app par celle du zip, là où elle est installée : le dossier Applications, ou celui de ton dossier personnel (~/Applications). Mets l’ancienne à la Corbeille.') : u.windows ? t('Décompresse le fichier et remplace scriibe.exe par celui du zip (garde l’ancien à côté si tu veux pouvoir le remettre).') : t('Décompresse le fichier et remplace scriibe par celui du zip (chmod +x scriibe), en gardant l’ancien à côté.')}</li>

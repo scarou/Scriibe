@@ -2649,9 +2649,9 @@ fn under_the_command_key_an_engine_elsewhere_needs_its_consent() {
     let r = rewrite_rig("Rends ça plus amical", "Coucou ! La réunion est annulée.", remote.clone());
     r.dictate_under_key();
     assert!(
-        r.indicator.states().contains(&message(
-            "Reformulation impossible : moteur hors de cet ordinateur, sans accord (Commandes vocales → Reformulation de la sélection)"
-        )),
+        r.indicator
+            .states()
+            .contains(&message("Reformulation impossible : moteur hors de cet ordinateur, sans accord ({carte:commandes-reformulation})")),
         "{:?}",
         r.indicator.states()
     );

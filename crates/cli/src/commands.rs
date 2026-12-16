@@ -741,7 +741,10 @@ pub fn check() -> Result<(), String> {
     println!(
         "{} whisper-server : {}",
         mark(whisper_binary.is_some()),
-        whisper_binary.map_or_else(|| format!("introuvable — {}", scriibe_engines::whisper::install_hint()), |p| p.display().to_string())
+        whisper_binary.map_or_else(
+            || format!("introuvable — {}", scriibe_core::menus::resolve_fr(scriibe_engines::whisper::install_hint())),
+            |p| p.display().to_string()
+        )
     );
     let library = app::model_library_once(&folder, &settings.extra_models_folder);
     let extra = library.extra();
@@ -763,7 +766,10 @@ pub fn check() -> Result<(), String> {
     println!(
         "{} llama-server   : {}",
         mark(llama_binary.is_some()),
-        llama_binary.map_or_else(|| format!("introuvable — {}", llama::install_hint()), |p| p.display().to_string())
+        llama_binary.map_or_else(
+            || format!("introuvable — {}", scriibe_core::menus::resolve_fr(llama::install_hint())),
+            |p| p.display().to_string()
+        )
     );
     let llama_models = if settings.llama_cpp_model.is_empty() { library.llama_models() } else { vec![settings.llama_cpp_model.clone()] };
     println!("{} modèle GGUF    : {}", mark(!llama_models.is_empty()), llama_models.first().cloned().unwrap_or_else(|| "aucun".into()));

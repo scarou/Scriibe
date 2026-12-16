@@ -133,7 +133,8 @@ describe('langue de l’interface', () => {
     // Le texte tel qu'on l'écrit entre guillemets en Rust ; les `{valeurs}` et le raccourci de collage (« Ctrl+V » ou « ⌘V », choisi par Rust) coupent la clé en morceaux, cherchés un par un.
     const inRust = (key: string) =>
       key
-        .split(/\{\w+\}|Ctrl\+V|⌘V/)
+        // Un jeton de menu (`{page:engines}`) s'écrit `{{page:engines}}` dans un `format!`.
+        .split(/\{\w+\}|\{\{?(?:page|carte):[^{}\s]+\}\}?|Ctrl\+V|⌘V/)
         .filter((piece) => piece.length > 2)
         .every((piece) => rust.includes(piece.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')));
     const orphans = Object.keys(en).filter((key) => !used.has(key) && !inRust(key) && !UNMATCHED.includes(key));

@@ -21,6 +21,7 @@ pub mod inline;
 pub mod lang;
 pub mod mail;
 pub mod media_pause;
+pub mod menus;
 pub mod microphone;
 pub mod modes;
 pub mod offline;

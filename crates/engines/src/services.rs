@@ -167,7 +167,7 @@ struct Endpoint {
 /// Une clé refusée par Unsloth Desktop (401, 403) : le message dit où la corriger. Ni en-tête ni corps ne passent dans l'erreur.
 fn unsloth_refused(ep: &Endpoint, e: ServiceError) -> ServiceError {
     if ep.service == UNSLOTH && matches!(e.status, Some(401 | 403)) {
-        return ServiceError { message: "Clé d'Unsloth Desktop refusée : vérifie-la dans Moteurs et modèles".into(), status: e.status };
+        return ServiceError { message: "Clé d'Unsloth Desktop refusée : vérifie-la dans {page:engines}".into(), status: e.status };
     }
     e
 }
@@ -333,7 +333,7 @@ impl Cleaner {
                 local: true,
                 extra: object(json!({"reasoning_effort": "none", "keep_alive": "30m"})),
             },
-            CleanupEngine::None => return Err(ServiceError::new("Aucun moteur de mise au propre : choisis-en un dans Moteurs et modèles")),
+            CleanupEngine::None => return Err(ServiceError::new("Aucun moteur de mise au propre : choisis-en un dans {page:engines}")),
             // Le serveur est lancé par l'appli : seul le port change.
             CleanupEngine::LlamaCpp => {
                 let port = self.llama.as_ref().map_or(llama::PORT, |s| s.launcher().config().port);

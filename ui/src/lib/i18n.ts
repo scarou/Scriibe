@@ -3,6 +3,8 @@
  * le texte français sert de clé, une phrase sans traduction reste en français. La traduction d'un pack (`interface.json`) est chargée par la
  * route `api/langues/<code>/interface` (`setPack`) ; une clé absente d'une langue retombe sur l'anglais, puis sur le français.
  */
+import { resolveTokens } from './menus';
+
 export type Lang = string;
 export type UiLanguage = 'auto' | Lang;
 export type Vars = Record<string, string | number>;
@@ -97,8 +99,9 @@ function fromTemplate(text: string, lang: Lang): string | null {
 }
 
 export function translate(text: string, lang: Lang, vars?: Vars): string {
-  if (lang === 'fr') return fill(text, vars);
-  return fill(lookup(text, lang) ?? fromTemplate(text, lang) ?? text, vars);
+  const shown = lang === 'fr' ? fill(text, vars) : fill(lookup(text, lang) ?? fromTemplate(text, lang) ?? text, vars);
+  // Les chemins cités (`{page:…}`, `{carte:…}`) se construisent ici, avec les libellés des menus dans la langue affichée.
+  return resolveTokens(shown, (french) => (lang === 'fr' ? french : (lookup(french, lang) ?? french)));
 }
 
 /** Les mots entre accolades d'un texte, dans l'ordre alphabétique : une traduction doit en avoir les mêmes. */

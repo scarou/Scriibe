@@ -193,7 +193,7 @@ fn a_refused_key_says_where_to_fix_it_and_never_shows_the_key() {
         open_unsloth(&world, "m");
         let c = cleaner(&world, Some(KEY));
         let err = c.cleanup("euh bonjour", &settings(), &[]).unwrap_err();
-        assert_eq!(err.message, "Clé d'Unsloth Desktop refusée : vérifie-la dans Moteurs et modèles", "{refusing}");
+        assert_eq!(err.message, "Clé d'Unsloth Desktop refusée : vérifie-la dans {page:engines}", "{refusing}");
         assert_no_leak(&world, &[err.message.clone(), format!("{err:?}")]);
     }
 }

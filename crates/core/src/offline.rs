@@ -15,24 +15,24 @@ use crate::settings::{AppSettings, CleanupEngine, TranscriptionEngine};
 
 /// Deepgram choisi pour la transcription, ou « Tester la clé » Deepgram (D4, D5).
 pub const DEEPGRAM: &str =
-    "Hors ligne strict : Deepgram est un service en ligne. Choisis Whisper (sur cet ordinateur) dans Moteurs et modèles, ou décoche « Hors ligne strict ».";
+    "Hors ligne strict : Deepgram est un service en ligne. Choisis Whisper (sur cet ordinateur) dans {page:engines}, ou décoche « Hors ligne strict ».";
 
 /// OpenRouter choisi pour la mise au propre ou la traduction, ou « Tester la clé » OpenRouter (D4, D5).
-pub const OPENROUTER: &str = "Hors ligne strict : OpenRouter est un service en ligne. Choisis un moteur de mise au propre sur cet ordinateur (llama.cpp, LM Studio ou Ollama) dans Moteurs et modèles, ou décoche « Hors ligne strict ».";
+pub const OPENROUTER: &str = "Hors ligne strict : OpenRouter est un service en ligne. Choisis un moteur de mise au propre sur cet ordinateur (llama.cpp, LM Studio ou Ollama) dans {page:engines}, ou décoche « Hors ligne strict ».";
 
 /// LM Studio réglé sur une adresse qui n'est pas cet ordinateur (D6).
-pub const LM_STUDIO_ADDRESS: &str = "Hors ligne strict : l'adresse de LM Studio n'est pas sur cet ordinateur. Mets 127.0.0.1 ou localhost dans Moteurs et modèles, ou décoche « Hors ligne strict ».";
+pub const LM_STUDIO_ADDRESS: &str = "Hors ligne strict : l'adresse de LM Studio n'est pas sur cet ordinateur. Mets 127.0.0.1 ou localhost dans {page:engines}, ou décoche « Hors ligne strict ».";
 
 /// Ollama réglé sur une adresse qui n'est pas cet ordinateur (D6).
-pub const OLLAMA_ADDRESS: &str = "Hors ligne strict : l'adresse d'Ollama n'est pas sur cet ordinateur. Mets 127.0.0.1 ou localhost dans Moteurs et modèles, ou décoche « Hors ligne strict ».";
+pub const OLLAMA_ADDRESS: &str = "Hors ligne strict : l'adresse d'Ollama n'est pas sur cet ordinateur. Mets 127.0.0.1 ou localhost dans {page:engines}, ou décoche « Hors ligne strict ».";
 
 /// Unsloth Desktop réglé sur une adresse qui n'est pas cet ordinateur : refusé **toujours** (hors ligne strict ou non), car la clé ne
 /// part jamais ailleurs.
-pub const UNSLOTH_ADDRESS: &str = "L'adresse d'Unsloth Desktop doit être celle de cet ordinateur (127.0.0.1 ou localhost) : la clé n'est jamais envoyée ailleurs. Corrige-la dans Moteurs et modèles.";
+pub const UNSLOTH_ADDRESS: &str = "L'adresse d'Unsloth Desktop doit être celle de cet ordinateur (127.0.0.1 ou localhost) : la clé n'est jamais envoyée ailleurs. Corrige-la dans {page:engines}.";
 
 /// Télécharger un programme de moteur (Installer, Réinstaller, Mettre en service une version absente) : refusé en hors ligne strict.
 pub const ENGINE_DOWNLOAD: &str =
-    "Hors ligne strict : télécharger un moteur va sur Internet. Décoche « Hors ligne strict » (Moteurs et modèles) pour le faire.";
+    "Hors ligne strict : télécharger un moteur va sur Internet. Décoche « Hors ligne strict » ({page:engines}) pour le faire.";
 
 /// Une connexion qui sort de l'ordinateur, attrapée au dernier rempart (garde du réseau) : aucun chemin connu n'y mène.
 pub const CONNECTION: &str =

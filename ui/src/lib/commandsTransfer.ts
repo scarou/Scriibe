@@ -8,7 +8,7 @@ import type { TransferKind } from './nav.svelte';
 export function commandsTransferBlock(kind: TransferKind, voiceCommandsEnabled: boolean | undefined, customCount: number): string | null {
   if (kind !== 'commands-export' && kind !== 'commands-import') return null;
   if (voiceCommandsEnabled === false) {
-    return tx('Les commandes vocales sont décochées : coche « Activer les commandes vocales » en haut de la page Commandes vocales, puis recommence.');
+    return tx('Les commandes vocales sont décochées : coche « Activer les commandes vocales » en haut de {page:commands}, puis recommence.');
   }
   if (kind === 'commands-export' && customCount === 0) return tx('Aucune commande vocale personnelle à exporter.');
   return null;

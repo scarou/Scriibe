@@ -22,7 +22,7 @@
   }
 
   async function remove(m: InstalledModel) {
-    const warn = m.used ? '\n\n' + t('C’est le modèle utilisé en ce moment : il faudra en choisir un autre (Moteurs et modèles) ou en installer un.') : '';
+    const warn = m.used ? '\n\n' + t('C’est le modèle utilisé en ce moment : il faudra en choisir un autre ({page:engines}) ou en installer un.') : '';
     if (!(await confirmBox(`${t('Supprimer {name} ({size}) ?', { name: m.name, size: taille(m.size) })}\n${m.path}${warn}`, { confirm: t('Supprimer'), danger: true }))) return;
     const out = await api('models/delete', { path: m.path, name: m.name });
     if (!out.ok) await notice(out.error);
@@ -62,5 +62,5 @@
   {:else}
     <p class="muted">{t('Aucun modèle dans le dossier de Scriibe pour l’instant.')}</p>
   {/if}
-  <p class="muted">{t('Dossier de Scriibe : {folder}. Les modèles du dossier choisi (carte « Dossier des modèles ») sont lus sur place : Scriibe ne les supprime jamais.', { folder })}</p>
+  <p class="muted">{t('Dossier de Scriibe : {folder}. Les modèles du dossier choisi ({carte:install-dossier-des-modeles}) sont lus sur place : Scriibe ne les supprime jamais.', { folder })}</p>
 </Card>

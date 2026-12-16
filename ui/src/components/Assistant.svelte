@@ -83,7 +83,7 @@
         <p>{t('Il reste à faire :')}</p>
         <ul>
           {#each lacks.items as id (id)}<li>{t('installer {item}', { item: t(needLabels[id] ?? id) })}</li>{/each}
-          {#if lacks.key}<li>{t('enregistrer ta clé OpenRouter (page Profil)')}</li>{/if}
+          {#if lacks.key}<li>{t('enregistrer ta clé OpenRouter ({carte:cles})')}</li>{/if}
         </ul>
         <div class="row">
           {#if lacks.items.length}<button class="primary" onclick={() => ongoto('engines', 'install-etat-de-linstallation')}>{t('Aller à l’installation')}</button>{/if}

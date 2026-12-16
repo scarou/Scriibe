@@ -233,7 +233,7 @@
           : t('Sans dictée pendant {n} min, Whisper s’arrête et rend sa mémoire ; il revient à l’appui de la touche (environ 1 s, pendant que tu parles).', { n: v.whisperIdleMinutes })}
       </p>
     {/if}
-    <p class="muted">{t('La mise au propre est le modèle d’IA qui applique le mode choisi : il retire les « euh » et ponctue (voir la page Style d’écriture). llama.cpp, LM Studio, Unsloth Desktop ou Ollama le font tourner sur cet ordinateur ; OpenRouter donne accès en ligne à de plus gros modèles.')}</p>
+    <p class="muted">{t('La mise au propre est le modèle d’IA qui applique le mode choisi : il retire les « euh » et ponctue (voir {page:style}). llama.cpp, LM Studio, Unsloth Desktop ou Ollama le font tourner sur cet ordinateur ; OpenRouter donne accès en ligne à de plus gros modèles.')}</p>
     <div class="row">
       <label>{t('Mise au propre :')}
         <select value={v.cleanupEngine} onchange={(e) => settings.change({ cleanupEngine: e.currentTarget.value as never })}>
@@ -313,7 +313,7 @@
       </div>
     {/if}
     {#if s.rewrite?.available && s.rewrite.needsConsent}
-      <p class="muted">{t('L’accord pour envoyer une sélection à ce moteur (reformulation) se donne dans Commandes vocales.')} <button onclick={() => nav.go('commands', 'commandes-reformulation')}>{t('Voir')}</button></p>
+      <p class="muted">{t('L’accord pour envoyer une sélection à ce moteur (reformulation) se donne dans {carte:commandes-reformulation}.')} <button onclick={() => nav.go('commands', 'commandes-reformulation')}>{t('Voir')}</button></p>
     {/if}
     {#if v.cleanupEngine === 'llamaCpp'}
       {#if engineVersionLine(s.llama.engine, t)}<p class="muted" data-testid="llama-version">{engineVersionLine(s.llama.engine, t)}</p>{/if}
