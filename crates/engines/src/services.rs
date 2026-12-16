@@ -12,6 +12,7 @@ use scriibe_core::modes::RewriteMode;
 use scriibe_core::rewrite;
 use scriibe_core::settings::{AppSettings, CleanupEngine, DictationLanguage, TranscriptionEngine};
 use scriibe_core::translation::TranslationLanguage;
+use scriibe_core::unsloth_catalog::CatalogEntry;
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 use std::time::Duration;
@@ -249,6 +250,98 @@ fn first_loaded_model(json: &Value) -> Option<String> {
     }
 }
 
+/// La phase d'un chargement demandé à Unsloth Desktop.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum UnslothPhase {
+    /// Rien de reconnu (pas de chargement en cours, ou forme inconnue) : la page dit « en cours… ».
+    #[default]
+    Unknown,
+    Downloading,
+    Loading,
+    Ready,
+    Failed(String),
+}
+
+/// L'avancement d'un chargement : phase, octets reçus et attendus (0 : inconnu).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct UnslothProgress {
+    pub phase: UnslothPhase,
+    pub done: u64,
+    pub total: u64,
+}
+
+/// Lit `load-progress` (API interne non documentée : lecture tolérante, un champ absent donne « inconnu », jamais une erreur).
+fn parse_progress(json: &Value) -> UnslothProgress {
+    let text = |keys: &[&str]| keys.iter().find_map(|k| json.get(*k).and_then(Value::as_str)).map(|s| s.to_lowercase());
+    let number = |keys: &[&str]| keys.iter().find_map(|k| json.get(*k).and_then(Value::as_u64)).unwrap_or(0);
+    let phase_text = text(&["phase", "status", "state", "stage"]).unwrap_or_default();
+    let phase = if phase_text.contains("download") {
+        UnslothPhase::Downloading
+    } else if phase_text.contains("error") || phase_text.contains("fail") {
+        let why = text(&["error", "message", "detail"]).unwrap_or_default();
+        UnslothPhase::Failed(clean_reason(&why, None))
+    } else if phase_text == "ready" || phase_text == "loaded" || phase_text == "done" || phase_text == "complete" {
+        UnslothPhase::Ready
+    } else if phase_text.contains("load") || phase_text.contains("init") || phase_text.contains("start") {
+        UnslothPhase::Loading
+    } else {
+        UnslothPhase::Unknown
+    };
+    UnslothProgress {
+        phase,
+        done: number(&["downloaded_bytes", "bytes_downloaded", "downloaded", "done_bytes", "done"]),
+        total: number(&["total_bytes", "expected_bytes", "bytes_total", "total"]),
+    }
+}
+
+/// Lit `cached-gguf` : le couple (dépôt, variante) de l'entrée y figure-t-il ? `None` si la forme n'est pas reconnue (ni liste ni objet
+/// qui en contient une).
+fn parse_cached(json: &Value, entry: &CatalogEntry) -> Option<bool> {
+    let list = match json {
+        Value::Array(l) => l,
+        Value::Object(o) => ["cached", "models", "items", "data", "files"].iter().find_map(|k| o.get(*k).and_then(Value::as_array))?,
+        _ => return None,
+    };
+    let repo_of = |item: &Value| {
+        ["repo_id", "repo", "model_path", "id", "model"].iter().find_map(|k| item.get(*k).and_then(Value::as_str)).map(str::to_string)
+    };
+    fn variant_of(item: &Value) -> Option<&str> {
+        ["variant", "gguf_variant", "quant", "quantization"].iter().find_map(|k| item.get(*k).and_then(Value::as_str))
+    }
+    Some(list.iter().any(|item| {
+        let Some(repo) = repo_of(item) else { return item.as_str().is_some_and(|s| s.eq_ignore_ascii_case(entry.repo)) };
+        repo.eq_ignore_ascii_case(entry.repo) && variant_of(item).is_none_or(|v| v.eq_ignore_ascii_case(entry.variant))
+    }))
+}
+
+/// La raison d'un échec rendue par Unsloth, prête à afficher : une ligne, 200 signes au plus, sans la clé ni caractère de contrôle.
+fn clean_reason(text: &str, key: Option<&str>) -> String {
+    let mut text = text.to_string();
+    if let Some(key) = key.filter(|k| !k.is_empty()) {
+        text = text.replace(key, "…");
+    }
+    let one_line: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let trimmed = one_line.split_whitespace().collect::<Vec<_>>().join(" ");
+    trimmed.chars().take(200).collect()
+}
+
+/// La raison d'un échec d'après le corps de la réponse (`detail`, `error` ou `message`, sinon le texte), jamais les en-têtes.
+fn reason_of(body: &[u8], key: Option<&str>, status: u16) -> String {
+    let json: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
+    let from_json = ["detail", "error", "message"].iter().find_map(|k| match json.get(*k) {
+        Some(Value::String(s)) => Some(s.clone()),
+        Some(other) if !other.is_null() => Some(other.to_string()),
+        _ => None,
+    });
+    let raw = from_json.unwrap_or_else(|| String::from_utf8_lossy(body).into_owned());
+    let reason = clean_reason(&raw, key);
+    if reason.is_empty() {
+        format!("erreur {status}")
+    } else {
+        reason
+    }
+}
+
 /// Compte les préchauffages en cours. Sur un processeur lent, lire le prompt prend ≈ 30 s : une dictée envoyée pendant ce temps
 /// le relirait elle-même en même temps (trois lectures pour deux, et l'appel dépasse son délai). Elle attend donc la fin des
 /// préchauffages, puis trouve le prompt déjà lu. Sur une machine rapide, le préchauffage est déjà fini : aucune attente.
@@ -463,6 +556,106 @@ impl Cleaner {
         let ep = self.endpoint(&as_unsloth)?;
         self.unsloth.forget();
         self.unsloth_ready(&ep, &as_unsloth)
+    }
+
+    /// Demande à Unsloth Desktop de télécharger (si besoin) puis de charger un modèle **du catalogue** (`POST /api/inference/load`).
+    /// Rend quand Unsloth a répondu (il peut y mettre plusieurs minutes : l'appelant l'appelle dans un fil et suit l'avancement par
+    /// [`Cleaner::unsloth_progress`]). Refusé avant toute requête : hors ligne strict (même pour un modèle déjà téléchargé, Unsloth peut
+    /// consulter Hugging Face), adresse qui n'est pas cet ordinateur, clé absente. Le corps vient **uniquement** de la table : aucun dépôt
+    /// libre. Jamais de déchargement ni de suppression.
+    pub fn unsloth_load(&self, settings: &AppSettings, entry: &CatalogEntry, stamp: &str) -> Result<(), ServiceError> {
+        if let Some(message) =
+            scriibe_core::offline::outgoing_refusal(settings.strict_offline, scriibe_core::offline::Outgoing::UnslothLoad)
+        {
+            return Err(ServiceError::new(message));
+        }
+        let as_unsloth = AppSettings { cleanup_engine: CleanupEngine::Unsloth, ..settings.clone() };
+        let ep = self.endpoint(&as_unsloth)?;
+        let health = HttpRequest::get(format!("{}/api/health", ep.base), Duration::from_secs(8)).without_redirects();
+        match self.http.send(health) {
+            Err(e) if is_timeout(&e.0) => {
+                return Err(ServiceError::new(
+                    "Unsloth Desktop ne répond pas à temps (il charge peut-être un modèle) : réessaie dans un instant",
+                ));
+            }
+            Err(_) => return Err(ServiceError::new("Unsloth Desktop est fermé : ouvre-le, puis recommence.")),
+            Ok(r) if !(200..300).contains(&r.status) => {
+                return Err(ServiceError { message: format!("Unsloth Desktop : erreur {}", r.status), status: Some(r.status) });
+            }
+            Ok(_) => {}
+        }
+        let body = json!({
+            "model_path": entry.repo,
+            "gguf_variant": entry.variant,
+            "max_seq_length": 16384,
+            "n_parallel": 1,
+            "disable_vision": true,
+            "trust_remote_code": false,
+            "require_idle": true,
+            "alongside": false,
+            "load_request_id": format!("scriibe-{}-{stamp}", entry.id),
+        });
+        let mut request =
+            HttpRequest::post(format!("{}/api/inference/load", ep.base), body.to_string().into_bytes(), Duration::from_secs(3600))
+                .header("Content-Type", "application/json")
+                .without_redirects();
+        if let Some(key) = &ep.key {
+            request = request.header("Authorization", format!("Bearer {key}"));
+        }
+        let response = self
+            .http
+            .send(request)
+            .map_err(|_| ServiceError::new("Unsloth Desktop ne répond plus : regarde dans Unsloth Desktop où en est le chargement."))?;
+        self.unsloth.forget();
+        match response.status {
+            200..=299 => Ok(()),
+            401 | 403 => Err(ServiceError {
+                message: "Clé d'Unsloth Desktop refusée : vérifie-la dans {page:engines}".into(),
+                status: Some(response.status),
+            }),
+            409 => Err(ServiceError {
+                message: "Unsloth Desktop répond à une autre demande : réessaie dans un instant.".into(),
+                status: Some(409),
+            }),
+            404 | 405 | 422 => Err(ServiceError {
+                message: "Unsloth Desktop ne reconnaît pas la demande (version différente ?) : charge le modèle dans Unsloth Desktop."
+                    .into(),
+                status: Some(response.status),
+            }),
+            other => Err(ServiceError {
+                message: format!(
+                    "Unsloth Desktop n'a pas pu installer {} : {}",
+                    entry.name,
+                    reason_of(&response.body, ep.key.as_deref(), other)
+                ),
+                status: Some(other),
+            }),
+        }
+    }
+
+    /// Où en est le chargement demandé (`GET /api/inference/load-progress`). Lecture seule, sur cet ordinateur : permise en hors ligne strict.
+    pub fn unsloth_progress(&self, settings: &AppSettings) -> Result<UnslothProgress, ServiceError> {
+        let as_unsloth = AppSettings { cleanup_engine: CleanupEngine::Unsloth, ..settings.clone() };
+        let ep = self.endpoint(&as_unsloth)?;
+        let mut request = HttpRequest::get(format!("{}/api/inference/load-progress", ep.base), Duration::from_secs(5)).without_redirects();
+        if let Some(key) = &ep.key {
+            request = request.header("Authorization", format!("Bearer {key}"));
+        }
+        let data = send(self.http.as_ref(), request, ep.service, true).map_err(|e| unsloth_refused(&ep, e))?;
+        Ok(parse_progress(&serde_json::from_slice(&data).unwrap_or(Value::Null)))
+    }
+
+    /// Ce modèle du catalogue est-il déjà téléchargé par Unsloth (`GET /api/models/cached-gguf`) ? `None` : Unsloth fermé, ou forme de
+    /// la réponse inconnue (la page propose alors « Charger (télécharge si besoin) »). Lecture seule, sur cet ordinateur.
+    pub fn unsloth_cached(&self, settings: &AppSettings, entry: &CatalogEntry) -> Option<bool> {
+        let as_unsloth = AppSettings { cleanup_engine: CleanupEngine::Unsloth, ..settings.clone() };
+        let ep = self.endpoint(&as_unsloth).ok()?;
+        let mut request = HttpRequest::get(format!("{}/api/models/cached-gguf", ep.base), Duration::from_secs(5)).without_redirects();
+        if let Some(key) = &ep.key {
+            request = request.header("Authorization", format!("Bearer {key}"));
+        }
+        let data = send(self.http.as_ref(), request, ep.service, true).ok()?;
+        parse_cached(&serde_json::from_slice(&data).ok()?, entry)
     }
 
     fn complete(&self, messages: &[Message], length: usize, settings: &AppSettings) -> Result<String, ServiceError> {

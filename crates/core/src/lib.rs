@@ -38,6 +38,7 @@ pub mod spoken_signs;
 pub mod text;
 pub mod translation;
 pub mod typography;
+pub mod unsloth_catalog;
 pub mod voice_app;
 pub mod web_search;
 pub mod word_guard;

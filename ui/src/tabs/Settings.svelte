@@ -14,6 +14,7 @@
   import { idleOptions } from '../lib/idle';
   import { engineVersionLine } from '../lib/engineVersion';
   import { engineGroups, isLocalAddress, offlineView } from '../lib/offline';
+  import UnslothCatalog from '../components/UnslothCatalog.svelte';
   import { settings } from '../lib/settings.svelte';
   import { status } from '../lib/status.svelte';
 
@@ -292,6 +293,7 @@
         <button onclick={refreshLocal}>{t('Actualiser')}</button>
       </div>
       <p class="muted">{t(local.status)}</p>
+      {#if localEngine.id === 'unsloth'}<UnslothCatalog changed={refreshLocal} />{/if}
       <div class="row">
         <label>{t('Adresse du serveur :')}
           <input type="text" style="width: 18em" value={urlDraft ?? String(v[localEngine.url] ?? '')} oninput={(e) => (urlDraft = e.currentTarget.value)}

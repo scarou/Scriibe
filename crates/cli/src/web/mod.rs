@@ -20,6 +20,7 @@ mod profiles_io;
 mod sinks;
 mod trial;
 mod uninstall;
+mod unsloth_load;
 pub(crate) mod update;
 mod user_file_io;
 
@@ -77,6 +78,8 @@ pub struct Context {
     engine_installer: downloads::EngineInstaller,
     /// « Tester » une version d'un moteur et la veille des nouvelles versions : résultats et prises du micro en mémoire seulement.
     engine_test: Arc<engines_test::EngineTest>,
+    /// Le chargement d'un modèle du catalogue par Unsloth Desktop (un seul à la fois) et son avancement.
+    unsloth_loads: Arc<unsloth_load::UnslothLoads>,
     updater: Arc<update::Updater>,
     /// Dernière version trouvée par « Chercher » : c'est elle, vue et confirmée, que « Installer » télécharge.
     found: Mutex<Option<update::Latest>>,
@@ -137,6 +140,7 @@ pub fn start(
         downloads: Arc::new(Downloads::default()),
         engine_installer,
         engine_test: Arc::default(),
+        unsloth_loads: Arc::default(),
         updater,
         found: Mutex::new(None),
         token,
@@ -295,6 +299,7 @@ fn outgoing_gesture(method: &Method, path: &str) -> Option<scriibe_core::offline
     match path {
         "api/downloads/resolve" | "api/downloads/start" => Some(Outgoing::ModelDownload),
         "api/hub/look" => Some(Outgoing::HubSearch),
+        "api/unsloth/load" => Some(Outgoing::UnslothLoad),
         "api/update/check" | "api/update/versions" | "api/update/version-check" | "api/update/reinstall-check" | "api/update/install" => {
             Some(Outgoing::ScriibeUpdate)
         }
@@ -879,6 +884,21 @@ fn handle(ctx: &Context, mut request: Request) {
             ctx.engine_test.clear();
             ok(request, json!({"ok": true}))
         }
+        // Catalogue Unsloth (C2, tâche 3) : la liste fermée avec l'état d'Unsloth, le chargement d'un modèle de la liste (sur clic, après
+        // confirmation, refusé en hors ligne strict plus haut), et son avancement. La route ne reçoit qu'un identifiant de la table.
+        (Method::Get, "api/unsloth/models") => ok(request, unsloth_catalog_view(ctx)),
+        (Method::Get, "api/unsloth/progress") => {
+            let settings = ctx.app.config.settings();
+            ok(request, ctx.unsloth_loads.view(|| ctx.app.cleaner.unsloth_progress(&settings).ok()))
+        }
+        (Method::Post, "api/unsloth/ack") => {
+            ctx.unsloth_loads.acknowledge();
+            ok(request, json!({"ok": true}))
+        }
+        (Method::Post, "api/unsloth/load") => match unsloth_load_start(ctx, &input) {
+            Ok(()) => ok(request, json!({"ok": true})),
+            Err((status, message)) => fail(request, status, &message),
+        },
         (Method::Post, "api/engines/watch") => ok(request, ctx.engine_test.watch(ctx, input["refresh"].as_bool().unwrap_or(false))),
         // Un lien de la page (Voir sur GitHub) : la fenêtre de Scriibe n'ouvre pas `target="_blank"` ; le navigateur du système l'ouvre, sur un
         // clic seulement, et seulement pour une adresse https de github.com.
@@ -1043,6 +1063,52 @@ fn unsloth_models(ctx: &Context) -> Value {
         Ok(model) => json!({"ok": true, "models": [model], "status": format!("Unsloth Desktop ouvert · modèle chargé : {model}")}),
         Err(e) => json!({"ok": false, "models": [], "status": e.message}),
     }
+}
+
+/// Le modèle chargé dans Unsloth est-il celui de cette entrée du catalogue ? Unsloth le nomme par son dépôt ou son fichier, selon la
+/// version : on reconnaît l'un ou l'autre, sans tenir compte de la casse.
+fn entry_is_loaded(entry: &scriibe_core::unsloth_catalog::CatalogEntry, loaded: &str) -> bool {
+    let loaded = loaded.to_lowercase();
+    loaded.contains(&entry.repo.to_lowercase()) || loaded.contains(&entry.file.to_lowercase())
+}
+
+/// Le catalogue pour la page (Réglages, bloc Unsloth Desktop) : les modèles proposés, l'état d'Unsloth (ouvert ? modèle chargé ?) et,
+/// pour chacun, « déjà téléchargé » (`null` : inconnu). Lecture seule ; la clé n'est jamais renvoyée.
+fn unsloth_catalog_view(ctx: &Context) -> Value {
+    let settings = ctx.app.config.settings();
+    let status = ctx.app.cleaner.unsloth_status(&settings);
+    let (open, loaded, message) = match &status {
+        Ok(model) => (true, Some(model.clone()), String::new()),
+        Err(e) => (e.message.contains("aucun modèle chargé"), None, e.message.clone()),
+    };
+    let models: Vec<Value> = scriibe_core::unsloth_catalog::offered()
+        .map(|e| {
+            let cached = if open { ctx.app.cleaner.unsloth_cached(&settings, e) } else { None };
+            json!({
+                "id": e.id, "name": e.name, "file": e.file, "bytes": e.bytes, "memoryGb": e.memory_gb, "hint": e.hint,
+                "cached": cached, "loaded": loaded.as_deref().is_some_and(|m| entry_is_loaded(e, m)),
+            })
+        })
+        .collect();
+    json!({"ok": true, "open": open, "loaded": loaded, "message": message, "models": models})
+}
+
+/// `POST api/unsloth/load` : refuse un identifiant qui n'est pas dans la table (400), une confirmation manquante (400), un chargement déjà
+/// en cours (409) ; le reste (Unsloth fermé, clé absente, refus d'Unsloth) est dit par le fil de chargement et lu par la page.
+fn unsloth_load_start(ctx: &Context, input: &Value) -> Result<(), (u16, String)> {
+    let id = input["id"].as_str().unwrap_or("");
+    let entry = *scriibe_core::unsloth_catalog::find(id)
+        .ok_or((400, "modèle inconnu : seuls les modèles proposés par Scriibe se chargent".to_string()))?;
+    if input["confirmed"].as_bool() != Some(true) {
+        return Err((400, "confirmation manquante".into()));
+    }
+    let app = ctx.app.clone();
+    let settings = app.config.settings();
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()).to_string();
+    app.log.write(&format!("unsloth: chargement de {} demandé à Unsloth Desktop", entry.id));
+    ctx.unsloth_loads
+        .start(entry.id, entry.name, move || app.cleaner.unsloth_load(&settings, &entry, &stamp).map_err(|e| e.message))
+        .map_err(|e| (409, e))
 }
 
 /// Le texte montré quand la liste des modèles locaux manque : le refus du hors ligne strict s'il en est la cause (adresse qui n'est pas cet
@@ -2262,6 +2328,16 @@ mod tests {
         assert_eq!(cleanup_card(&s, &models, &|_| 0)["model"], "");
     }
 
+    /// R5 : la page reconnaît le modèle chargé par son dépôt ou son fichier ; un autre modèle n'est jamais pris pour celui du catalogue.
+    #[test]
+    fn a_catalog_entry_is_recognised_as_loaded_by_repo_or_file() {
+        let entry = scriibe_core::unsloth_catalog::find("qwen3.5-2b").unwrap();
+        assert!(entry_is_loaded(entry, "unsloth/Qwen3.5-2B-GGUF"));
+        assert!(entry_is_loaded(entry, "/home/x/.cache/qwen3.5-2b-q4_k_m.gguf"));
+        assert!(!entry_is_loaded(entry, "unsloth/gemma-4-E4B-it"));
+        assert!(!entry_is_loaded(entry, ""));
+    }
+
     /// L'état de l'option est global (second rempart des fonctions réseau) : les tests qui le changent passent l'un après l'autre.
     static STRICT_LOCK: Mutex<()> = Mutex::new(());
 
@@ -2275,6 +2351,7 @@ mod tests {
             ("api/downloads/resolve", Outgoing::ModelDownload),
             ("api/downloads/start", Outgoing::ModelDownload),
             ("api/hub/look", Outgoing::HubSearch),
+            ("api/unsloth/load", Outgoing::UnslothLoad),
             ("api/update/check", Outgoing::ScriibeUpdate),
             ("api/update/versions", Outgoing::ScriibeUpdate),
             ("api/update/version-check", Outgoing::ScriibeUpdate),
@@ -2288,7 +2365,17 @@ mod tests {
             assert_eq!(outgoing_refusal(false, what), None, "{path} : case décochée, rien ne change");
         }
         // Les routes locales ne sont pas touchées (liste des modèles installés, état des téléchargements, retour à la version précédente).
-        for path in ["api/models", "api/downloads", "api/update", "api/update/revert", "api/models/delete", "api/settings"] {
+        for path in [
+            "api/models",
+            "api/downloads",
+            "api/update",
+            "api/update/revert",
+            "api/models/delete",
+            "api/settings",
+            "api/unsloth/models",
+            "api/unsloth/progress",
+            "api/unsloth/ack",
+        ] {
             assert_eq!(outgoing_gesture(&Method::Post, path), None, "{path}");
         }
     }
