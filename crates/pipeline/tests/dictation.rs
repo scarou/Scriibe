@@ -2732,6 +2732,103 @@ fn under_the_command_key_a_failed_rewrite_replaces_nothing() {
     assert!(r.cleanup_requests().is_empty());
 }
 
+// ---- « Reformuler » (C2, tâche 4) : consigne fixe, garde-fou du registre ----
+
+fn rephrase_rig(heard: &'static str, answer: &'static str, selection: &str) -> Rig {
+    let r = rig_with(AppSettings { keep_command_text: true, ..command_settings() }, heard, answer, true);
+    r.paster.set_selected(FakeSelected::Text(selection.into()));
+    r
+}
+
+/// « Reformuler » sous la touche : la sélection part avec la consigne fixe du pack (jamais la phrase dite), la réponse qui garde les
+/// mêmes personnes remplace la sélection par un collage transitoire ; l'historique a une entrée de commande, sans la sélection ni le texte produit.
+#[test]
+fn under_the_command_key_rephrase_rewrites_the_selection_with_the_fixed_instruction() {
+    let r = rephrase_rig(
+        "Reformuler",
+        "SECRET : tu sais, je n'ai pas fini le rapport, tu l'auras demain.",
+        "SECRET euh tu sais le rapport là je l'ai pas fini tu l'auras demain",
+    );
+    r.dictate_under_key();
+    assert_eq!(r.paster.pasted_transient(), vec!["SECRET : tu sais, je n'ai pas fini le rapport, tu l'auras demain.".to_string()]);
+    assert!(r.paster.pasted().is_empty(), "jamais un collage ordinaire");
+    let sent: Vec<_> = rewrite_requests(&r).into_iter().filter(|q| String::from_utf8_lossy(&q.body).contains("<consigne>")).collect();
+    assert_eq!(sent.len(), 1, "un seul appel, pas de second essai");
+    let body = String::from_utf8_lossy(&sent[0].body).to_string();
+    assert!(body.contains("<consigne>Reformule simplement"), "la consigne fixe du pack français : {body}");
+    assert!(!body.contains("<consigne>Reformuler"), "la phrase dite n'est pas la consigne");
+    assert!(r.indicator.states().contains(&IndicatorState::Done));
+    // Historique : une entrée « commande » (réussie), sans la sélection ni le texte produit ; aucune dictée.
+    assert!(r.dictations().is_empty());
+    let entries = r.command_entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].command.as_ref().map(|c| (c.id.as_str(), c.ok)), Some(("reformuler.simple", true)));
+    let traces = format!("{}|{:?}|{:?}", r.world.log.lines().join("\n"), r.indicator.states(), entries);
+    assert!(!traces.contains("SECRET") && !traces.contains("Reformule simplement"), "trace de la sélection ou de la consigne : {traces}");
+}
+
+/// Garde-fou du registre (R7, test de la tâche 4) : un « vous » glissé dans une sélection tutoyée, une personne qui disparaît ou qui
+/// apparaît → rien n'est remplacé, rien n'est copié, message fixe ; le journal ne nomme que les classes.
+#[test]
+fn under_the_command_key_rephrase_keeps_the_selection_when_the_register_changes() {
+    for (selection, answer, classes) in [
+        ("SECRET tu peux m'envoyer le fichier", "SECRET : pouvez-vous m'envoyer le fichier ?", "TU → VOUS"),
+        ("SECRET vous trouverez le devis en pièce jointe", "SECRET : tu trouveras le devis en pièce jointe.", "VOUS → TU"),
+        ("SECRET je pense que la réunion devrait être déplacée", "SECRET : la réunion devrait être déplacée.", "JE → aucune"),
+        ("SECRET la réunion est déplacée au lundi", "SECRET : on déplace la réunion au lundi.", "aucune → ON"),
+    ] {
+        let r = rephrase_rig("Reformuler", answer, selection);
+        r.dictate_under_key();
+        let expected = "Reformulation non faite : le tutoiement, le vouvoiement ou la personne changeait";
+        assert!(r.indicator.states().contains(&message(expected)), "{selection} : {:?}", r.indicator.states());
+        assert!(r.paster.pasted_transient().is_empty() && r.paster.pasted().is_empty() && r.paster.copied().is_empty());
+        assert!(r.paster.copied_transient().is_empty());
+        let log = r.world.log.lines().join("\n");
+        assert!(log.contains(&format!("reformulation: réponse écartée (registre : {classes})")), "{classes} : {log}");
+        assert!(!log.contains("SECRET") && !r.indicator.states().iter().any(|s| format!("{s:?}").contains("SECRET")), "{log}");
+        let entries = r.command_entries();
+        assert_eq!(entries.iter().map(|e| e.command.as_ref().map(|c| c.ok)).collect::<Vec<_>>(), vec![Some(false)]);
+    }
+}
+
+/// Sans sélection, « Reformuler » est une commande reconnue qui dit « Aucune sélection » (pas « Commande inconnue ») ; le modèle n'est pas appelé.
+#[test]
+fn under_the_command_key_rephrase_without_a_selection_sends_nothing() {
+    for selected in [FakeSelected::NoSelection, FakeSelected::Text("   ".into())] {
+        let r = rephrase_rig("Reformuler", "x", "");
+        r.paster.set_selected(selected);
+        r.dictate_under_key();
+        assert!(r.indicator.states().contains(&message("Aucune sélection")), "{:?}", r.indicator.states());
+        assert!(r.cleanup_requests().is_empty());
+        assert!(r.paster.pasted_transient().is_empty() && r.paster.pasted().is_empty());
+    }
+}
+
+/// Le piège du cadrage : « reformule en plus court » (ou tout mot proche) n'est pas la commande ; c'est une consigne libre, envoyée
+/// telle quelle, sans « Commande non reconnue ». Même chose pour « raccourcis » (un seul mot, jamais « proche » d'une phrase d'un mot).
+#[test]
+fn under_the_command_key_a_free_instruction_close_to_rephrase_stays_a_free_instruction() {
+    for heard in ["Reformule en plus court", "Raccourcis", "Reformulons", "Reformule ça en plus amical"] {
+        let r = rewrite_rig(heard, "Coucou ! La réunion est annulée.", command_settings());
+        r.dictate_under_key();
+        assert!(!r.indicator.states().contains(&message("Commande non reconnue")), "{heard} : {:?}", r.indicator.states());
+        let sent: Vec<_> = rewrite_requests(&r).into_iter().filter(|q| String::from_utf8_lossy(&q.body).contains("<consigne>")).collect();
+        assert_eq!(sent.len(), 1, "{heard}");
+        assert!(String::from_utf8_lossy(&sent[0].body).contains(&format!("<consigne>{heard}</consigne>")), "{heard}");
+        assert!(r.command_entries().is_empty(), "une consigne libre n'écrit rien dans l'historique : {heard}");
+    }
+}
+
+/// Sans la touche de commande, « Reformuler » est du texte comme un autre : rien n'est lu ni envoyé.
+#[test]
+fn without_the_command_key_rephrase_is_pasted_as_text() {
+    let r = rephrase_rig("Reformuler", "Reformuler", "SECRET texte sélectionné");
+    r.dictate_without_command();
+    assert_eq!(r.paster.pasted().len(), 1, "la phrase est collée comme du texte");
+    assert_eq!(r.paster.selected_reads(), 0);
+    assert!(r.paster.pasted_transient().is_empty());
+}
+
 /// Relecture de la tâche 10 : la personne a changé d'application **avant** la lecture de la sélection (pendant la transcription). La
 /// sélection de l'autre application n'est ni lue ni envoyée : sinon, revenue dans la première, elle y verrait collée la reformulation
 /// d'un texte d'ailleurs.

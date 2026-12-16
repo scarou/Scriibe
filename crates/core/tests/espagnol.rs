@@ -178,6 +178,7 @@ fn espagnol_132_no_command_phrase_is_shared_between_two_languages_or_two_command
     let mut defs = commands::builtin();
     defs.extend(scriibe_core::web_search::builtin_defs());
     defs.extend(scriibe_core::mail::defs());
+    defs.extend(scriibe_core::rewrite::defs());
     let mut seen: Vec<(String, String, &str)> = Vec::new();
     for def in &defs {
         for (lang, phrases) in [("fr", def.phrases_in(Lang::FR)), ("en", def.phrases_in(Lang::EN)), ("es", def.phrases_in(Lang::ES))] {

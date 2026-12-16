@@ -16,8 +16,10 @@
     "recherche.1": ["nueva búsqueda google", "nueva búsqueda en google"],
     "recherche.2": ["nueva búsqueda youtube", "nueva búsqueda you tube", "nueva búsqueda en youtube", "nueva búsqueda en you tube"],
     "recherche.3": ["nueva búsqueda wikipedia", "nueva búsqueda wiki pedia", "nueva búsqueda en wikipedia", "nueva búsqueda en wiki pedia"],
-    "recherche.4": ["nueva búsqueda duckduckgo", "nueva búsqueda duck duck go", "nueva búsqueda en duckduckgo", "nueva búsqueda en duck duck go"]
+    "recherche.4": ["nueva búsqueda duckduckgo", "nueva búsqueda duck duck go", "nueva búsqueda en duckduckgo", "nueva búsqueda en duck duck go"],
+    "reformuler.simple": ["reformular", "reformula", "reformulado"]
   },
+  "consigneReformuler": "Reformula de forma sencilla: pon las ideas en orden, haz frases completas y claras, quita las dudas y las repeticiones. Mantén el tuteo o el usted, la persona (yo, tú, nosotros, vosotros, usted) y el tono del texto. No añadas ninguna idea ni quites ninguna.",
   "sites": {
     "recherche.1": "https://www.google.com/search?q={q}",
     "recherche.2": "https://www.youtube.com/results?search_query={q}",

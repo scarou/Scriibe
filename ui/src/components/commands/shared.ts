@@ -44,6 +44,11 @@ export const groups = [
     intro: tx('Ces phrases ne marchent que sous la touche de commande : « nouveau mail » ouvre un message vierge dans ta messagerie, « nouveau mail réunion de lundi » préremplit l’objet. Rien n’est envoyé, et il n’y a pas de destinataire : « nouveau mail à Marie » met « à Marie » en objet. Dites sans la touche, elles restent du texte.'),
     commands: [{ id: 'mail.nouveau', label: tx('Nouveau mail') }],
   },
+  {
+    title: tx('Reformuler la sélection'),
+    intro: tx('Cette phrase ne marche que sous la touche de commande, avec un texte sélectionné : « reformuler » remet les idées dans l’ordre, en phrases complètes et claires, sans changer le tutoiement ou le vouvoiement, la personne ni le ton. Si le résultat change l’un d’eux, la sélection reste telle quelle. Pour une autre reformulation, dis ta consigne (« rends ça plus amical »). Dite sans la touche, elle reste du texte.'),
+    commands: [{ id: 'reformuler.simple', label: tx('Reformuler') }],
+  },
 ];
 export const labelOf = (id: string) => groups.flatMap((g) => g.commands).find((c) => c.id === id)?.label ?? id;
 

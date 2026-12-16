@@ -345,6 +345,7 @@ pub fn all_defs(settings: &AppSettings) -> Vec<CommandDef> {
     defs.extend(crate::web_search::defs(settings));
     defs.extend(crate::snippet::defs(settings));
     defs.extend(crate::mail::defs());
+    defs.extend(crate::rewrite::defs());
     defs.extend(crate::voice_app::defs(settings));
     defs
 }
@@ -386,6 +387,7 @@ pub fn program_ids() -> Vec<String> {
     let mut ids: Vec<String> = builtin().into_iter().map(|d| d.id).collect();
     ids.extend(crate::web_search::builtin_defs().into_iter().map(|d| d.id));
     ids.extend(crate::mail::defs().into_iter().map(|d| d.id));
+    ids.extend(crate::rewrite::defs().into_iter().map(|d| d.id));
     ids
 }
 
@@ -412,6 +414,7 @@ pub fn is_disabled(settings: &AppSettings, id: &str) -> bool {
 pub(crate) fn program_phrases() -> Vec<String> {
     let mut taken = crate::web_search::builtin_phrases();
     taken.extend(crate::mail::phrases());
+    taken.extend(crate::rewrite::phrases());
     for def in builtin() {
         taken.extend(def.phrases.values().flatten().map(|p| normalize(p)));
     }
@@ -664,7 +667,9 @@ fn is_close(raw: &str, settings: &AppSettings) -> bool {
         langs.iter().any(|lang| {
             effective_phrases(def, &settings.voice_commands, *lang).iter().any(|phrase| {
                 let phrase: Vec<String> = normalize(phrase).split(' ').filter(|w| !w.is_empty()).map(str::to_string).collect();
-                one_word_apart(&spoken, &phrase)
+                // Une phrase d'un seul mot (« reformuler », un extrait, une application) est à un mot de **toute** phrase d'un mot :
+                // elle ne rend pas « proche » une consigne libre comme « raccourcis » ou « reformule en plus court ».
+                phrase.len() >= 2 && one_word_apart(&spoken, &phrase)
             })
         })
     })
@@ -1388,5 +1393,78 @@ mod tests {
             assert!(ids.iter().any(|i| i == id), "{id}");
         }
         assert!(!ids.iter().any(|i| i.starts_with("perso.") || i.starts_with("extrait.") || i.starts_with("appli.")));
+        assert!(ids.iter().any(|i| i == crate::rewrite::SIMPLE_ID), "« Reformuler » est une commande du programme");
+    }
+
+    // ---- « Reformuler » (C2, tâche 4) ----
+
+    fn is_rephrase(route: &Route) -> bool {
+        matches!(route, Route::Command(c) if c.id == crate::rewrite::SIMPLE_ID && c.needs == Needs::Selection && c.argument.is_none())
+    }
+
+    /// Seule la phrase **entière** est la commande, dans chaque langue ; sous la touche seulement, avec une sélection.
+    #[test]
+    fn rephrase_only_the_whole_phrase_is_the_command_in_each_language() {
+        let fr = AppSettings::default();
+        for phrase in ["Reformuler", "reformule", "Reformulez.", "Reformuler !"] {
+            assert!(is_rephrase(&route_under_key(phrase, &fr)), "{phrase}");
+        }
+        let en = AppSettings { language: DictationLanguage::EN, ..AppSettings::default() };
+        for phrase in ["Rephrase", "Rephrased."] {
+            assert!(is_rephrase(&route_under_key(phrase, &en)), "{phrase}");
+        }
+        let es = AppSettings { language: DictationLanguage::ES, ..AppSettings::default() };
+        for phrase in ["Reformular", "reformula", "Reformulado."] {
+            assert!(is_rephrase(&route_under_key(phrase, &es)), "{phrase}");
+        }
+        // Sans la touche, la phrase n'est pas une commande (une phrase d'un mot sous la touche seulement).
+        assert!(recognize_for("Reformuler", &fr, Context::NoKey).is_none());
+        // La langue de la phrase dite est celle du catalogue d'où elle vient (pour la consigne et le garde-fou).
+        let multi = AppSettings { language: DictationLanguage::MULTI, ..AppSettings::default() };
+        let langs: Vec<&str> = ["reformuler", "rephrase", "reformular"]
+            .iter()
+            .map(|p| recognize_for(p, &multi, Context::UnderKey).unwrap().lang.code())
+            .collect();
+        assert_eq!(langs, ["fr", "en", "es"]);
+    }
+
+    /// Le piège : une consigne libre proche de la commande n'est ni la commande ni « Commande non reconnue » : elle reste une consigne libre,
+    /// comme toute consigne d'un mot (« raccourcis »).
+    #[test]
+    fn rephrase_a_free_instruction_close_to_the_command_stays_free() {
+        let fr = AppSettings::default();
+        for phrase in
+            ["reformule en plus court", "reformule ça en plus amical", "raccourcis", "reformulons", "corrige", "reformule ce paragraphe"]
+        {
+            assert_eq!(route_under_key(phrase, &fr), Route::Instruction, "{phrase}");
+        }
+        let en = AppSettings { language: DictationLanguage::EN, ..AppSettings::default() };
+        assert_eq!(route_under_key("rephrase it shorter", &en), Route::Instruction);
+        assert_eq!(route_under_key("shorten", &en), Route::Instruction);
+    }
+
+    /// Les phrases peuvent être changées par la personne (un mot suffit, sous la touche) ; elles ne peuvent pas servir à une autre commande.
+    #[test]
+    fn rephrase_the_phrase_can_be_changed_and_is_not_shared() {
+        let defs = all_defs(&AppSettings::default());
+        let none = VoicePhrases::default();
+        assert_eq!(validate_phrase("simplifie", crate::rewrite::SIMPLE_ID, Lang::FR, &defs, &none).as_deref(), Ok("simplifie"));
+        assert_eq!(
+            validate_phrase("nouveau mail", crate::rewrite::SIMPLE_ID, Lang::FR, &defs, &none),
+            Err(PhraseError::Taken(crate::mail::ID.into()))
+        );
+        assert_eq!(
+            validate_phrase("reformuler", crate::mail::ID, Lang::FR, &defs, &none),
+            Err(PhraseError::Taken(crate::rewrite::SIMPLE_ID.into()))
+        );
+    }
+
+    /// Un interrupteur coupe la commande : « Commande désactivée », la phrase n'est pas prise pour une consigne.
+    #[test]
+    fn rephrase_can_be_switched_off() {
+        let mut settings = AppSettings::default();
+        assert_eq!(set_enabled(&mut settings, crate::rewrite::SIMPLE_ID, false), Ok(()));
+        assert_eq!(route_under_key("reformuler", &settings), Route::Disabled);
+        assert_eq!(route_under_key("reformule en plus court", &settings), Route::Instruction);
     }
 }

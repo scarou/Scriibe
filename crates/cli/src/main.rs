@@ -41,6 +41,10 @@ Usage : scriibe [commande]\n\n\
                              transcrit un fichier WAV (ou la dernière prise) avec la vraie chaîne, sans coller\n\
   messages-mise-au-propre <dictees.json> [dictionnaire.json]
                              banc : écrit sur la sortie les messages exacts (mode Simple, cran Léger) envoyés au modèle pour chaque dictée (liste de textes)\n\
+  messages-reformuler <textes.json> [langue]
+                             banc : les messages exacts envoyés au modèle par la commande « Reformuler » pour chaque texte (liste de textes)\n\
+  controler-reformulation <paires.json> [langue]
+                             banc : passe des paires [texte, réponse du modèle] par le garde-fou de la reformulation et celui du registre\n\
   verifier-mise-a-jour       la dernière version publiée et la vérification de son manifeste signé (rien n'est installé)\n\
   revenir                    remet la version précédente (gardée par la dernière mise à jour), sans réseau ; Scriibe doit être fermée. Sur Mac, la relance se fait par `open`\n\
   veiller-mise-a-jour [--attendre <pid>]
@@ -73,6 +77,8 @@ fn main() -> ExitCode {
         }
         Some("messages-mise-au-propre") => commands::cleanup_messages(&args[1..]),
         Some("controler-mot-a-mot") => commands::word_guard_batch(&args[1..]),
+        Some("messages-reformuler") => commands::rephrase_messages(&args[1..]),
+        Some("controler-reformulation") => commands::rephrase_check(&args[1..]),
         Some("verifier-mise-a-jour") => web::update_report().map(|text| println!("{text}")),
         Some("revenir") => commands::revert(),
         Some(commands::WATCH) => commands::watch_update(&args[1..]),

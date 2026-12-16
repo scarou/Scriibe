@@ -2161,6 +2161,7 @@ fn commands_view(settings: &scriibe_core::settings::AppSettings) -> Value {
         .iter()
         .chain(scriibe_core::web_search::builtin_defs().iter())
         .chain(scriibe_core::mail::defs().iter())
+        .chain(scriibe_core::rewrite::defs().iter())
         .map(|def| {
             let mut entry = serde_json::Map::new();
             entry.insert("id".into(), json!(def.id));

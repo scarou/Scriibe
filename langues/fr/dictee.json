@@ -16,8 +16,10 @@
     "recherche.1": ["nouvelle recherche google", "nouvelle recherche sur google"],
     "recherche.2": ["nouvelle recherche youtube", "nouvelle recherche you tube", "nouvelle recherche sur youtube", "nouvelle recherche sur you tube"],
     "recherche.3": ["nouvelle recherche wikipédia", "nouvelle recherche wiki pédia", "nouvelle recherche sur wikipédia", "nouvelle recherche sur wiki pédia"],
-    "recherche.4": ["nouvelle recherche duckduckgo", "nouvelle recherche duck duck go", "nouvelle recherche sur duckduckgo", "nouvelle recherche sur duck duck go"]
+    "recherche.4": ["nouvelle recherche duckduckgo", "nouvelle recherche duck duck go", "nouvelle recherche sur duckduckgo", "nouvelle recherche sur duck duck go"],
+    "reformuler.simple": ["reformuler", "reformule", "reformulez"]
   },
+  "consigneReformuler": "Reformule simplement : remets les idées dans l'ordre, fais des phrases complètes et claires, retire les hésitations et les répétitions. Garde le tutoiement ou le vouvoiement, la personne et le ton du texte : « je » reste « je », « tu » reste « tu », « on » reste « on », « nous » reste « nous », « vous » reste « vous ». N'ajoute aucune idée et n'en retire aucune.",
   "sites": {
     "recherche.1": "https://www.google.com/search?q={q}",
     "recherche.2": "https://www.youtube.com/results?search_query={q}",

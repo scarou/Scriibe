@@ -153,6 +153,9 @@ pub enum RewriteError {
     Unchanged,
     /// La réponse a été écartée par le garde-fou `accepts_rewrite`.
     Rejected,
+    /// « Reformuler » : le texte reformulé change le tutoiement, le vouvoiement ou les personnes de la sélection (`register::same_register`).
+    /// La sélection reste telle quelle ; le changement ne nomme que des classes de personnes (« TU → VOUS »).
+    Register(scriibe_core::register::Change),
     /// Le moteur a échoué (message fixe, sans texte de la personne).
     Service(ServiceError),
 }
@@ -741,6 +744,26 @@ impl Cleaner {
             rewrite::Verdict::Rejected(why) => {
                 self.log.write(&format!("reformulation: réponse écartée ({why}, {} signes)", out.chars().count()));
                 Err(RewriteError::Rejected)
+            }
+        }
+    }
+
+    /// « Reformuler » (C2, tâche 4) : la même voie que [`Self::rewrite_selection`] (mêmes contrôles de l'adresse et de l'accord, mêmes limites,
+    /// aucun second essai) avec la consigne fixe de la langue de la phrase dite, puis le garde-fou du registre : si le tutoiement, le
+    /// vouvoiement ou une personne (je, nous, on) a changé, la réponse est écartée et la sélection reste telle quelle. Le journal ne
+    /// reçoit que les noms des classes de personnes.
+    pub fn rephrase_selection(
+        &self,
+        selection: &str,
+        lang: scriibe_core::commands::Lang,
+        settings: &AppSettings,
+    ) -> Result<String, RewriteError> {
+        let out = self.rewrite_selection(selection, rewrite::simple_instruction(lang), settings)?;
+        match scriibe_core::register::same_register(lang, selection, &out) {
+            Ok(()) => Ok(out),
+            Err(change) => {
+                self.log.write(&format!("reformulation: réponse écartée (registre : {change})"));
+                Err(RewriteError::Register(change))
             }
         }
     }

@@ -12,8 +12,10 @@
     "recherche.1": ["new search google", "new search on google"],
     "recherche.2": ["new search youtube", "new search you tube", "new search on youtube", "new search on you tube"],
     "recherche.3": ["new search wikipedia", "new search wiki pedia", "new search on wikipedia", "new search on wiki pedia"],
-    "recherche.4": ["new search duckduckgo", "new search duck duck go", "new search on duckduckgo", "new search on duck duck go"]
+    "recherche.4": ["new search duckduckgo", "new search duck duck go", "new search on duckduckgo", "new search on duck duck go"],
+    "reformuler.simple": ["rephrase", "rephrased"]
   },
+  "consigneReformuler": "Rephrase simply: put the ideas in order, write complete and clear sentences, remove hesitations and repetitions. Keep the same person (I, you, we) and tone, and the same level of formality. Do not add any idea and do not remove any.",
   "sites": {
     "recherche.1": "https://www.google.com/search?q={q}",
     "recherche.2": "https://www.youtube.com/results?search_query={q}",

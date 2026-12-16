@@ -1007,6 +1007,75 @@ fn the_length_cap_sends_nothing_and_max_tokens_follows_the_selection() {
     assert_eq!(body(&world.requests()[0])["max_tokens"], fits.chars().count());
 }
 
+/// « Reformuler » (C2, tâche 4) : la consigne fixe de la langue de la phrase dite part avec la sélection, par la même voie que la consigne libre.
+#[test]
+fn rephrase_sends_the_fixed_instruction_of_the_language_of_the_phrase() {
+    use scriibe_core::commands::Lang;
+    let local_lm = AppSettings { lm_studio_model: "gemma".into(), ..lm_studio() };
+    for (lang, start, selection, answer) in [
+        (Lang::FR, "Reformule simplement", "SECRET tu sais je suis pas là", "SECRET : tu sais, je ne suis pas là."),
+        (Lang::EN, "Rephrase simply", "SECRET you know I am not here", "SECRET: you know, I am not here."),
+        (Lang::ES, "Reformula de forma sencilla", "SECRET tú sabes yo no estoy aquí", "SECRET: tú sabes, yo no estoy aquí."),
+    ] {
+        let world = FakeWorld::new();
+        world.route_fixed("/v1/chat/completions", 200, &reply(answer));
+        let c = cleaner(&world, no_keys());
+        assert_eq!(c.rephrase_selection(selection, lang, &local_lm).as_deref(), Ok(answer), "{}", lang.code());
+        let requests = world.requests();
+        assert_eq!(requests.len(), 1, "un seul appel, pas de second essai");
+        let sent = body(&requests[0]);
+        let last = sent["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
+        assert!(last.contains(selection) && last.contains(&format!("<consigne>{start}")), "{}: {last}", lang.code());
+        no_secret_in_the_log(&world);
+    }
+}
+
+/// Le prompt reste identique jusqu'à la sélection : « Reformuler » et la consigne libre partagent le message système et les exemples.
+#[test]
+fn rephrase_shares_the_prompt_prefix_with_the_free_instruction() {
+    use scriibe_core::commands::Lang;
+    let free = rewrite::messages(SECRET, "rends ça plus amical");
+    let fixed = rewrite::messages(SECRET, rewrite::simple_instruction(Lang::FR));
+    assert_eq!(free.len(), fixed.len());
+    for (a, b) in free.iter().zip(&fixed).take(free.len() - 1) {
+        assert_eq!((a.role, &a.content), (b.role, &b.content));
+    }
+}
+
+/// Garde-fou du registre : un « vous » glissé dans une sélection tutoyée, ou une personne qui disparaît, écarte la réponse ; une réponse
+/// qui garde les mêmes personnes passe. Rien d'autre que les noms des classes n'entre dans le journal.
+#[test]
+fn rephrase_refuses_an_answer_that_changes_the_register_and_logs_classes_only() {
+    use scriibe_core::commands::Lang;
+    use scriibe_core::register::Change;
+    let local_lm = AppSettings { lm_studio_model: "gemma".into(), ..lm_studio() };
+    let world = FakeWorld::new();
+    world.route_fixed("/v1/chat/completions", 200, &reply("SECRET : pouvez-vous m'envoyer le fichier ?"));
+    let result = cleaner(&world, no_keys()).rephrase_selection("SECRET tu peux m'envoyer le fichier", Lang::FR, &local_lm);
+    assert_eq!(result, Err(RewriteError::Register(Change { lost: vec!["TU"], gained: vec!["VOUS"], unsupported: false })));
+    assert!(world.log.lines().iter().any(|l| l == "reformulation: réponse écartée (registre : TU → VOUS)"), "{:?}", world.log.lines());
+    no_secret_in_the_log(&world);
+    assert_eq!(world.requests().len(), 1, "pas de second essai");
+    // Le garde-fou de la consigne libre passe avant : une réponse qui répond au lieu de réécrire reste « Rejected ».
+    let world = FakeWorld::new();
+    world.route_fixed("/v1/chat/completions", 200, &reply("Voici une version : tu peux m'envoyer le fichier"));
+    assert_eq!(
+        cleaner(&world, no_keys()).rephrase_selection("SECRET tu peux m'envoyer le fichier", Lang::FR, &local_lm),
+        Err(RewriteError::Rejected)
+    );
+}
+
+/// Mêmes contrôles de l'adresse et de l'accord que la consigne libre : un moteur hors de cet ordinateur sans accord ne reçoit rien.
+#[test]
+fn rephrase_needs_the_same_consent_as_the_free_instruction() {
+    use scriibe_core::commands::Lang;
+    let world = FakeWorld::new();
+    world.route_fixed("/v1/chat/completions", 200, &reply("Coucou !"));
+    let c = cleaner(&world, Keys { deepgram: None, openrouter: Some("cle") });
+    assert_eq!(c.rephrase_selection(SECRET, Lang::FR, &openrouter()), Err(RewriteError::NotAllowed));
+    assert!(world.requests().is_empty());
+}
+
 #[test]
 fn the_guard_and_the_service_errors_replace_nothing() {
     let local_lm = AppSettings { lm_studio_model: "gemma".into(), ..lm_studio() };

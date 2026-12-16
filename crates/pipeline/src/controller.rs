@@ -83,6 +83,15 @@ enum CommandOutcome {
     TextAfterFailure(String),
 }
 
+/// Ce qui guide la reformulation de la sélection sous la touche de commande.
+#[derive(Clone, Copy)]
+enum Rewriting<'a> {
+    /// Une consigne dite, libre (« rends ça plus amical ») : la phrase telle que transcrite.
+    Instruction(&'a str),
+    /// La commande « Reformuler » : consigne fixe du pack de cette langue, puis garde-fou du registre.
+    Simple(scriibe_core::commands::Lang),
+}
+
 /// Tout ce que le chef d'orchestre utilise.
 pub struct Deps {
     pub recorder: Arc<dyn Recorder>,
@@ -1038,6 +1047,11 @@ impl Controller {
         use scriibe_core::commands::{Context, Route};
         let deps = &self.inner.deps;
         match scriibe_core::commands::route_under_key(raw, settings) {
+            // « Reformuler » (C2, tâche 4) : le même canal que la consigne libre, avec la consigne fixe de la langue de la phrase dite ;
+            // elle a besoin de l'application de l'appui (`target`), que `run_command` n'a pas.
+            Route::Command(command) if scriibe_core::rewrite::is_simple(&command.id) => {
+                self.rephrase_and_record(raw, command, settings, target);
+            }
             Route::Command(command) => {
                 // Le résultat est ignoré : sous la touche, `run_command` ne rend jamais « du texte à coller ».
                 let _ = self.run_and_record(raw, command, settings, Context::UnderKey);
@@ -1048,7 +1062,7 @@ impl Controller {
                 self.refuse(FailureKind::NotRecognised, "Commande non reconnue");
             }
             // Ni une commande, ni une phrase proche : avec une sélection, la phrase est la consigne de reformulation (étape 4).
-            Route::Instruction => self.rewrite_selection(raw, settings, target),
+            Route::Instruction => self.rewrite_selection(Rewriting::Instruction(raw), settings, target),
             Route::TooLong => {
                 deps.log.write(&format!(
                     "commande: phrase de plus de {} mots, dictée prise par mégarde — rien n'est collé",
@@ -1075,13 +1089,30 @@ impl Controller {
         }
     }
 
+    /// « Reformuler » (C2, tâche 4) : exécute la reformulation simple puis, comme une commande ordinaire, l'écrit dans l'historique : la
+    /// phrase entendue (si « Garder le texte des commandes vocales » est cochée), l'identifiant, réussite ou échec. Jamais la sélection ni le texte produit.
+    fn rephrase_and_record(&self, heard: &str, command: scriibe_core::commands::Recognized, settings: &AppSettings, target: &AppInfo) {
+        use std::sync::atomic::Ordering;
+        let deps = &self.inner.deps;
+        let heard = if settings.keep_command_text { heard } else { "" };
+        self.inner.command_failed.store(false, Ordering::SeqCst);
+        self.rewrite_selection(Rewriting::Simple(command.lang), settings, target);
+        let ok = !self.inner.command_failed.swap(false, Ordering::SeqCst);
+        deps.history.record(Dictation::voice_command((deps.wall_clock)(), &deps.apps.current().name, heard, &command.id, ok));
+    }
+
     /// Reformulation de la sélection par la consigne dite (chantier 6, étape 4). La sélection
     /// part seulement vers un moteur sur cet ordinateur, ou vers le moteur qui a l'accord (contrôle dans `Cleaner::rewrite_selection`).
     /// L'application au premier plan est comparée à celle de l'appui deux fois : avant de lire la sélection (si elle a changé, rien n'est
     /// lu ni envoyé) et juste avant de coller (si elle a changé, le texte est seulement copié, marqué « ne pas garder »). Une application
     /// inconnue compte comme changée. Toute autre issue ne remplace rien. Journal : longueurs, moteur et durée ; pastille : messages fixes ; rien dans l'historique.
-    fn rewrite_selection(&self, instruction: &str, settings: &AppSettings, target: &AppInfo) {
+    fn rewrite_selection(&self, how: Rewriting, settings: &AppSettings, target: &AppInfo) {
         let deps = &self.inner.deps;
+        let instruction = match how {
+            Rewriting::Instruction(text) => text,
+            // La consigne fixe n'entre jamais dans le journal : seulement le nombre de mots, comme une consigne dite.
+            Rewriting::Simple(lang) => scriibe_core::rewrite::simple_instruction(lang),
+        };
         if !deps.paster.reads_selection() {
             deps.log.write("commande: reformulation impossible, ce système ne lit pas la sélection — rien n'est collé");
             self.refuse(FailureKind::NotDone, "Non disponible sous Linux");
@@ -1096,6 +1127,12 @@ impl Controller {
         }
         let selection = match deps.paster.selected_text() {
             SelectedRead::Text(text) if !text.expose().trim().is_empty() => text,
+            // « Reformuler » est une commande reconnue : sans sélection, c'est « Aucune sélection » (l'historique le note sous son identifiant).
+            SelectedRead::Text(_) | SelectedRead::NoSelection if matches!(how, Rewriting::Simple(_)) => {
+                deps.log.write("commande: reformuler.simple ignorée (aucune sélection) — rien n'est collé");
+                self.refuse(FailureKind::NotDone, "Aucune sélection");
+                return;
+            }
             SelectedRead::Text(_) | SelectedRead::NoSelection => {
                 deps.log.write("commande: aucune commande reconnue et aucune sélection — rien n'est collé");
                 self.record_refused(instruction, "inconnue", settings);
@@ -1115,7 +1152,10 @@ impl Controller {
             settings.cleanup_engine.name()
         ));
         let started = deps.clock.now();
-        let result = deps.cleaner.rewrite_selection(selection.expose(), instruction, settings);
+        let result = match how {
+            Rewriting::Instruction(text) => deps.cleaner.rewrite_selection(selection.expose(), text, settings),
+            Rewriting::Simple(lang) => deps.cleaner.rephrase_selection(selection.expose(), lang, settings),
+        };
         drop(selection);
         let took = seconds(deps.clock.now().saturating_sub(started));
         use scriibe_engines::services::RewriteError;
@@ -1131,6 +1171,12 @@ impl Controller {
                     RewriteError::TooLong => "Sélection trop longue pour la reformulation (3 000 signes au plus)".to_string(),
                     RewriteError::Unchanged => "Rien à changer".to_string(),
                     RewriteError::Rejected => "Reformulation impossible : réponse du modèle écartée".to_string(),
+                    RewriteError::Register(change) if change.unsupported => {
+                        "Reformulation impossible : langue sans contrôle du tutoiement ni des personnes".to_string()
+                    }
+                    RewriteError::Register(_) => {
+                        "Reformulation non faite : le tutoiement, le vouvoiement ou la personne changeait".to_string()
+                    }
                     RewriteError::Service(e) => format!("Reformulation impossible — {e}"),
                 };
                 let why = match &error {
@@ -1138,6 +1184,8 @@ impl Controller {
                     RewriteError::TooLong => "sélection trop longue".to_string(),
                     RewriteError::Unchanged => "rien à changer".to_string(),
                     RewriteError::Rejected => "réponse écartée".to_string(),
+                    // Classes de personnes seulement (« TU → VOUS »), jamais un mot du texte.
+                    RewriteError::Register(change) => format!("registre : {change}"),
                     RewriteError::Service(e) => e.to_string(),
                 };
                 deps.log.write(&format!("commande: reformulation non faite ({why}, {took}) — rien n'est remplacé"));

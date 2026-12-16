@@ -115,6 +115,9 @@ pub struct Language {
     pub pivots: Vec<&'static str>,
     /// Les guillemets que la commande « entre guillemets » met autour de la sélection (ouvrant, fermant).
     pub quotes: Option<(&'static str, &'static str)>,
+    /// La consigne de la commande « Reformuler » dans cette langue (`consigneReformuler` de `dictee.json`) : envoyée au modèle avec la
+    /// sélection, comme une consigne dite. Absente : celle du pack par défaut (le français), voir [`rephrase_instruction`].
+    pub rephrase: Option<&'static str>,
 }
 
 /// Les listes de mots que la mise au propre et le filtre de Whisper consultent (clé `listes` de `dictee.json`). Une clé absente du pack
@@ -239,6 +242,7 @@ struct Dictation {
     subject_leads: Vec<&'static str>,
     pivots: Vec<&'static str>,
     quotes: Option<(&'static str, &'static str)>,
+    rephrase: Option<&'static str>,
 }
 
 /// Les langues valides : le français, l'anglais, les autres packs livrés par code, puis les packs ajoutés par code (c'est l'ordre
@@ -406,6 +410,7 @@ fn read_with(code: &str, get: &dyn Fn(&str) -> Option<String>) -> Result<Languag
         subject_leads: d.subject_leads,
         pivots: d.pivots,
         quotes: d.quotes,
+        rephrase: d.rephrase,
     })
 }
 
@@ -502,6 +507,14 @@ pub fn prompts_code(code: &str) -> &'static str {
 
 fn default_language() -> &'static Language {
     all().iter().find(|l| l.default_lists).or_else(|| all().first()).expect("aucun pack de langue valide")
+}
+
+/// La consigne de la commande « Reformuler » pour cette langue : celle de son pack, sinon celle du pack par défaut (le français).
+pub fn rephrase_instruction(code: &str) -> &'static str {
+    get(code)
+        .and_then(|l| l.rephrase)
+        .or_else(|| default_language().rephrase)
+        .expect("le pack par défaut doit avoir une consigneReformuler")
 }
 
 /// Les consignes du pack par défaut (`listesParDefaut` : le français).
@@ -665,6 +678,13 @@ fn read_dictation(code: &'static str, raw: &str) -> Result<Dictation, String> {
         subject_leads: texts("objetsCourriel")?,
         pivots: texts("pivots")?,
         quotes,
+        rephrase: match file.get("consigneReformuler") {
+            None => None,
+            Some(text) => match text.as_str().map(str::trim).filter(|t| !t.is_empty()) {
+                Some(text) => Some(leak(text)),
+                None => return Err("dictee.json : « consigneReformuler » doit être un texte non vide".into()),
+            },
+        },
     })
 }
 
@@ -783,7 +803,8 @@ mod tests {
         let mut ids: Vec<String> = builtin().into_iter().map(|d| d.id).collect();
         ids.extend(crate::web_search::builtin_defs().into_iter().map(|d| d.id));
         ids.extend(crate::mail::defs().into_iter().map(|d| d.id));
-        assert_eq!(ids.len(), 13);
+        ids.extend(crate::rewrite::defs().into_iter().map(|d| d.id));
+        assert_eq!(ids.len(), 14);
         for language in all() {
             let mut have: Vec<&String> = language.commands.keys().collect();
             have.sort();
@@ -797,6 +818,7 @@ mod tests {
                     .iter()
                     .chain(&crate::web_search::builtin_defs())
                     .chain(&crate::mail::defs())
+                    .chain(&crate::rewrite::defs())
                     .find(|d| &d.id == id)
                     .unwrap()
                     .phrases_in(lang)
@@ -882,6 +904,23 @@ mod tests {
         }
         assert!(!std::ptr::eq(prompts("es"), prompts("fr")));
         assert!(get("en").unwrap().prompts.is_none());
+    }
+
+    #[test]
+    fn every_shipped_pack_gives_the_instruction_of_the_rephrase_command() {
+        for code in ["fr", "en", "es"] {
+            let text = get(code).unwrap().rephrase.unwrap_or_else(|| panic!("{code} : consigneReformuler manque"));
+            assert_eq!(rephrase_instruction(code), text);
+            assert!(text.chars().count() < 400, "{code} : consigne courte (elle part avec chaque reformulation)");
+        }
+        assert!(rephrase_instruction("fr").starts_with("Reformule simplement"));
+        assert!(rephrase_instruction("en").starts_with("Rephrase simply"));
+        // Un code sans pack, ou un pack sans consigne, prend celle du français.
+        assert_eq!(rephrase_instruction("xx"), rephrase_instruction("fr"));
+        // Une consigne vide ou qui n'est pas un texte écarte le pack.
+        assert!(read_dictation("fr", r#"{"consigneReformuler": "  "}"#).err().unwrap().contains("consigneReformuler"));
+        assert!(read_dictation("fr", r#"{"consigneReformuler": 3}"#).err().unwrap().contains("consigneReformuler"));
+        assert!(read_dictation("fr", "{}").unwrap().rephrase.is_none());
     }
 
     #[test]

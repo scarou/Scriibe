@@ -9,9 +9,36 @@
 //! Scribe n'a pas de reformulation (n°12 ter de sa ROADMAP, jamais codé) : écart noté dans `docs/ECARTS.md`.
 
 use crate::cleaner::Message;
+use crate::commands::{normalize, Argument, CommandDef, Lang, Needs, Scope};
 use crate::re::regex;
 use crate::settings::{AppSettings, CleanupEngine};
 use serde::{Deserialize, Serialize};
+
+/// Identifiant de la commande « Reformuler » (C2, tâche 4) : sous la touche de commande, sur la sélection, la phrase est réorganisée
+/// proprement avec une consigne fixe (clé `consigneReformuler` du pack de la langue de la phrase dite), puis le garde-fou du registre
+/// (`register::same_register`) vérifie que le tutoiement ou le vouvoiement et les personnes n'ont pas changé.
+pub const SIMPLE_ID: &str = "reformuler.simple";
+
+/// La fiche de la commande : sous la touche seulement, avec une sélection, sans complément. Seule la phrase **entière** est la commande
+/// (« reformuler », « reformule ») : « reformule en plus court » reste une consigne libre (le complément n'est pas permis).
+pub fn defs() -> Vec<CommandDef> {
+    vec![CommandDef::from_packs(SIMPLE_ID.into(), Scope::UnderKey, Needs::Selection, Argument::None)]
+}
+
+/// Les phrases livrées (normalisées, toutes langues) : celles qu'un extrait, un site ou une application ne peuvent pas reprendre.
+pub(crate) fn phrases() -> Vec<String> {
+    defs().iter().flat_map(|d| d.phrases.values().flatten()).map(|p| normalize(p)).collect()
+}
+
+/// Cet identifiant est-il celui de la commande « Reformuler » ?
+pub fn is_simple(id: &str) -> bool {
+    id == SIMPLE_ID
+}
+
+/// La consigne fixe de « Reformuler » dans la langue de la phrase dite (celle du français si le pack n'en a pas).
+pub fn simple_instruction(lang: Lang) -> &'static str {
+    crate::packs::rephrase_instruction(lang.code())
+}
 
 /// Plafond de la sélection envoyée au modèle, en signes. Mesuré le 16/11/2026 avec llama.cpp et Gemma 4 E4B :
 /// le début fixe du prompt fait 607 jetons, 4 000 signes font 873 jetons en français mais 1 894 en code (2,1 signes par

@@ -540,6 +540,63 @@ pub fn cleanup_messages(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Banc de « Reformuler » (C2, tâche 4) : pour chaque texte du fichier (liste de textes JSON), les messages exacts que Scriibe enverrait au
+/// modèle (`rewrite::messages` avec la consigne fixe de la langue, `fr` par défaut). Rien n'est envoyé nulle part.
+pub fn rephrase_messages(args: &[String]) -> Result<(), String> {
+    let path = args.first().ok_or("usage : messages-reformuler <textes.json> [langue]")?;
+    let raw = std::fs::read_to_string(path).map_err(|e| format!("impossible de lire {path} ({e})"))?;
+    let texts: Vec<String> = serde_json::from_str(&raw).map_err(|e| format!("{path} : liste de textes attendue ({e})"))?;
+    let lang = bench_lang(args.get(1))?;
+    let instruction = scriibe_core::rewrite::simple_instruction(lang);
+    let out: Vec<Vec<serde_json::Value>> = texts
+        .iter()
+        .map(|t| {
+            scriibe_core::rewrite::messages(t, instruction)
+                .iter()
+                .map(|m| serde_json::json!({"role": m.role, "content": m.content}))
+                .collect()
+        })
+        .collect();
+    println!("{}", serde_json::to_string(&out).map_err(|e| e.to_string())?);
+    Ok(())
+}
+
+/// Banc de « Reformuler » : passe les réponses du modèle par la même chaîne que `Cleaner::rephrase_selection` (nettoyage, garde-fou de la
+/// reformulation, garde-fou du registre) sur des paires `[texte, réponse du modèle]` ; écrit pour chacune `{"sortie", "verdict"}` avec
+/// `accepte`, `inchange`, `ecarte : <raison>` ou `registre : <classes>`.
+pub fn rephrase_check(args: &[String]) -> Result<(), String> {
+    use scriibe_core::rewrite::Verdict;
+    let path = args.first().ok_or("usage : controler-reformulation <paires.json> [langue]")?;
+    let raw = std::fs::read_to_string(path).map_err(|e| format!("impossible de lire {path} ({e})"))?;
+    let pairs: Vec<(String, String)> = serde_json::from_str(&raw).map_err(|e| format!("{path} : liste de paires attendue ({e})"))?;
+    let lang = bench_lang(args.get(1))?;
+    let instruction = scriibe_core::rewrite::simple_instruction(lang);
+    let out: Vec<serde_json::Value> = pairs
+        .iter()
+        .map(|(text, answer)| {
+            let cleaned = scriibe_core::rewrite::clean_output(text, answer);
+            let verdict = match scriibe_core::rewrite::accepts_rewrite(text, instruction, &cleaned) {
+                Verdict::Unchanged => "inchange".to_string(),
+                Verdict::Rejected(why) => format!("ecarte : {why}"),
+                Verdict::Accepted => match scriibe_core::register::same_register(lang, text, &cleaned) {
+                    Ok(()) => "accepte".to_string(),
+                    Err(change) => format!("registre : {change}"),
+                },
+            };
+            serde_json::json!({"sortie": cleaned, "verdict": verdict})
+        })
+        .collect();
+    println!("{}", serde_json::to_string(&out).map_err(|e| e.to_string())?);
+    Ok(())
+}
+
+fn bench_lang(code: Option<&String>) -> Result<scriibe_core::commands::Lang, String> {
+    match code {
+        None => Ok(scriibe_core::commands::Lang::FR),
+        Some(code) => scriibe_core::commands::Lang::from_code(code).ok_or_else(|| format!("langue inconnue : « {code} »")),
+    }
+}
+
 /// Banc : passe le contrôle mot à mot sur des paires `[dictée, sortie du modèle]` (fichier JSON) et écrit les sorties contrôlées.
 pub fn word_guard_batch(args: &[String]) -> Result<(), String> {
     let read = |path: &str| std::fs::read_to_string(path).map_err(|e| format!("impossible de lire {path} ({e})"));

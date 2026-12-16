@@ -28,6 +28,7 @@ pub mod offline;
 pub mod packs;
 pub mod profile_file;
 mod prompt_text;
+pub mod register;
 pub mod retention;
 pub mod rewrite;
 pub mod settings;
