@@ -8,6 +8,7 @@
   import { settings } from '../lib/settings.svelte';
   import { i18n, keyName, t } from '../lib/i18n.svelte';
   import Assistant from '../components/Assistant.svelte';
+  import FirstLaunch from '../components/FirstLaunch.svelte';
   import type { TabId } from '../lib/tabs';
   import { shouldAnimate } from '../lib/logotype';
   import SplitGrip from '../components/SplitGrip.svelte';
@@ -16,6 +17,8 @@
 
   let { goto }: { goto: (tab: TabId, anchor?: string) => void } = $props();
   let showAssistant = $state(false);
+  /** « Choisir autrement » (écran de bienvenue) : les chaînes de l'assistant actuel remplacent l'accueil de premier lancement. */
+  let otherChains = $state(false);
   // Réglage propre à l'onde (carte « Animations ») ; même respect de « réduire les animations » que le logo.
   let waving = $derived(shouldAnimate(settings.value?.animatedWave, !!settings.value, status.value?.reduced_motion));
 
@@ -82,9 +85,14 @@
   </div>
 </div>
 
-{#if showAssistant || (settings.value && !settings.value.setupDone)}
+{#if showAssistant || (settings.value && !settings.value.setupDone && otherChains)}
   <div id="assistant">
-    <Assistant onclose={() => { showAssistant = false; void settings.load(); }} ongoto={(tab, anchor) => goto(tab, anchor)} />
+    <Assistant onclose={() => { showAssistant = false; otherChains = false; void settings.load(); }} ongoto={(tab, anchor) => goto(tab, anchor)} />
+  </div>
+{:else if settings.value && !settings.value.setupDone}
+  <!-- Premier lancement : bienvenue, installation, essai. « Choisir autrement » mène aux chaînes de l'assistant. -->
+  <div id="assistant">
+    <FirstLaunch onother={() => (otherChains = true)} onclose={() => void settings.load()} />
   </div>
 {/if}
 
