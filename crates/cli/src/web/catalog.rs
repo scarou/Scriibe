@@ -187,39 +187,53 @@ impl ModelSource {
 
 /// Les six modèles du catalogue (les mêmes que `ITEMS` de genre « whisper » et « llama »).
 pub const MODEL_SOURCES: [ModelSource; 6] = [
-    ModelSource { id: "whisper-base", repo: "ggerganov/whisper.cpp", file: "ggml-base.bin", revision: None, sha256: None, size: None },
-    ModelSource { id: "whisper-small", repo: "ggerganov/whisper.cpp", file: "ggml-small.bin", revision: None, sha256: None, size: None },
+    ModelSource {
+        id: "whisper-base",
+        repo: "ggerganov/whisper.cpp",
+        file: "ggml-base.bin",
+        revision: Some("5359861c739e955e79d9a303bcbc70fb988958b1"),
+        sha256: Some("60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"),
+        size: Some(147951465),
+    },
+    ModelSource {
+        id: "whisper-small",
+        repo: "ggerganov/whisper.cpp",
+        file: "ggml-small.bin",
+        revision: Some("5359861c739e955e79d9a303bcbc70fb988958b1"),
+        sha256: Some("1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"),
+        size: Some(487601967),
+    },
     ModelSource {
         id: "whisper-turbo",
         repo: "ggerganov/whisper.cpp",
         file: "ggml-large-v3-turbo-q5_0.bin",
-        revision: None,
-        sha256: None,
-        size: None,
+        revision: Some("5359861c739e955e79d9a303bcbc70fb988958b1"),
+        sha256: Some("394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"),
+        size: Some(574041195),
     },
     ModelSource {
         id: "gemma-4-e4b",
         repo: "LaToucheCarre/LaToucheCarre-Texte-XL-Gemma-4-E4B-QAT-UD-Q4_K_XL-FR-EN-GGUF",
         file: "latouchecarre-gemma-4-E4B-it-qat-UD-Q4_K_XL-fr-en.gguf",
-        revision: None,
-        sha256: None,
-        size: None,
+        revision: Some("1446397c839c03a597fd70d9366e65a58ee48a92"),
+        sha256: Some("5ceeccdcdd2d644706824f140548264de1d6d95fc875c47d0b235152890772ed"),
+        size: Some(3436577312),
     },
     ModelSource {
         id: "qwen-1.5b",
         repo: "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
         file: "qwen2.5-1.5b-instruct-q4_k_m.gguf",
-        revision: None,
-        sha256: None,
-        size: None,
+        revision: Some("91cad51170dc346986eccefdc2dd33a9da36ead9"),
+        sha256: Some("6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"),
+        size: Some(1117320736),
     },
     ModelSource {
         id: "qwen-3b",
         repo: "Qwen/Qwen2.5-3B-Instruct-GGUF",
         file: "qwen2.5-3b-instruct-q4_k_m.gguf",
-        revision: None,
-        sha256: None,
-        size: None,
+        revision: Some("7dabda4d13d513e3e842b20f0d435c732f172cbe"),
+        sha256: Some("626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d"),
+        size: Some(2104932768),
     },
 ];
 
@@ -288,9 +302,8 @@ mod tests {
         }
     }
 
-    /// À lever dès que `tools/hf_sums.py` a rempli la table (cadrage premier contact § 3.4, P9) : `cargo test -- --ignored`.
+    /// Table remplie par `tools/hf_sums.py` (P9) : chaque modèle du catalogue a révision, somme et taille.
     #[test]
-    #[ignore = "sommes à lire sur Hugging Face avec tools/hf_sums.py (réseau)"]
     fn every_catalog_model_is_pinned() {
         for m in &MODEL_SOURCES {
             assert!(m.pinned().is_some(), "{} : révision, somme et taille manquent", m.id);
