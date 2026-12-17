@@ -189,7 +189,7 @@
     <div class="setting stack">
       <label><input type="checkbox" checked={!!v.strictOffline} onchange={(e) => settings.change({ strictOffline: e.currentTarget.checked })} />
         {t('Hors ligne strict')}</label>
-      <p class="muted">{t('Rien ne sort de cet ordinateur : ni Deepgram ni OpenRouter, ni LM Studio ou Ollama à une adresse qui n’est pas celle de cet ordinateur, ni vérification automatique de version. Aucune connexion vers Internet : téléchargements, recherches et mises à jour sont refusés tant que la case est cochée.')}</p>
+      <p class={v.strictOffline ? 'warn' : 'muted'}>{t('Rien ne sort de cet ordinateur : ni Deepgram ni OpenRouter, ni LM Studio ou Ollama à une adresse qui n’est pas celle de cet ordinateur, ni vérification automatique de version. Aucune connexion vers Internet : téléchargements, recherches et mises à jour sont refusés tant que la case est cochée.')}</p>
       {#if offline.transcriptionRefused}<p class="warn">{t('Hors ligne strict : Deepgram est un service en ligne, la dictée sera refusée. Choisis Whisper, ou décoche l’option.')}</p>{/if}
       {#if offline.cleanupRefused}<p class="warn">{t('Hors ligne strict : OpenRouter est un service en ligne, la mise au propre sera refusée. Choisis un moteur local, ou décoche l’option.')}</p>{/if}
     </div>

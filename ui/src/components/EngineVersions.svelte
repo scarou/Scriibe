@@ -292,7 +292,7 @@
             {/each}
           </tbody>
         </table>
-        {#if strictOffline}<p class="muted">{t('Hors ligne strict : installer ou réinstaller une version va sur Internet ; décoche l’option pour le faire.')}</p>{/if}
+        {#if strictOffline}<p class="warn">{t('Hors ligne strict : installer ou réinstaller une version va sur Internet ; décoche l’option pour le faire.')}</p>{/if}
         {#if previousOf(e.id)}
           {@const before = previousOf(e.id)!}
           <p class="muted">{t('La version précédente {previous} est gardée.', { previous: before.label })}</p>

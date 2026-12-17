@@ -100,7 +100,11 @@
       {/if}
     </div>
   {/each}
-  {#if running}<p class="muted">{t('Pour annuler, utilise Unsloth Desktop.')}</p>{/if}
+  {#if run.state === 'running'}
+    {@const big = view?.models.find((x) => x.id === (run.state === 'running' ? run.id : ''))}
+    {#if run.phase !== 'loading'}<p class="warn">{t('Le téléchargement peut durer plusieurs minutes{size}, selon ta connexion : laisse Unsloth Desktop ouvert et l’ordinateur allumé jusqu’à la fin.', { size: big && big.cached === false ? ' (' + taille(big.bytes) + ')' : '' })}</p>{/if}
+    <p class="muted">{t('Pour annuler, utilise Unsloth Desktop.')}</p>
+  {/if}
   {#if run.state === 'done'}<p class="ok">{t('✔ {name} est chargé dans Unsloth Desktop.', { name: run.name })} <button onclick={acknowledge}>{t('OK')}</button></p>{/if}
   {#if run.state === 'failed'}<p class="bad">{t(run.error)} <button onclick={acknowledge}>{t('OK')}</button></p>{/if}
   {#if error}<p class="bad">{t(error)}</p>{/if}

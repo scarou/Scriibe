@@ -209,7 +209,7 @@
         <button onclick={noticeSeen}>{t('J’ai lu')}</button>
       </div>
     {/if}
-    {#if strictOffline}<p class="muted">{t('Hors ligne strict : chercher ou installer une mise à jour de Scriibe va sur Internet. Décoche « Hors ligne strict » ({page:engines}) le temps de la mise à jour, puis recoche-la.')}</p>{/if}
+    {#if strictOffline}<p class="warn">{t('Hors ligne strict : chercher ou installer une mise à jour de Scriibe va sur Internet. Décoche « Hors ligne strict » ({page:engines}) le temps de la mise à jour, puis recoche-la.')}</p>{/if}
     <div class="row">
       <button onclick={check} disabled={searching || strictOffline}>{t('Chercher une nouvelle version')}</button>
       {#if u.installs}<button onclick={reinstall} disabled={searching || strictOffline} title={t('Remet la même version, par exemple si un fichier est abîmé. Tes réglages et ton historique ne changent pas.')}>{t('Réinstaller la version {version}', { version: u.current })}</button>{/if}
@@ -306,7 +306,7 @@
       <div class="row">
         <label><input type="checkbox" checked={settings.value.checkUpdates} onchange={(e) => settings.change({ checkUpdates: e.currentTarget.checked })} />
           {t('Chercher automatiquement une nouvelle version (toutes les 6 heures)')}</label>
-        {#if strictOffline}<span class="muted">{t('Sans effet tant que « Hors ligne strict » est coché.')}</span>{/if}
+        {#if strictOffline}<span class="warn">{t('Sans effet tant que « Hors ligne strict » est coché.')}</span>{/if}
       </div>
     {/if}
 

@@ -51,7 +51,7 @@
     <input class="wide" type="text" bind:value={query} placeholder={t('qwen3 instruct   ou   Qwen/Qwen3-4B-GGUF')} onkeydown={(e) => e.key === 'Enter' && look()} />
     <button class="primary" onclick={() => look()} disabled={busy || !query.trim() || strictOffline}>{busy ? t('Recherche…') : t('Chercher')}</button>
   </div>
-  {#if strictOffline}<p class="muted">{t('Hors ligne strict : chercher sur Hugging Face va sur Internet. Décoche « Hors ligne strict » ({page:engines}) le temps de chercher et d\'installer, puis recoche-la.')}</p>{/if}
+  {#if strictOffline}<p class="warn">{t('Hors ligne strict : chercher sur Hugging Face va sur Internet. Décoche « Hors ligne strict » ({page:engines}) le temps de chercher et d\'installer, puis recoche-la.')}</p>{/if}
   <div class="row">
     <span class="muted">{t('Classer les résultats :')}</span>
     <label><input type="radio" bind:group={sort} value="popular" /> {t('les plus téléchargés')}</label>

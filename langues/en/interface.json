@@ -1732,6 +1732,7 @@
   "Unsloth Desktop est fermé : ouvre-le, puis recommence.": "Unsloth Desktop is closed: open it, then try again.",
   "mémoire utilisée ≈ {n} Go": "memory used ≈ {n} GB",
   "✔ chargé": "✔ loaded",
+  "Le téléchargement peut durer plusieurs minutes{size}, selon ta connexion : laisse Unsloth Desktop ouvert et l’ordinateur allumé jusqu’à la fin.": "The download can take several minutes{size}, depending on your connection: keep Unsloth Desktop open and the computer on until it finishes.",
   "Pour annuler, utilise Unsloth Desktop.": "To cancel, use Unsloth Desktop.",
   "✔ {name} est chargé dans Unsloth Desktop.": "✔ {name} is loaded in Unsloth Desktop.",
   "Téléchargement…": "Downloading…",

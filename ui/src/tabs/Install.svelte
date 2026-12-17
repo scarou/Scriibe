@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nav } from '../lib/nav.svelte';
   import Card from '../components/Card.svelte';
   import { confirmBox, notice } from '../lib/dialog.svelte';
   import HelpButton from '../components/HelpButton.svelte';
@@ -104,18 +105,18 @@
 
   /** « et N autres » : les modèles installés en plus de celui qui sert (la liste entière est dans « Modèles installés »). */
   function andOthers(n: number): string {
-    return n === 0 ? '' : n === 1 ? ' — ' + t('et 1 autre (voir « Modèles installés »)') : ' — ' + t('et {n} autres (voir « Modèles installés »)', { n });
+    return n === 0 ? '' : n === 1 ? t('et 1 autre (voir « Modèles installés »)') : t('et {n} autres (voir « Modèles installés »)', { n });
   }
 
   /** La ligne « Mise au propre » : le moteur en service et son modèle ; seul llama.cpp a un fichier (taille, « et N autres »). */
-  function cleanupRow(): { ok: boolean; detail: string } {
+  function cleanupRow(): { ok: boolean; detail: string; more?: string } {
     const card = s?.cleanup_card;
     if (!card) return { ok: true, detail: '' };
     if (card.id === 'none') return { ok: true, detail: t('aucune (texte collé tel quel)') };
     if (card.id === 'llamaCpp') {
       const line = cardLine(card.model, card.others, card.size);
       if (!line.name) return { ok: false, detail: t('llama.cpp · aucun modèle choisi — à installer ci-dessous') };
-      return { ok: true, detail: t('llama.cpp · {model} ({size})', { model: line.name, size: mo(line.size ?? 0) }) + andOthers(line.others) };
+      return { ok: true, detail: t('llama.cpp · {model} ({size})', { model: line.name, size: mo(line.size ?? 0) }), more: andOthers(line.others) };
     }
     const engine = card.id === 'openRouter' ? t('OpenRouter (en ligne)') : card.engine;
     const model = card.model || (card.id === 'unsloth' ? t('le modèle chargé dans Unsloth Desktop') : t('modèle à choisir dans les Réglages'));
@@ -126,7 +127,7 @@
     s
       ? [
           { label: 'whisper-server', ok: !!s.whisper.binary, detail: engineDetail(s.whisper, t('à installer ci-dessous')) },
-          { label: t('Modèle Whisper'), ok: s.whisper.models.length > 0, detail: s.whisper.models.length ? base(s.whisper.current ?? s.whisper.models[0]) + andOthers(s.whisper.others ?? 0) : t('à installer ci-dessous') },
+          { label: t('Modèle Whisper'), ok: s.whisper.models.length > 0, detail: s.whisper.models.length ? base(s.whisper.current ?? s.whisper.models[0]) : t('à installer ci-dessous'), more: andOthers(s.whisper.others ?? 0) },
           { label: 'llama-server', ok: !!s.llama.binary || (!!s.cleanup_card && s.cleanup_card.id !== 'llamaCpp'), detail: s.cleanup_card && s.cleanup_card.id !== 'llamaCpp' && !s.llama.binary ? t('non utilisé (moteur : {engine})', { engine: s.cleanup_card.engine }) : engineDetail(s.llama, t('à installer ci-dessous — seulement si la mise au propre est activée')) + (s.llama.vulkan_proposed ? ' — ' + t('carte graphique détectée : « llama-server (carte graphique Vulkan) » ci-dessous peut accélérer la mise au propre') : '') },
           { label: t('Mise au propre'), ...cleanupRow() },
           { label: t('Micro'), ok: s.microphones.length > 0, detail: s.microphones.join(' | ') || t('aucun micro détecté') },
@@ -140,7 +141,7 @@
   <table>
     <tbody>
       {#each rows as r (r.label)}
-        <tr><td class={r.ok ? 'ok' : 'bad'}>{r.ok ? '✔' : '✘'}</td><td>{r.label}</td><td class="muted">{r.detail}</td></tr>
+        <tr><td class={r.ok ? 'ok' : 'bad'}>{r.ok ? '✔' : '✘'}</td><td>{r.label}</td><td class="muted">{r.detail}{#if r.more} — <button class="linkbtn" onclick={() => nav.go('engines', 'modeles-installes')}>{r.more}</button>{/if}</td></tr>
       {/each}
     </tbody>
   </table>
@@ -172,7 +173,7 @@
 {/snippet}
 
 {#snippet strictNote()}
-  {#if strictOffline}<p class="muted">{t('Hors ligne strict : télécharger un modèle va sur Internet (Hugging Face). Décoche « Hors ligne strict » ({page:engines}) le temps de l\'installer, puis recoche-la.')}</p>{/if}
+  {#if strictOffline}<p class="warn">{t('Hors ligne strict : télécharger un modèle va sur Internet (Hugging Face). Décoche « Hors ligne strict » ({page:engines}) le temps de l\'installer, puis recoche-la.')}</p>{/if}
 {/snippet}
 
 {#snippet systemEngines()}
@@ -214,5 +215,7 @@ brew install llama.cpp</pre></div>
 <HubSearch {chosen} download={downloadChosen} />
 
 <style>
+  .linkbtn { all: unset; cursor: pointer; color: var(--accent); text-decoration: underline; }
+  .linkbtn:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
   .item { margin: 12px 0; }
 </style>
