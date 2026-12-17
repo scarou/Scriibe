@@ -23,7 +23,19 @@ pub struct Chain {
     pub needs_key: Option<&'static str>,
 }
 
-const CHAINS: [Chain; 4] = [
+const CHAINS: [Chain; 5] = [
+    Chain {
+        id: "mac-apple",
+        title: "Tout sur ce Mac, avec la mise au propre",
+        detail: "Whisper + un petit modèle de mise au propre (llama.cpp, sur la puce du Mac). Ta voix et ton texte restent sur ce Mac, rien n'est envoyé sur Internet.",
+        timing: "pas encore mesuré sur une puce Apple",
+        measured: false,
+        transcription: TranscriptionEngine::Whisper,
+        cleanup: CleanupEngine::LlamaCpp,
+        // Les modèles dépendent de la mémoire du Mac : voir `needs_for`.
+        needs: &["whisper-server", "whisper-base", "llama-server", "qwen-1.5b"],
+        needs_key: None,
+    },
     Chain {
         id: "gpu",
         title: "Tout sur cet ordinateur, avec sa carte graphique",
@@ -98,17 +110,42 @@ pub fn chain(id: &str) -> Option<&'static Chain> {
 /// La chaîne conseillée : le local d'abord. Une vraie carte graphique → la chaîne locale accélérée ; sinon Whisper `base` sans mise au
 /// propre (les mesures de S03). La mise au propre en ligne n'est jamais conseillée d'office : c'est un dépannage, qu'on choisit.
 pub fn recommended(machine: &MachineInfo) -> &'static str {
-    if machine.has_capable_gpu() {
+    recommended_on(machine, apple_silicon())
+}
+
+/// Un Mac à puce Apple ? (Les cartes graphiques ne sont pas mesurées sur Mac : sans cette règle, il serait traité comme un PC sans carte
+/// et perdrait la mise au propre, alors que Metal fait tourner un petit modèle vite.)
+pub fn apple_silicon() -> bool {
+    cfg!(all(target_os = "macos", target_arch = "aarch64"))
+}
+
+/// [`recommended`], la puce Apple étant donnée (testable sur n'importe quel système).
+pub fn recommended_on(machine: &MachineInfo, apple: bool) -> &'static str {
+    if apple {
+        "mac-apple"
+    } else if machine.has_capable_gpu() {
         "gpu"
     } else {
         "local-raw"
     }
 }
 
-/// Les chaînes à montrer : sans vraie carte graphique, celle qui l'exige n'est pas proposée.
+/// Les chaînes à montrer : sans vraie carte graphique, celle qui l'exige n'est pas proposée ; la chaîne du Mac n'est que pour la puce Apple.
 pub fn offered(machine: &MachineInfo) -> Vec<&'static Chain> {
-    CHAINS.iter().filter(|c| c.id != "gpu" || machine.has_capable_gpu()).collect()
+    offered_on(machine, apple_silicon())
 }
+
+pub fn offered_on(machine: &MachineInfo, apple: bool) -> Vec<&'static Chain> {
+    let mut chains: Vec<&'static Chain> =
+        CHAINS.iter().filter(|c| (c.id != "gpu" || machine.has_capable_gpu()) && (c.id != "mac-apple" || apple)).collect();
+    // Sur un Mac à puce Apple, la chaîne du Mac passe d'abord et celle « sans mise au propre » n'est plus qu'un choix parmi les autres.
+    chains.sort_by_key(|c| c.id != recommended_on(machine, apple));
+    chains
+}
+
+/// Mémoire à partir de laquelle un Mac prend Gemma 4 E4B (≈ 6 Go relevés à l'écran) et Whisper `turbo` : en dessous, avec le navigateur
+/// ouvert, c'est trop juste.
+pub const MAC_BIG_MODELS_MIN_RAM_GB: f64 = 16.0;
 
 pub fn machine_json(machine: &MachineInfo) -> Value {
     json!({
@@ -142,6 +179,9 @@ const LINUX_GPU_DETAIL: &str = "Whisper « small » + Qwen 2.5 3 B sur le proces
 /// « turbo » quand la machine suit (vraie carte graphique, 12 Go de mémoire, 6 cœurs physiques : le cas du bêta-testeur, i7 à 8 cœurs,
 /// 16 Go, GTX 1650 4 Go), « small » pour la chaîne à carte graphique sur une machine plus juste, « base » sinon (mesures de S03).
 pub fn whisper_model_need(machine: &MachineInfo, chain: &Chain) -> &'static str {
+    if chain.id == "mac-apple" {
+        return if machine.ram_gb() >= MAC_BIG_MODELS_MIN_RAM_GB { "whisper-turbo" } else { "whisper-base" };
+    }
     if machine.has_capable_gpu() && machine.ram_gb() >= TURBO_MIN_RAM_GB && machine.physical_cores >= TURBO_MIN_CORES {
         "whisper-turbo"
     } else if chain.id == "gpu" {
@@ -159,7 +199,15 @@ pub fn needs_for(machine: &MachineInfo, chain: &Chain) -> Vec<&'static str> {
     chain
         .needs
         .iter()
-        .map(|n| if n.starts_with("whisper-") && !n.starts_with("whisper-server") { whisper_model_need(machine, chain) } else { n })
+        .map(|n| {
+            if n.starts_with("whisper-") && !n.starts_with("whisper-server") {
+                whisper_model_need(machine, chain)
+            } else if chain.id == "mac-apple" && *n == "qwen-1.5b" && machine.ram_gb() >= MAC_BIG_MODELS_MIN_RAM_GB {
+                "gemma-4-e4b"
+            } else {
+                n
+            }
+        })
         .collect()
 }
 
@@ -260,20 +308,20 @@ mod tests {
     #[test]
     fn the_test_laptop_without_a_real_card_gets_the_measured_chains() {
         let laptop = machine(vec![gpu("AMD Radeon (TM) 500 Series", 2), gpu("Intel(R) UHD Graphics 620", 1)]);
-        assert_eq!(recommended(&laptop), "local-raw");
-        let ids: Vec<&str> = offered(&laptop).iter().map(|c| c.id).collect();
+        assert_eq!(recommended_on(&laptop, false), "local-raw");
+        let ids: Vec<&str> = offered_on(&laptop, false).iter().map(|c| c.id).collect();
         assert_eq!(ids, ["local-raw", "local-small-model", "cloud-cleanup"], "le local d'abord, l'en ligne en dépannage, à la fin");
-        assert!(offered(&laptop).iter().all(|c| c.id != "gpu"), "pas de chaîne pour carte graphique sans vraie carte");
-        assert!(offered(&laptop).iter().all(|c| c.measured));
+        assert!(offered_on(&laptop, false).iter().all(|c| c.id != "gpu"), "pas de chaîne pour carte graphique sans vraie carte");
+        assert!(offered_on(&laptop, false).iter().all(|c| c.measured));
     }
 
     #[test]
     fn a_machine_with_a_real_card_is_offered_the_accelerated_chain_first_and_told_it_is_not_measured() {
         let desktop = machine(vec![gpu("NVIDIA GeForce RTX 3060", 12)]);
-        assert_eq!(recommended(&desktop), "gpu");
-        assert_eq!(offered(&desktop).first().map(|c| c.id), Some("gpu"));
-        assert_eq!(offered(&desktop).last().map(|c| c.id), Some("cloud-cleanup"));
-        assert_eq!(offered(&desktop).len(), 4);
+        assert_eq!(recommended_on(&desktop, false), "gpu");
+        assert_eq!(offered_on(&desktop, false).first().map(|c| c.id), Some("gpu"));
+        assert_eq!(offered_on(&desktop, false).last().map(|c| c.id), Some("cloud-cleanup"));
+        assert_eq!(offered_on(&desktop, false).len(), 4);
         assert!(!chain("gpu").unwrap().measured);
     }
 
@@ -324,6 +372,25 @@ mod tests {
         assert_eq!(chosen.language, DictationLanguage::EN, "le choix de la personne n'est jamais écrasé après le premier lancement");
     }
 
+    /// Premier contact, P8 : un Mac à puce Apple (cartes graphiques non mesurées) reçoit la mise au propre locale ; Gemma 4 E4B et Whisper
+    /// `turbo` à partir de 16 Go, sinon Qwen 2.5 1,5 B et Whisper `base`.
+    #[test]
+    fn an_apple_silicon_mac_is_recommended_local_clean_up_sized_by_its_memory() {
+        let mac = |gb: u64| MachineInfo { physical_cores: 8, logical_cores: 8, ram_bytes: gb * GIB, gpus: vec![], gpus_known: false };
+        for gb in [8, 16, 24] {
+            assert_eq!(recommended_on(&mac(gb), true), "mac-apple", "{gb} Go");
+            assert_eq!(offered_on(&mac(gb), true).first().map(|c| c.id), Some("mac-apple"));
+        }
+        let chain = chain("mac-apple").unwrap();
+        assert_eq!(needs_for(&mac(8), chain), ["whisper-server", "whisper-base", "llama-server", "qwen-1.5b"]);
+        assert_eq!(needs_for(&mac(16), chain), ["whisper-server", "whisper-turbo", "llama-server", "gemma-4-e4b"]);
+        assert_eq!(needs_for(&mac(24), chain), ["whisper-server", "whisper-turbo", "llama-server", "gemma-4-e4b"]);
+        assert!(!chain.online());
+        // Hors d'un Mac à puce Apple : la chaîne n'est ni conseillée ni proposée, les autres systèmes ne changent pas.
+        assert_ne!(recommended_on(&mac(16), false), "mac-apple");
+        assert!(offered_on(&mac(16), false).iter().all(|c| c.id != "mac-apple"));
+    }
+
     #[test]
     fn the_testers_machine_gets_the_turbo_model() {
         // i7-11700F (8 cœurs physiques), 16 Go, GTX 1650 4 Go.
@@ -338,7 +405,7 @@ mod tests {
             assert!(needs_for(&tester, chain(id).unwrap()).contains(&"whisper-turbo"), "{id}");
             assert!(!needs_for(&tester, chain(id).unwrap()).iter().any(|n| ["whisper-base", "whisper-small"].contains(n)), "{id}");
         }
-        assert_eq!(recommended(&tester), "gpu");
+        assert_eq!(recommended_on(&tester, false), "gpu");
         // Une carte annoncée à 4095 Mo (4 Go moins un peu) reste une vraie carte.
         let slightly_under = MachineInfo {
             gpus: vec![Gpu { name: "NVIDIA GeForce GTX 1650".into(), vram_bytes: Some(4095 * 1024 * 1024) }],
