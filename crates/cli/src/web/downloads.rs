@@ -40,6 +40,9 @@ pub struct Resolved {
     /// Un moteur du manifeste : zip vérifié (taille, SHA-256), décompressé dans son dossier versionné, mis en service par `actuels.json`.
     /// `None` : un modèle, rangé tel quel dans `dest`.
     pub engine: Option<EngineInstall>,
+    /// SHA-256 attendu d'un modèle épinglé (`catalog::MODEL_SOURCES`) : `fetch` le compare à la réception et supprime un fichier qui ne
+    /// correspond pas. `None` : un fichier choisi sur Hugging Face, ou un modèle pas encore épinglé (rien à comparer).
+    pub sha256: Option<[u8; 32]>,
 }
 
 /// Ce que le manifeste dit d'un moteur à installer.
@@ -78,7 +81,12 @@ pub type EngineInstaller = Arc<dyn Fn(&EngineInstall, &dyn Fn(u64, u64)) -> Resu
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Progress {
-    Running { done: u64, total: u64 },
+    /// Dans une installation en suite (l'accueil), pas encore son tour.
+    Queued,
+    Running {
+        done: u64,
+        total: u64,
+    },
     Done,
     Failed(String),
 }
@@ -221,7 +229,7 @@ fn engine_resolved(engine: &str, variant: &str, engines: &Path, wanted: Option<(
         switch,
         default: entry.version == default.version,
     };
-    Ok(Resolved { name: file.name.clone(), size: file.size, url: url.to_string(), dest, engine: Some(install) })
+    Ok(Resolved { name: file.name.clone(), size: file.size, url: url.to_string(), dest, engine: Some(install), sha256: None })
 }
 
 /// Le nom, la taille et la source de ce qu'on téléchargerait.
@@ -240,25 +248,31 @@ pub fn resolve(id: &str, data: &Path) -> Result<Resolved, String> {
         let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
         return engine_resolved(engine, variant, &engines, wanted);
     }
-    let found = match id {
-        "whisper-base" => hub_file("ggerganov/whisper.cpp", "ggml-base.bin")?,
-        "whisper-small" => hub_file("ggerganov/whisper.cpp", "ggml-small.bin")?,
-        "whisper-turbo" => hub_file("ggerganov/whisper.cpp", "ggml-large-v3-turbo-q5_0.bin")?,
-        "gemma-4-e4b" => hub_file(
-            "LaToucheCarre/LaToucheCarre-Texte-XL-Gemma-4-E4B-QAT-UD-Q4_K_XL-FR-EN-GGUF",
-            "latouchecarre-gemma-4-E4B-it-qat-UD-Q4_K_XL-fr-en.gguf",
-        )?,
-        "qwen-1.5b" => hub_file("Qwen/Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q4_k_m.gguf")?,
-        "qwen-3b" => hub_file("Qwen/Qwen2.5-3B-Instruct-GGUF", "qwen2.5-3b-instruct-q4_k_m.gguf")?,
-        other => return Err(format!("téléchargement inconnu : {other}")),
-    };
-    let (name, size, url) = found;
-    Ok(Resolved { name, size, url, dest: models, engine: None })
+    match super::catalog::model_source(id) {
+        Some(source) => model_resolved(source, models),
+        None => Err(format!("téléchargement inconnu : {id}")),
+    }
+}
+
+/// Un modèle du catalogue. Épinglé (révision, taille, SHA-256 connus) : l'adresse vise la **révision**, la taille et la somme viennent de
+/// la table, rien n'est demandé à l'API. Pas encore épinglé : la taille est lue en direct sur « main », sans somme.
+fn model_resolved(source: &super::catalog::ModelSource, models: PathBuf) -> Result<Resolved, String> {
+    if let Some((revision, sha256, size)) = source.pinned() {
+        return Ok(Resolved {
+            name: source.file.to_string(),
+            size,
+            url: format!("https://huggingface.co/{}/resolve/{revision}/{}", source.repo, source.file),
+            dest: models,
+            engine: None,
+            sha256: Some(sha256),
+        });
+    }
+    hub_resolved(source.repo, source.file, models)
 }
 
 fn hub_resolved(repo: &str, file: &str, models: PathBuf) -> Result<Resolved, String> {
     let (name, size, url) = hub_file(repo, file)?;
-    Ok(Resolved { name, size, url, dest: models, engine: None })
+    Ok(Resolved { name, size, url, dest: models, engine: None, sha256: None })
 }
 
 /// Plafond de la taille décompressée d'un zip de moteur (bombe de zip, § 4.2) : bien au-dessus d'un llama.cpp Vulkan (≈ 150 Mo).
@@ -531,16 +545,50 @@ fn fetch(resolved: &Resolved, installer: &EngineInstaller, progress: &dyn Fn(u64
     if let Some(install) = &resolved.engine {
         return installer(install, progress);
     }
+    fetch_file(&HttpSource { url: resolved.url.clone() }, resolved, Duration::from_secs(2), progress)
+}
+
+/// Un modèle : reçu dans `<nom>.part`, taille vérifiée, puis SHA-256 s'il est épinglé (P9). Un fichier qui ne correspond pas est
+/// **supprimé** (rien n'est gardé pour une reprise : ce n'est pas le bon fichier) et rien n'est rangé sous son vrai nom.
+fn fetch_file(source: &dyn Source, resolved: &Resolved, pause: Duration, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
     std::fs::create_dir_all(&resolved.dest).map_err(|e| format!("{} : {e}", resolved.dest.display()))?;
     let part = resolved.dest.join(format!("{}.part", resolved.name));
-    let source = HttpSource { url: resolved.url.clone() };
-    let received = receive(&source, &part, resolved.size, 0, Duration::from_secs(2), progress)?;
+    // Épinglé : la taille de la table est un plafond (un fichier plus gros n'est pas le bon, arrêté en route).
+    let max = if resolved.sha256.is_some() { resolved.size } else { 0 };
+    let received = receive(source, &part, resolved.size, max, pause, progress)?;
     if resolved.size > 0 && received != resolved.size {
         // Reçu en entier mais pas de la taille annoncée : un fichier changé ou abîmé ne se reprend pas.
         let _ = std::fs::remove_file(&part);
         return Err(format!("taille inattendue ({received} octets au lieu de {})", resolved.size));
     }
+    if let Some(expected) = resolved.sha256 {
+        let found = sha256_of_file(&part);
+        if found.as_ref().ok() != Some(&expected) {
+            let _ = std::fs::remove_file(&part);
+            return Err(match found {
+                Ok(_) => {
+                    format!("{} : somme SHA-256 inattendue, fichier supprimé (il n'est pas celui que Scriibe a vérifié)", resolved.name)
+                }
+                Err(e) => format!("{} : somme SHA-256 illisible ({e}), fichier supprimé", resolved.name),
+            });
+        }
+    }
     std::fs::rename(&part, resolved.dest.join(&resolved.name)).map_err(|e| e.to_string())
+}
+
+/// Le SHA-256 d'un fichier, lu par morceaux (un modèle fait plusieurs Go).
+fn sha256_of_file(path: &Path) -> Result<[u8; 32], String> {
+    use sha2::{Digest, Sha256};
+    let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0u8; 1024 * 1024];
+    loop {
+        let n = file.read(&mut buffer).map_err(|e| e.to_string())?;
+        if n == 0 {
+            return Ok(hasher.finalize().into());
+        }
+        hasher.update(&buffer[..n]);
+    }
 }
 
 /// Le zip d'un moteur du manifeste, reçu **comme celui de la mise à jour** : https seulement, plafonné à la taille du manifeste, avec reprise
@@ -593,11 +641,47 @@ impl Downloads {
     ) -> Result<(), String> {
         {
             let mut map = lock(&self.progress);
-            if matches!(map.get(id), Some(Progress::Running { .. })) {
+            if matches!(map.get(id), Some(Progress::Running { .. } | Progress::Queued)) {
                 return Err("déjà en cours".into());
             }
             map.insert(id.to_string(), Progress::Running { done: 0, total: resolved.size });
         }
+        let (me, id) = (Arc::clone(self), id.to_string());
+        std::thread::spawn(move || me.run_one(&id, &resolved, log.as_ref(), &installer));
+        Ok(())
+    }
+
+    /// L'installation de l'accueil (« Tout installer ») : les éléments **dans l'ordre donné** (programmes, puis modèles), l'un après l'autre
+    /// dans un seul fil, chacun suivi sous son identifiant. Un échec n'arrête pas les suivants (« Réessayer » reprend celui qui a échoué).
+    /// Refusée sans rien lancer si l'un des éléments est déjà en cours ou en attente.
+    pub fn start_sequence(
+        self: &Arc<Self>,
+        items: Vec<(String, Resolved)>,
+        log: Arc<dyn scriibe_engines::runtime::Log>,
+        installer: EngineInstaller,
+    ) -> Result<(), String> {
+        {
+            let mut map = lock(&self.progress);
+            if items.iter().any(|(id, _)| matches!(map.get(id), Some(Progress::Running { .. } | Progress::Queued))) {
+                return Err("déjà en cours".into());
+            }
+            for (id, _) in &items {
+                map.insert(id.clone(), Progress::Queued);
+            }
+        }
+        let me = Arc::clone(self);
+        std::thread::spawn(move || {
+            for (id, resolved) in &items {
+                lock(&me.progress).insert(id.clone(), Progress::Running { done: 0, total: resolved.size });
+                me.run_one(id, resolved, log.as_ref(), &installer);
+            }
+        });
+        Ok(())
+    }
+
+    /// Un téléchargement, jusqu'au bout, dans le fil appelant : une ligne au journal au départ et à la fin (nom, taille, source : jamais
+    /// de clé), la progression sous `id`, puis `Done` ou `Failed`. L'appelant a déjà marqué `id` comme en cours.
+    fn run_one(&self, id: &str, resolved: &Resolved, log: &dyn scriibe_engines::runtime::Log, installer: &EngineInstaller) {
         log.write(&format!(
             "téléchargement: {} ({} Mo) depuis {} vers {} — demandé et confirmé dans l'interface",
             resolved.name,
@@ -605,19 +689,15 @@ impl Downloads {
             resolved.url,
             resolved.dest.display()
         ));
-        let (me, id) = (Arc::clone(self), id.to_string());
-        std::thread::spawn(move || {
-            let outcome = fetch(&resolved, &installer, &|done, total| {
-                lock(&me.progress).insert(id.clone(), Progress::Running { done, total });
-            });
-            log.write(&format!(
-                "téléchargement: {} {}",
-                resolved.name,
-                outcome.as_ref().map_or_else(|e| format!("échec ({e})"), |()| "terminé".into())
-            ));
-            lock(&me.progress).insert(id, outcome.map_or_else(Progress::Failed, |()| Progress::Done));
+        let outcome = fetch(resolved, installer, &|done, total| {
+            lock(&self.progress).insert(id.to_string(), Progress::Running { done, total });
         });
-        Ok(())
+        log.write(&format!(
+            "téléchargement: {} {}",
+            resolved.name,
+            outcome.as_ref().map_or_else(|e| format!("échec ({e})"), |()| "terminé".into())
+        ));
+        lock(&self.progress).insert(id.to_string(), outcome.map_or_else(Progress::Failed, |()| Progress::Done));
     }
 }
 
@@ -1018,6 +1098,141 @@ mod tests {
         assert!(err.contains("SHA-256"), "{err}");
         assert!(parts_in(&dir).is_empty(), "un zip refusé ne reste pas : la prochaine fois repart de zéro");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    // --- P9 : somme des modèles vérifiée à la réception (source simulée : aucun réseau) ---
+
+    fn model_of(dir: &Path, data: &[u8], sha256: Option<[u8; 32]>) -> Resolved {
+        Resolved { name: "m.bin".into(), size: data.len() as u64, url: String::new(), dest: dir.to_path_buf(), engine: None, sha256 }
+    }
+
+    fn sum_of(data: &[u8]) -> [u8; 32] {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(data).into()
+    }
+
+    #[test]
+    fn a_model_with_the_right_sum_is_kept_under_its_real_name() {
+        let dir = t16_dir("somme-ok");
+        let source = flaky(600_000, 200_000, 1, false);
+        let resolved = model_of(&dir, &source.data, Some(sum_of(&source.data)));
+        fetch_file(&source, &resolved, Duration::ZERO, &|_, _| {}).unwrap();
+        assert_eq!(std::fs::read(dir.join("m.bin")).unwrap(), source.data, "coupure reprise, somme bonne");
+        assert!(parts_in(&dir).is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_model_with_the_wrong_sum_is_deleted_and_never_put_under_its_real_name() {
+        let dir = t16_dir("somme-fausse");
+        let source = flaky(600_000, 0, 0, false);
+        let mut wrong = sum_of(&source.data);
+        wrong[0] ^= 1;
+        let resolved = model_of(&dir, &source.data, Some(wrong));
+        let err = fetch_file(&source, &resolved, Duration::ZERO, &|_, _| {}).unwrap_err();
+        assert!(err.contains("SHA-256") && err.contains("supprimé"), "{err}");
+        assert!(!dir.join("m.bin").exists(), "rien sous le vrai nom");
+        assert!(parts_in(&dir).is_empty(), "le fichier fautif est supprimé : la reprise repart de zéro");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_pinned_model_bigger_than_its_size_is_stopped_and_a_model_without_sum_is_not_compared() {
+        let dir = t16_dir("somme-plafond");
+        let source = flaky(900_000, 0, 0, false);
+        let mut resolved = model_of(&dir, &source.data, Some(sum_of(&source.data)));
+        resolved.size = 500_000;
+        let err = fetch_file(&source, &resolved, Duration::ZERO, &|_, _| {}).unwrap_err();
+        assert!(err.contains("plus gros qu'annoncé"), "{err}");
+        assert!(parts_in(&dir).is_empty() && !dir.join("m.bin").exists());
+        // Un fichier choisi sur Hugging Face (pas de somme) : comme avant, seule la taille compte.
+        let plain = model_of(&dir, &source.data, None);
+        fetch_file(&source, &plain, Duration::ZERO, &|_, _| {}).unwrap();
+        assert_eq!(std::fs::read(dir.join("m.bin")).unwrap(), source.data);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_pinned_catalogue_model_is_fetched_at_its_revision_with_its_sum_and_size() {
+        let source = super::super::catalog::ModelSource {
+            id: "x",
+            repo: "a/b",
+            file: "f.bin",
+            revision: Some("0123456789abcdef0123456789abcdef01234567"),
+            sha256: Some("abababababababababababababababababababababababababababababababab"),
+            size: Some(10),
+        };
+        let resolved = model_resolved(&source, PathBuf::from("m")).unwrap();
+        assert_eq!(
+            resolved.url, "https://huggingface.co/a/b/resolve/0123456789abcdef0123456789abcdef01234567/f.bin",
+            "la révision, pas main"
+        );
+        assert_eq!((resolved.size, resolved.sha256), (10, Some([0xab; 32])));
+    }
+
+    // --- Installation en suite de l'accueil : l'ordre, le suivi par élément, un échec n'arrête pas les suivants ---
+
+    fn engine_item(id: &str, size: u64) -> (String, Resolved) {
+        let engine = scriibe_engines::managed::ManagedEngine::new("whisper", scriibe_engines::managed::Lifecycle::Server, "b1", Vec::new());
+        let install = EngineInstall {
+            id: id.into(),
+            folder: "b1-cpu".into(),
+            variant: "cpu".into(),
+            engine,
+            url: "https://exemple.org/x.zip".into(),
+            switch: true,
+            default: true,
+        };
+        (
+            id.to_string(),
+            Resolved {
+                name: format!("{id}.zip"),
+                size,
+                url: install.url.clone(),
+                dest: PathBuf::new(),
+                engine: Some(install),
+                sha256: None,
+            },
+        )
+    }
+
+    #[test]
+    fn a_sequence_installs_in_the_given_order_one_by_one_and_a_failure_does_not_stop_the_next() {
+        let order = Arc::new(Mutex::new(Vec::<String>::new()));
+        let seen = Arc::clone(&order);
+        let installer: EngineInstaller = Arc::new(move |install, progress| {
+            lock(&seen).push(install.id.clone());
+            progress(5, 10);
+            if install.id == "llama" {
+                Err("essai raté".into())
+            } else {
+                Ok(())
+            }
+        });
+        let downloads = Arc::new(Downloads::default());
+        let log: Arc<dyn scriibe_engines::runtime::Log> = Arc::new(scriibe_engines::runtime::NoLog);
+        let items = vec![engine_item("whisper", 10), engine_item("llama", 20), engine_item("autre", 30)];
+        downloads.start_sequence(items.clone(), log.clone(), installer.clone()).unwrap();
+        // Pendant la suite, relancer l'un des éléments est refusé (en attente ou en cours).
+        assert_eq!(downloads.start_sequence(items.clone(), log.clone(), installer.clone()).unwrap_err(), "déjà en cours");
+        let finished = |d: &Downloads| {
+            let map = d.progress();
+            map.len() == 3 && map.values().all(|p| matches!(p, Progress::Done | Progress::Failed(_)))
+        };
+        for _ in 0..500 {
+            if finished(&downloads) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(finished(&downloads), "{:?}", downloads.progress());
+        assert_eq!(*lock(&order), ["whisper", "llama", "autre"], "l'ordre donné, un seul à la fois");
+        let map = downloads.progress();
+        assert_eq!(map["whisper"], Progress::Done);
+        assert_eq!(map["llama"], Progress::Failed("essai raté".into()));
+        assert_eq!(map["autre"], Progress::Done, "l'échec du précédent n'arrête pas la suite");
+        // Terminée : on peut relancer (« Réessayer »).
+        downloads.start_sequence(items[1..2].to_vec(), log, installer).unwrap();
     }
 
     #[test]

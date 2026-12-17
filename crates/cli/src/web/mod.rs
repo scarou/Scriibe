@@ -13,6 +13,7 @@ pub(crate) mod downloads;
 pub(crate) mod engines_step;
 mod engines_test;
 mod export;
+mod first_launch;
 pub(crate) mod hub;
 mod import;
 pub(crate) mod manifest;
@@ -297,7 +298,9 @@ fn outgoing_gesture(method: &Method, path: &str) -> Option<scriibe_core::offline
         return None;
     }
     match path {
-        "api/downloads/resolve" | "api/downloads/start" => Some(Outgoing::ModelDownload),
+        "api/downloads/resolve" | "api/downloads/start" | "api/premier-lancement/plan" | "api/premier-lancement/installer" => {
+            Some(Outgoing::ModelDownload)
+        }
         "api/hub/look" => Some(Outgoing::HubSearch),
         "api/unsloth/load" => Some(Outgoing::UnslothLoad),
         "api/update/check" | "api/update/versions" | "api/update/version-check" | "api/update/reinstall-check" | "api/update/install" => {
@@ -843,6 +846,42 @@ fn handle(ctx: &Context, mut request: Request) {
                 Err(e) => fail(request, 502, &e),
             }
         }
+        // Accueil du premier lancement (premier contact, P7) : la liste de ce que « Tout installer » mettrait sur l'ordinateur (refusée en
+        // hors ligne strict plus haut : elle interroge GitHub et Hugging Face), l'installation de toute la liste sur un seul accord
+        // (`confirmed: true` ; sinon 400, sans rien résoudre), et le suivi par élément (local).
+        (Method::Post, "api/premier-lancement/plan") => {
+            let machine = lock(&ctx.machine).get_or_insert_with(scriibe_platform::machine::probe).clone();
+            match first_launch::plan(&machine, input["chain"].as_str(), ctx.app.config.folder()) {
+                Ok(plan) => ok(request, plan.to_json()),
+                Err(e) => fail(request, 502, &e),
+            }
+        }
+        (Method::Post, "api/premier-lancement/installer") => {
+            let machine = lock(&ctx.machine).get_or_insert_with(scriibe_platform::machine::probe).clone();
+            let data = ctx.app.config.folder().to_path_buf();
+            let settings = ctx.app.config.settings();
+            let asked = input["chain"].as_str();
+            // Une chaîne en ligne refusée en hors ligne strict (déjà couvert plus haut par la route) : même refus que l'assistant.
+            if let Some(refusal) = first_launch::chain_for(&machine, asked).ok().and_then(|c| assistant::offline_refusal(c, &settings)) {
+                return fail(request, 403, refusal);
+            }
+            let make_plan = |chain: Option<&str>| first_launch::plan(&machine, chain, &data);
+            match first_launch::installable(&input, &make_plan) {
+                Ok((chain, todo)) => {
+                    let ids: Vec<String> = todo.iter().map(|(id, _)| id.clone()).collect();
+                    let started = ctx.downloads.start_sequence(todo, ctx.app.log.clone() as Arc<dyn Log>, ctx.engine_installer.clone());
+                    match started {
+                        Ok(()) => {
+                            ctx.app.log.write(&format!("accueil: installation de la chaîne « {chain} » lancée ({} éléments)", ids.len()));
+                            ok(request, json!({"ok": true, "chain": chain, "items": ids}))
+                        }
+                        Err(e) => fail(request, 409, &e),
+                    }
+                }
+                Err(refusal) => fail(request, refusal.status, &refusal.message),
+            }
+        }
+        (Method::Get, "api/premier-lancement/etat") => ok(request, first_launch_state(ctx)),
         // Les versions du catalogue livré et leur état sur cet ordinateur ; l'installation passe par `api/downloads/start` avec l'identifiant
         // `programme@version` (mise en service) ou `programme@version#a-cote` (installée à côté, sans bascule).
         (Method::Post, "api/engines/versions") => {
@@ -1827,10 +1866,24 @@ fn current_setup(ctx: &Context) -> BenchSetup {
 fn progress_json(progress: Option<&Progress>) -> Value {
     match progress {
         Some(Progress::Running { done, total }) => json!({"state": "running", "done": done, "total": total}),
+        Some(Progress::Queued) => json!({"state": "queued"}),
         Some(Progress::Done) => json!({"state": "done"}),
         Some(Progress::Failed(e)) => json!({"state": "failed", "error": e}),
         None => json!({"state": "idle"}),
     }
+}
+
+/// Le suivi de « Tout installer », par élément du catalogue (`queued`, `running`, `done`, `failed`, `idle`) : local, sans requête. La page
+/// connaît la liste (sa route `plan`) et lit ici l'état de chacun ; `busy` dit qu'une installation est encore en cours.
+fn first_launch_state(ctx: &Context) -> Value {
+    let progress = ctx.downloads.progress();
+    let items: serde_json::Map<String, Value> = downloads::ITEMS
+        .iter()
+        .filter(|item| downloads::offered(item.id))
+        .map(|item| (item.id.to_string(), progress_json(progress.get(item.id))))
+        .collect();
+    let busy = downloads::ITEMS.iter().any(|i| matches!(progress.get(i.id), Some(Progress::Running { .. } | Progress::Queued)));
+    json!({"items": items, "busy": busy})
 }
 
 fn downloads_state(ctx: &Context) -> Value {
@@ -2351,6 +2404,8 @@ mod tests {
         let routes = [
             ("api/downloads/resolve", Outgoing::ModelDownload),
             ("api/downloads/start", Outgoing::ModelDownload),
+            ("api/premier-lancement/plan", Outgoing::ModelDownload),
+            ("api/premier-lancement/installer", Outgoing::ModelDownload),
             ("api/hub/look", Outgoing::HubSearch),
             ("api/unsloth/load", Outgoing::UnslothLoad),
             ("api/update/check", Outgoing::ScriibeUpdate),
@@ -2369,6 +2424,7 @@ mod tests {
         for path in [
             "api/models",
             "api/downloads",
+            "api/premier-lancement/etat",
             "api/update",
             "api/update/revert",
             "api/models/delete",

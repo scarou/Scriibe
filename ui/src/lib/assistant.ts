@@ -29,16 +29,24 @@ export interface Assistant {
   has_openrouter_key: boolean;
 }
 
-/** Les éléments de la page Installation, avec ce qui prouve qu'ils sont là. */
+/**
+ * Les éléments de la page Installation. Les noms sont **ceux des cartes** (`crates/cli/src/web/catalog.rs`, déjà traduits) : « Il reste à
+ * faire » doit nommer la ligne que la personne trouvera à télécharger, dans la même langue (mineur 1 de la relecture du 07/12).
+ */
 export const needLabels: Record<string, string> = {
   'whisper-server': 'whisper-server',
+  'whisper-server-mac': tx('whisper-server (Mac)'),
+  'whisper-server-linux': tx('whisper-server (Linux)'),
   'whisper-base': tx('Modèle Whisper « base »'),
   'whisper-small': tx('Modèle Whisper « small »'),
-  'whisper-turbo': tx('Modèle Whisper « turbo »'),
-  'llama-server': 'llama-server',
-  'llama-vulkan': tx('llama-server (Vulkan)'),
-  'qwen-1.5b': tx('Modèle Qwen 2.5 1,5 B'),
-  'qwen-3b': tx('Modèle Qwen 2.5 3 B'),
+  'whisper-turbo': tx('Modèle Whisper « large-v3-turbo » (quantifié) — recommandé'),
+  'llama-server': tx('llama-server (processeur)'),
+  'llama-server-mac': tx('llama-server (Mac, Metal)'),
+  'llama-server-linux': tx('llama-server (Linux, processeur)'),
+  'llama-vulkan': tx('llama-server (carte graphique Vulkan)'),
+  'qwen-1.5b': tx('Modèle de mise au propre « Qwen 2.5 1,5 B »'),
+  'qwen-3b': tx('Modèle de mise au propre « Qwen 2.5 3 B »'),
+  'gemma-4-e4b': tx('Modèle de mise au propre « Gemma 4 E4B » (français-anglais) — recommandé'),
 };
 
 const has = (paths: string[], part: string) => paths.some((p) => p.toLowerCase().includes(part));
@@ -47,6 +55,7 @@ const has = (paths: string[], part: string) => paths.some((p) => p.toLowerCase()
 export function isInstalled(id: string, s: Status): boolean {
   switch (id) {
     case 'whisper-server':
+    case 'whisper-server-mac':
     case 'whisper-server-linux':
       return !!s.whisper.binary;
     case 'whisper-base':
@@ -56,9 +65,12 @@ export function isInstalled(id: string, s: Status): boolean {
     case 'whisper-turbo':
       return has(s.whisper.models, 'large-v3-turbo');
     case 'llama-server':
+    case 'llama-server-mac':
     case 'llama-server-linux':
     case 'llama-vulkan':
       return !!s.llama.binary;
+    case 'gemma-4-e4b':
+      return has(s.llama.models, 'gemma-4-e4b');
     case 'qwen-1.5b':
       return has(s.llama.models, 'qwen2.5-1.5b');
     case 'qwen-3b':

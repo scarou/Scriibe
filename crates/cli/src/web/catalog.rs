@@ -161,6 +161,84 @@ pub const ITEMS: [Item; 14] = [
     },
 ];
 
+/// D'où vient un modèle du catalogue sur Hugging Face, et ce qu'on en a **vérifié** une fois (P9, premier contact) : la révision (le
+/// commit) du dépôt, la taille et le SHA-256 du fichier (`lfs.oid` de l'API, lecture seule). Avec ces trois valeurs, le téléchargement
+/// vise la révision, pas « main », et `downloads::fetch` compare la somme à la réception ; un fichier qui ne correspond pas est supprimé.
+/// Les trois valeurs sont lues par `tools/hf_sums.py` (qui imprime ces lignes) : jamais écrites à la main ni copiées d'ailleurs.
+/// Tant qu'une valeur manque (`None`), le modèle se télécharge comme avant (page Installation, taille lue en direct) mais **l'accueil
+/// refuse de l'installer** : « Tout installer » ne lance que des fichiers vérifiés.
+pub struct ModelSource {
+    pub id: &'static str,
+    pub repo: &'static str,
+    pub file: &'static str,
+    /// Commit du dépôt (40 caractères hexadécimaux).
+    pub revision: Option<&'static str>,
+    /// SHA-256 du fichier (64 caractères hexadécimaux).
+    pub sha256: Option<&'static str>,
+    pub size: Option<u64>,
+}
+
+impl ModelSource {
+    /// Révision, somme et taille toutes connues : le fichier est épinglé.
+    pub fn pinned(&self) -> Option<(&'static str, [u8; 32], u64)> {
+        Some((self.revision?, parse_sha256(self.sha256?)?, self.size?))
+    }
+}
+
+/// Les six modèles du catalogue (les mêmes que `ITEMS` de genre « whisper » et « llama »).
+pub const MODEL_SOURCES: [ModelSource; 6] = [
+    ModelSource { id: "whisper-base", repo: "ggerganov/whisper.cpp", file: "ggml-base.bin", revision: None, sha256: None, size: None },
+    ModelSource { id: "whisper-small", repo: "ggerganov/whisper.cpp", file: "ggml-small.bin", revision: None, sha256: None, size: None },
+    ModelSource {
+        id: "whisper-turbo",
+        repo: "ggerganov/whisper.cpp",
+        file: "ggml-large-v3-turbo-q5_0.bin",
+        revision: None,
+        sha256: None,
+        size: None,
+    },
+    ModelSource {
+        id: "gemma-4-e4b",
+        repo: "LaToucheCarre/LaToucheCarre-Texte-XL-Gemma-4-E4B-QAT-UD-Q4_K_XL-FR-EN-GGUF",
+        file: "latouchecarre-gemma-4-E4B-it-qat-UD-Q4_K_XL-fr-en.gguf",
+        revision: None,
+        sha256: None,
+        size: None,
+    },
+    ModelSource {
+        id: "qwen-1.5b",
+        repo: "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+        file: "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+        revision: None,
+        sha256: None,
+        size: None,
+    },
+    ModelSource {
+        id: "qwen-3b",
+        repo: "Qwen/Qwen2.5-3B-Instruct-GGUF",
+        file: "qwen2.5-3b-instruct-q4_k_m.gguf",
+        revision: None,
+        sha256: None,
+        size: None,
+    },
+];
+
+pub fn model_source(id: &str) -> Option<&'static ModelSource> {
+    MODEL_SOURCES.iter().find(|m| m.id == id)
+}
+
+/// 64 caractères hexadécimaux → 32 octets.
+pub fn parse_sha256(hex: &str) -> Option<[u8; 32]> {
+    if hex.len() != 64 || !hex.is_ascii() {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for (i, byte) in out.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()?;
+    }
+    Some(out)
+}
+
 /// L'entrée d'un identifiant, s'il est au catalogue.
 pub fn item(id: &str) -> Option<&'static Item> {
     ITEMS.iter().find(|i| i.id == id)
@@ -190,6 +268,40 @@ mod tests {
             let engines: Vec<&str> = programs_of(system).iter().filter_map(|id| item(id)?.engine).map(|(e, _)| e).collect();
             assert!(engines.contains(&"whisper") && engines.contains(&"llama"), "{system:?}");
         }
+    }
+
+    /// Chaque modèle du catalogue a sa source, une seule ; ce qui est renseigné est bien formé (révision de 40 caractères, somme de 64).
+    #[test]
+    fn every_catalog_model_has_one_source_and_filled_values_are_well_formed() {
+        let models: Vec<&str> = ITEMS.iter().filter(|i| i.kind != "program").map(|i| i.id).collect();
+        let sources: Vec<&str> = MODEL_SOURCES.iter().map(|m| m.id).collect();
+        assert_eq!(models, sources);
+        for m in &MODEL_SOURCES {
+            if let Some(revision) = m.revision {
+                assert!(revision.len() == 40 && revision.chars().all(|c| c.is_ascii_hexdigit()), "{} : révision {revision}", m.id);
+            }
+            if let Some(sum) = m.sha256 {
+                assert!(parse_sha256(sum).is_some(), "{} : somme {sum}", m.id);
+            }
+            let filled = [m.revision.is_some(), m.sha256.is_some(), m.size.is_some()];
+            assert!(filled.iter().all(|f| *f) || filled.iter().all(|f| !*f), "{} : révision, somme et taille vont ensemble", m.id);
+        }
+    }
+
+    /// À lever dès que `tools/hf_sums.py` a rempli la table (cadrage premier contact § 3.4, P9) : `cargo test -- --ignored`.
+    #[test]
+    #[ignore = "sommes à lire sur Hugging Face avec tools/hf_sums.py (réseau)"]
+    fn every_catalog_model_is_pinned() {
+        for m in &MODEL_SOURCES {
+            assert!(m.pinned().is_some(), "{} : révision, somme et taille manquent", m.id);
+        }
+    }
+
+    #[test]
+    fn a_sum_is_read_from_hexadecimal() {
+        assert_eq!(parse_sha256(&"ab".repeat(32)), Some([0xab; 32]));
+        assert_eq!(parse_sha256("ab"), None);
+        assert_eq!(parse_sha256(&"zz".repeat(32)), None);
     }
 
     #[test]

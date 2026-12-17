@@ -261,21 +261,35 @@ pub fn unfinished(settings: &AppSettings, have: Installed) -> Option<&'static st
     }
 }
 
-/// Les programmes des chaînes sont nommés comme sous Windows ; sous Linux, la page propose les siens (`downloads::offered`). Pas de
-/// llama.cpp Vulkan pour Linux : la version processeur. Sur Mac, rien ne se télécharge (Homebrew) et llama.cpp utilise Metal de
-/// lui-même : « llama-vulkan » devient le llama-server ordinaire.
+/// Les programmes des chaînes sont nommés comme sous Windows ; chaque système a les siens au catalogue (`downloads::offered`). Pas de
+/// llama.cpp Vulkan hors de Windows : la version processeur sous Linux, Metal sur Mac (programmes du Mac au catalogue depuis le lot 3,
+/// plus de Homebrew).
 fn for_this_system(need: &'static str) -> &'static str {
-    if cfg!(target_os = "macos") {
-        return if need == "llama-vulkan" { "llama-server" } else { need };
+    for_system(need, crate::web::catalog::System::current())
+}
+
+fn for_system(need: &'static str, system: crate::web::catalog::System) -> &'static str {
+    use crate::web::catalog::System;
+    match (system, need) {
+        (System::Mac, "whisper-server") => "whisper-server-mac",
+        (System::Mac, "llama-server" | "llama-vulkan") => "llama-server-mac",
+        (System::Linux, "whisper-server") => "whisper-server-linux",
+        (System::Linux, "llama-server" | "llama-vulkan") => "llama-server-linux",
+        _ => need,
     }
-    if !cfg!(target_os = "linux") {
-        return need;
-    }
-    match need {
-        "whisper-server" => "whisper-server-linux",
-        "llama-server" | "llama-vulkan" => "llama-server-linux",
-        other => other,
-    }
+}
+
+/// Les éléments à installer pour cette chaîne, nommés comme au catalogue de **ce** système, programmes d'abord puis modèles (l'accueil
+/// les installe dans cet ordre : « Tout installer »).
+pub fn catalog_needs(machine: &MachineInfo, chain: &Chain) -> Vec<&'static str> {
+    catalog_needs_on(machine, chain, crate::web::catalog::System::current())
+}
+
+pub fn catalog_needs_on(machine: &MachineInfo, chain: &Chain, system: crate::web::catalog::System) -> Vec<&'static str> {
+    let mut ids: Vec<&'static str> = needs_for(machine, chain).into_iter().map(|n| for_system(n, system)).collect();
+    // Tri stable : les programmes (« whisper-server… », « llama-… ») avant les modèles, l'ordre de la chaîne gardé dans chaque groupe.
+    ids.sort_by_key(|id| crate::web::catalog::item(id).is_none_or(|i| i.kind != "program"));
+    ids
 }
 
 /// Applique la chaîne aux réglages (les moteurs ; les modèles gardent « automatique ») et, au premier lancement, la langue de dictée
@@ -455,11 +469,33 @@ mod tests {
             for need in c.needs {
                 assert!(ids.contains(need), "{} : {need} n'existe pas dans la page Installation", c.id);
                 let need = for_this_system(need);
-                // Sur Mac, les programmes viennent de Homebrew : la page n'en propose aucun au téléchargement.
-                if !cfg!(target_os = "macos") || !["whisper-server", "llama-server"].contains(&need) {
-                    assert!(crate::web::downloads::offered(need), "{} : {need} n'est pas proposé sur ce système", c.id);
-                }
+                assert!(crate::web::downloads::offered(need), "{} : {need} n'est pas proposé sur ce système", c.id);
             }
         }
+    }
+
+    /// Premier contact, P7 : sur chaque système, la liste de l'accueil ne contient que des éléments du catalogue de ce système, programmes
+    /// d'abord ; sur Mac, les programmes sont ceux du Mac (et non les noms de Windows).
+    #[test]
+    fn the_welcome_list_is_made_of_this_systems_catalog_items_programs_first() {
+        use crate::web::catalog::{item, offered_on, System};
+        let mac = MachineInfo { physical_cores: 8, logical_cores: 8, ram_bytes: 16 * GIB, gpus: vec![], gpus_known: false };
+        let pc = machine(vec![gpu("NVIDIA GeForce RTX 3060", 12)]);
+        for (system, machine) in [(System::Mac, &mac), (System::Windows, &pc), (System::Linux, &pc)] {
+            for c in CHAINS.iter().filter(|c| c.id != "mac-apple" || system == System::Mac) {
+                let ids = catalog_needs_on(machine, c, system);
+                assert_eq!(ids.len(), c.needs.len(), "{} sur {system:?}", c.id);
+                for id in &ids {
+                    assert!(offered_on(id, system), "{} sur {system:?} : {id} n'est pas au catalogue de ce système", c.id);
+                }
+                let kinds: Vec<bool> = ids.iter().map(|id| item(id).unwrap().kind == "program").collect();
+                assert!(kinds.windows(2).all(|w| w[0] >= w[1]), "{} sur {system:?} : programmes d'abord : {ids:?}", c.id);
+            }
+        }
+        let mac_chain = chain("mac-apple").unwrap();
+        assert_eq!(
+            catalog_needs_on(&mac, mac_chain, System::Mac),
+            ["whisper-server-mac", "llama-server-mac", "whisper-turbo", "gemma-4-e4b"]
+        );
     }
 }
