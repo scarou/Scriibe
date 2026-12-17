@@ -46,6 +46,22 @@ fn classes(lang: Lang) -> Option<&'static [Class]> {
     }
 }
 
+/// Le nombre de mots marqueurs de personnes que ce texte porte dans cette table.
+fn hits(text: &str, classes: &[Class]) -> usize {
+    let lower = text.to_lowercase();
+    lower.split(|c: char| !c.is_alphanumeric()).filter(|w| classes.iter().any(|(_, marks)| marks.contains(w))).count()
+}
+
+/// La table à appliquer : celle de la langue de la phrase dite, sauf si la **sélection** est visiblement dans une autre langue (plus de
+/// marqueurs de personnes dans la table d'une autre langue livrée : « you can send it » dit sous une commande française). Sans cela, la
+/// table française laissait passer « you » → « we » (relecture C2, M1).
+fn table_for(lang: Lang, before: &str) -> Option<&'static [Class]> {
+    let spoken = classes(lang)?;
+    let own = hits(before, spoken);
+    let better = [FR, EN, ES].into_iter().map(|t| (hits(before, t), t)).filter(|(n, _)| *n > own).max_by_key(|(n, _)| *n);
+    Some(better.map_or(spoken, |(_, t)| t))
+}
+
 /// Ce qui a changé entre le texte d'origine et le texte reformulé : les classes de personnes qui ont disparu et celles qui sont apparues.
 /// Seuls des **noms de classes** (« TU », « VOUS »…) : jamais un mot du texte, donc sans risque pour le journal.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,7 +91,7 @@ fn present(text: &str, classes: &[Class]) -> Vec<bool> {
 
 /// Le texte reformulé (`after`) garde-t-il le registre du texte d'origine (`before`) ? `Err` : la sélection ne doit pas être remplacée.
 pub fn same_register(lang: Lang, before: &str, after: &str) -> Result<(), Change> {
-    let Some(classes) = classes(lang) else {
+    let Some(classes) = table_for(lang, before) else {
         return Err(Change { lost: Vec::new(), gained: Vec::new(), unsupported: true });
     };
     let (had, has) = (present(before, classes), present(after, classes));
@@ -137,6 +153,22 @@ mod tests {
         assert_eq!(fr("TU PEUX VENIR", "Tu peux venir."), Ok(()));
         assert_eq!(fr("c’est à vôtre avis", "C'est à votre avis."), Ok(()));
         assert_eq!(fr("qu’on se voie", "Qu'on se voie."), Ok(()));
+    }
+
+    #[test]
+    fn the_table_follows_the_selection_not_the_spoken_command() {
+        // Commande dite en français, sélection en anglais ou en espagnol (relecture C2, M1).
+        assert_eq!(same_register(Lang::FR, "you can send it", "We can send it").map_err(|c| c.to_string()), Err("YOU → WE".into()));
+        assert_eq!(same_register(Lang::FR, "you can send it", "You can send it.").map_err(|c| c.to_string()), Ok(()));
+        assert_eq!(
+            same_register(Lang::FR, "ustedes pueden venir", "Vosotros podéis venir").map_err(|c| c.to_string()),
+            Err("USTED → VOSOTROS".into())
+        );
+        // « on » anglais (préposition) ne ramène pas la table française : « you » pèse autant ou plus.
+        assert_eq!(
+            same_register(Lang::FR, "you and I left it on the table", "You and I left it there.").map_err(|c| c.to_string()),
+            Ok(())
+        );
     }
 
     #[test]

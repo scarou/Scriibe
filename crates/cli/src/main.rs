@@ -79,7 +79,11 @@ fn main() -> ExitCode {
         Some("controler-mot-a-mot") => commands::word_guard_batch(&args[1..]),
         Some("messages-reformuler") => commands::rephrase_messages(&args[1..]),
         Some("controler-reformulation") => commands::rephrase_check(&args[1..]),
-        Some("verifier-mise-a-jour") => web::update_report().map(|text| println!("{text}")),
+        Some("verifier-mise-a-jour") => {
+            // Hors du serveur local, rien ne tient l'état de l'option à jour : le lire ici, avant toute requête (R2).
+            scriibe_core::offline::set_strict(app::open_config().settings().strict_offline);
+            web::update_report().map(|text| println!("{text}"))
+        }
         Some("revenir") => commands::revert(),
         Some(commands::WATCH) => commands::watch_update(&args[1..]),
         Some("cle") => commands::key(args.get(1).map(String::as_str)),
