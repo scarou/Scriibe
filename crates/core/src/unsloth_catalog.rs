@@ -22,7 +22,7 @@ pub struct CatalogEntry {
     pub memory_gb: u8,
     /// Repère affiché (clé de texte de l'interface).
     pub hint: &'static str,
-    /// Proposé dans la page ? Faux tant que le banc de la tâche 5 ne l'a pas validé (critère d'entrée du cadrage § 5.1).
+    /// Proposé dans la page ? Faux tant que le banc ne l'a pas validé (critère d'entrée du cadrage § 5.1).
     pub offered: bool,
 }
 
@@ -38,8 +38,8 @@ pub const CATALOG: [CatalogEntry; 3] = [
         file: "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
         bytes: 4_215_695_776,
         memory_gb: 6,
-        hint: "à passer au banc",
-        offered: false,
+        hint: "recommandé : le meilleur au banc (titres cités, accords)",
+        offered: true,
     },
     CatalogEntry {
         id: "gemma-4-e2b-qat",
@@ -49,8 +49,8 @@ pub const CATALOG: [CatalogEntry; 3] = [
         file: "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
         bytes: 2_620_370_976,
         memory_gb: 4,
-        hint: "à passer au banc",
-        offered: false,
+        hint: "pour un ordinateur de 8 Go",
+        offered: true,
     },
     CatalogEntry {
         id: "qwen3.5-2b",
@@ -93,9 +93,12 @@ mod tests {
 
     #[test]
     fn only_validated_models_are_offered_and_an_unknown_id_is_refused() {
-        assert_eq!(offered().map(|e| e.id).collect::<Vec<_>>(), ["qwen3.5-2b"]);
-        assert!(find("qwen3.5-2b").is_some());
-        assert!(find("gemma-4-e4b-qat").is_none(), "pas encore passé au banc (tâche 5)");
+        assert_eq!(offered().map(|e| e.id).collect::<Vec<_>>(), ["gemma-4-e4b-qat", "gemma-4-e2b-qat", "qwen3.5-2b"]);
+        for id in ["gemma-4-e4b-qat", "gemma-4-e2b-qat", "qwen3.5-2b"] {
+            assert!(find(id).is_some(), "{id}");
+        }
+        // Un seul « recommandé » (cadrage § 5.1), et c'est le meilleur du banc.
+        assert_eq!(offered().filter(|e| e.hint.starts_with("recommandé")).map(|e| e.id).collect::<Vec<_>>(), ["gemma-4-e4b-qat"]);
         for bad in ["", "unsloth/Qwen3.5-2B-GGUF", "../x", "inconnu"] {
             assert!(find(bad).is_none(), "{bad}");
         }
