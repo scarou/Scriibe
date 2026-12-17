@@ -9,8 +9,10 @@ import type { TabId } from './tabs';
  */
 export interface MenuRegistry {
   groups: { id: string; label: string }[];
-  pages: { id: string; label: string; group?: string }[];
-  cards: { id: string; title: string; page: string }[];
+  /** `advanced` : la page n'est affichée qu'en affichage Avancé (`view.ts`). */
+  pages: { id: string; label: string; group?: string; advanced?: boolean }[];
+  /** `advanced` : la carte n'est affichée qu'en Avancé (sauf lien ou usage) ; `parent` : une carte ouverte depuis une autre, qui suit celle-ci. */
+  cards: { id: string; title: string; page: string; advanced?: boolean; parent?: string }[];
 }
 
 export const menus: MenuRegistry = registry;

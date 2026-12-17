@@ -6,6 +6,7 @@
   import { onMount } from 'svelte';
   import { api, type DownloadProgress, type EngineFound } from '../lib/api';
   import { settings } from '../lib/settings.svelte';
+  import { view } from '../lib/view.svelte';
   import EngineVersions from '../components/EngineVersions.svelte';
   import HubSearch from '../components/HubSearch.svelte';
   import InstalledModels from '../components/InstalledModels.svelte';
@@ -177,7 +178,8 @@
 {/snippet}
 
 {#snippet systemEngines()}
-  {#if settings.value}
+  <!-- Affichage Essentiel : la case « moteurs du système » n'est là que si elle est cochée (elle sert alors). -->
+  {#if settings.value && (!view.essential || settings.value.useSystemEngines)}
     <div class="item">
       <label><input type="checkbox" checked={settings.value.useSystemEngines} onchange={(e) => settings.change({ useSystemEngines: e.currentTarget.checked })} />
         {t('Utiliser d’abord les moteurs du système (réglage avancé)')}</label>
@@ -189,8 +191,10 @@
 {#if mac}
   <Card help="engines" id="install-les-programmes" title={t('Les programmes')} intro={t('Sur Mac, ces deux programmes sont ceux de Scriibe, vérifiés par la signature de l’auteur ; la mise à jour de Scriibe les renouvelle. Rien n’est téléchargé sans ton accord : « Voir » affiche le nom, la taille réelle et la source, puis il faut confirmer.')}>
     {#each items.filter((i) => i.kind === 'program') as it (it.id)}{@render offer(it)}{/each}
+    {#if !view.essential}
     <div class="item"><b>{t('Ou avec Homebrew')}</b> <span class="muted">{t('Un programme de Homebrew ne passe avant ceux de Scriibe que si tu coches « Utiliser d’abord les moteurs du système » ci-dessous.')}</span><pre>brew install whisper-cpp
 brew install llama.cpp</pre></div>
+    {/if}
     <p class="muted">{t('La carte graphique du Mac (Metal) est utilisée automatiquement par llama.cpp.')}</p>
     {@render strictNote()}
     {@render systemEngines()}

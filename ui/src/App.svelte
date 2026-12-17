@@ -10,6 +10,8 @@
   import { helpTab, tabGroups, type TabId } from './lib/tabs';
   import { activeGroupId, isMenuFolded, menuFoldKey, menuFoldsOf, toggleMenuGroup } from './lib/menuFolds';
   import { saveFold } from './lib/folds';
+  import { view } from './lib/view.svelte';
+  import { isAdvancedPage } from './lib/view';
   import { uiState } from './lib/uiState';
   import Dictate from './tabs/Dictate.svelte';
   import StylePage from './tabs/StylePage.svelte';
@@ -46,6 +48,13 @@
 
   function choose(id: TabId, anchor?: string) {
     void nav.go(id, anchor);
+  }
+
+  /** La bascule du menu : Essentiel ↔ Avancé, effet immédiat. Revenir à l'Essentiel depuis une page avancée mène à l'Accueil. */
+  async function toggleView() {
+    const next = view.essential ? 'advanced' : 'essential';
+    const leaving = next === 'essential' && isAdvancedPage(nav.tab);
+    if (await view.set(next) && leaving) void nav.go('dashboard');
   }
 
   async function quit() {
@@ -106,14 +115,19 @@
       <div class="brand"><img src={dark ? logo.dark : logo.light} alt="Scriibe" /></div>
       {#each tabGroups as group (group.label)}
         {@const folded = isMenuFolded(menuFolds, group.id, activeGroup)}
+        <!-- Affichage Essentiel : les pages avancées ne sont pas au menu (sauf celle où l'on est, venue par un lien) ; un groupe sans page disparaît. -->
+        {@const visible = group.tabs.filter((tab) => view.pageShown(tab.id) || nav.tab === tab.id)}
+        {#if visible.length}
         <button class="group" aria-expanded={!folded} aria-controls={`menu-${group.id}`} title={folded ? t('Déplier') : t('Replier')} onclick={() => toggleGroup(group.id)}><span class="chevron" aria-hidden="true">{folded ? '▸' : '▾'}</span>{t(group.label)}</button>
         <div class="tabs" class:folded id={`menu-${group.id}`}>
-          {#each group.tabs as tab (tab.id)}
+          {#each visible as tab (tab.id)}
             <button class="nav" class:active={nav.tab === tab.id} aria-current={nav.tab === tab.id ? 'page' : undefined} onclick={() => choose(tab.id)}><span class="icon" aria-hidden="true">{tab.icon}</span>{t(tab.label)}{#if tab.id === 'data' && status.value?.update}<span class="new" title={t('Nouvelle version disponible')}>●</span>{/if}</button>
           {/each}
         </div>
+        {/if}
       {/each}
       <div class="spacer"></div>
+      <button class="nav view-toggle" onclick={toggleView} title={view.essential ? t('Afficher toutes les pages et toutes les cartes') : t('Ne garder que l’essentiel')}><span class="icon" aria-hidden="true">{view.essential ? '＋' : '－'}</span>{view.essential ? t('Afficher tout (affichage avancé)') : t('Revenir à l’essentiel')}</button>
       <button class="nav" class:active={nav.tab === helpTab.id} aria-current={nav.tab === helpTab.id ? 'page' : undefined} onclick={() => choose(helpTab.id)}><span class="icon" aria-hidden="true">{helpTab.icon}</span>{t(helpTab.label)}</button>
       {#if status.value}
         {@const a = status.activity}
@@ -140,6 +154,9 @@
           {#if problem.backup}{t('Une copie a été mise de côté : {backup}.', { backup: problem.backup })}{/if}
         </div>
       {/each}
+      {#if view.essential && isAdvancedPage(nav.tab)}
+        <div class="card advanced-page">{t('Réglage avancé')} · <button class="linkbtn" onclick={() => void view.set('advanced')}>{t('Tout afficher')}</button></div>
+      {/if}
       {#if nav.tab === 'dashboard'}<Dashboard goto={choose} />
       {:else if nav.tab === 'history'}<History />
       {:else if nav.tab === 'dictate'}<Dictate />
@@ -181,6 +198,10 @@
   .dot.busy { background: var(--warn); opacity: 1; }
   .dot.off { background: var(--bad); opacity: 1; }
   .news { color: var(--accent); font-size: .85rem; font-weight: 600; }
+  .view-toggle { font-size: .85rem; color: var(--muted); }
+  .advanced-page { color: var(--muted); font-size: .88rem; margin-bottom: 14px; }
+  .linkbtn { all: unset; cursor: pointer; color: var(--accent); text-decoration: underline; }
+  .linkbtn:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
   .version { padding: 4px 10px; font-size: .78rem; word-break: break-all; }
   /* Tous les onglets (cartes comprises) suivent la largeur de la fenêtre. */
   main { flex: 1; min-width: 0; padding: 20px; }

@@ -42,6 +42,20 @@ pub fn card_exists(id: &str) -> bool {
     find("cards", id).is_some()
 }
 
+/// La page n'est-elle affichée qu'en affichage « Avancé » (`"advanced": true`) ? Une page inconnue ne l'est pas.
+pub fn page_is_advanced(id: &str) -> bool {
+    find("pages", id).and_then(|p| p.get("advanced")).and_then(Value::as_bool).unwrap_or(false)
+}
+
+/// La carte n'est-elle affichée qu'en « Avancé » ? Une carte ouverte depuis une autre (`"parent"`) suit sa carte d'origine.
+pub fn card_is_advanced(id: &str) -> bool {
+    let Some(card) = find("cards", id) else { return false };
+    match text(card, "parent") {
+        Some(parent) => card_is_advanced(parent),
+        None => card.get("advanced").and_then(Value::as_bool).unwrap_or(false),
+    }
+}
+
 /// Les identifiants de toutes les cartes du registre.
 pub fn card_ids() -> Vec<&'static str> {
     list("cards").iter().filter_map(|c| text(c, "id")).collect()
@@ -150,6 +164,32 @@ mod tests {
     #[test]
     fn finds_the_tokens() {
         assert_eq!(tokens("a {page:engines} b {n} c {carte:sauvegarde}"), vec![("page", "engines"), ("carte", "sauvegarde")]);
+    }
+
+    /// P1 : chaque page et chaque carte est classée « essentielle » ou « avancée » (jamais oubliée), et une carte ouverte depuis une autre
+    /// désigne une carte d'origine qui existe et qui n'a pas elle-même de parent.
+    #[test]
+    fn every_page_and_card_is_classified_for_the_essential_view() {
+        for page in list("pages") {
+            assert!(page.get("advanced").and_then(Value::as_bool).is_some(), "la page {page} n'est pas classée (advanced: true ou false)");
+        }
+        for card in list("cards") {
+            match text(card, "parent") {
+                Some(parent) => {
+                    let origin = find("cards", parent).unwrap_or_else(|| panic!("la carte d'origine de {card} n'existe pas"));
+                    assert!(text(origin, "parent").is_none(), "{card} : un seul niveau de parent");
+                    assert!(card.get("advanced").is_none(), "{card} suit sa carte d'origine : pas de classement propre");
+                }
+                None => assert!(
+                    card.get("advanced").and_then(Value::as_bool).is_some(),
+                    "la carte {card} n'est pas classée (advanced: true ou false)"
+                ),
+            }
+        }
+        assert!(page_is_advanced("measures") && !page_is_advanced("engines") && !page_is_advanced("nulle-part"));
+        assert!(card_is_advanced("install-versions-des-moteurs") && !card_is_advanced("moteurs"));
+        assert!(card_is_advanced("dictionary-import"), "une carte d'import suit sa carte d'origine");
+        assert!(!card_is_advanced("nulle-part"));
     }
 
     #[test]

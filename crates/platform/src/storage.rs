@@ -66,6 +66,8 @@ pub fn first_run_settings() -> AppSettings {
         hotkey: Hotkey::system_default(),
         transcription_engine: TranscriptionEngine::Whisper,
         cleanup_engine: CleanupEngine::LlamaCpp,
+        // Un nouvel utilisateur arrive en Essentiel ; un fichier existant sans la clé reste en Avancé (`InterfaceView::default`).
+        interface_view: scriibe_core::settings::InterfaceView::Essential,
         start_sound_name,
         end_sound_name,
         ..defaults
@@ -1016,6 +1018,26 @@ mod tests {
         assert_eq!(settings.transcription_engine, TranscriptionEngine::Whisper);
         assert_eq!(settings.cleanup_engine, CleanupEngine::LlamaCpp);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Premier contact, P2 : un nouvel utilisateur arrive en Essentiel ; un `settings.json` de la 0.29 (sans la clé) reste en Avancé, et le
+    /// reste une fois réécrit par un réglage.
+    #[test]
+    fn a_new_user_starts_in_the_essential_view_and_an_existing_one_stays_advanced() {
+        use scriibe_core::settings::InterfaceView;
+        let fresh = temp("view-fresh");
+        let config = FileConfig::new(fresh.clone());
+        assert!(config.create_settings_if_missing().unwrap());
+        assert_eq!(config.settings().interface_view, InterfaceView::Essential);
+        assert_eq!(first_run_settings().interface_view, InterfaceView::Essential);
+
+        let old = temp("view-old");
+        std::fs::write(old.join("settings.json"), r#"{"schemaVersion": 1, "language": "fr", "setupDone": true}"#).unwrap();
+        let config = FileConfig::new(old.clone());
+        assert!(!config.create_settings_if_missing().unwrap(), "un fichier existant n'est pas recréé");
+        assert_eq!(config.settings().interface_view, InterfaceView::Advanced);
+        let _ = std::fs::remove_dir_all(fresh);
+        let _ = std::fs::remove_dir_all(old);
     }
 
     fn files_in(dir: &Path, suffix: &str) -> Vec<String> {

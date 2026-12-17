@@ -194,6 +194,8 @@ export interface Settings {
   /** `auto` ou le code d'un pack de langue. */
   uiLanguage: string;
   theme: 'auto' | 'light' | 'dark';
+  /** Affichage de la fenêtre : « Essentiel » (pages et cartes du quotidien) ou « Avancé » (tout) ; absent d'un vieux fichier : Avancé. */
+  interfaceView?: 'essential' | 'advanced';
   /** Chercher toutes les 6 heures s'il existe une nouvelle version. */
   checkUpdates: boolean;
   /** « Hors ligne strict » : rien de ce qui part tout seul ne sort de cet ordinateur ; les moteurs en ligne sont refusés (absent = décoché). */

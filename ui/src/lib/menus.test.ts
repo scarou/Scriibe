@@ -56,7 +56,8 @@ describe('registre des menus et des cartes', () => {
   it('suit les groupes et les pages du menu de gauche, dans l’ordre', () => {
     expect(menus.groups).toEqual(tabGroups.map((g) => ({ id: g.id, label: g.label })));
     const expected = [...tabGroups.flatMap((g) => g.tabs.map((x) => ({ id: x.id, label: x.label, group: g.id }))), { id: helpTab.id, label: helpTab.label }];
-    expect(menus.pages).toEqual(expected);
+    // Le classement « avancé » des pages est vérifié par `view.test.ts` : ici seulement les groupes, les identifiants et les libellés.
+    expect(menus.pages.map(({ id, label, group }) => (group ? { id, label, group } : { id, label }))).toEqual(expected);
   });
 
   it('donne à chaque carte un identifiant unique et une page qui existe', () => {

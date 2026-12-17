@@ -204,7 +204,8 @@ describe('finitions de mise en page (chantier 2, tâche 1)', () => {
   it('menu : nom du menu, page courante annoncée, icônes cachées aux lecteurs d’écran', () => {
     expect(app).toContain("<nav aria-label={t('Menu principal')}>");
     expect(app.match(/aria-current=\{nav\.tab === (tab|helpTab)\.id \? 'page' : undefined\}/g)?.length).toBe(2);
-    expect(app.match(/<span class="icon" aria-hidden="true">/g)?.length).toBe(2);
+    // Les pages, l'Aide et la bascule « Essentiel / Avancé » du bas du menu.
+    expect(app.match(/<span class="icon" aria-hidden="true">/g)?.length).toBe(3);
   });
 
   it('commandes vocales décochées : inert (le clavier n’y entre plus), pas seulement grisées', () => {

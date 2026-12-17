@@ -17,6 +17,7 @@
   import UnslothCatalog from '../components/UnslothCatalog.svelte';
   import { settings } from '../lib/settings.svelte';
   import { status } from '../lib/status.svelte';
+  import { view } from '../lib/view.svelte';
 
   /** Les cartes à montrer : chaque page du menu en prend ses cartes (Dicter, Moteurs, Profil, Apparence, Données et système). */
   let { section }: { section: 'dictation' | 'identity' | 'engines' | 'keys' | 'places' | 'appearance' } = $props();
@@ -178,6 +179,15 @@
     </label>
   </Card>
 
+  <Card id="affichage" title={t('Affichage')} intro={t('« Essentiel » montre ce qu’il faut pour dicter ; « Avancé » montre tout (moteurs, modes et commandes personnels, mesures, emplacements). Rien n’est supprimé en passant de l’un à l’autre, et un lien vers un réglage masqué l’affiche.')}>
+    <label>{t('Affichage :')}
+      <select value={view.mode} onchange={(e) => void view.set(e.currentTarget.value === 'essential' ? 'essential' : 'advanced')}>
+        <option value="essential">{t('Essentiel')}</option>
+        <option value="advanced">{t('Avancé')}</option>
+      </select>
+    </label>
+  </Card>
+
   <LanguePacks />
   {/if}
 
@@ -245,9 +255,11 @@
           <option value="none">{t('Aucune (transcription littérale)')}</option>
           <option value="llamaCpp">{t('llama.cpp (sur cet ordinateur)')}</option>
           <option value="openRouter" disabled={offline.disableOpenRouter}>{offline.disableOpenRouter ? t('{label} — refusé en hors ligne strict', { label: t('OpenRouter (cloud)') }) : t('OpenRouter (cloud)')}</option>
+          {#if view.advancedEnginesShown()}
           <optgroup label={t('Avancé · applis de modèles')}>
             {#each engineGroups(s?.advanced_engines).advanced as id (id)}<option value={id}>{advancedLabel(id)}</option>{/each}
           </optgroup>
+          {/if}
         </select>
       </label>
       {#if v.cleanupEngine === 'llamaCpp'}

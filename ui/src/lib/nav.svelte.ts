@@ -3,6 +3,7 @@ import { defaultHelpSection, type HelpId } from './help';
 import { tabs, type MainTab, type TabId } from './tabs';
 import { helpSearch } from './helpSearch.svelte';
 import { dialog } from './dialog.svelte';
+import { view } from './view.svelte';
 
 function saved<T extends string>(key: string, allowed: readonly { id: T }[], fallback: T): T {
   try {
@@ -40,6 +41,8 @@ class Nav {
   /** Ouvre une page du menu ; `anchor` : l'identifiant de la carte à montrer. */
   async go(id: TabId, anchor?: string): Promise<void> {
     const tab: MainTab = id;
+    // Tout lien vers ce qu'il masque l'affiche (affichage Essentiel : rien n'est injoignable).
+    view.reveal(tab, anchor);
     this.tab = tab;
     try {
       sessionStorage.setItem('tab', tab);

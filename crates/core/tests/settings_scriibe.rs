@@ -295,3 +295,22 @@ fn message_duration_defaults_to_ten_seconds_and_is_kept_within_bounds() {
     assert_eq!(read(r#"{"messageSeconds": "long"}"#), 10.0, "pas un nombre : la durée par défaut");
     assert_eq!(owner_of("messageSeconds"), Some(Owner::Computer));
 }
+
+/// Premier contact, tâche 2 (P1, P2) : l'affichage « Essentiel » / « Avancé » est un réglage d'ordinateur ; un fichier existant sans la clé
+/// reste en Avancé (l'interface de la 0.29), seul un premier lancement écrit Essentiel (`first_run_settings`, testé dans `crates/platform`).
+#[test]
+fn the_interface_view_defaults_to_advanced_for_an_existing_file_and_is_a_computer_setting() {
+    use scriibe_core::settings::InterfaceView;
+    assert_eq!(AppSettings::default().interface_view, InterfaceView::Advanced);
+    let read = |json: &str| AppSettings::from_json(json).unwrap().interface_view;
+    assert_eq!(read(r#"{"language": "fr", "setupDone": true}"#), InterfaceView::Advanced, "fichier de la 0.29, sans la clé");
+    assert_eq!(read("{}"), InterfaceView::Advanced);
+    assert_eq!(read(r#"{"interfaceView": "essential"}"#), InterfaceView::Essential);
+    assert_eq!(read(r#"{"interfaceView": "advanced"}"#), InterfaceView::Advanced);
+    assert_eq!(read(r#"{"interfaceView": "simple"}"#), InterfaceView::Advanced, "valeur inconnue : Avancé, rien n'est caché par erreur");
+    assert_eq!(owner_of("interfaceView"), Some(Owner::Computer));
+    let essential = AppSettings { interface_view: InterfaceView::Essential, ..AppSettings::default() };
+    let back = AppSettings::from_json(&serde_json::to_string(&essential).unwrap()).unwrap();
+    assert_eq!(back.interface_view, InterfaceView::Essential);
+    assert!(serde_json::to_string(&essential).unwrap().contains(r#""interfaceView":"essential""#));
+}

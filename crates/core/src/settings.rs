@@ -246,6 +246,17 @@ pub enum Theme {
     Dark,
 }
 
+/// L'affichage de la fenêtre (chantier premier contact, P1) : « Essentiel » montre les pages et les cartes du quotidien, « Avancé » montre
+/// tout (rien n'est supprimé). Le défaut d'un fichier de réglages **sans** la clé est `Advanced` (un utilisateur existant garde l'interface
+/// qu'il connaît) ; seul un tout premier lancement (`first_run_settings`) écrit `Essential`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InterfaceView {
+    Essential,
+    #[default]
+    Advanced,
+}
+
 /// Un code de langue d'interface valide : deux ou trois lettres minuscules (« fr », « es », « fil »). Que le pack existe est vérifié ailleurs
 /// (`crates/cli/src/langues.rs`) : le cœur ne connaît pas les packs.
 pub fn is_language_code(code: &str) -> bool {
@@ -567,6 +578,10 @@ pub struct AppSettings {
     pub ui_language: UiLanguage,
     /// Apparence de la fenêtre : celle du système (par défaut), claire ou sombre. Propre à Scriibe.
     pub theme: Theme,
+    /// Affichage de la fenêtre : « Essentiel » (pages et cartes du quotidien) ou « Avancé » (tout). Absent d'un fichier existant : Avancé.
+    /// Propre à Scriibe, à l'ordinateur.
+    #[serde(rename = "interfaceView")]
+    pub interface_view: InterfaceView,
     /// Chercher toutes les 6 heures s'il existe une nouvelle version (S12) ; faux (par défaut, décision de l'auteur en S13) : seulement le bouton de l'onglet « Mise à jour ». Propre à Scriibe.
     #[serde(rename = "checkUpdates")]
     pub check_updates: bool,
@@ -669,6 +684,7 @@ impl Default for AppSettings {
             command_keys: Vec::new(),
             ui_language: UiLanguage::default(),
             theme: Theme::default(),
+            interface_view: InterfaceView::default(),
             check_updates: false,
             strict_offline: false,
             use_system_engines: false,
@@ -765,6 +781,7 @@ pub const COMPUTER_KEYS: &[&str] = &[
     "handsFree",
     "uiLanguage",
     "theme",
+    "interfaceView",
     "overlayEnabled",
     "captureStyle",
     "capturePosition",
@@ -960,6 +977,7 @@ impl AppSettings {
                 command_keys: get(o, "commandKeys").unwrap_or(d.command_keys),
                 ui_language: get(o, "uiLanguage").unwrap_or(d.ui_language),
                 theme: get(o, "theme").unwrap_or(d.theme),
+                interface_view: get(o, "interfaceView").unwrap_or(d.interface_view),
                 check_updates: get(o, "checkUpdates").unwrap_or(d.check_updates),
                 strict_offline: get(o, "strictOffline").unwrap_or(d.strict_offline),
                 use_system_engines: get(o, "useSystemEngines").unwrap_or(d.use_system_engines),
