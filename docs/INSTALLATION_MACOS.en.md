@@ -10,7 +10,7 @@ This guide is written for someone who has never installed this kind of program. 
 
 **What you need**: a Mac with an Apple chip (M1 or later), macOS 14 or later, an Internet connection, a microphone (the Mac’s is enough). **Time**: about 15 minutes, much of it waiting for downloads.
 
-> **State of this guide**: written from the path designed for the first launch. It has **not yet been followed to the letter by a beginner on a new Mac**. If a step does not go as written, note which one and the message shown, and tell the person who gave you Scriibe.
+> **State of this guide**: written from the path designed for the first launch. It has **not yet been followed to the letter by a beginner on a new Mac**. If a step does not go as written, note which one and the message shown, and report it on [Scriibe’s GitHub page](https://github.com/scarou/Scriibe/issues) (free account required, the issue is public).
 
 ## Step 0 — Check your Mac
 
@@ -93,7 +93,7 @@ When everything is installed and allowed, click **Go to the test**:
 | The pill shows, but the text does not appear | Check the **Accessibility** permission. Meanwhile, the text is ready to paste: press **⌘V**. |
 | The pill stays stuck waiting although you released the key | Press the key again, then release it: the pill unlocks. |
 | The text is empty or wrong | Check the **Microphone** permission and that the installation is finished (step 4). |
-| Something else | In Scriibe: **Measurements and trials**, **Report to paste to me** card, **Copy the report** button (page shown with “Show everything (advanced view)” in the menu). Paste it into a message to the person who gave you Scriibe: the report does not contain the text of your dictations. |
+| Something else | In Scriibe: **Measurements and trials**, **Report to paste to me** card, **Copy the report** button (page shown with “Show everything (advanced view)” in the menu). Paste it into an issue on [Scriibe’s GitHub page](https://github.com/scarou/Scriibe/issues) (free account required, the issue is public): the report does not contain the text of your dictations. |
 
 ## Later: installing an update
 

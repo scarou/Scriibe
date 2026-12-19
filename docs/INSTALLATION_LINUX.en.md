@@ -10,7 +10,7 @@ This guide is written for someone who has never installed this kind of program. 
 
 **What you need**: a 64-bit PC (x86-64) running **Ubuntu 25.04 or later with the GNOME desktop** (Ubuntu 26.04 is), an Internet connection, a microphone. **Time**: about 15 minutes, much of it waiting for downloads. No account is needed.
 
-> **State of this guide**: written from the path designed for the first launch (Ubuntu 26.04). The Linux program remains **experimental**, and this guide has **not yet been followed to the letter by a beginner on a new PC**. If a step does not go as written, note which one and the message shown, and tell the person who gave you Scriibe.
+> **State of this guide**: written from the path designed for the first launch (Ubuntu 26.04). The Linux program remains **experimental**, and this guide has **not yet been followed to the letter by a beginner on a new PC**. If a step does not go as written, note which one and the message shown, and report it on [Scriibe’s GitHub page](https://github.com/scarou/Scriibe/issues) (free account required, the issue is public).
 
 **How to copy a command into the terminal**: select the command in this guide, copy it (Ctrl+C), click in the terminal, paste it with **Ctrl+Shift+V** (not Ctrl+V), then press **Enter**.
 
@@ -98,7 +98,7 @@ On X11, there is nothing to allow.
 | The text is empty or wrong | Check the microphone (step 5) and that the installation is finished (step 4). |
 | A download fails | Click **Try again**: a passing failure of GitHub or Hugging Face happens, and what is already received is kept. |
 | The script says Scriibe is already installed in `~/scriibe` | You installed it by hand: update it from Scriibe (**Data and system → Scriibe version**) rather than reinstalling. |
-| Something else | In Scriibe: **Measurements and trials**, **Report to paste to me** card, **Copy the report** button (page shown with “Show everything (advanced view)” in the menu). Paste it into a message to the person who gave you Scriibe: the report does not contain the text of your dictations. |
+| Something else | In Scriibe: **Measurements and trials**, **Report to paste to me** card, **Copy the report** button (page shown with “Show everything (advanced view)” in the menu). Paste it into an issue on [Scriibe’s GitHub page](https://github.com/scarou/Scriibe/issues) (free account required, the issue is public): the report does not contain the text of your dictations. |
 
 ## Uninstalling
 

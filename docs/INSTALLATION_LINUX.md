@@ -10,7 +10,7 @@ Ce guide est écrit pour une personne qui n'a jamais installé ce genre de progr
 
 **Ce qu'il faut** : un PC 64 bits (x86-64) sous **Ubuntu 25.04 ou plus récent avec le bureau GNOME** (c'est le cas d'Ubuntu 26.04), une connexion Internet, un micro. **Durée** : environ 15 minutes, dont une grande partie d'attente pendant les téléchargements. Aucun compte n'est nécessaire.
 
-> **État de ce guide** : écrit d'après le parcours conçu pour le premier lancement (Ubuntu 26.04). Le programme Linux reste **expérimental**, et ce guide n'a **pas encore été suivi à la lettre par une personne débutante sur un PC neuf**. Si une étape ne se passe pas comme écrit, notez laquelle et le message affiché, et dites-le à la personne qui vous a donné Scriibe.
+> **État de ce guide** : écrit d'après le parcours conçu pour le premier lancement (Ubuntu 26.04). Le programme Linux reste **expérimental**, et ce guide n'a **pas encore été suivi à la lettre par une personne débutante sur un PC neuf**. Si une étape ne se passe pas comme écrit, notez laquelle et le message affiché, et signalez-le sur la [page GitHub de Scriibe](https://github.com/scarou/Scriibe/issues) (compte gratuit nécessaire, signalement public).
 
 **Comment copier une commande dans le terminal** : sélectionnez la commande dans ce guide, copiez-la (Ctrl+C), cliquez dans le terminal, collez-la avec **Ctrl+Maj+V** (et non Ctrl+V), puis appuyez sur **Entrée**.
 
@@ -98,7 +98,7 @@ Sous X11, il n'y a rien à autoriser.
 | Le texte est vide ou faux | Vérifiez le micro (étape 5) et que l'installation est terminée (étape 4). |
 | Un téléchargement échoue | Cliquez sur **Réessayer** : un échec passager de GitHub ou d'Hugging Face arrive, et ce qui est déjà reçu est conservé. |
 | Le script dit que Scriibe est déjà installé dans `~/scriibe` | Vous l'aviez installé à la main : mettez-le à jour depuis Scriibe (**Données et système → Version de Scriibe**) plutôt que de le réinstaller. |
-| Autre chose | Dans Scriibe : **Mesures et essais**, carte **Rapport à me coller**, bouton **Copier le rapport** (page visible avec « Afficher tout (affichage avancé) » dans le menu). Collez-le dans un message à la personne qui vous a donné Scriibe : le rapport ne contient pas le texte de vos dictées. |
+| Autre chose | Dans Scriibe : **Mesures et essais**, carte **Rapport à me coller**, bouton **Copier le rapport** (page visible avec « Afficher tout (affichage avancé) » dans le menu). Collez-le dans un signalement sur la [page GitHub de Scriibe](https://github.com/scarou/Scriibe/issues) (compte gratuit nécessaire, signalement public) : le rapport ne contient pas le texte de vos dictées. |
 
 ## Désinstaller
 

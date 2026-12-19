@@ -97,7 +97,7 @@ Ce parcours est écrit pour quelqu’un qui n’a jamais installé ce genre de p
 
 **C’est réussi quand** « C’est réussi ! » s’affiche dans la fenêtre.{{/if}}
 
-> Si une étape bloque : la rubrique « Problèmes fréquents » répond aux cas connus. Sinon, Mesures et essais → carte « Rapport à me coller » → « Copier le rapport », et envoie-le à la personne qui t’a donné Scriibe : il ne contient pas le texte de tes dictées.
+> Si une étape bloque : la rubrique « Problèmes fréquents » répond aux cas connus. Sinon, Mesures et essais → carte « Rapport à me coller » → « Copier le rapport », et colle-le dans un signalement sur la page GitHub de Scriibe (https://github.com/scarou/Scriibe/issues, compte gratuit nécessaire). Le signalement est public ; le rapport ne contient pas le texte de tes dictées.
 
 [→ Relancer l’assistant de premier lancement](action:assistant) [→ État de l’installation](tab:engines#install-etat-de-linstallation)
 

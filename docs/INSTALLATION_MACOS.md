@@ -10,7 +10,7 @@ Ce guide est écrit pour une personne qui n'a jamais installé ce genre de progr
 
 **Ce qu'il faut** : un Mac à puce Apple (M1 ou plus récent), macOS 14 ou plus récent, une connexion Internet, un micro (celui du Mac suffit). **Durée** : environ 15 minutes, dont une grande partie d'attente pendant les téléchargements.
 
-> **État de ce guide** : écrit d'après le parcours conçu pour le premier lancement. Il n'a **pas encore été suivi à la lettre par une personne débutante sur un Mac neuf**. Si une étape ne se passe pas comme écrit, notez laquelle et le message affiché, et dites-le à la personne qui vous a donné Scriibe.
+> **État de ce guide** : écrit d'après le parcours conçu pour le premier lancement. Il n'a **pas encore été suivi à la lettre par une personne débutante sur un Mac neuf**. Si une étape ne se passe pas comme écrit, notez laquelle et le message affiché, et signalez-le sur la [page GitHub de Scriibe](https://github.com/scarou/Scriibe/issues) (compte gratuit nécessaire, signalement public).
 
 ## Étape 0 — Vérifier votre Mac
 
@@ -93,7 +93,7 @@ Quand tout est installé et autorisé, cliquez sur **Passer à l'essai** :
 | La pastille s'affiche, mais le texte n'apparaît pas | Vérifiez l'autorisation **Accessibilité**. En attendant, le texte est prêt à coller : appuyez sur **⌘V**. |
 | La pastille reste bloquée en attente alors que vous avez relâché la touche | Appuyez de nouveau sur la touche, puis relâchez-la : la pastille se débloque. |
 | Le texte est vide ou faux | Vérifiez l'autorisation **Micro** et que l'installation est terminée (étape 4). |
-| Autre chose | Dans Scriibe : **Mesures et essais**, carte **Rapport à me coller**, bouton **Copier le rapport** (page visible avec « Afficher tout (affichage avancé) » dans le menu). Collez-le dans un message à la personne qui vous a donné Scriibe : le rapport ne contient pas le texte de vos dictées. |
+| Autre chose | Dans Scriibe : **Mesures et essais**, carte **Rapport à me coller**, bouton **Copier le rapport** (page visible avec « Afficher tout (affichage avancé) » dans le menu). Collez-le dans un signalement sur la [page GitHub de Scriibe](https://github.com/scarou/Scriibe/issues) (compte gratuit nécessaire, signalement public) : le rapport ne contient pas le texte de vos dictées. |
 
 ## Plus tard : installer une mise à jour
 

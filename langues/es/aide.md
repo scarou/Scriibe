@@ -97,7 +97,7 @@ Este recorrido está escrito para alguien que nunca ha instalado este tipo de pr
 
 **Lo has logrado cuando** aparece «¡Ha funcionado!» en la ventana.{{/if}}
 
-> Si un paso se atasca: el apartado «Problemas frecuentes» responde a los casos conocidos. Si no, Pruebas de rendimiento → tarjeta «Informe para pegármelo» → «Copiar el informe», y envíaselo a la persona que te dio Scriibe: no contiene el texto de tus dictados.
+> Si un paso se atasca: el apartado «Problemas frecuentes» responde a los casos conocidos. Si no, Pruebas de rendimiento → tarjeta «Informe para pegármelo» → «Copiar el informe», y pégalo en una incidencia en la página de GitHub de Scriibe (https://github.com/scarou/Scriibe/issues, se necesita una cuenta gratuita). La incidencia es pública; el informe no contiene el texto de tus dictados.
 
 [→ Volver a abrir el asistente de primer inicio](action:assistant) [→ Estado de la instalación](tab:engines#install-etat-de-linstallation)
 

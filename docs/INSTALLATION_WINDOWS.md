@@ -10,7 +10,7 @@ Ce guide est écrit pour une personne qui n'a jamais installé ce genre de progr
 
 **Ce qu'il faut** : un PC sous Windows 10 ou 11 (64 bits), une connexion Internet, un micro. **Durée** : environ 10 minutes, dont une grande partie d'attente pendant les téléchargements. Aucun compte ni droit d'administrateur n'est nécessaire.
 
-> **État de ce guide** : écrit d'après le parcours conçu pour le premier lancement. Il n'a **pas encore été suivi à la lettre par une personne débutante sur un PC neuf**. Si une étape ne se passe pas comme écrit, notez laquelle et le message affiché, et dites-le à la personne qui vous a donné Scriibe.
+> **État de ce guide** : écrit d'après le parcours conçu pour le premier lancement. Il n'a **pas encore été suivi à la lettre par une personne débutante sur un PC neuf**. Si une étape ne se passe pas comme écrit, notez laquelle et le message affiché, et signalez-le sur la [page GitHub de Scriibe](https://github.com/scarou/Scriibe/issues) (compte gratuit nécessaire, signalement public).
 
 ## Étape 0 — Vérifier votre PC
 
@@ -79,7 +79,7 @@ La première fois, Scriibe s'ouvre sur l'**Accueil**. Les programmes qui font le
 | La pastille s'affiche, mais le texte n'apparaît pas | Cliquez dans la page où écrire avant de maintenir la touche. |
 | La pastille reste bloquée en attente alors que vous avez relâché la touche | Appuyez de nouveau sur la touche, puis relâchez-la : la pastille se débloque. |
 | Le texte est vide ou faux | Vérifiez le micro (étape 5) et que l'installation est terminée (étape 4). |
-| Autre chose | Dans Scriibe : **Mesures et essais**, carte **Rapport à me coller**, bouton **Copier le rapport** (page visible avec « Afficher tout (affichage avancé) » dans le menu). Collez-le dans un message à la personne qui vous a donné Scriibe : le rapport ne contient pas le texte de vos dictées. |
+| Autre chose | Dans Scriibe : **Mesures et essais**, carte **Rapport à me coller**, bouton **Copier le rapport** (page visible avec « Afficher tout (affichage avancé) » dans le menu). Collez-le dans un signalement sur la [page GitHub de Scriibe](https://github.com/scarou/Scriibe/issues) (compte gratuit nécessaire, signalement public) : le rapport ne contient pas le texte de vos dictées. |
 
 ## Désinstaller
 

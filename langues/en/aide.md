@@ -97,7 +97,7 @@ This path is written for someone who has never installed this kind of program: n
 
 **It worked when** “It worked!” appears in the window.{{/if}}
 
-> If a step is stuck: the “Common problems” section answers the known cases. Otherwise, Measurements and trials → “Report to paste to me” card → “Copy the report”, and send it to the person who gave you Scriibe: it does not contain the text of your dictations.
+> If a step is stuck: the “Common problems” section answers the known cases. Otherwise, Measurements and trials → “Report to paste to me” card → “Copy the report”, and paste it into an issue on Scriibe’s GitHub page (https://github.com/scarou/Scriibe/issues, free account required). The issue is public; the report does not contain the text of your dictations.
 
 [→ Run the first-launch assistant again](action:assistant) [→ Installation status](tab:engines#install-etat-de-linstallation)
 

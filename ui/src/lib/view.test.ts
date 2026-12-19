@@ -140,6 +140,12 @@ describe('repli par défaut (P5)', () => {
     }
   });
 
+  it('en Essentiel, « Modèles installés » est repliée avant comme après la configuration', () => {
+    expect(defaultFold('modeles-installes', false, 'essential', false)).toBe(true);
+    expect(defaultFold('modeles-installes', false, 'essential', true)).toBe(true);
+    expect(defaultFold('modeles-installes', false, 'advanced', true)).toBe(false);
+  });
+
   it('les autres cartes gardent leur repli ; un repli déjà mémorisé n’est jamais lu ici (Card.svelte : savedFold d’abord)', () => {
     expect(defaultFold('moteurs', false, 'essential', true)).toBe(false);
     expect(defaultFold('dashboard-vitesse-clavier', true, 'essential', true)).toBe(true);

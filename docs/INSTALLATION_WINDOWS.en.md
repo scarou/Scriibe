@@ -10,7 +10,7 @@ This guide is written for someone who has never installed this kind of program. 
 
 **What you need**: a PC with Windows 10 or 11 (64-bit), an Internet connection, a microphone. **Time**: about 10 minutes, much of it waiting for downloads. No account or administrator right is needed.
 
-> **State of this guide**: written from the path designed for the first launch. It has **not yet been followed to the letter by a beginner on a new PC**. If a step does not go as written, note which one and the message shown, and tell the person who gave you Scriibe.
+> **State of this guide**: written from the path designed for the first launch. It has **not yet been followed to the letter by a beginner on a new PC**. If a step does not go as written, note which one and the message shown, and report it on [Scriibe’s GitHub page](https://github.com/scarou/Scriibe/issues) (free account required, the issue is public).
 
 ## Step 0 — Check your PC
 
@@ -79,7 +79,7 @@ The first time, Scriibe opens on **Home**. The programs that do the work (one tr
 | The pill shows, but the text does not appear | Click in the page where you want to write before holding the key. |
 | The pill stays stuck waiting although you released the key | Press the key again, then release it: the pill unlocks. |
 | The text is empty or wrong | Check the microphone (step 5) and that the installation is finished (step 4). |
-| Something else | In Scriibe: **Measurements and trials**, **Report to paste to me** card, **Copy the report** button (page shown with “Show everything (advanced view)” in the menu). Paste it into a message to the person who gave you Scriibe: the report does not contain the text of your dictations. |
+| Something else | In Scriibe: **Measurements and trials**, **Report to paste to me** card, **Copy the report** button (page shown with “Show everything (advanced view)” in the menu). Paste it into an issue on [Scriibe’s GitHub page](https://github.com/scarou/Scriibe/issues) (free account required, the issue is public): the report does not contain the text of your dictations. |
 
 ## Uninstalling
 

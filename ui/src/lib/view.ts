@@ -88,6 +88,7 @@ export function advancedEngineShown(view: InterfaceView, cleanupEngine: string):
 /** Le repli d'une carte tant que la personne n'y a pas touché (P5) : en Essentiel, une fois la configuration de départ faite, « Les programmes » et
  *  « Modèles recommandés » ne servent plus qu'à changer de modèle. En Avancé : le repli de la 0.29, inchangé. */
 export function defaultFold(id: string, initial: boolean, view: InterfaceView, setupDone: boolean): boolean {
+  if (view === 'essential' && id === 'modeles-installes') return true;
   if (view === 'essential' && setupDone && (id === 'install-les-programmes' || id === 'install-modeles-recommandes')) return true;
   return initial;
 }
