@@ -2,6 +2,11 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## Non publié — 2026-12-19 · Installateur Mac
+
+- **Ce que tu vois** : `Scriibe-macos.dmg`, à ouvrir puis glisser Scriibe sur Applications ; bouton « Télécharger pour Mac » dans le README (actif à la publication). L'image n'est pas signée : l'avertissement de macOS est expliqué dans l'Aide et le guide.
+- **Publication** : `publier_macos.sh` construit et dépose l'image (`tools/faire_dmg_macos.sh`) ; `signer_manifeste.sh` la vérifie et l'inscrit au manifeste (bloc `installers`).
+
 ## Non publié — 2026-12-18 · Moteurs chez leurs auteurs, journal complet
 
 - **Ce que tu vois** : (1) « Installer » sur la veille des nouvelles versions prend le moteur chez son auteur, sans attendre une version de Scriibe ; il est marqué « non vérifiée par Scriibe » (whisper.cpp ne publie rien pour le Mac) ; (2) le résultat du test d'une version donne la mémoire qu'elle occupe.

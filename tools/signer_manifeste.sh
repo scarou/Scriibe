@@ -4,11 +4,13 @@
 #   tools/signer_manifeste.sh 0.14.0
 # Contrôles, dans l'ordre : version jamais signée (journal local), Release en brouillon sans manifeste, commit de l'étiquette = commit de ce
 # Mac, attestation de provenance de chaque fichier Windows et Linux (bon dépôt, bon workflow, commit de l'étiquette), zip Mac identique à
-# celui déposé par publier_macos.sh et signé, **moteurs** (si le commit a un engines.lock.json, format 2 : chaque zip du verrou, version par
+# celui déposé par publier_macos.sh et signé, installateur Mac (.dmg) identique à
+# celui déposé et contenant la même application que le zip, **moteurs** (si le commit a un engines.lock.json, format 2 : chaque zip du verrou, version par
 # défaut et catalogue compris, est dans le brouillon, attesté par release-moteurs.yml, et ceux recopiés de l'amont (`from: upstream`) ont la taille
 # et la somme épinglées dans le verrou ; le bloc `engines` du manifeste porte le catalogue), workflows changés depuis
 # la dernière version signée (montrés, « oui » demandé). Les sommes sont recalculées ici, sur les fichiers téléchargés ; rien de ce que dit
-# GitHub n'est repris tel quel. Le manifeste porte alors `engines` (lot 3).
+# GitHub n'est repris tel quel. Le manifeste porte alors `engines` (lot 3), et toujours le bloc `installers`
+# (taille et SHA-256 des installateurs).
 # Clé : la clé courante (mot de passe demandé) ; clé de secours : SCRIIBE_CLE=<fichier>. Dépôt d'essai : SCRIIBE_DEPOT=scarou/scriibe-essai
 # (clé d'essai, sans mot de passe). Clés et journal : ~/Library/Application Support/Scriibe-signature/ (hors iCloud).
 set -euo pipefail
@@ -45,9 +47,9 @@ commit="$(gh api "repos/$depot/commits/$tag" --jq .sha)" || { echo "Étiquette $
 # 4. Les fichiers, téléchargés et contrôlés ici.
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-mac="Scriibe-$version-macos.zip"; win="scriibe-windows-x64.zip"; lin="scriibe-linux-x64.zip"
-gh release download "$tag" --repo "$depot" --dir "$tmp" --pattern "$mac" --pattern "$win" --pattern "$lin"
-for f in "$mac" "$win" "$lin"; do
+mac="Scriibe-$version-macos.zip"; dmg="Scriibe-macos.dmg"; win="scriibe-windows-x64.zip"; lin="scriibe-linux-x64.zip"
+gh release download "$tag" --repo "$depot" --dir "$tmp" --pattern "$mac" --pattern "$dmg" --pattern "$win" --pattern "$lin"
+for f in "$mac" "$dmg" "$win" "$lin"; do
   [ -f "$tmp/$f" ] || { echo "$f manque dans le brouillon : attends la fin des workflows (gh run list --repo $depot --branch $tag)."; exit 1; }
 done
 atteste() {
@@ -100,6 +102,18 @@ signer="$(codesign -d -r- "$tmp/mac/Scriibe.app" 2>&1 | sed -n 's/.*certificate 
 [ -n "$signer" ] || { echo "Scriibe.app n'est pas signée par un certificat (signature ad hoc ?) : refusé."; exit 1; }
 [ "$(plutil -extract CFBundleShortVersionString raw "$tmp/mac/Scriibe.app/Contents/Info.plist")" = "$version" ] \
   || { echo "Scriibe.app ne porte pas la version $version."; exit 1; }
+
+# L'installateur Mac : celui déposé par publier_macos.sh, et la même application que le zip.
+attendu_dmg="$(cat "$dir/dmg-mac/${depot//\//_}-$version.sha256" 2>/dev/null || true)"
+[ -n "$attendu_dmg" ] && [ "$(shasum -a 256 "$tmp/$dmg" | cut -d' ' -f1)" = "$attendu_dmg" ] \
+  || { echo "Le .dmg du brouillon n'est pas celui déposé par publier_macos.sh sur ce Mac : refusé."; exit 1; }
+mkdir "$tmp/volume"
+hdiutil attach "$tmp/$dmg" -readonly -nobrowse -noautoopen -mountpoint "$tmp/volume" -quiet || { echo "Le .dmg ne se monte pas : refusé."; exit 1; }
+identique=1
+diff -r "$tmp/mac/Scriibe.app" "$tmp/volume/Scriibe.app" >/dev/null 2>&1 || identique=""
+hdiutil detach "$tmp/volume" -quiet || hdiutil detach "$tmp/volume" -force -quiet
+[ -n "$identique" ] || { echo "Scriibe.app du .dmg différente de celle du zip : refusé."; exit 1; }
+echo "Installateur Mac vérifié : $dmg"
 
 # Une version publiée de scarou/Scriibe ne contient ni la clé ni le dépôt d'essai : chaque exécutable des trois zips est contrôlé ici, quel que
 # soit le workflow qui l'a compilé (relecture du lot 1, I3).
@@ -156,6 +170,9 @@ cat > "$manifeste" <<JSON
     "windows-x64": $(entree "$win"),
     "macos-arm64": $(entree "$mac" ", \"signer\": \"$signer\""),
     "linux-x64": $(entree "$lin")
+  },
+  "installers": {
+    "macos-arm64": $(entree "$dmg")
   }$moteurs_json
 }
 JSON

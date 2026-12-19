@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prépare une version de Scriibe : Scriibe.app signée (« Scribe Dev »), zippée, dans une Release GitHub **en brouillon** (invisible des
+# Prépare une version de Scriibe : Scriibe.app signée (« Scribe Dev »), zippée et mise en image disque (Scriibe-macos.dmg), dans une Release GitHub **en brouillon** (invisible des
 # Scriibe installés), puis pousse l'étiquette : les workflows Windows et Linux y déposent leurs fichiers attestés. Ensuite
 # `tools/signer_manifeste.sh x.y.z` vérifie, signe le manifeste et propose de publier le brouillon.
 # Usage : après `cd ui && npm ci && npm run build` et `cargo build --release`, `tools/publier_macos.sh 0.14.0`.
@@ -37,7 +37,7 @@ statut_essais() {
 notes_version() {
   local commit="$1" essais
   essais="$(statut_essais)" || return 1
-  echo "Scriibe $version (commit $commit). Mac à puce Apple (macOS 14 ou plus récent) : Scriibe-$version-macos.zip, installation pas à pas dans docs/INSTALLATION_MACOS.md. Windows : scriibe-windows-x64.zip et Linux : scriibe-linux-x64.zip (guides docs/INSTALLATION_WINDOWS.md et docs/INSTALLATION_LINUX.md). Mise à jour : depuis la fenêtre de Scriibe, onglet « Mise à jour » ; chaque fichier est vérifié par le manifeste signé scriibe-manifest.json."
+  echo "Scriibe $version (commit $commit). Mac à puce Apple (macOS 14 ou plus récent) : Scriibe-macos.dmg, installation pas à pas dans docs/INSTALLATION_MACOS.md. Windows : scriibe-windows-x64.zip et Linux : scriibe-linux-x64.zip (guides docs/INSTALLATION_WINDOWS.md et docs/INSTALLATION_LINUX.md). Mise à jour : depuis la fenêtre de Scriibe, onglet « Mise à jour » ; chaque fichier est vérifié par le manifeste signé scriibe-manifest.json."
   echo
   echo "$essais"
   # Notes détaillées (nouveautés, limites) : SCRIIBE_NOTES_FILE=chemin.md, ajoutées après l'en-tête.
@@ -82,24 +82,28 @@ trap 'rm -rf "$out"' EXIT
 SCRIIBE_VERSION="$version" SCRIIBE_APP_SORTIE="$out" tools/faire_app_macos.sh
 zip="$out/Scriibe-$version-macos.zip"
 ditto -c -k --keepParent "$out/Scriibe.app" "$zip"
+# Installateur, sous un nom sans numéro : le lien releases/latest/download/Scriibe-macos.dmg du README reste valable.
+dmg="$out/Scriibe-macos.dmg"
+tools/faire_dmg_macos.sh "$out/Scriibe.app" "$dmg"
 
 commit="$(git rev-parse --short=7 HEAD)"
 echo
 echo "── Aperçu ──"
 echo "Version   : $version (étiquette $tag)"
 echo "Commit    : $commit — $(git log -1 --format=%s)"
-echo "Fichier   : $(basename "$zip") ($(du -h "$zip" | cut -f1))"
+echo "Fichiers  : $(basename "$zip") ($(du -h "$zip" | cut -f1)), $(basename "$dmg") ($(du -h "$dmg" | cut -f1))"
 echo "Signature : $(codesign -dv "$out/Scriibe.app" 2>&1 | grep -E 'Authority|Signature' | head -n 2 | tr '\n' ' ')"
 echo "Dépôt     : $depot — brouillon (invisible tant qu'il n'est pas publié), puis étiquette poussée"
 read -r -p "Créer le brouillon et pousser l'étiquette ? (oui/non) " answer
 [ "$answer" = "oui" ] || { echo "Annulé : rien n'est créé."; exit 0; }
 
 notes="$(notes_version "$commit")"
-gh release create "$tag" "$zip" --repo "$depot" --draft --target "$(git rev-parse HEAD)" --title "Scriibe $version" --notes "$notes"
-# Empreinte du zip déposé, relue par signer_manifeste.sh : un zip Mac remplacé sur GitHub avant la signature est refusé.
+gh release create "$tag" "$zip" "$dmg" --repo "$depot" --draft --target "$(git rev-parse HEAD)" --title "Scriibe $version" --notes "$notes"
+# Empreintes du zip et du .dmg déposés, relues par signer_manifeste.sh : un fichier Mac remplacé sur GitHub avant la signature est refusé.
 signature_dir="$HOME/Library/Application Support/Scriibe-signature"
-mkdir -p "$signature_dir/zips-mac" && chmod 700 "$signature_dir"
+mkdir -p "$signature_dir/zips-mac" "$signature_dir/dmg-mac" && chmod 700 "$signature_dir"
 shasum -a 256 "$zip" | cut -d' ' -f1 > "$signature_dir/zips-mac/${depot//\//_}-$version.sha256"
+shasum -a 256 "$dmg" | cut -d' ' -f1 > "$signature_dir/dmg-mac/${depot//\//_}-$version.sha256"
 git tag "$tag" HEAD
 git push -q "$remote" "refs/tags/$tag"
 echo

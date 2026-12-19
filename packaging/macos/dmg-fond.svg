@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" viewBox="0 0 600 360">
+  <!-- Fond de la fenêtre du .dmg (tools/faire_dmg_macos.sh) : Scriibe à gauche (150, 170), « Applications » à droite (450, 170).
+       Sans texte : la même image sert à toutes les langues ; les étapes sont dans l'Aide et les guides. -->
+  <rect width="600" height="360" fill="#f4f4f6"/>
+  <path d="M245 170 H355 M325 140 L355 170 L325 200" fill="none" stroke="#7a7a88" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

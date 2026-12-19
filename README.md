@@ -22,6 +22,8 @@ Scriibe est la suite multiplateforme de [Scribe](https://github.com/scarou/scrib
 
 ## Installer
 
+<p align="center"><a href="https://github.com/scarou/Scriibe/releases/latest/download/Scriibe-macos.dmg"><b>⬇️ Télécharger pour Mac</b></a><br><sub>Scriibe-macos.dmg, dernière version (Mac à puce Apple, macOS 14 ou plus récent)</sub></p>
+
 <p align="center"><a href="https://github.com/scarou/Scriibe/releases/latest/download/scriibe-windows-x64.zip"><b>⬇️ Télécharger pour Windows</b></a><br><sub>scriibe-windows-x64.zip, dernière version (pas « Code → Download ZIP », qui donne les sources)</sub></p>
 
 Télécharge la dernière version sur les [Releases](https://github.com/scarou/Scriibe/releases), puis suis le guide pas à pas de ton système :

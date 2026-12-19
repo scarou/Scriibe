@@ -110,7 +110,7 @@ Le cœur Rust doit les passer **à l'identique** (399 cas dans 17 fichiers : 376
 | Tâches de fond du chef d'orchestre | trait `Executor` (fils en réel, exécution immédiate ou manuelle dans les tests) | 2026-10-25 |
 | Cadre de l'interface web | Svelte 5 + Vite + TypeScript (`ui/`), servie par le serveur local de `crates/cli` et affichée dans une fenêtre Tauri 2 | 2026-10-27 |
 | Retrouver un serveur resté d'une session précédente | `sysinfo` (lignes de commande des processus), à la place de `pkill`, qui n'existe pas sous Windows | 2026-10-25 |
-| Mises à jour vérifiées | manifeste signé Ed25519 (minisign) dans chaque Release, vérifié par `minisign-verify` avant toute installation ; deux clés publiques compilées (courante, secours) ; règles dans la section 7 | 2026-11-29 |
+| Mises à jour vérifiées | manifeste signé Ed25519 (minisign) dans chaque Release, vérifié par `minisign-verify` avant toute installation ; le bloc `installers` porte la taille et le SHA-256 des installateurs (Mac : `Scriibe-macos.dmg`, construit par `tools/faire_dmg_macos.sh`, même application que le zip), ignoré par la mise à jour intégrée ; deux clés publiques compilées (courante, secours) ; règles dans la section 7 | 2026-11-29 |
 
 À trancher : la gestion de Wayland ; la langue de l'interface au-delà du français.
 
