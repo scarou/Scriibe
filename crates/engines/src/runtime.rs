@@ -115,6 +115,10 @@ pub trait Spawner: Send + Sync {
     /// Arrête tout processus dont la ligne de commande contient tous ces morceaux : un serveur resté d'un arrêt brutal de l'appli
     /// garderait son modèle en mémoire et son port.
     fn kill_matching(&self, needles: &[String]);
+    /// La mémoire (octets) occupée par les processus dont la ligne de commande contient tous ces morceaux ; `None` : inconnue.
+    fn memory_matching(&self, _needles: &[String]) -> Option<u64> {
+        None
+    }
 }
 
 struct RealChild(std::process::Child);
@@ -250,6 +254,25 @@ impl Spawner for RealSpawner {
 
     fn port_free(&self, port: u16) -> bool {
         std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
+    }
+
+    fn memory_matching(&self, needles: &[String]) -> Option<u64> {
+        use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
+        let mut system = System::new_with_specifics(RefreshKind::nothing());
+        system.refresh_processes_specifics(
+            ProcessesToUpdate::All,
+            true,
+            ProcessRefreshKind::nothing().with_cmd(sysinfo::UpdateKind::Always).with_memory(),
+        );
+        let total: u64 = system
+            .processes()
+            .values()
+            .filter(|p| command_matches(&p.cmd().iter().map(|a| a.to_string_lossy()).collect::<Vec<_>>().join(" "), needles))
+            // Linux liste aussi les fils d'un processus, avec la même mémoire : on ne la compte qu'une fois.
+            .filter(|p| p.thread_kind().is_none())
+            .map(|p| p.memory())
+            .sum();
+        (total > 0).then_some(total)
     }
 
     fn kill_matching(&self, needles: &[String]) {

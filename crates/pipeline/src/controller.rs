@@ -1658,6 +1658,7 @@ impl Controller {
                     outcome = Cleanup::Translated;
                 }
                 Err(e) => {
+                    deps.log.write(&format!("dictée: traduction non faite : {e}"));
                     // Écartée par le garde-fou : la dictée est remise au propre en français. Moteur injoignable ou trop lent :
                     // le rappeler doublerait l'attente, on colle directement le texte tel quel.
                     let rejected = e.message == cleaner::TRANSLATION_REJECTED;
@@ -1712,6 +1713,7 @@ impl Controller {
                     }
                 }
                 Err(e) => {
+                    deps.log.write(&format!("dictée: mise au propre non faite : {e}"));
                     // Le garde-fou a écarté la réponse (texte brut collé), ou le modèle n'a pas répondu.
                     outcome = if e.message == cleaner::REWRITE_REJECTED { Cleanup::Rejected } else { Cleanup::Failed };
                     if note.is_none() {

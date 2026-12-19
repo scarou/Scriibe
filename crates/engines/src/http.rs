@@ -123,6 +123,57 @@ impl Http for UreqHttp {
 /// serveur local ne peut pas renvoyer vers l'extérieur). Les moteurs refusent déjà d'eux-mêmes avec un message précis
 /// (`scriibe_core::offline`) ; cette garde n'existe que pour qu'un chemin oublié ne puisse pas faire partir une requête. Réglage décoché :
 /// transparente.
+/// Consigne au journal chaque échange qui échoue, avec la cause réseau que les messages de la page résument. Ni corps de requête ni
+/// corps de réponse (ils peuvent porter le texte dicté), ni paramètres d'adresse (Deepgram y met les mots du dictionnaire). Les
+/// interrogations d'état (`/`, `/health`) échouent normalement pendant un démarrage : elles sont tues.
+pub struct LoggedHttp {
+    inner: std::sync::Arc<dyn Http>,
+    log: std::sync::Arc<dyn crate::runtime::Log>,
+}
+
+impl LoggedHttp {
+    pub fn new(inner: std::sync::Arc<dyn Http>, log: std::sync::Arc<dyn crate::runtime::Log>) -> Self {
+        Self { inner, log }
+    }
+}
+
+/// Retire les paramètres (`?…`) des adresses citées dans un texte.
+pub fn without_queries(text: &str) -> String {
+    let mut out = String::new();
+    let mut skipping = false;
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if skipping && (c.is_whitespace() || (c == ':' && chars.peek().is_some_and(|n| n.is_whitespace()))) {
+            skipping = false;
+        }
+        if c == '?' {
+            skipping = true;
+        }
+        if !skipping {
+            out.push(c);
+        }
+    }
+    out
+}
+
+impl Http for LoggedHttp {
+    fn send(&self, request: HttpRequest) -> Result<HttpResponse, NetworkError> {
+        let url = without_queries(&request.url);
+        let ping = request.method == Method::Get && (url.ends_with("/health") || url.ends_with('/'));
+        let started = std::time::Instant::now();
+        let result = self.inner.send(request);
+        if !ping {
+            let after = started.elapsed().as_secs_f64();
+            match &result {
+                Err(e) => self.log.write(&format!("réseau: échec vers {url} après {after:.2} s : {}", without_queries(&e.0))),
+                Ok(r) if r.status >= 400 => self.log.write(&format!("réseau: réponse {} de {url} après {after:.2} s", r.status)),
+                Ok(_) => {}
+            }
+        }
+        result
+    }
+}
+
 pub struct OfflineGuard {
     inner: std::sync::Arc<dyn Http>,
     strict: std::sync::Arc<dyn Fn() -> bool + Send + Sync>,
@@ -191,4 +242,13 @@ pub fn send(http: &dyn Http, request: HttpRequest, service: &str, local: bool) -
         other => format!("{service} : erreur {other}"),
     };
     Err(ServiceError { message, status })
+}
+
+#[cfg(test)]
+mod logged_tests {
+    #[test]
+    fn a_logged_address_never_keeps_its_query() {
+        let text = "https://api.example.com/v1/listen?keyterm=Secret%20Mot&x=1: connexion refusée";
+        assert_eq!(super::without_queries(text), "https://api.example.com/v1/listen: connexion refusée");
+    }
 }

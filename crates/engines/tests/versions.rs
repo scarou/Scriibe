@@ -187,6 +187,7 @@ fn switching_tries_the_installed_version_first_and_going_back_restores_the_previ
         label: version.into(),
         is_default,
         recommended: false,
+        unverified: false,
     };
     engine_update::sync_choice(&engines, "llama", &[listed("b1", true), listed("b2", false)]);
     assert_eq!(engine_update::read_choice(&engines, "llama"), None, "b1 est la version par défaut : plus de choix");
@@ -456,7 +457,13 @@ fn each_version_shows_its_state_on_this_computer() {
         .versions("llama")
         .iter()
         .enumerate()
-        .map(|(i, e)| managed::ListedVersion { version: e.version.clone(), label: e.label.clone(), is_default: i == 0, recommended: false })
+        .map(|(i, e)| managed::ListedVersion {
+            version: e.version.clone(),
+            label: e.label.clone(),
+            is_default: i == 0,
+            recommended: false,
+            unverified: false,
+        })
         .collect();
     let states = |engines: &Path| {
         engine_update::version_states(engines, "llama", "cpu", "llama-server", &listed).into_iter().map(|(_, s)| s).collect::<Vec<_>>()
@@ -495,7 +502,13 @@ fn an_engine_in_service_that_is_refused_can_be_reinstalled_and_a_healthy_one_is_
         .versions("llama")
         .iter()
         .enumerate()
-        .map(|(i, e)| managed::ListedVersion { version: e.version.clone(), label: e.label.clone(), is_default: i == 0, recommended: false })
+        .map(|(i, e)| managed::ListedVersion {
+            version: e.version.clone(),
+            label: e.label.clone(),
+            is_default: i == 0,
+            recommended: false,
+            unverified: false,
+        })
         .collect();
     let state = |engines: &Path| engine_update::version_states(engines, "llama", "cpu", "llama-server", &listed)[0].1;
     let repair = |w: &World, calls: &Calls| {

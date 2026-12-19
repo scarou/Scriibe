@@ -7,6 +7,8 @@ export interface VersionRow {
   label: string;
   default: boolean;
   recommended: boolean;
+  /** Version amont installée directement : hors du catalogue, non vérifiée par Scriibe. */
+  unverified?: boolean;
   state: 'in-service' | 'damaged' | 'previous' | 'installed' | 'to-download';
   chosen: boolean;
   /** Le bouton de programme dont l'identifiant porte l'installation (`llama-server-mac`) ; vide si ce système n'en a pas. */
@@ -45,6 +47,7 @@ export function stateLabel(row: VersionRow, t: Translate): string {
 export function marks(row: VersionRow, t: Translate): string[] {
   const out: string[] = [];
   if (row.default) out.push(row.recommended ? t('recommandée') : t('par défaut'));
+  if (row.unverified) out.push(t('non vérifiée par Scriibe'));
   if (row.chosen) out.push(t('choisie'));
   return out;
 }
@@ -78,6 +81,8 @@ export interface Seen {
   stable: { tag: string; published: string | null; url: string; build: string | null } | null;
   latest: { tag: string; published: string | null; url: string } | null;
   builds_since?: number | null;
+  /** La version que « Installer » prendrait ici ; `null` : l'auteur ne publie rien pour cet ordinateur. */
+  installable?: { tag: string; version: string } | null;
   /** La version par défaut du catalogue à laquelle `builds_since` se compte. */
   reference?: string;
 }

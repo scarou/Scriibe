@@ -169,6 +169,7 @@ mod tests {
             engine: scriibe_engines::managed::ManagedEngine::new("whisper", scriibe_engines::managed::Lifecycle::Server, "b1", Vec::new()),
             url: "https://github.com/x/releases/download/v1/z.zip".into(),
             switch: true,
+            upstream: false,
             default: true,
         });
         let (url, sha256) = if engine {

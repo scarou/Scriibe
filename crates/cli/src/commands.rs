@@ -224,6 +224,13 @@ pub fn run() -> Result<(), String> {
     #[cfg(feature = "depot-essai")]
     broken_on_purpose();
     let (config, log) = setup_locked()?;
+    // Un plantage (dans n'importe quel fil) est consigné avant le traitement habituel.
+    let panic_log = log.clone();
+    let previous_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        panic_log.write(&format!("plantage: {info}"));
+        previous_hook(info);
+    }));
     // Les packs de langue ajoutés : ce qui a été accepté ou écarté, au journal (la carte « Langues » des Réglages le montre aussi).
     for line in crate::langues::journal_lines() {
         log.write(&line);
@@ -288,6 +295,8 @@ pub fn run() -> Result<(), String> {
     // L'état de l'indicateur à l'écran suit l'icône : tout ce qui est montré à l'une l'est à l'autre.
     let overlay = Arc::new(OverlayModel::default());
     let real_indicator: Arc<dyn Indicator> = Arc::new(OverlayIndicator { inner: real_indicator, model: overlay.clone() });
+    // Tout message de la pastille est consigné au journal.
+    let real_indicator: Arc<dyn Indicator> = Arc::new(crate::overlay::LoggedIndicator { inner: real_indicator, log: log.clone() });
 
     let settings_source = config.clone();
     let history_folder = config.profile_folder().unwrap_or_else(|| config.folder().to_path_buf());

@@ -123,6 +123,7 @@ pub fn start(
     let token = scriibe_core::modes::new_id();
     let url = format!("http://127.0.0.1:{port}/{token}/");
     scriibe_core::offline::set_strict(app.config.settings().strict_offline);
+    let _ = PAGE_LOG.set(app.log.clone());
     let bench = BenchStore::open(BenchStore::standard_folder(app.config.folder()));
     let ui_state = UiStateStore::new(app.config.folder());
     app.prefill.set_url(url.clone());
@@ -260,7 +261,28 @@ fn header(name: &str, value: &str) -> Header {
     Header::from_bytes(name, value).expect("en-tête valide")
 }
 
+/// Le journal des réponses en échec (posé au démarrage du serveur de la page) et la dernière ligne écrite : la page interroge en boucle,
+/// une même erreur n'est notée qu'une fois de suite.
+static PAGE_LOG: std::sync::OnceLock<Arc<dyn scriibe_engines::runtime::Log>> = std::sync::OnceLock::new();
+static LAST_PAGE_ERROR: Mutex<String> = Mutex::new(String::new());
+
+/// La ligne à consigner pour une réponse en échec (`None` : réussite). Sans le jeton de l'adresse ni ses paramètres.
+fn page_error_line(url: &str, status: u16, body: &Value) -> Option<String> {
+    if status < 400 && body["ok"] != json!(false) {
+        return None;
+    }
+    let path = url.trim_start_matches('/').split_once('/').map_or("", |(_, p)| p).split('?').next().unwrap_or("");
+    Some(format!("page: échec de « {path} » ({status}) : {}", body["error"].as_str().unwrap_or("sans message")))
+}
+
 fn reply_json(request: Request, status: u16, body: &Value) {
+    if let (Some(log), Some(line)) = (PAGE_LOG.get(), page_error_line(request.url(), status, body)) {
+        let mut last = LAST_PAGE_ERROR.lock().unwrap_or_else(|p| p.into_inner());
+        if *last != line {
+            log.write(&line);
+            *last = line;
+        }
+    }
     let response = Response::from_string(body.to_string())
         .with_status_code(status)
         .with_header(header("Content-Type", "application/json; charset=utf-8"))
@@ -938,6 +960,9 @@ fn handle(ctx: &Context, mut request: Request) {
             Ok(()) => ok(request, json!({"ok": true})),
             Err((status, message)) => fail(request, status, &message),
         },
+        (Method::Post, "api/engines/upstream") => {
+            ok(request, ctx.engine_test.choose_upstream(ctx, input["kind"].as_str().unwrap_or_default()))
+        }
         (Method::Post, "api/engines/watch") => ok(request, ctx.engine_test.watch(ctx, input["refresh"].as_bool().unwrap_or(false))),
         // Un lien de la page (Voir sur GitHub) : la fenêtre de Scriibe n'ouvre pas `target="_blank"` ; le navigateur du système l'ouvre, sur un
         // clic seulement, et seulement pour une adresse https de github.com.

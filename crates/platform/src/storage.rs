@@ -851,7 +851,7 @@ impl HistorySink for FileHistory {
     }
 }
 
-/// Journal technique (`scriibe.log`) : étapes et durées, jamais le texte dicté ni les clés. Au-delà de 512 Ko, on repart du dernier quart.
+/// Journal technique (`scriibe.log`) : étapes et durées, jamais le texte dicté ni les clés. Au-delà de 4 Mo, on repart du dernier quart.
 pub struct FileLog {
     path: PathBuf,
     echo: bool,
@@ -881,7 +881,7 @@ impl Log for FileLog {
         if let Some(dir) = self.path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        if std::fs::metadata(&self.path).is_ok_and(|m| m.len() > 512 * 1024) {
+        if std::fs::metadata(&self.path).is_ok_and(|m| m.len() > 4 * 1024 * 1024) {
             if let Ok(old) = std::fs::read_to_string(&self.path) {
                 let mut start = old.len() * 3 / 4;
                 while !old.is_char_boundary(start) {
@@ -1437,10 +1437,10 @@ mod tests {
     fn the_log_never_grows_without_bound() {
         let dir = temp("log");
         let log = FileLog::new(&dir, false);
-        for _ in 0..40 {
+        for _ in 0..300 {
             log.write(&"x".repeat(20_000));
         }
-        assert!(std::fs::metadata(log.path()).unwrap().len() < 700 * 1024);
+        assert!(std::fs::metadata(log.path()).unwrap().len() < 5 * 1024 * 1024);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -17,6 +17,7 @@ pub mod server;
 pub mod services;
 pub mod testing;
 pub mod trial;
+pub mod upstream;
 pub mod watch;
 pub mod whisper;
 

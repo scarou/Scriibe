@@ -85,7 +85,7 @@ pub fn build(config: Arc<FileConfig>, log: Arc<FileLog>, platform: Platform, cho
     // Hors ligne strict : toute requête du moteur passe par la garde, qui refuse ce qui sort de l'ordinateur (réglage relu à chaque requête).
     let strict_config = config.clone();
     let http: Arc<dyn scriibe_engines::http::Http> = Arc::new(scriibe_engines::http::OfflineGuard::new(
-        Arc::new(UreqHttp::default()),
+        Arc::new(scriibe_engines::http::LoggedHttp::new(Arc::new(UreqHttp::default()), log_dyn.clone())),
         Arc::new(move || strict_config.settings().strict_offline),
     ));
     let runtime = Runtime { http, spawner: Arc::new(RealSpawner), clock: clock.clone(), log: log_dyn.clone() };

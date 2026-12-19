@@ -140,7 +140,7 @@
     {/if}
 
     {#if strictOffline}
-      <p class="alert">{t('Hors ligne strict : télécharger un modèle va sur Internet (Hugging Face). Décoche « Hors ligne strict » ({page:engines}) le temps de l'installer, puis recoche-la.')}</p>
+      <p class="alert">{t('Hors ligne strict : télécharger un modèle va sur Internet (Hugging Face). Décoche « Hors ligne strict » ({page:engines}) le temps de l\'installer, puis recoche-la.')}</p>
     {:else if planError}
       <p class="alert">{planError}</p>
       <div class="row"><button onclick={loadPlan}>{t('Réessayer')}</button></div>

@@ -17,7 +17,7 @@
   const ENGINES: { id: EngineId; label: string }[] = [{ id: 'whisper', label: 'whisper.cpp' }, { id: 'llama', label: 'llama.cpp' }];
 
   interface Resolved { ok: boolean; error?: string; name?: string; size?: number; url?: string; dest?: string }
-  interface Side { millis: number; speed: number | null; text: string; error: string | null; accepted?: boolean; right?: number | null }
+  interface Side { millis: number; speed: number | null; text: string; error: string | null; accepted?: boolean; right?: number | null; memory?: number | null }
   interface Diff { text: string; changed: boolean }
   interface Row { sample?: string; expected?: string | null; a: Side; b: Side; identical: boolean; diff: { a: Diff[]; b: Diff[] } | null }
   interface Summary { done: number; median_millis: number | null; median_speed: number | null }
@@ -158,6 +158,17 @@
     await load();
   }
 
+  /** « Installer » une nouveauté : le serveur la note, puis le chemin habituel (source et taille montrées, confirmation). */
+  async function installUpstream(kind: 'llama' | 'whisper' | 'unsloth') {
+    const out = await api<{ ok: boolean; error?: string; engine?: EngineId; version?: string }>('engines/upstream', { kind });
+    if (!out.ok || !out.engine) return void (await notice(t(out.error ?? 'fichier introuvable')));
+    await load();
+    const row = rows[out.engine].find((r) => r.version === out.version);
+    if (!row?.program) return;
+    if (row.state !== 'to-download') return void (await notice(t('{version} est déjà sur cet ordinateur : rien à télécharger.', { version: row.label })));
+    await fetchVersion(installId(row, true), t('Installer'), t('Cette version n’est pas vérifiée par Scriibe : seule la somme publiée par GitHub est contrôlée. Elle s’installe à côté, sans remplacer celle en service.'));
+  }
+
   async function watch(refresh: boolean) {
     watching = true;
     try {
@@ -213,6 +224,9 @@
       {:else if !r.silence_only}
         <li>{t('Mots justes : {a} → {b}', { a: percentOf(r.summary.right_a), b: percentOf(r.summary.right_b) })}</li>
       {/if}
+      {#if r.rows[0]?.a.memory && r.rows[0]?.b.memory}
+        <li>{t('Mémoire occupée par le moteur, modèle chargé (environ) : {a} → {b}', { a: mo(r.rows[0].a.memory), b: mo(r.rows[0].b.memory) })}</li>
+      {/if}
       <li>{t('Textes identiques (les deux versions écrivent la même chose) : {n} sur {total}', { n: r.summary.identical, total: r.summary.of })}</li>
     </ul>
     <p class="muted">{t('Pas de verdict : c’est à toi de juger. Le résultat reste en mémoire jusqu’à la fermeture de Scriibe.')}</p>
@@ -251,12 +265,17 @@
   </div>
 {/snippet}
 
-{#snippet watchLine(label: string, seen: Seen | undefined, stable: boolean)}
+{#snippet watchLine(kind: 'llama' | 'whisper' | 'unsloth', label: string, seen: Seen | undefined, stable: boolean)}
   <tr>
     <td>{label}</td>
     <td>{#if stable}{releaseLine('stable', seen, when, t)}{:else}—{/if}</td>
     <td>{releaseLine('latest', seen, when, t)}</td>
     <td>
+      {#if seen?.installable && shown.some((e) => e.id === (kind === 'whisper' ? 'whisper' : 'llama'))}
+        <button onclick={() => installUpstream(kind)} disabled={busy !== null || strictOffline}>{t('Installer {version}', { version: seen.installable.tag })}</button>
+      {:else if seen}
+        <span class="muted">{t('pas de fichier pour cet ordinateur')}</span>
+      {/if}
       {#if seen?.latest?.url}{@const link = seen.latest.url}<a href={link} onclick={(e) => openLink(e, link)}>{t('Voir sur GitHub')}</a>{/if}
     </td>
   </tr>
@@ -308,7 +327,7 @@
 
     <div class="item">
       <b>{t('Nouvelles versions chez les auteurs')}</b>
-      <p class="muted">{t('Lecture seule : rien n’est téléchargé. Une nouvelle version devient installable quand elle entre au catalogue, avec une version de Scriibe.')}</p>
+      <p class="muted">{t('La recherche ne télécharge rien. « Installer » prend la version chez son auteur, sans attendre une version de Scriibe : elle n’est pas vérifiée par Scriibe, à toi de la tester avant de la mettre en service.')}</p>
       <div class="actions">
         <button onclick={() => watch(false)} disabled={watching || strictOffline}>{strictOffline ? t('Désactivé en hors ligne strict') : watching ? t('Recherche…') : t('Chercher les nouvelles versions (en ligne : interroge GitHub)')}</button>
         {#if watched?.ok}<button onclick={() => watch(true)} disabled={watching || strictOffline}>{t('Actualiser')}</button>{/if}
@@ -318,9 +337,9 @@
         <table>
           <thead><tr><th></th><th>{t('Dernière stable')}</th><th>{t('Dernière build')}</th><th></th></tr></thead>
           <tbody>
-            {@render watchLine('llama.cpp', watched.report.llama, true)}
-            {@render watchLine('whisper.cpp', watched.report.whisper, true)}
-            {@render watchLine(t('llama.cpp d’Unsloth'), watched.report.unsloth, false)}
+            {@render watchLine('llama', 'llama.cpp', watched.report.llama, true)}
+            {@render watchLine('whisper', 'whisper.cpp', watched.report.whisper, true)}
+            {@render watchLine('unsloth', t('llama.cpp d’Unsloth'), watched.report.unsloth, false)}
           </tbody>
         </table>
       {/if}

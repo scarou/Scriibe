@@ -1,11 +1,12 @@
 //! Veille des nouvelles versions des moteurs (cadrage C3, § 6) : un bouton, jamais automatique, qui lit l'API des releases de GitHub
-//! pour llama.cpp, whisper.cpp et le llama.cpp d'Unsloth. **Lecture seule** : rien n'est téléchargé ni installé, rien n'est écrit sur
-//! le disque, aucune version vue ici n'entre au catalogue (c'est une version de Scriibe, au manifeste signé, qui l'y met : R1).
+//! pour llama.cpp, whisper.cpp et le llama.cpp d'Unsloth. **Lecture seule** : la recherche ne télécharge et n'écrit rien. Installer une
+//! version vue ici est un geste à part (`upstream.rs`) ; elle n'entre pas au catalogue du manifeste signé.
 //! En « hors ligne strict », la veille est refusée **avant** toute requête (R7).
 //!
 //! Les requêtes passent par le trait `Http` : les tests comptent celles qui partent.
 
 use crate::http::{Http, HttpRequest};
+use crate::upstream::{parse_digest, Asset};
 use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -15,7 +16,7 @@ pub const REQUESTS_PER_CHECK: usize = 5;
 /// Un second clic dans cette durée relit le résultat gardé en mémoire (« Actualiser » le refait).
 pub const KEEP: Duration = Duration::from_secs(3600);
 /// Une réponse plus grosse est ignorée.
-pub const MAX_BODY: usize = 2 * 1024 * 1024;
+pub const MAX_BODY: usize = 4 * 1024 * 1024;
 
 const API: &str = "https://api.github.com/repos";
 
@@ -28,6 +29,8 @@ pub struct Release {
     pub url: String,
     /// La build liée à une release stable (« Nightly build: [b12977] » dans son texte).
     pub build: Option<String>,
+    /// Les fichiers publiés avec une somme SHA-256 (une installation directe les demande).
+    pub assets: Vec<Asset>,
 }
 
 impl Release {
@@ -69,6 +72,8 @@ pub struct Seen {
     pub stable: Option<Release>,
     /// La plus récente des dernières releases (`/releases?per_page=5`).
     pub latest: Option<Release>,
+    /// Toutes les dernières releases lues : la plus récente n'a pas toujours de fichier.
+    pub recent: Vec<Release>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -109,6 +114,15 @@ pub fn linked_build(body: &str) -> Option<String> {
     })
 }
 
+fn asset_of(value: &Value) -> Option<Asset> {
+    Some(Asset {
+        name: value["name"].as_str()?.to_string(),
+        size: value["size"].as_u64().filter(|s| *s > 0)?,
+        sha256: parse_digest(value["digest"].as_str()?)?,
+        url: value["browser_download_url"].as_str()?.to_string(),
+    })
+}
+
 fn release_of(value: &Value) -> Option<Release> {
     let tag = value["tag_name"].as_str().filter(|t| !t.is_empty() && t.len() < 100 && !t.contains(char::is_whitespace))?;
     let url = value["html_url"].as_str().filter(|u| u.starts_with("https://github.com/")).unwrap_or_default();
@@ -118,6 +132,7 @@ fn release_of(value: &Value) -> Option<Release> {
         prerelease: value["prerelease"].as_bool().unwrap_or(false),
         url: url.to_string(),
         build: value["body"].as_str().and_then(linked_build),
+        assets: value["assets"].as_array().map(|list| list.iter().filter_map(asset_of).collect()).unwrap_or_default(),
     })
 }
 
@@ -136,15 +151,11 @@ fn get(http: &dyn Http, url: &str) -> Result<Value, WatchError> {
     serde_json::from_slice(&response.body).map_err(|_| WatchError::Unreadable("JSON".into()))
 }
 
-/// La plus récente des releases d'une liste : la première, GitHub les rend de la plus récente à la plus ancienne.
-fn first_release(list: &Value) -> Option<Release> {
-    list.as_array()?.iter().find_map(release_of)
-}
-
 fn look(http: &dyn Http, repo: &str, with_stable: bool) -> Result<Seen, WatchError> {
     let stable = if with_stable { release_of(&get(http, &format!("{API}/{repo}/releases/latest"))?) } else { None };
-    let latest = first_release(&get(http, &format!("{API}/{repo}/releases?per_page=5"))?);
-    Ok(Seen { stable, latest })
+    let list = get(http, &format!("{API}/{repo}/releases?per_page=5"))?;
+    let recent: Vec<Release> = list.as_array().map(|a| a.iter().filter_map(release_of).collect()).unwrap_or_default();
+    Ok(Seen { stable, latest: recent.first().cloned(), recent })
 }
 
 /// La veille et sa mémoire d'une heure.
@@ -154,6 +165,11 @@ pub struct Watch {
 }
 
 impl Watch {
+    /// Le dernier résultat gardé, sans aucune requête.
+    pub fn kept(&self) -> Option<Report> {
+        self.kept.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map(|(_, r)| r.clone())
+    }
+
     /// Interroge GitHub (ou rend le résultat gardé depuis moins d'une heure, sauf `refresh`). `now` : l'heure de l'horloge de Scriibe.
     /// `strict` : « hors ligne strict », refusé avant toute requête, même si un résultat est gardé.
     pub fn check(&self, http: &dyn Http, now: Duration, strict: bool, refresh: bool) -> Result<Report, WatchError> {

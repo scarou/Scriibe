@@ -317,6 +317,54 @@ impl Indicator for OverlayIndicator {
     }
 }
 
+/// Consigne au journal chaque message et chaque erreur de la pastille, puis les affiche. Les messages sont des textes de Scriibe :
+/// jamais le texte dicté ni la sélection.
+pub struct LoggedIndicator {
+    pub inner: Arc<dyn Indicator>,
+    pub log: Arc<dyn scriibe_engines::runtime::Log>,
+}
+
+impl LoggedIndicator {
+    fn note(&self, state: &IndicatorState) {
+        if let IndicatorState::Message(text) = state {
+            self.log.write(&format!("pastille: {}", menus::resolve_fr(text)));
+        }
+    }
+}
+
+impl Indicator for LoggedIndicator {
+    fn show(&self, state: IndicatorState) {
+        self.note(&state);
+        self.inner.show(state);
+    }
+
+    fn set_translation(&self, language: Option<String>) {
+        self.inner.set_translation(language);
+    }
+
+    fn set_command(&self, on: bool) {
+        self.inner.set_command(on);
+    }
+
+    fn set_level(&self, level: f32) {
+        self.inner.set_level(level);
+    }
+
+    fn set_mic_level(&self, level: MicLevel) {
+        self.inner.set_mic_level(level);
+    }
+
+    fn flash(&self, state: IndicatorState, seconds: f64) {
+        self.note(&state);
+        self.inner.flash(state, seconds);
+    }
+
+    fn fail(&self, failure: Failure) {
+        self.log.write(&format!("pastille (erreur): {}", menus::resolve_fr(&failure.message)));
+        self.inner.fail(failure);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

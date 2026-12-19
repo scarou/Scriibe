@@ -227,6 +227,13 @@ impl<L: Launcher> EngineServer<L> {
         self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// Met de côté la sortie du serveur avant que le prochain lancement ne l'écrase (`<nom>.incident.log`, le dernier incident).
+    fn keep_output(&self) {
+        if let Some(path) = &self.launcher.config().log_file {
+            let _ = std::fs::copy(path, path.with_extension("incident.log"));
+        }
+    }
+
     fn log(&self, message: &str) {
         self.rt.log.write(&format!("{}: {message}", self.launcher.config().name));
     }
@@ -317,6 +324,13 @@ impl<L: Launcher> EngineServer<L> {
                 }
             }
             let alive = st.child.as_mut().is_some_and(|r| r.child.is_running());
+            // Un serveur prêt qui n'est plus là sans que Scriibe l'ait arrêté : un plantage, à consigner avec sa sortie.
+            if !alive && st.ready && st.child.is_some() {
+                let code = st.child.as_mut().and_then(|r| r.child.exit_code()).unwrap_or(-1);
+                st.ready = false;
+                self.log(&format!("le serveur s'est arrêté tout seul (code {code})"));
+                self.keep_output();
+            }
             if alive && st.running_model == model && st.ready {
                 // Un serveur qui transcrit peut mettre plus de 0,5 s à répondre au ping : on ne le relance jamais en pleine transcription.
                 if st.in_flight > 0 {
@@ -326,6 +340,7 @@ impl<L: Launcher> EngineServer<L> {
                 if self.ping() {
                     return Ok(false);
                 }
+                self.log("le serveur ne répond pas à la vérification");
                 // Un seul échec ne condamne pas un serveur occupé : on réessaie une fois, et un démarrage lancé entre-temps est rejoint.
                 if !ping_failed_once {
                     ping_failed_once = true;
@@ -357,7 +372,11 @@ impl<L: Launcher> EngineServer<L> {
             }
             return match outcome {
                 Ok(()) => Ok(true),
-                Err(StartError::Failed(e)) => Err(e),
+                Err(StartError::Failed(e)) => {
+                    self.log(&format!("démarrage raté : {e}"));
+                    self.keep_output();
+                    Err(e)
+                }
                 Err(StartError::Cancelled) => Err(ServiceError::new("Démarrage annulé")),
             };
         }

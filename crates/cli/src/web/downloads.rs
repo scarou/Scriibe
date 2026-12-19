@@ -60,6 +60,8 @@ pub struct EngineInstall {
     pub switch: bool,
     /// Vrai : la version par défaut du manifeste (la mettre en service efface le choix de l'utilisateur).
     pub default: bool,
+    /// Vrai : version amont (archive de l'auteur, `url` chez lui), hors du manifeste signé.
+    pub upstream: bool,
 }
 
 /// `llama-metal@b12977` (installer et mettre en service) ou `llama-metal@b12977#a-cote` (installer à côté, sans bascule) : le programme
@@ -202,22 +204,29 @@ fn engine_resolved(engine: &str, variant: &str, engines: &Path, wanted: Option<(
         .engines
         .get(engine)
         .ok_or_else(|| format!("le manifeste de la version {} n'épingle pas ce moteur (versions d'avant le lot 3)", latest.version))?;
-    // R1 : seules la version par défaut et celles du catalogue du manifeste signé sont installables.
-    let (entry, switch) = match wanted {
-        None => (default, true),
-        Some((version, switch)) => (
-            latest
-                .engines
-                .version(engine, version)
-                .ok_or_else(|| format!("{version} n'est pas au catalogue de la version {} de Scriibe", latest.version))?,
-            switch,
-        ),
+    // La version par défaut et le catalogue viennent du manifeste signé ; à défaut, une version amont choisie par la veille (écart à R1).
+    let (entry, switch, amont) = match wanted {
+        None => (default.clone(), true, None),
+        Some((version, switch)) => match latest.engines.version(engine, version) {
+            Some(listed) => (listed.clone(), switch, None),
+            None => {
+                let chosen = scriibe_engines::upstream::find(engines, engine, version)
+                    .ok_or_else(|| format!("{version} n'est pas au catalogue de la version {} de Scriibe", latest.version))?;
+                let required = default.file(update::system_key(), variant).map(|f| f.required_options.clone()).unwrap_or_default();
+                (chosen.managed(required), switch, Some(chosen.asset.url.clone()))
+            }
+        },
     };
     let file = entry
         .file(update::system_key(), variant)
         .ok_or_else(|| format!("le manifeste de la version {} n'a pas de fichier « {variant} » pour ce système", latest.version))?;
-    let url =
-        latest.asset_url(&file.name).ok_or_else(|| format!("{} n'est pas dans la Release de la version {}", file.name, latest.version))?;
+    let url = match &amont {
+        Some(url) => url.clone(),
+        None => latest
+            .asset_url(&file.name)
+            .ok_or_else(|| format!("{} n'est pas dans la Release de la version {}", file.name, latest.version))?
+            .to_string(),
+    };
     let folder = scriibe_engines::managed::folder_name(&entry.version, variant).ok_or("version de moteur illisible dans le manifeste")?;
     let dest = engines.join(engine).join(&folder);
     let install = EngineInstall {
@@ -225,11 +234,12 @@ fn engine_resolved(engine: &str, variant: &str, engines: &Path, wanted: Option<(
         folder,
         variant: variant.to_string(),
         engine: entry.clone(),
-        url: url.to_string(),
+        url: url.clone(),
         switch,
         default: entry.version == default.version,
+        upstream: amont.is_some(),
     };
-    Ok(Resolved { name: file.name.clone(), size: file.size, url: url.to_string(), dest, engine: Some(install), sha256: None })
+    Ok(Resolved { name: file.name.clone(), size: file.size, url, dest, engine: Some(install), sha256: None })
 }
 
 /// Le nom, la taille et la source de ce qu'on téléchargerait.
@@ -287,6 +297,69 @@ pub(crate) fn unpack_engine(bytes: &[u8], dest: &Path, root: Option<&str>) -> Re
     } else {
         unzip_flat_from(std::io::Cursor::new(bytes), dest, root, MAX_UNPACKED).map(|_| ())
     }
+}
+
+/// L'archive d'un auteur (`.zip` ou `.tar.gz`) : le dossier qui contient le programme devient le dossier versionné, sans présumer de son nom.
+pub(crate) fn unpack_upstream(bytes: &[u8], dest: &Path, url: &str, program: &str) -> Result<(), String> {
+    if url.ends_with(".zip") {
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| format!("zip illisible ({e})"))?;
+        let root = (0..archive.len()).find_map(|i| {
+            let entry = archive.by_index(i).ok()?;
+            let path = entry.enclosed_name()?;
+            (path.file_name()?.to_str()? == program).then(|| path.parent().map(|p| p.to_string_lossy().into_owned()))?
+        });
+        let root = root.ok_or_else(|| format!("{program} absent du zip"))?;
+        return unpack_engine(bytes, dest, Some(root.as_str()).filter(|r| !r.is_empty()));
+    }
+    let raw = dest.join(".scriibe-brut");
+    let tar = dest.join(".scriibe-moteur.tar.gz");
+    let _ = std::fs::remove_dir_all(&raw);
+    std::fs::create_dir_all(&raw).map_err(|e| e.to_string())?;
+    let outcome = (|| {
+        std::fs::write(&tar, bytes).map_err(|e| format!("écriture impossible dans {} ({e})", dest.display()))?;
+        // L'outil `tar` du système refuse de lui-même les chemins qui sortent du dossier.
+        super::update::run_tool("tar", &[Path::new("-xzf"), &tar, Path::new("-C"), &raw])?;
+        check_extracted(&raw, MAX_UNPACKED)?;
+        let source = folder_of(&raw, program, 3).ok_or_else(|| format!("{program} absent de l'archive"))?;
+        for entry in std::fs::read_dir(&source).map_err(|e| e.to_string())?.flatten() {
+            std::fs::rename(entry.path(), dest.join(entry.file_name())).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    })();
+    let _ = std::fs::remove_file(&tar);
+    let _ = std::fs::remove_dir_all(&raw);
+    outcome
+}
+
+/// Après extraction : liens relatifs qui ne remontent pas, taille totale plafonnée.
+fn check_extracted(folder: &Path, max: u64) -> Result<u64, String> {
+    let mut total = 0;
+    for entry in std::fs::read_dir(folder).map_err(|e| e.to_string())?.flatten() {
+        let path = entry.path();
+        let kind = entry.file_type().map_err(|e| e.to_string())?;
+        if kind.is_symlink() {
+            let target = std::fs::read_link(&path).map_err(|e| e.to_string())?;
+            if target.is_absolute() || target.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+                return Err(format!("archive refusée : lien vers {} hors du dossier", target.display()));
+            }
+        } else if kind.is_dir() {
+            total += check_extracted(&path, max)?;
+        } else {
+            total += entry.metadata().map_err(|e| e.to_string())?.len();
+        }
+        if total > max {
+            return Err(too_big(max));
+        }
+    }
+    Ok(total)
+}
+
+fn folder_of(folder: &Path, program: &str, depth: u32) -> Option<PathBuf> {
+    if folder.join(program).is_file() {
+        return Some(folder.to_path_buf());
+    }
+    let depth = depth.checked_sub(1)?;
+    std::fs::read_dir(folder).ok()?.flatten().filter(|e| e.path().is_dir()).find_map(|e| folder_of(&e.path(), program, depth))
 }
 
 /// Le chemin d'une entrée sous `root` (`None` : hors de `root`, ou chemin qui sort du dossier).
@@ -1182,6 +1255,7 @@ mod tests {
             url: "https://exemple.org/x.zip".into(),
             switch: true,
             default: true,
+            upstream: false,
         };
         (
             id.to_string(),
@@ -1243,5 +1317,30 @@ mod tests {
         assert!(err.contains("non sécurisée"), "{err}");
         assert!(parts_in(&dir).is_empty());
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod upstream_archive_tests {
+    use super::*;
+
+    #[test]
+    fn an_upstream_tar_gz_is_unpacked_from_the_folder_that_holds_the_program() {
+        let base = std::env::temp_dir().join(format!("scriibe-tar-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let inner = base.join("src/llama-b1");
+        std::fs::create_dir_all(&inner).unwrap();
+        std::fs::write(inner.join("llama-server"), b"x").unwrap();
+        std::fs::write(inner.join("libllama.0.dylib"), b"y").unwrap();
+        std::os::unix::fs::symlink("libllama.0.dylib", inner.join("libllama.dylib")).unwrap();
+        let tar = base.join("a.tar.gz");
+        super::super::update::run_tool("tar", &[Path::new("-czf"), &tar, Path::new("-C"), &base.join("src"), Path::new("llama-b1")])
+            .unwrap();
+        let dest = base.join("dest");
+        std::fs::create_dir_all(&dest).unwrap();
+        unpack_upstream(&std::fs::read(&tar).unwrap(), &dest, "https://x/a.tar.gz", "llama-server").unwrap();
+        assert!(dest.join("llama-server").is_file());
+        assert!(dest.join("libllama.dylib").is_symlink());
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -557,6 +557,8 @@ pub struct ListedVersion {
     pub label: String,
     pub is_default: bool,
     pub recommended: bool,
+    /// Version amont installée directement : hors du manifeste signé.
+    pub unverified: bool,
 }
 
 /// Les versions d'un moteur au catalogue livré avec cette version de Scriibe, la version par défaut d'abord.
@@ -575,6 +577,7 @@ fn listed_versions(lock_text: &str, id: &str) -> Vec<ListedVersion> {
             label: label.into(),
             is_default,
             recommended: is_default && entry["recommended"].is_object(),
+            unverified: false,
         })
     };
     let mut out: Vec<ListedVersion> = make(engine, true).into_iter().collect();

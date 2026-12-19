@@ -6,6 +6,7 @@
 //!
 //! Veille : un clic, lecture seule (API des releases de GitHub), refusée avant toute requête en « hors ligne strict ».
 
+use super::update;
 use super::{engines_step, lock, trial, Context};
 use crate::app::App;
 use scriibe_core::bench_archive::word_diff;
@@ -20,6 +21,7 @@ use scriibe_engines::llama::LlamaLauncher;
 use scriibe_engines::managed::{self, Binary, Origin};
 use scriibe_engines::runtime::Log;
 use scriibe_engines::trial::{self as engine_trial, RESERVE_LLAMA_PORT, RESERVE_WHISPER_PORT};
+use scriibe_engines::upstream;
 use scriibe_engines::watch::{self, Watch};
 use scriibe_engines::whisper::WhisperLauncher;
 use serde_json::{json, Value};
@@ -72,7 +74,7 @@ pub fn plan(engines: &Path, id: &str, version: &str) -> Result<Plan, String> {
     if current_version == version {
         return Err("C'est la version en service : choisis-en une autre à comparer".into());
     }
-    let listed = managed::embedded_versions(id);
+    let listed = upstream::listed(engines, id);
     let pick = |wanted: &str| listed.iter().find(|l| l.version == wanted).cloned();
     let b = pick(version).ok_or("Cette version n'est pas au catalogue de cette version de Scriibe")?;
     let a = pick(&current_version).unwrap_or(managed::ListedVersion {
@@ -80,6 +82,7 @@ pub fn plan(engines: &Path, id: &str, version: &str) -> Result<Plan, String> {
         label: current_version.clone(),
         is_default: false,
         recommended: false,
+        unverified: false,
     });
     let program = engines_step::program_name(id);
     let b_folder = managed::version_folder(engines, id, version, &variant).ok_or("version illisible")?;
@@ -124,7 +127,7 @@ fn llama_prompts(ctx: &App, settings: &AppSettings) -> (LlamaPrompt, Vec<(String
 }
 
 fn measure_json(m: &Measure, extra: Value) -> Value {
-    let mut out = json!({"millis": m.millis, "speed": m.speed, "text": m.text, "error": m.error});
+    let mut out = json!({"millis": m.millis, "speed": m.speed, "text": m.text, "error": m.error, "memory": m.memory});
     if let (Some(base), Some(more)) = (out.as_object_mut(), extra.as_object()) {
         base.extend(more.clone());
     }
@@ -246,6 +249,32 @@ impl EngineTest {
         lock(&self.results).clear();
     }
 
+    /// « Installer » une version vue par la veille : elle est notée dans `amont.json` (rien n'est encore téléchargé ; la page montre
+    /// ensuite la source et la taille et demande confirmation). Le serveur choisit le fichier : la page ne donne jamais d'adresse.
+    pub fn choose_upstream(&self, ctx: &Context, kind: &str) -> Value {
+        let refused = |message: &str| json!({"ok": false, "error": message});
+        if ctx.app.config.settings().strict_offline {
+            return refused(&watch::WatchError::StrictOffline.message());
+        }
+        let (Some(report), Some(engines)) = (self.watch.kept(), scriibe_engines::engines_folder()) else {
+            return refused("Cherche d'abord les nouvelles versions");
+        };
+        let (engine, seen) = match kind {
+            "llama" => ("llama", &report.llama),
+            "whisper" => ("whisper", &report.whisper),
+            "unsloth" => ("llama", &report.unsloth),
+            _ => return refused("moteur inconnu"),
+        };
+        let variant = engines_step::variant_in_service(&engines, engine);
+        let Some(entry) = upstream::candidate(kind, seen, update::system_key(), &variant) else {
+            return refused("Cet auteur ne publie pas de fichier pour cet ordinateur");
+        };
+        match upstream::add(&engines, &entry) {
+            Ok(()) => json!({"ok": true, "engine": engine, "version": entry.version}),
+            Err(e) => refused(&e.to_string()),
+        }
+    }
+
     /// La veille : un clic, lecture seule. Refusée avant toute requête en « hors ligne strict ».
     pub fn watch(&self, ctx: &Context, refresh: bool) -> Value {
         let strict = ctx.app.config.settings().strict_offline;
@@ -261,6 +290,16 @@ impl EngineTest {
                     if let (Some(latest), Some(reference)) = (latest, reference) {
                         view[key]["builds_since"] = json!(watch::builds_since(&latest, &reference));
                         view[key]["reference"] = json!(reference);
+                    }
+                }
+                // Ce qui s'installe directement sur cet ordinateur : le bouton de chaque ligne.
+                if let Some(engines) = scriibe_engines::engines_folder() {
+                    for (kind, engine, seen) in
+                        [("llama", "llama", &report.llama), ("whisper", "whisper", &report.whisper), ("unsloth", "llama", &report.unsloth)]
+                    {
+                        let variant = engines_step::variant_in_service(&engines, engine);
+                        let found = upstream::candidate(kind, seen, update::system_key(), &variant);
+                        view[kind]["installable"] = json!(found.map(|e| json!({"tag": e.tag, "version": e.version})));
                     }
                 }
                 json!({"ok": true, "report": view})
@@ -424,7 +463,7 @@ mod tests {
     }
 
     fn ok(millis: u64, text: &str) -> Measure {
-        Measure { millis, speed: Some(30.0), text: text.into(), error: None }
+        Measure { millis, speed: Some(30.0), text: text.into(), error: None, memory: None }
     }
 
     fn fake_plan() -> Plan {
@@ -432,6 +471,7 @@ mod tests {
             version: version.into(),
             label: version.into(),
             is_default: false,
+            unverified: false,
             recommended: false,
         };
         Plan { a_program: "a".into(), b_program: "b".into(), a: v("b1"), b: v("b2") }

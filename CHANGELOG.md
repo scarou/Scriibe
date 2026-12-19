@@ -2,6 +2,14 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## Non publié — 2026-12-18 · Moteurs chez leurs auteurs, journal complet
+
+- **Ce que tu vois** : (1) « Installer » sur la veille des nouvelles versions prend le moteur chez son auteur, sans attendre une version de Scriibe ; il est marqué « non vérifiée par Scriibe » (whisper.cpp ne publie rien pour le Mac) ; (2) le résultat du test d'une version donne la mémoire qu'elle occupe.
+- **Journal** : chaque dysfonctionnement est consigné (messages de la pastille, mise au propre non faite, échecs réseau, moteur arrêté seul, erreurs de la page, plantages), sans texte dicté ; 4 Mo au lieu de 512 Ko.
+- **Corrigé** : une apostrophe cassait la page de l'accueil.
+- **Aide** (fr, en, es) mise à jour.
+- **Pas essayé** : les nouveautés n'ont pas été revues à l'écran.
+
 ## 0.27.0 — 2026-12-15 · Versions des moteurs, veille et Unsloth Desktop
 
 - **Ce que tu vois** : (1) **Installation → carte « Versions des moteurs »** : la version en service de llama.cpp et Whisper, des versions à installer à côté, mettre en service, revenir à la précédente ou à la version par défaut ; llama.cpp b12864 est marquée « recommandée » ; (2) **« Tester »** compare deux versions (12 phrases pour llama.cpp, prises au micro pour Whisper) ; (3) bouton de **veille** des nouvelles versions publiées, sans téléchargement ; (4) **Unsloth Desktop** comme moteur de mise au propre (clé rangée dans le coffre du système), et les programmes llama.cpp d'Unsloth au catalogue.

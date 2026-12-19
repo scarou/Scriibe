@@ -14,6 +14,7 @@ use scriibe_engines::rollback::{self, Watch};
 use scriibe_engines::runtime::{Log, RealSpawner, SystemClock};
 use scriibe_engines::server::Runtime;
 use scriibe_engines::trial::{self, TrialError, RESERVE_LLAMA_PORT, RESERVE_WHISPER_PORT};
+use scriibe_engines::upstream;
 use scriibe_engines::whisper::{self, WhisperLauncher};
 use std::path::Path;
 use std::sync::Arc;
@@ -96,7 +97,12 @@ pub fn program_name(id: &str) -> &'static str {
 }
 
 pub(crate) fn runtime(log: Arc<dyn Log>) -> Runtime {
-    Runtime { http: Arc::new(UreqHttp::default()), spawner: Arc::new(RealSpawner), clock: Arc::new(SystemClock::default()), log }
+    Runtime {
+        http: Arc::new(scriibe_engines::http::LoggedHttp::new(Arc::new(UreqHttp::default()), log.clone())),
+        spawner: Arc::new(RealSpawner),
+        clock: Arc::new(SystemClock::default()),
+        log,
+    }
 }
 
 /// Le modèle configuré pour ce moteur (celui que la dictée chargerait).
@@ -172,12 +178,18 @@ pub fn installer(app: Arc<App>) -> downloads::EngineInstaller {
             }
             downloads::fetch_engine_zip(&install.url, file, &folder, progress)
         };
-        let extract = |bytes: &[u8], dest: &Path, root: Option<&str>| downloads::unpack_engine(bytes, dest, root);
+        let program = program_name(&install.id);
+        let extract = |bytes: &[u8], dest: &Path, root: Option<&str>| {
+            if install.upstream {
+                downloads::unpack_upstream(bytes, dest, &install.url, program)
+            } else {
+                downloads::unpack_engine(bytes, dest, root)
+            }
+        };
         let stop_running = |id: &str| stop_if_idle(&app, id);
         let try_it =
             |id: &str, program: &Path, file: &managed::EngineFile| try_program(&rt, id, program, &file.required_options, &settings, &data);
         let io = Io { fetch: &fetch, extract: &extract, stop_running: &stop_running, trial: &try_it, log: log.as_ref() };
-        let program = program_name(&install.id);
         let free = scriibe_platform::disk::free_space;
         let system = update::system_key();
         if !install.switch {
@@ -356,10 +368,9 @@ pub fn versions_view(id: &str) -> serde_json::Value {
     let (Some(engines), true) = (scriibe_engines::engines_folder(), matches!(id, "whisper" | "llama")) else {
         return serde_json::json!([]);
     };
-    let current = managed::current_folder(std::fs::read_to_string(engines.join(CURRENT_ENGINES_FILE)).ok().as_deref(), id);
-    let variant = current.as_deref().and_then(|f| managed::describe_folder(f).1).unwrap_or_else(default_variant);
+    let variant = variant_in_service(&engines, id);
     let choice = engine_update::read_choice(&engines, id);
-    let rows = engine_update::version_states(&engines, id, &variant, program_name(id), &managed::embedded_versions(id));
+    let rows = engine_update::version_states(&engines, id, &variant, program_name(id), &upstream::listed(&engines, id));
     // Le bouton du programme de cette variante sur ce système (`llama-server-mac`…) : c'est son identifiant que les actions envoient.
     let program = super::catalog::ITEMS
         .iter()
@@ -373,11 +384,17 @@ pub fn versions_view(id: &str) -> serde_json::Value {
         rows.into_iter()
             .map(|(l, state)| {
                 serde_json::json!({"version": l.version, "label": l.label, "default": l.is_default, "recommended": l.recommended,
-                                   "state": state, "chosen": choice.as_deref() == Some(l.version.as_str()), "program": program,
+                                   "state": state, "unverified": l.unverified, "chosen": choice.as_deref() == Some(l.version.as_str()), "program": program,
                                    "variant": variant})
             })
             .collect(),
     )
+}
+
+/// La variante de la version en service (ou celle du processeur).
+pub fn variant_in_service(engines: &Path, id: &str) -> String {
+    let current = managed::current_folder(std::fs::read_to_string(engines.join(CURRENT_ENGINES_FILE)).ok().as_deref(), id);
+    current.as_deref().and_then(|f| managed::describe_folder(f).1).unwrap_or_else(default_variant)
 }
 
 /// La variante à montrer quand aucun moteur géré n'est en service : celle du processeur (Metal sur Mac).
@@ -404,7 +421,7 @@ pub fn go_back(app: &Arc<App>, id: &str) -> Result<engine_update::GoneBack, Stri
     let io = engine_update::BackIo { stop_running: &stop_running, trial: &trial, log: log.as_ref() };
     let gone = engine_update::go_back(&engines, id, label_of(id), program_name(id), &io)?;
     // Le choix suit la version en service : revenir à la version par défaut l'efface, revenir à une autre version du catalogue la choisit.
-    engine_update::sync_choice(&engines, id, &managed::embedded_versions(id));
+    engine_update::sync_choice(&engines, id, &upstream::listed(&engines, id));
     // Le serveur a été arrêté pour l'essai : la prochaine dictée lance le programme rétabli.
     let program = engines.join(id).join(&gone.to).join(program_name(id));
     if id == "whisper" {

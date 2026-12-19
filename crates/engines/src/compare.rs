@@ -29,12 +29,20 @@ pub struct Measure {
     pub text: String,
     /// Pourquoi cette phrase n'a pas de résultat (le texte est alors vide).
     pub error: Option<String>,
+    /// Mémoire occupée par le serveur de cette version, modèle chargé, relevée après les phrases (la même pour toutes).
+    pub memory: Option<u64>,
 }
 
 impl Measure {
     fn failed(reason: impl Into<String>) -> Self {
-        Self { millis: 0, speed: None, text: String::new(), error: Some(reason.into()) }
+        Self { millis: 0, speed: None, text: String::new(), error: Some(reason.into()), memory: None }
     }
+}
+
+/// Note dans chaque mesure la mémoire du serveur encore en marche.
+fn note_memory(rt: &Runtime, needles: &[String], measures: &mut [Measure]) {
+    let memory = rt.spawner.memory_matching(needles);
+    measures.iter_mut().for_each(|m| m.memory = memory);
 }
 
 const REQUEST_LIMIT: Duration = Duration::from_secs(120);
@@ -55,6 +63,7 @@ pub fn run_llama<L: Launcher>(
     stop: &dyn Fn() -> bool,
 ) -> Result<Vec<Measure>, String> {
     let port = launcher.config().port;
+    let needles = launcher.config().orphan_needles.clone();
     let server = EngineServer::new(launcher, rt.clone());
     if let Err(e) = server.ensure_running(model) {
         server.stop();
@@ -70,6 +79,7 @@ pub fn run_llama<L: Launcher>(
         }
         out.push(ask(prompt));
     }
+    note_memory(rt, &needles, &mut out);
     server.stop();
     Ok(out)
 }
@@ -105,7 +115,7 @@ fn llama_request(rt: &Runtime, port: u16, label: &str, prompt: &LlamaPrompt) -> 
         let tokens = json["usage"]["completion_tokens"].as_f64()?;
         (took > Duration::ZERO).then(|| tokens / took.as_secs_f64())
     });
-    Measure { millis: took.as_millis() as u64, speed, text: scriibe_core::cleaner::strip(content), error: None }
+    Measure { millis: took.as_millis() as u64, speed, text: scriibe_core::cleaner::strip(content), error: None, memory: None }
 }
 
 /// Passe les enregistrements `wavs` à la version servie par `launcher` (même modèle, même langue, mêmes options que la dictée) : une
@@ -119,6 +129,7 @@ pub fn run_whisper<L: Launcher>(
     stop: &dyn Fn() -> bool,
 ) -> Result<Vec<Measure>, String> {
     let port = launcher.config().port;
+    let needles = launcher.config().orphan_needles.clone();
     let server = EngineServer::new(launcher, rt.clone());
     if let Err(e) = server.ensure_running(model) {
         server.stop();
@@ -132,6 +143,7 @@ pub fn run_whisper<L: Launcher>(
         }
         out.push(whisper_request(rt, port, wav, language));
     }
+    note_memory(rt, &needles, &mut out);
     server.stop();
     Ok(out)
 }
@@ -167,7 +179,7 @@ fn whisper_request_with(rt: &Runtime, port: u16, wav: &[u8], language: Dictation
     }
     let text = serde_json::from_slice::<Value>(&response.body).ok().and_then(|j| j["text"].as_str().map(whisper::clean));
     match text {
-        Some(text) => Measure { millis: took.as_millis() as u64, speed: None, text, error: None },
+        Some(text) => Measure { millis: took.as_millis() as u64, speed: None, text, error: None, memory: None },
         None => Measure::failed("réponse illisible"),
     }
 }
@@ -257,7 +269,7 @@ mod tests {
 
     #[test]
     fn a_failed_phrase_counts_for_neither_median_nor_identical_text() {
-        let ok = |millis, text: &str| Measure { millis, speed: Some(10.0), text: text.into(), error: None };
+        let ok = |millis, text: &str| Measure { millis, speed: Some(10.0), text: text.into(), error: None, memory: None };
         let measures = [ok(100, "a"), Measure::failed("réponse 500"), ok(300, "b")];
         let summary = side_summary(&measures);
         assert_eq!(summary["done"], 2);
