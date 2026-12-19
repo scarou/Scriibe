@@ -1,5 +1,5 @@
 #!/bin/bash
-# Construit l'installateur Windows (NSIS, présent sur les machines windows-latest de GitHub).
+# Construit l'installateur Windows (NSIS, présent sur les machines windows-2022 de GitHub, pas sur les plus récentes).
 # Usage (Git Bash) : tools/faire_setup_windows.sh <scriibe.exe> <sortie.exe>
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -21,7 +21,8 @@ permissions:
 jobs:
   windows-zip:
     name: scriibe-windows-x64.zip
-    runs-on: windows-latest
+    # windows-2022 et non windows-latest : NSIS (l'installateur) y est déjà, rien à télécharger.
+    runs-on: windows-2022
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
