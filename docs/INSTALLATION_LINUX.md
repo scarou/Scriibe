@@ -36,7 +36,7 @@ Scriibe se télécharge **depuis une seule adresse, celle de son auteur** : `htt
 
 ## Étape 2 — Installer Scriibe
 
-Le script ne demande **aucun droit d'administrateur** : il range Scriibe chez vous, dans `~/.local/share/Scriibe/`.
+Le script ne demande **aucun droit d'administrateur** : il range Scriibe chez vous, dans `~/.local/opt/Scriibe/`.
 
 1. **Conseillé** : faites un clic droit sur le fichier, **Ouvrir avec l'Éditeur de texte**, et lisez-le. Il fait moins de 150 lignes, commentées en français : ce qu'il télécharge, d'où, et la somme qu'il vérifie avant de décompresser.
 2. Ouvrez un terminal (**Ctrl+Alt+T**) et copiez cette commande, puis Entrée :

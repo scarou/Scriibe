@@ -36,7 +36,7 @@ Scriibe is downloaded **from a single address, its author’s**: `https://github
 
 ## Step 2 — Install Scriibe
 
-The script asks for **no administrator right**: it puts Scriibe in your home, in `~/.local/share/Scriibe/`.
+The script asks for **no administrator right**: it puts Scriibe in your home, in `~/.local/opt/Scriibe/`.
 
 1. **Recommended**: right-click the file, **Open With Text Editor**, and read it. It is under 150 lines, commented in French: what it downloads, from where, and the checksum it verifies before unpacking.
 2. Open a terminal (**Ctrl+Alt+T**) and copy this command, then Enter:

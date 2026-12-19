@@ -5,7 +5,7 @@
 # Contrôles, dans l'ordre : version jamais signée (journal local), Release en brouillon sans manifeste, commit de l'étiquette = commit de ce
 # Mac, attestation de provenance de chaque fichier Windows et Linux (bon dépôt, bon workflow, commit de l'étiquette), zip Mac identique à
 # celui déposé par publier_macos.sh et signé, installateur Mac (.dmg) identique à
-# celui déposé et contenant la même application que le zip, **moteurs** (si le commit a un engines.lock.json, format 2 : chaque zip du verrou, version par
+# celui déposé et contenant la même application que le zip, installateurs Windows et Linux attestés (script Linux regénéré et comparé), **moteurs** (si le commit a un engines.lock.json, format 2 : chaque zip du verrou, version par
 # défaut et catalogue compris, est dans le brouillon, attesté par release-moteurs.yml, et ceux recopiés de l'amont (`from: upstream`) ont la taille
 # et la somme épinglées dans le verrou ; le bloc `engines` du manifeste porte le catalogue), workflows changés depuis
 # la dernière version signée (montrés, « oui » demandé). Les sommes sont recalculées ici, sur les fichiers téléchargés ; rien de ce que dit
@@ -47,9 +47,9 @@ commit="$(gh api "repos/$depot/commits/$tag" --jq .sha)" || { echo "Étiquette $
 # 4. Les fichiers, téléchargés et contrôlés ici.
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-mac="Scriibe-$version-macos.zip"; dmg="Scriibe-macos.dmg"; win="scriibe-windows-x64.zip"; lin="scriibe-linux-x64.zip"
-gh release download "$tag" --repo "$depot" --dir "$tmp" --pattern "$mac" --pattern "$dmg" --pattern "$win" --pattern "$lin"
-for f in "$mac" "$dmg" "$win" "$lin"; do
+mac="Scriibe-$version-macos.zip"; dmg="Scriibe-macos.dmg"; winsetup="Scriibe-windows-setup.exe"; linsetup="installer-scriibe-linux.sh"; win="scriibe-windows-x64.zip"; lin="scriibe-linux-x64.zip"
+gh release download "$tag" --repo "$depot" --dir "$tmp" --pattern "$mac" --pattern "$dmg" --pattern "$win" --pattern "$lin" --pattern "$winsetup" --pattern "$linsetup"
+for f in "$mac" "$dmg" "$win" "$lin" "$winsetup" "$linsetup"; do
   [ -f "$tmp/$f" ] || { echo "$f manque dans le brouillon : attends la fin des workflows (gh run list --repo $depot --branch $tag)."; exit 1; }
 done
 atteste() {
@@ -60,6 +60,11 @@ atteste() {
 }
 atteste "$win" release-windows.yml
 atteste "$lin" release-linux.yml
+atteste "$winsetup" release-windows.yml
+atteste "$linsetup" release-linux.yml
+# Le script Linux doit être exactement celui qu'on regénère ici : modèle du dépôt, et somme du zip vérifié ci-dessus.
+tools/generer_installeur_linux.sh "$tmp/$lin" "$version" "$depot" | cmp -s - "$tmp/$linsetup" \
+  || { echo "$linsetup du brouillon diffère de celui attendu (modèle du dépôt, somme du zip) : refusé."; exit 1; }
 # 4 bis. Les moteurs du verrou (lot 3) : dans le brouillon, attestés, et ceux de ggml-org conformes aux sommes épinglées.
 verrou="$(git show "$commit:engines.lock.json" 2>/dev/null || true)"
 sums='{}'
@@ -172,7 +177,9 @@ cat > "$manifeste" <<JSON
     "linux-x64": $(entree "$lin")
   },
   "installers": {
-    "macos-arm64": $(entree "$dmg")
+    "macos-arm64": $(entree "$dmg"),
+    "windows-x64": $(entree "$winsetup"),
+    "linux-x64": $(entree "$linsetup")
   }$moteurs_json
 }
 JSON

@@ -37,7 +37,7 @@ statut_essais() {
 notes_version() {
   local commit="$1" essais
   essais="$(statut_essais)" || return 1
-  echo "Scriibe $version (commit $commit). Mac à puce Apple (macOS 14 ou plus récent) : Scriibe-macos.dmg, installation pas à pas dans docs/INSTALLATION_MACOS.md. Windows : scriibe-windows-x64.zip et Linux : scriibe-linux-x64.zip (guides docs/INSTALLATION_WINDOWS.md et docs/INSTALLATION_LINUX.md). Mise à jour : depuis la fenêtre de Scriibe, onglet « Mise à jour » ; chaque fichier est vérifié par le manifeste signé scriibe-manifest.json."
+  echo "Scriibe $version (commit $commit). Mac à puce Apple (macOS 14 ou plus récent) : Scriibe-macos.dmg, installation pas à pas dans docs/INSTALLATION_MACOS.md. Windows : Scriibe-windows-setup.exe et Linux : installer-scriibe-linux.sh (guides docs/INSTALLATION_WINDOWS.md et docs/INSTALLATION_LINUX.md). Mise à jour : depuis la fenêtre de Scriibe, onglet « Mise à jour » ; chaque fichier est vérifié par le manifeste signé scriibe-manifest.json."
   echo
   echo "$essais"
   # Notes détaillées (nouveautés, limites) : SCRIIBE_NOTES_FILE=chemin.md, ajoutées après l'en-tête.

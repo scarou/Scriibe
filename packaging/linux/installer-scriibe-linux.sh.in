@@ -1,0 +1,106 @@
+#!/bin/bash
+# Installe Scriibe @VERSION@ pour le compte qui lance ce script. Rien à lancer en administrateur : tout est rangé chez toi.
+#   bash installer-scriibe-linux.sh                  installer (ou remettre) Scriibe
+#   bash installer-scriibe-linux.sh --desinstaller   la retirer
+# Ce que fait l'installation : télécharger une archive depuis la page de Scriibe, vérifier sa somme SHA-256 (écrite ci-dessous),
+# la décompresser dans ~/.local/opt/Scriibe et ajouter Scriibe à la liste des applications. Les moteurs et les modèles ne sont
+# pas dans l'archive : Scriibe te les propose à son premier lancement.
+set -euo pipefail
+
+VERSION="@VERSION@"
+URL="@URL@"
+SHA256="@SHA256@"
+
+donnees="${XDG_DATA_HOME:-$HOME/.local/share}"
+dossier="$HOME/.local/opt/Scriibe"
+programme="$dossier/scriibe"
+lanceur="$donnees/applications/fr.scriibe.Scriibe.desktop"
+icone="$donnees/icons/hicolor/scalable/apps/fr.scriibe.Scriibe.svg"
+demarrage="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/fr.scriibe.Scriibe.desktop"
+
+# Une question ; « non » si la réponse n'est pas oui.
+oui() {
+  local reponse=""
+  read -r -p "$1 [o/N] " reponse || true
+  case "$reponse" in o|O|oui|y|Y|yes|s|S|si) return 0 ;; *) return 1 ;; esac
+}
+
+desinstaller() {
+  [ -x "$programme" ] || { echo "Scriibe n'est pas installée par ce script (rien dans $dossier)."; exit 0; }
+  if oui "Supprimer aussi tes réglages, ton historique, tes modèles et les moteurs ?"; then
+    # Scriibe le fait elle-même : elle montre la liste, demande « oui » et met tout à la Corbeille. Quitte-la d'abord.
+    exec "$programme" desinstaller
+  fi
+  oui "Retirer le programme Scriibe (tes données restent) ?" || { echo "Rien n'a été touché."; exit 0; }
+  rm -f "$programme" "$programme.old" "$programme.new" "$lanceur" "$icone" "$demarrage"
+  rmdir "$dossier" 2>/dev/null || true
+  echo "Scriibe est retirée. Tes réglages, ton historique et tes modèles sont gardés."
+}
+
+case "${1:-}" in
+  --desinstaller) desinstaller; exit 0 ;;
+  "") ;;
+  *) echo "Option inconnue : $1 (seule option : --desinstaller)"; exit 1 ;;
+esac
+
+[ "$(uname -m)" = "x86_64" ] || { echo "Scriibe pour Linux demande un PC 64 bits (x86_64)."; exit 1; }
+if [ -e "$HOME/scriibe/scriibe" ]; then
+  echo "Scriibe est déjà installée dans $HOME/scriibe : mets-la à jour depuis Scriibe (Données et système)."
+  exit 0
+fi
+
+# Programmes du système nécessaires : ce script ne les installe pas, il affiche la commande à lancer toi-même.
+manquants=()
+liste="$(PATH="$PATH:/sbin:/usr/sbin" ldconfig -p 2>/dev/null || true)"
+if [ -n "$liste" ]; then
+  [[ "$liste" == *libwebkit2gtk-4.1.so.0* ]] || manquants+=(libwebkit2gtk-4.1-0)
+  [[ "$liste" == *libayatana-appindicator3.so.1* ]] || manquants+=(libayatana-appindicator3-1)
+  [[ "$liste" == *libasound.so.2* ]] || manquants+=(libasound2t64)
+fi
+command -v unzip >/dev/null || manquants+=(unzip)
+if [ "${#manquants[@]}" -gt 0 ]; then
+  echo "Il manque des programmes du système. Lance toi-même cette commande, puis relance ce script :"
+  echo "  sudo apt install ${manquants[*]}"
+  exit 1
+fi
+
+echo "Scriibe $VERSION va être installée dans $dossier."
+echo "Téléchargement : $URL"
+oui "Continuer ?" || { echo "Rien n'a été installé."; exit 0; }
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+if command -v curl >/dev/null; then
+  curl -fL --progress-bar -o "$tmp/scriibe.zip" "$URL"
+else
+  wget -q --show-progress -O "$tmp/scriibe.zip" "$URL"
+fi
+# Somme différente : on s'arrête sans rien écrire chez toi.
+if [ "$(sha256sum "$tmp/scriibe.zip" | cut -d' ' -f1)" != "$SHA256" ]; then
+  echo "Le fichier reçu n'est pas celui attendu (somme SHA-256 différente) : rien n'a été installé."
+  exit 1
+fi
+unzip -q "$tmp/scriibe.zip" scriibe -d "$tmp"
+
+mkdir -p "$dossier" "$(dirname "$lanceur")"
+# Copie à côté puis renommage : marche même si l'ancienne Scriibe tourne.
+cp "$tmp/scriibe" "$programme.new"
+chmod 755 "$programme.new"
+mv -f "$programme.new" "$programme"
+# Scriibe réécrit ce fichier et pose son icône à son premier lancement.
+cat > "$lanceur" <<FIN
+[Desktop Entry]
+Type=Application
+Name=Scriibe
+Comment=Dictée vocale
+Exec="$programme" lancer
+Icon=fr.scriibe.Scriibe
+StartupWMClass=Scriibe
+Terminal=false
+Categories=Utility;Accessibility;
+FIN
+
+echo "Scriibe est installée. Tu la retrouves dans la liste de tes applications."
+if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+  nohup "$programme" lancer >/dev/null 2>&1 &
+fi

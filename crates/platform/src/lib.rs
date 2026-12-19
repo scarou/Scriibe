@@ -12,6 +12,7 @@ pub mod bench_store;
 mod chord;
 pub mod disk;
 pub mod indicator;
+pub mod installed;
 pub mod installed_apps;
 pub mod instance;
 pub mod keys;

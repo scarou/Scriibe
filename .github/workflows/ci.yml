@@ -51,6 +51,9 @@ jobs:
       - name: Paquets Linux (micro ALSA ; écran virtuel pour les essais X11)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev xvfb xdotool xclip
+      - name: Script d'installation Linux
+        if: runner.os == 'Linux'
+        run: tools/test_installeur_linux.sh
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
@@ -109,6 +112,16 @@ jobs:
       - name: Pas de clé ni de dépôt d'essai dans l'exécutable
         shell: bash
         run: tools/verifier_sans_essai.sh target/release/scriibe.exe
+      - name: Installateur (construction, installation et désinstallation silencieuses)
+        shell: bash
+        run: |
+          tools/faire_setup_windows.sh target/release/scriibe.exe Scriibe-windows-setup.exe
+          tools/essai_setup_windows.sh Scriibe-windows-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scriibe-windows-setup
+          path: Scriibe-windows-setup.exe
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
           name: scriibe-windows-x64

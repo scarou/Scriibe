@@ -67,10 +67,15 @@ jobs:
           mkdir out
           cp target/release/scriibe.exe out/
           (cd out && 7z a -tzip ../scriibe-windows-x64.zip scriibe.exe)
+      - name: Installateur
+        shell: bash
+        run: tools/faire_setup_windows.sh target/release/scriibe.exe Scriibe-windows-setup.exe
       - name: Attestation de provenance
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: scriibe-windows-x64.zip
+          subject-path: |
+            scriibe-windows-x64.zip
+            Scriibe-windows-setup.exe
       - name: Envoi dans le brouillon
         shell: bash
-        run: gh release upload "$TAG" scriibe-windows-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" scriibe-windows-x64.zip Scriibe-windows-setup.exe --clobber --repo "$GITHUB_REPOSITORY"

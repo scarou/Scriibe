@@ -209,7 +209,8 @@ fn broken_on_purpose() {
 
 pub fn run() -> Result<(), String> {
     // Démarrage discret (entrée de lancement à l'ouverture de session) : sous Windows, pas de console noire (la fermer tuerait Scriibe).
-    if std::env::args().any(|a| a == "--sans-navigateur") {
+    // Lancée par le raccourci de l'installateur (`--sans-console`) : pas de console non plus, mais la fenêtre s'ouvre.
+    if std::env::args().any(|a| a == "--sans-navigateur" || a == "--sans-console") {
         scriibe_platform::autostart::detach_console();
     }
     crate::web::remove_update_leftovers();
@@ -221,6 +222,8 @@ pub fn run() -> Result<(), String> {
     // (double-clic pendant le démarrage) écrirait son PID puis s'arrêterait sur le verrou, et le veilleur retirerait une version saine
     // (relecture du lot 1, I1).
     let _ = scriibe_platform::pending_update::mark_alive(&folder, crate::web::app_version(), std::process::id());
+    // Windows, installée par l'installateur : « Applications installées » affiche la version d'après une mise à jour.
+    scriibe_platform::installed::refresh_version(crate::web::app_version());
     #[cfg(feature = "depot-essai")]
     broken_on_purpose();
     let (config, log) = setup_locked()?;

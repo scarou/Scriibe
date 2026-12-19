@@ -2,9 +2,10 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
-## Non publié — 2026-12-19 · Installateur Mac
+## Non publié — 2026-12-19 · Installateurs
 
 - **Ce que tu vois** : `Scriibe-macos.dmg`, à ouvrir puis glisser Scriibe sur Applications ; bouton « Télécharger pour Mac » dans le README (actif à la publication). L'image n'est pas signée : l'avertissement de macOS est expliqué dans l'Aide et le guide.
+- **Windows** : `Scriibe-windows-setup.exe`, sans droit d'administrateur, raccourci sans console, désinstallation depuis « Applications installées ». **Linux** : `installer-scriibe-linux.sh`, lisible, somme du zip vérifiée, `--desinstaller`. Construits par la CI ; pas encore essayés sur un vrai PC.
 - **Publication** : `publier_macos.sh` construit et dépose l'image (`tools/faire_dmg_macos.sh`) ; `signer_manifeste.sh` la vérifie et l'inscrit au manifeste (bloc `installers`).
 
 ## Non publié — 2026-12-18 · Moteurs chez leurs auteurs, journal complet

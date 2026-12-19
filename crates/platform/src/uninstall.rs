@@ -302,7 +302,23 @@ fn caches(env: &Env) -> Vec<PathBuf> {
     candidates.into_iter().filter(|p| p.is_absolute() && has_name(p, &NAMES, env.os) && std::fs::symlink_metadata(p).is_ok()).collect()
 }
 
+/// Windows, installée par l'installateur (`%LOCALAPPDATA%\Programs\Scriibe`) : le raccourci du menu Démarrer et le désinstalleur.
+fn installer_files(env: &Env) -> Vec<PathBuf> {
+    let (Some(local), Some(roaming), Some(folder)) = (&env.local_appdata, &env.appdata, env.exe.parent()) else { return Vec::new() };
+    if folder != local.join("Programs").join("Scriibe") {
+        return Vec::new();
+    }
+    const NAMES: [&str; 2] = ["Scriibe.lnk", "uninstall.exe"];
+    [roaming.join("Microsoft").join("Windows").join("Start Menu").join("Programs").join("Scriibe.lnk"), folder.join("uninstall.exe")]
+        .into_iter()
+        .filter(|p| p.is_absolute() && has_name(p, &NAMES, Os::Windows) && is_file_nofollow(p))
+        .collect()
+}
+
 fn launcher_files(env: &Env) -> Vec<PathBuf> {
+    if env.os == Os::Windows {
+        return installer_files(env);
+    }
     if env.os != Os::Linux {
         return Vec::new();
     }
@@ -958,6 +974,9 @@ pub fn finish(job_file: &Path) -> i32 {
         return 4;
     }
     let report = execute(&plan, &mut RealEffects, 5, Duration::from_millis(1500));
+    if report.stopped.is_none() && plan.items.iter().any(|i| i.kind == Kind::Program) {
+        crate::installed::unregister(&job.exe);
+    }
     show_message(&final_message(&plan, &report, env.os));
     // Windows ne vide pas `%TEMP%` de lui-même : le dossier de l'assistant s'efface par un `cmd` différé. Ailleurs, la copie s'efface seule.
     if let Some(dir) = work_dir.filter(|d| name_of(d).is_some_and(|n| n.starts_with("scriibe-desinstallation-"))) {
@@ -1002,6 +1021,22 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn an_installed_windows_copy_also_loses_its_shortcut_and_uninstaller() {
+        let root = Scratch::new("installee");
+        let exe = root.file("home/AppData/Local/Programs/Scriibe/scriibe.exe", "p");
+        let uninstaller = root.file("home/AppData/Local/Programs/Scriibe/uninstall.exe", "u");
+        let shortcut = root.file("home/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Scriibe.lnk", "l");
+        // Les chemins attendus sont bâtis avec `join`, comme dans le code.
+        let mut files = installer_files(&env(Os::Windows, &root, exe, false));
+        files.sort();
+        assert_eq!(files.len(), 2);
+        assert!(files.iter().all(|f| f.ends_with("Scriibe.lnk") || f.ends_with("uninstall.exe")), "{uninstaller:?} {shortcut:?}");
+        // Décompressée ailleurs : rien de plus.
+        let loose = root.file("home/scriibe/scriibe.exe", "p");
+        assert!(installer_files(&env(Os::Windows, &root, loose, false)).is_empty());
     }
 
     fn env(os: Os, root: &Scratch, exe: PathBuf, keep_models: bool) -> Env {

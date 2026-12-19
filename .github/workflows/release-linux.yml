@@ -68,11 +68,18 @@ jobs:
           cp target/release/scriibe out/
           chmod +x out/scriibe
           (cd out && zip ../scriibe-linux-x64.zip scriibe)
+      - name: Script d'installation (somme du zip en dur)
+        run: |
+          tools/test_installeur_linux.sh
+          version=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
+          tools/generer_installeur_linux.sh scriibe-linux-x64.zip "$version" "$GITHUB_REPOSITORY" > installer-scriibe-linux.sh
       - name: Attestation de provenance
         if: env.TAG != ''
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: scriibe-linux-x64.zip
+          subject-path: |
+            scriibe-linux-x64.zip
+            installer-scriibe-linux.sh
       - name: Envoi dans le brouillon
         if: env.TAG != ''
-        run: gh release upload "$TAG" scriibe-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" scriibe-linux-x64.zip installer-scriibe-linux.sh --clobber --repo "$GITHUB_REPOSITORY"
