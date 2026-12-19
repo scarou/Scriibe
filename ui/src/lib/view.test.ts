@@ -147,15 +147,21 @@ describe('repli par défaut (P5)', () => {
 });
 
 describe('cartes verrouillées (P6)', () => {
-  const ok: LockFacts = { loaded: true, setupDone: true, managedEngine: true, models: 2, localCleanupUsable: true, rewriteAvailable: true, transcriptionUsable: true };
+  const ok: LockFacts = { loaded: true, setupDone: true, engineFound: true, models: 2, localCleanupUsable: true, rewriteAvailable: true, transcriptionUsable: true };
   const conditions: [string, Partial<LockFacts>][] = [
-    ['install-versions-des-moteurs', { managedEngine: false }],
+    ['install-versions-des-moteurs', { engineFound: false }],
     ['modeles-installes', { models: 0 }],
     ['banc-essai-mise-au-propre', { localCleanupUsable: false }],
     ['bench-banc-de-dictee-les-17-phrases-de-scribe', { transcriptionUsable: false }],
     ['bench-ce-passage', { transcriptionUsable: false }],
-    ['commandes-reformulation', { rewriteAvailable: false }],
+    ['commandes-reformulation', { localCleanupUsable: false }],
   ];
+
+  it('reformulation : pas de verrou là où elle n’existe pas ; banc de dictée : après la configuration, vers l’installation', () => {
+    expect(lockFor('commandes-reformulation', { ...ok, rewriteAvailable: false, localCleanupUsable: false })).toBeNull();
+    expect(lockFor('bench-ce-passage', { ...ok, transcriptionUsable: false })).toMatchObject({ page: 'engines', anchor: 'install-etat-de-linstallation' });
+    expect(lockFor('bench-ce-passage', { ...ok, transcriptionUsable: false, setupDone: false })).toMatchObject({ page: 'dashboard' });
+  });
 
   it('chaque verrou : condition fausse → message et une cible qui existe ; condition vraie → carte normale', () => {
     for (const [id, bad] of conditions) {
@@ -179,17 +185,17 @@ describe('cartes verrouillées (P6)', () => {
   });
 
   it('le bouton mène à l’Accueil tant que la configuration de départ n’est pas faite, sinon à la carte qui installe', () => {
-    expect(lockFor('install-versions-des-moteurs', { ...ok, managedEngine: false, setupDone: false })).toMatchObject({ page: 'dashboard' });
-    expect(lockFor('install-versions-des-moteurs', { ...ok, managedEngine: false })).toMatchObject({ page: 'engines', anchor: 'install-les-programmes' });
+    expect(lockFor('install-versions-des-moteurs', { ...ok, engineFound: false, setupDone: false })).toMatchObject({ page: 'dashboard' });
+    expect(lockFor('install-versions-des-moteurs', { ...ok, engineFound: false })).toMatchObject({ page: 'engines', anchor: 'install-les-programmes' });
     expect(lockFor('modeles-installes', { ...ok, models: 0, setupDone: false })).toMatchObject({ page: 'dashboard' });
     expect(lockFor('modeles-installes', { ...ok, models: 0 })).toMatchObject({ page: 'engines', anchor: 'install-modeles-recommandes' });
   });
 
   it('réglages pas encore lus : aucun verrou (jamais de carte fermée par erreur)', () => {
-    for (const id of LOCKABLE) expect(lockFor(id, { ...ok, loaded: false, managedEngine: false, models: 0 }), id).toBeNull();
+    for (const id of LOCKABLE) expect(lockFor(id, { ...ok, loaded: false, engineFound: false, models: 0 }), id).toBeNull();
   });
 
   it('une carte non verrouillable n’a jamais de verrou', () => {
-    expect(lockFor('moteurs', { ...ok, managedEngine: false, models: 0, transcriptionUsable: false })).toBeNull();
+    expect(lockFor('moteurs', { ...ok, engineFound: false, models: 0, transcriptionUsable: false })).toBeNull();
   });
 });

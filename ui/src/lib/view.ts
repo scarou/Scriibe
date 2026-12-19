@@ -104,11 +104,12 @@ export interface Lock {
 export interface LockFacts {
   loaded: boolean;
   setupDone: boolean;
-  managedEngine: boolean;
+  /** Au moins un programme trouvé, quelle que soit son origine (Scriibe, système, application). */
+  engineFound: boolean;
   models: number;
   /** Mise au propre locale utilisable : un moteur choisi (pas « Aucune »), et pour llama.cpp un modèle présent. */
   localCleanupUsable: boolean;
-  /** La reformulation est possible avec les réglages actuels (`status.rewrite.available`). */
+  /** La reformulation existe sur ce système (`status.rewrite.available`, faux sous Linux). */
   rewriteAvailable: boolean;
   transcriptionUsable: boolean;
 }
@@ -120,16 +121,20 @@ export function lockFor(id: string, f: LockFacts): Lock | null {
   const toModels = (): { page: string; anchor?: string } => (f.setupDone ? { page: 'engines', anchor: 'install-modeles-recommandes' } : { page: 'dashboard' });
   switch (id) {
     case 'install-versions-des-moteurs':
-      return f.managedEngine ? null : { message: tx('Il faut d’abord installer les programmes.'), button: tx('Installer'), ...toInstall() };
+      return f.engineFound ? null : { message: tx('Il faut d’abord installer les programmes.'), button: tx('Installer'), ...toInstall() };
     case 'modeles-installes':
       return f.models > 0 ? null : { message: tx('Aucun modèle pour l’instant.'), button: tx('Télécharger un modèle'), ...toModels() };
     case 'banc-essai-mise-au-propre':
       return f.localCleanupUsable ? null : { message: tx('Il faut d’abord une mise au propre en service.'), button: tx('Choisir la mise au propre'), page: 'engines', anchor: 'moteurs' };
     case 'bench-banc-de-dictee-les-17-phrases-de-scribe':
     case 'bench-ce-passage':
-      return f.transcriptionUsable ? null : { message: tx('Il faut d’abord pouvoir dicter.'), button: tx('Configurer'), page: 'dashboard' };
+      return f.transcriptionUsable ? null : {
+        message: tx('Il faut d’abord pouvoir dicter.'), button: tx('Configurer'),
+        ...(f.setupDone ? { page: 'engines', anchor: 'install-etat-de-linstallation' } : { page: 'dashboard' }),
+      };
     case 'commandes-reformulation':
-      return f.rewriteAvailable ? null : { message: tx('Reformuler a besoin d’un modèle de mise au propre.'), button: tx('Choisir la mise au propre'), page: 'engines', anchor: 'moteurs' };
+      // Pas de verrou là où la reformulation n'existe pas (Linux) : rien ne pourrait le lever, la carte le dit elle-même.
+      return !f.rewriteAvailable || f.localCleanupUsable ? null : { message: tx('Reformuler a besoin d’un modèle de mise au propre.'), button: tx('Choisir la mise au propre'), page: 'engines', anchor: 'moteurs' };
     default:
       return null;
   }

@@ -304,6 +304,15 @@ pub fn apply(chain: &Chain, settings: &mut AppSettings, system_language: &str) {
     }
 }
 
+/// `setupDone` après l'application d'une chaîne : l'Accueil (`finish` faux) n'y touche pas.
+pub fn setup_done_after_apply(current: bool, finish: bool, missing: bool) -> bool {
+    if finish {
+        !missing
+    } else {
+        current
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -497,5 +506,12 @@ mod tests {
             catalog_needs_on(&mac, mac_chain, System::Mac),
             ["whisper-server-mac", "llama-server-mac", "whisper-turbo", "gemma-4-e4b"]
         );
+    }
+
+    #[test]
+    fn the_first_launch_screens_never_close_themselves_on_apply() {
+        assert!(!setup_done_after_apply(false, false, false), "moteur et Whisper présents : l'Accueil reste ouvert");
+        assert!(setup_done_after_apply(false, true, false));
+        assert!(!setup_done_after_apply(true, true, true));
     }
 }

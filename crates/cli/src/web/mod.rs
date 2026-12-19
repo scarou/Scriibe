@@ -617,10 +617,12 @@ fn handle(ctx: &Context, mut request: Request) {
             ok(request, json!({"ok": true}))
         }
         (Method::Get, "api/assistant") => ok(request, assistant_view(ctx)),
-        (Method::Post, "api/assistant/apply") => match assistant_apply(ctx, input["chain"].as_str().unwrap_or("")) {
-            Ok(()) => ok(request, json!({"ok": true})),
-            Err(e) => fail(request, 400, &e),
-        },
+        (Method::Post, "api/assistant/apply") => {
+            match assistant_apply(ctx, input["chain"].as_str().unwrap_or(""), input["finish"].as_bool() != Some(false)) {
+                Ok(()) => ok(request, json!({"ok": true})),
+                Err(e) => fail(request, 400, &e),
+            }
+        }
         (Method::Post, "api/assistant/skip") | (Method::Post, "api/assistant/finish") => match assistant_done(ctx) {
             Ok(()) => ok(request, json!({"ok": true})),
             Err(e) => fail(request, 400, &e),
@@ -1601,7 +1603,7 @@ fn assistant_view(ctx: &Context) -> Value {
     })
 }
 
-fn assistant_apply(ctx: &Context, id: &str) -> Result<(), String> {
+fn assistant_apply(ctx: &Context, id: &str, finish: bool) -> Result<(), String> {
     let chain = assistant::chain(id).ok_or("chaîne inconnue")?;
     let _guard = ctx.app.config.lock_edit();
     let mut settings = ctx.app.config.settings();
@@ -1610,7 +1612,10 @@ fn assistant_apply(ctx: &Context, id: &str) -> Result<(), String> {
     }
     assistant::apply(chain, &mut settings, &scriibe_platform::locale::system_language());
     // L'assistant ne se termine que si la transcription est utilisable ; sinon il reste ouvert avec ce qu'il manque.
-    settings.setup_done = assistant::unfinished(&settings, assistant_installed(ctx)).is_none();
+    // L'Accueil du premier lancement (`finish: false`) continue après la chaîne (installation, autorisations, essai) : seul
+    // « Terminer » (`assistant_done`) le ferme, même quand moteur et modèle sont déjà là.
+    let missing = assistant::unfinished(&settings, assistant_installed(ctx)).is_some();
+    settings.setup_done = assistant::setup_done_after_apply(settings.setup_done, finish, missing);
     ctx.app.config.save_settings(&settings).map_err(|e| e.to_string())?;
     ctx.app.log.write(&format!("assistant: chaîne « {} » appliquée", chain.id));
     Ok(())

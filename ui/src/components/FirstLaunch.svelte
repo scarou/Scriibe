@@ -50,16 +50,21 @@
     if (!plan || starting) return;
     starting = true;
     try {
-      const applied = await api('assistant/apply', { chain: plan.chain });
+      const applied = await api('assistant/apply', { chain: plan.chain, finish: false });
       if (!applied.ok) return void (await notice(applied.error));
       await settings.load();
-      const out = await api('premier-lancement/installer', { chain: plan.chain, confirmed: true });
-      if (!out.ok) return void (await notice(out.error));
-      step = 'installing';
-      await poll();
+      await download();
     } finally {
       starting = false;
     }
+  }
+
+  async function download() {
+    if (!plan) return;
+    const out = await api('premier-lancement/installer', { chain: plan.chain, confirmed: true });
+    if (!out.ok) return void (await notice(out.error));
+    step = 'installing';
+    await poll();
   }
 
   async function poll() {
@@ -69,7 +74,13 @@
 
   /** « Réessayer » : la même demande ; ce qui est déjà là est sauté, la reprise `.part` continue le reste. */
   async function retry() {
-    await installAll();
+    if (starting) return;
+    starting = true;
+    try {
+      await download();
+    } finally {
+      starting = false;
+    }
   }
 
   // — Écran 3 : essai de dictée —

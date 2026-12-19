@@ -84,12 +84,12 @@ class ViewStore {
   #facts(): LockFacts {
     const s = status.value;
     const v = settings.value;
-    if (!s || !v) return { loaded: false, setupDone: false, managedEngine: false, models: 0, localCleanupUsable: false, rewriteAvailable: true, transcriptionUsable: false };
+    if (!s || !v) return { loaded: false, setupDone: false, engineFound: false, models: 0, localCleanupUsable: false, rewriteAvailable: true, transcriptionUsable: false };
     const llamaModels = s.llama.choices?.length ?? s.llama.models.length;
     return {
       loaded: true,
       setupDone: !!v.setupDone,
-      managedEngine: s.whisper.engine?.origin === 'managed' || s.llama.engine?.origin === 'managed',
+      engineFound: !!s.whisper.binary || !!s.llama.binary,
       models: s.whisper.models.length + llamaModels,
       localCleanupUsable: v.cleanupEngine !== 'none' && (v.cleanupEngine !== 'llamaCpp' || llamaModels > 0),
       rewriteAvailable: s.rewrite?.available ?? true,
