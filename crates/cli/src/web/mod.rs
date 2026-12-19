@@ -17,6 +17,7 @@ mod first_launch;
 pub(crate) mod hub;
 mod import;
 pub(crate) mod manifest;
+mod permissions_view;
 mod profiles_io;
 mod sinks;
 mod trial;
@@ -904,6 +905,24 @@ fn handle(ctx: &Context, mut request: Request) {
             }
         }
         (Method::Get, "api/premier-lancement/etat") => ok(request, first_launch_state(ctx)),
+        // Autorisations du système (accueil, écran 2) : lues sans rien demander ; ouvrir le panneau d'une autorisation (désignée par son
+        // identifiant, jamais par une adresse) ; relancer Scriibe quand une autorisation donnée après le lancement n'est pas prise en compte.
+        (Method::Get, "api/autorisations") => ok(request, permissions_view::current()),
+        (Method::Post, "api/autorisations/ouvrir") => {
+            match permissions_view::open(input["id"].as_str().unwrap_or(""), &scriibe_platform::permissions::open_settings) {
+                Ok(()) => ok(request, json!({"ok": true})),
+                Err((status, message)) => fail(request, status, message),
+            }
+        }
+        (Method::Post, "api/autorisations/relancer") => {
+            ok(request, json!({"ok": true}));
+            let app = ctx.app.clone();
+            ctx.app.log.write("accueil: relance de Scriibe demandée pour prendre en compte une autorisation");
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(800));
+                restart(&app, update::Relaunch::Plain);
+            });
+        }
         // Les versions du catalogue livré et leur état sur cet ordinateur ; l'installation passe par `api/downloads/start` avec l'identifiant
         // `programme@version` (mise en service) ou `programme@version#a-cote` (installée à côté, sans bascule).
         (Method::Post, "api/engines/versions") => {
@@ -2450,6 +2469,9 @@ mod tests {
             "api/models",
             "api/downloads",
             "api/premier-lancement/etat",
+            "api/autorisations",
+            "api/autorisations/ouvrir",
+            "api/autorisations/relancer",
             "api/update",
             "api/update/revert",
             "api/models/delete",

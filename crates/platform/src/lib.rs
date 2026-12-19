@@ -24,6 +24,7 @@ pub mod motion;
 pub mod open;
 pub mod paste;
 pub mod pending_update;
+pub mod permissions;
 mod portal_files;
 pub mod preserve;
 pub mod profiles;

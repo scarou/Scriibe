@@ -12,6 +12,7 @@ mod foreground;
 mod keyboard;
 mod media;
 mod paste;
+pub(crate) mod permissions;
 mod sounds;
 
 pub use credentials::{set_credential, KeychainSecrets};

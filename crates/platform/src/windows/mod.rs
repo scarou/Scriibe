@@ -8,6 +8,7 @@ pub mod file_dialog;
 mod foreground;
 mod keyboard;
 mod paste;
+pub(crate) mod permissions;
 mod sounds;
 pub mod tray;
 

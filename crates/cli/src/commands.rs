@@ -307,6 +307,8 @@ pub fn run() -> Result<(), String> {
         history: Some(Arc::new(SwitchHistory(sinks.clone()))),
         indicator: Arc::new(TeeIndicator(sinks.clone())),
     };
+    // L'état des autorisations du système au lancement, avant de brancher la touche et le collage (accueil : « Relancer Scriibe »).
+    scriibe_platform::permissions::note_launch();
     let app = Arc::new(build(config, log, platform, choices));
     #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     if let Ok(mut slot) = menu_source.lock() {

@@ -14,6 +14,7 @@
     type InstallState, type Plan,
   } from '../lib/firstLaunch';
   import Card from './Card.svelte';
+  import Permissions from './Permissions.svelte';
 
   let { onother, onclose }: { onother: () => void; onclose: () => void } = $props();
 
@@ -182,8 +183,8 @@
       <p class="muted">{t('Préparation de la liste…')}</p>
     {/if}
 
-    <!-- Emplacement du bloc « Autorisations » (tâche 3c) : micro, surveillance de l'entrée, accessibilité sur Mac ; micro sur Windows ; raccourcis GNOME sur Linux. -->
-    <div class="permissions-slot" data-slot="autorisations"></div>
+    <!-- Bloc « Autorisations » (3c) : micro, surveillance de l'entrée, accessibilité sur Mac ; micro sur Windows ; fenêtres de GNOME sur Linux. -->
+    <Permissions />
 
     <div class="row">
       {#if phase === 'failed'}<button class="primary" onclick={() => void retry()} disabled={starting}>{t('Réessayer')}</button>{/if}
@@ -216,5 +217,4 @@
   .line { display: flex; justify-content: space-between; gap: 8px; margin: 10px 0 3px; font-size: 0.9rem; }
   .line.total { font-size: 1rem; }
   .trial { width: 100%; box-sizing: border-box; margin: 8px 0; font: inherit; }
-  .permissions-slot:empty { display: none; }
 </style>
