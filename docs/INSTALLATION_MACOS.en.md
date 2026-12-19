@@ -4,162 +4,97 @@
 
 Other systems: [Windows](INSTALLATION_WINDOWS.en.md) · [Linux](INSTALLATION_LINUX.en.md)
 
-**Comfortable with the Terminal, or want online engines, building from source or a manual update?** See the [guide for experienced users](INSTALLATION_MACOS_EXPERT.en.md). This guide does not need any of that.
+**Comfortable with the Terminal, or want Homebrew, installing by hand, online engines, compiling or updating by hand?** See the [guide for experienced users](INSTALLATION_MACOS_EXPERT.en.md). This guide does not need any of that: **no command to type, no Terminal**.
 
-This guide is written for someone who has never installed this kind of program. No computer knowledge is needed. Do the steps **in order**, one at a time. Each step ends with a sentence “**It worked when…**”: if that is not the case, do not move on to the next step, go to “If it does not work” at the end.
+This guide is written for someone who has never installed this kind of program. No computer knowledge is needed. Do the steps **in order**, one at a time. Each step ends with a sentence “**It worked when…**”: if that is not the case, do not go on to the next one, go to the “If it does not work” section at the end.
 
-The Scriibe window can be switched between French and English (**Settings → Appearance → Interface language**); the labels below are the English ones.
+**What you need**: a Mac with an Apple chip (M1 or later), macOS 14 or later, an Internet connection, a microphone (the Mac’s is enough). **Time**: about 15 minutes, much of it waiting for downloads.
 
-**What you need**: a Mac with Apple silicon (M1 or later), macOS 14 or later, an Internet connection, a microphone (the Mac's own is enough). **Time**: about 30 minutes, much of it waiting for downloads.
-
-> **Status of this guide**: written from what has been tried on its author's own Mac. It has **not yet been followed to the letter by a beginner on a brand-new Mac** (steps 1 to 3 and the Homebrew installation in step 5 in particular). If a step does not go as written, note which one and the message shown, and tell the person who gave you Scriibe.
+> **State of this guide**: written from the path designed for the first launch. It has **not yet been followed to the letter by a beginner on a new Mac**. If a step does not go as written, note which one and the message shown, and tell the person who gave you Scriibe.
 
 ## Step 0 — Check your Mac
 
-1. Click the Apple menu  at the top left of the screen, then **About This Mac**.
+1. Click the apple  at the top left of the screen, then **About This Mac**.
 2. Look at the **Chip** line: it must start with **Apple M** (for example “Apple M1”). Also look at the **macOS** version: 14 or later.
 
-**It worked when** the chip is an “Apple M…” and macOS is version 14 or later. If the chip says “Intel”, Scriibe does not work on this Mac yet: stop here.
+**It worked when** the chip is an “Apple M…” and macOS is version 14 or later. If the chip is “Intel”, Scriibe does not yet work on this Mac: stop here.
 
-## Step 1 — Download Scriibe
+## Step 1 — Download the installer
 
-1. Open your browser (Safari, for example) and go to `https://github.com/scarou/Scriibe/releases`. It is a public page: you do not need an account.
-2. Find the latest version: it is the one **at the very top of the page** (the highest number).
-3. Under that version, look for the **Assets** section. Click the file whose name ends in **`-macos.zip`** (it starts with “Scriibe”). Do not click “Source code”.
-4. The file lands in your **Downloads** folder.
+Scriibe is downloaded **from a single address, its author’s**: `https://github.com/scarou/Scriibe`. Do not get it anywhere else.
 
-**It worked when** the file `Scriibe-…-macos.zip` is in your **Downloads** folder.
+1. Open your browser (Safari, for example) and go to `https://github.com/scarou/Scriibe`. It is a public page: you need no account.
+2. Click **Download for Mac**. The file **`Scriibe-macos.dmg`** arrives in the **Downloads** folder. (Direct link: `https://github.com/scarou/Scriibe/releases/latest/download/Scriibe-macos.dmg`.)
+
+**It worked when** the file `Scriibe-macos.dmg` is in your **Downloads** folder. A “.dmg” file is a disk image: a kind of virtual USB stick that holds the application.
 
 ## Step 2 — Install Scriibe
 
-1. Open the **Finder** (the blue and white face icon in the Dock at the bottom of the screen), then click **Downloads** in the left column.
-2. Double-click the zip file: a **Scriibe** icon (a feather) appears next to it.
-3. Drag this **Scriibe** icon onto the **Applications** folder in the left column of the Finder (hold the click, move, release).
+1. Open the **Finder** (the blue and white face icon, in the Dock at the bottom of the screen), then click **Downloads** in the left column.
+2. Double-click **`Scriibe-macos.dmg`**: a window opens, with **Scriibe** and the **Applications** folder, and an arrow between them.
+3. Drag **Scriibe** onto **Applications** (hold the click, move, release).
 
 **It worked when** you see **Scriibe** when you open the **Applications** folder.
 
 ## Step 3 — Open Scriibe for the first time
 
-macOS shows a warning the first time, because Scriibe is not signed by Apple. This is normal, and it only happens once.
+macOS shows a warning at the first launch, because Scriibe is not signed by a paid Apple account. This is normal, it happens only once, and **only if the file really came from the address in step 1**.
 
-1. In **Applications**, double-click **Scriibe**. macOS shows a message saying it cannot verify the developer. Click **OK** (or **Done**). Scriibe does not open: this is expected.
-2. Click the Apple menu , then **System Settings**. In the left column, click **Privacy & Security**.
+1. In **Applications**, double-click **Scriibe**. macOS shows a message saying it cannot verify the developer. Click **Done**. Scriibe does not open: this is expected.
+2. Click the apple , then **System Settings**. In the left column, click **Privacy & Security**.
 3. Scroll down to the **Security** section. A line says “Scriibe” was blocked. Click **Open Anyway**.
-4. If the Mac asks for your password (your session's), enter it. Confirm by clicking **Open**.
+4. If the Mac asks for your password (your session’s), type it. Confirm by clicking **Open**.
 
-**It worked when** the Scriibe window opens **and** a small icon appears at the top right of the screen, near the clock (this is the “menu bar”). There is no Scriibe icon in the Dock: this is intentional.
+**It worked when** the Scriibe window opens **and** a small icon appears at the top right of the screen, near the clock (this is the “menu bar”). There is no Scriibe icon in the Dock: this is intended.
 
-## Step 4 — Grant the three permissions
+## Step 4 — Install everything
 
-Scriibe needs three permissions. For **each** one, do this:
+The first time, Scriibe opens on **Home**. The programs that do the work and the “models” (the big files that learned to hear and to write) are not there yet: Scriibe puts them in place for you, **after your agreement**.
 
-1. Click the Apple menu , **System Settings**, then **Privacy & Security**.
-2. Click the section named in the table below.
-3. In the list, **turn on the Scriibe switch**. If Scriibe is not in the list, it usually appears after macOS's first request; otherwise click the **+** at the bottom of the list and choose Scriibe in **Applications**.
-4. Click the Scriibe icon in the menu bar, then **Quit Scriibe**. Open it again (double-click Scriibe in **Applications**). Without this restart the permission is not taken into account.
+1. Read the list: for each item, its name, its size and its source. Check the interface language and the dictation language.
+2. Click **Install everything** (the total size is in the button): this is your agreement for the whole list. Scriibe chooses what suits your Mac (smaller models with 8 GB of memory; bigger ones from 16 GB). Each file is checked on arrival.
+3. The bars move, one per item. **You can go on to step 5 in the meantime.** If an item fails, the line says why: click **Try again**.
 
-| Section | What it is for |
+**It worked when** every bar is full and every line shows **✔ installed**.
+
+## Step 5 — Give the three permissions, then try
+
+Under the bars, the **Permissions** block lists the three permissions Scriibe needs. For **each** one:
+
+1. Click **Open the setting**: System Settings opens on the right panel.
+2. **Turn Scriibe’s switch on** in the list. If macOS shows a request itself, click **Allow**.
+3. Come back to Scriibe: the **✔** next to the line lights up by itself (Scriibe re-reads the state every 2 seconds).
+
+| Permission | What it is for |
 |---|---|
 | **Microphone** | Hearing your voice. |
-| **Input Monitoring** | Knowing when you hold the dictation key (the **right Option** key). |
-| **Accessibility** (on some macOS versions it is labelled differently: it is the one that lets an app control the computer) | Pasting the text where you are writing, and noticing a selected text. Without it the text stays waiting: **⌘V** pastes it by hand. |
+| **Input monitoring** | Knowing when you hold the dictation key (the **right Option** key). |
+| **Accessibility** | Pasting the text where you write. |
 
-macOS may also show a request window of its own: click **Allow**, then quit and reopen Scriibe as above.
+If the **Relaunch Scriibe** button appears, click it: macOS takes some permissions into account only at startup. Scriibe reopens by itself; if the installation was not finished, click **Install everything** again: what is already received is kept.
 
-**It worked when** the three Scriibe switches are on and you have reopened Scriibe after the last one.
+When everything is installed and allowed, click **Go to the test**:
 
-## Step 5 — Install two small programs
+1. Click in the window’s **text area**.
+2. **Hold the right Option key** (bottom right of the keyboard, to the right of the space bar). A small pill appears: wait until it shows “Listening…”.
+3. Say “Hello, I am testing Scriibe.”, then **release**. After a second or two, the text appears in the area.
+4. Click **Finish**.
 
-Scriibe transcribes your voice with two programs that run **on your Mac** (your voice and text do not leave the Mac). On a Mac they are installed through the **Terminal**, a window where you type commands. You do not have to understand anything: just **copy** each command and **paste** it.
-
-**How to open the Terminal**: press **⌘ (Command) and Space** together, type **Terminal**, then press **Return**. A white or black window opens.
-
-**How to run a command**: select the command in this guide, copy it (**⌘C**), click inside the Terminal window, paste (**⌘V**), then press **Return**. Wait for the Terminal to be “done”: it is when a new line ends with the **%** sign and the cursor waits. Do not close the window before.
-
-### 5a — Check whether Homebrew is already there
-
-Homebrew is a program that installs other programs. Paste this command, then Return:
-
-```bash
-brew --version
-```
-
-- If the Terminal answers with a number (for example “Homebrew 4…”), **go straight to step 5c**.
-- If it answers “**command not found: brew**”, do step 5b.
-
-### 5b — Install Homebrew (only if step 5a answered “command not found”)
-
-1. Open `https://brew.sh` in the browser. The command to copy is shown at the top of the page, under “Install Homebrew”. It is also reproduced here:
-
-```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-```
-
-2. Paste it into the Terminal, then Return.
-3. The Terminal asks for a **password**: it is your Mac session's. **Nothing appears as you type**, not even dots: this is normal. Type it, then Return.
-4. It then asks you to press **Return** to continue (“Press RETURN”). Do so. macOS may offer to install “command line developer tools”: accept, and wait until it finishes (several minutes).
-5. At the end, Homebrew prints a text containing the words **Next steps**. Then run these two commands, one after the other (paste, Return, then paste the next, Return):
-
-```bash
-echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile
-```
-
-```bash
-eval "$(/opt/homebrew/bin/brew shellenv)"
-```
-
-6. Redo step 5a: this time `brew --version` must answer with a number.
-
-### 5c — Install the transcription program
-
-```bash
-brew install whisper-cpp
-```
-
-Wait for it to finish (a few minutes; many lines scroll by, this is normal).
-
-### 5d — Install the cleanup program
-
-```bash
-brew install llama.cpp
-```
-
-Wait for it to finish, the same way.
-
-**It worked when** both commands have finished (the **%** sign is back) without the word **Error** in red in the last lines. You can close the Terminal.
-
-## Step 6 — Download the models in Scriibe
-
-“Models” are the files that hold the intelligence of transcription and cleanup. Scriibe downloads them for you and **downloads nothing without your consent**: before each download it shows the name, the size and the source.
-
-1. Open Scriibe (menu bar icon → **Open Scriibe**, or the window is already open).
-2. Click **Engines and models** in the menu. Find the **Installation status** card: it says what is missing.
-3. Further down, in the **Recommended models** card, find the **Whisper “base” model**. Click **See the size and source**, read, then click **Download**. Wait for the progress bar to finish.
-4. In the same card, do the same for a cleanup model: **“Qwen 2.5 1.5 B”** (about 1 GB) is fine to start with.
-5. **The “Programs” card** offers two buttons (Scriibe's own whisper-server and llama-server, checked against the author's signature: “See the size and source”, then confirm) and recalls the two Homebrew commands of step 5. Either is enough: if both are there, Scriibe uses its own.
-6. Higher up in the same **Engines and models** page, choose **Whisper** for transcription and **llama.cpp** for cleanup.
-
-**It worked when** the **Installation status** card no longer reports anything missing.
-
-## Step 7 — Try it
-
-1. Open **TextEdit** (look for it with **⌘ + Space**, like the Terminal) and choose **File → New**: an empty page opens. Click in it to put the cursor there.
-2. **Hold the right Option key** (bottom right of the keyboard, to the right of the space bar). A small indicator appears: wait until it shows “Listening…”.
-3. Say a complete sentence, for example “Hello, I am testing Scriibe.”
-4. **Release** the key. After a second or two, the text appears on the page.
-
-**It worked when** your sentence is written in TextEdit.
+**It worked when** the three ✔ are lit and the window shows “It worked!”. You can now dictate wherever you like: Notes, Mail, Word…
 
 ## If it does not work
 
 | What you see | What to do |
 |---|---|
-| Nothing happens when you hold the key | Check the **Input Monitoring** permission (step 4), then quit and reopen Scriibe. |
-| The indicator shows, but no text appears | Check the **Accessibility** permission (step 4). Meanwhile the text is ready to paste: press **⌘V**. |
-| The indicator stays stuck waiting although you released the key | Most of the time, press the key again, then release it: the indicator unblocks. |
-| The text is empty or wrong | Check the **Microphone** permission (step 4) and that you downloaded a Whisper model (step 6). |
-| Anything else | In Scriibe: **Settings → Measurements and trials**, card **Report to paste to me**, button **Copy the report**. Paste it into a message to the person who gave you Scriibe: the report does not contain the text of your dictations. |
+| macOS says Scriibe “is damaged” or does not offer “Open Anyway” | Check that the file comes from `https://github.com/scarou/Scriibe`, then redo step 3: the option appears in **Privacy & Security** only after you have tried to open Scriibe once. |
+| A download fails | Click **Try again**: a passing failure of GitHub or Hugging Face happens, and what is already received is kept. |
+| A permission line has no ✔ although the switch is on | Click **Relaunch Scriibe** if it is offered; otherwise quit Scriibe (menu bar icon → **Quit Scriibe**) and reopen it. |
+| Nothing happens when you hold the key | Check the **Input monitoring** permission, then relaunch Scriibe. |
+| The pill shows, but the text does not appear | Check the **Accessibility** permission. Meanwhile, the text is ready to paste: press **⌘V**. |
+| The pill stays stuck waiting although you released the key | Press the key again, then release it: the pill unlocks. |
+| The text is empty or wrong | Check the **Microphone** permission and that the installation is finished (step 4). |
+| Something else | In Scriibe: **Measurements and trials**, **Report to paste to me** card, **Copy the report** button (page shown with “Show everything (advanced view)” in the menu). Paste it into a message to the person who gave you Scriibe: the report does not contain the text of your dictations. |
 
 ## Later: installing an update
 
-In Scriibe: **Settings → Update** → **Check for a new version** → **Install and restart**, then confirm. Scriibe reopens by itself. Settings, history and dictionary are kept. If this fails, see the [guide for experienced users](INSTALLATION_MACOS_EXPERT.en.md) (manual update).
+In Scriibe: **Data and system → Scriibe version** → **Check for a new version** → **Install and restart**, then confirm. Scriibe reopens by itself. Settings, history and dictionary are kept. If it fails, see the [guide for experienced users](INSTALLATION_MACOS_EXPERT.en.md) (updating by hand).

@@ -4,13 +4,13 @@
 
 Autres systèmes : [macOS](INSTALLATION_MACOS.md) · [Linux](INSTALLATION_LINUX.md)
 
-**Vous êtes à l'aise avec les lignes de commande, ou vous voulez les moteurs en ligne, la compilation ou la mise à jour à la main ?** Voir le [guide pour connaisseurs](INSTALLATION_WINDOWS_EXPERT.md). Ce guide-ci n'en a pas besoin.
+**Vous êtes à l'aise avec les lignes de commande, ou vous voulez l'installation à la main, les moteurs en ligne, la compilation ou la mise à jour à la main ?** Voir le [guide pour connaisseurs](INSTALLATION_WINDOWS_EXPERT.md). Ce guide-ci n'en a pas besoin.
 
 Ce guide est écrit pour une personne qui n'a jamais installé ce genre de programme. Aucune connaissance en informatique n'est nécessaire. Faites les étapes **dans l'ordre**, une à la fois. Chaque étape se termine par une phrase « **C'est réussi quand…** » : si ce n'est pas le cas, ne passez pas à la suivante, allez à la rubrique « Si ça ne marche pas » à la fin.
 
-**Ce qu'il faut** : un PC sous Windows 10 ou 11 (64 bits), une connexion Internet, un micro. **Durée** : environ 30 minutes, dont une grande partie d'attente pendant les téléchargements. Aucun compte n'est nécessaire.
+**Ce qu'il faut** : un PC sous Windows 10 ou 11 (64 bits), une connexion Internet, un micro. **Durée** : environ 10 minutes, dont une grande partie d'attente pendant les téléchargements. Aucun compte ni droit d'administrateur n'est nécessaire.
 
-> **État de ce guide** : écrit d'après ce qui est essayé sur le PC de son auteur. Il n'a **pas encore été suivi à la lettre par une personne débutante sur un PC neuf**. Si une étape ne se passe pas comme écrit, notez laquelle et le message affiché, et dites-le à la personne qui vous a donné Scriibe.
+> **État de ce guide** : écrit d'après le parcours conçu pour le premier lancement. Il n'a **pas encore été suivi à la lettre par une personne débutante sur un PC neuf**. Si une étape ne se passe pas comme écrit, notez laquelle et le message affiché, et dites-le à la personne qui vous a donné Scriibe.
 
 ## Étape 0 — Vérifier votre PC
 
@@ -19,87 +19,72 @@ Ce guide est écrit pour une personne qui n'a jamais installé ce genre de progr
 
 **C'est réussi quand** le système est en 64 bits et que c'est Windows 10 ou 11. Sinon, Scriibe ne fonctionne pas sur ce PC : arrêtez-vous là.
 
-## Étape 1 — Télécharger Scriibe
+## Étape 1 — Télécharger l'installateur
 
-**Le plus simple** : cliquez sur ce lien, le téléchargement de `scriibe-windows-x64.zip` démarre tout seul : [**Télécharger Scriibe pour Windows**](https://github.com/scarou/Scriibe/releases/latest/download/scriibe-windows-x64.zip). Si ça ne démarre pas, suivez les points ci-dessous. N'utilisez pas « Code → Download ZIP » sur la page du projet : ce sont les sources, pas le programme.
+Scriibe se télécharge **depuis une seule adresse, celle de son auteur** : `https://github.com/scarou/Scriibe`. Ne le prenez nulle part ailleurs.
 
-1. Ouvrez votre navigateur (Edge, Chrome…) et allez à l'adresse `https://github.com/scarou/Scriibe/releases`. C'est une page publique : vous n'avez besoin d'aucun compte.
-2. Repérez la version la plus récente : c'est celle **tout en haut de la page** (le numéro le plus élevé).
-3. Sous cette version, cherchez la rubrique **Assets** (cliquez dessus si elle est repliée). Cliquez sur le fichier **`scriibe-windows-x64.zip`**. Ne cliquez pas sur « Source code ».
-4. Si le navigateur demande de confirmer le téléchargement (« Conserver »), acceptez. Le fichier arrive dans le dossier **Téléchargements**.
+1. Ouvrez votre navigateur (Edge, Chrome…) et allez à l'adresse `https://github.com/scarou/Scriibe`. C'est une page publique : vous n'avez besoin d'aucun compte.
+2. Cliquez sur **Télécharger pour Windows**. Le fichier **`Scriibe-windows-setup.exe`** est téléchargé. (Lien direct : `https://github.com/scarou/Scriibe/releases/latest/download/Scriibe-windows-setup.exe`.)
+3. Si le navigateur demande de confirmer le téléchargement (**Conserver**, parfois derrière les trois points **…**), acceptez.
 
-**C'est réussi quand** le fichier `scriibe-windows-x64.zip` est dans votre dossier **Téléchargements**. S'il manque dans la liste « Assets », attendez quelques minutes (il est ajouté peu après la publication) et rechargez la page.
+**C'est réussi quand** le fichier `Scriibe-windows-setup` est dans votre dossier **Téléchargements**. Windows cache souvent la fin des noms : le fichier peut s'appeler seulement « Scriibe-windows-setup » (type « Application »).
 
 ## Étape 2 — Installer Scriibe
 
-1. Ouvrez l'**Explorateur de fichiers** (l'icône de dossier jaune dans la barre des tâches), puis cliquez sur **Téléchargements** dans la colonne de gauche.
-2. Faites un **clic droit** sur le fichier zip, puis **Extraire tout…**.
-3. Dans la fenêtre qui s'ouvre, effacez l'adresse proposée et tapez **`C:\scriibe`**, puis cliquez sur **Extraire**.
+1. Ouvrez l'**Explorateur de fichiers** (l'icône de dossier jaune dans la barre des tâches), cliquez sur **Téléchargements** dans la colonne de gauche, puis double-cliquez sur **Scriibe-windows-setup**.
+2. Windows affiche un avertissement, parce que Scriibe n'a pas de signature payante (cela coûte cher). C'est normal, et cela n'arrive qu'une seule fois. Si une fenêtre bleue **« Windows a protégé votre ordinateur »** apparaît : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
+3. Cliquez sur **Installer**. L'installation se fait **pour votre compte seulement** : aucun mot de passe ni droit d'administrateur n'est demandé.
+4. Laissez cochée la case **Ouvrir Scriibe**, puis cliquez sur **Terminer**.
 
-**C'est réussi quand** le dossier `C:\scriibe` s'ouvre et contient un fichier **`scriibe.exe`**.
+**C'est réussi quand** la dernière fenêtre de l'installateur se ferme et que Scriibe s'ouvre.
 
 ## Étape 3 — Ouvrir Scriibe pour la première fois
 
-Windows affiche un avertissement au premier lancement, parce que Scriibe n'est pas signé (cela coûte cher). C'est normal, et cela n'arrive qu'une seule fois.
-
-1. Dans `C:\scriibe`, double-cliquez sur **`scriibe.exe`**.
-2. Si une fenêtre bleue **« Windows a protégé votre ordinateur »** apparaît : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
-3. Une fenêtre noire s'ouvre (c'est le journal : laissez-la ouverte, ne la fermez pas), puis la fenêtre de Scriibe s'ouvre.
+L'installateur a ouvert Scriibe. **Aucune fenêtre noire** n'apparaît. Plus tard, pour l'ouvrir : touche **Windows**, tapez **Scriibe**, Entrée.
 
 Fermer la fenêtre de Scriibe ne quitte pas le programme : pour le quitter vraiment, faites un clic droit sur son icône près de l'horloge, puis **Quitter**. Pour la rouvrir : clic droit sur l'icône, puis **Ouvrir Scriibe**.
 
 **C'est réussi quand** la fenêtre de Scriibe s'ouvre **et** qu'une petite icône ronde grise apparaît près de l'horloge, en bas à droite de l'écran. Si l'icône est cachée, cliquez sur la petite flèche **^** à gauche de l'horloge.
 
-## Étape 4 — Autoriser le micro
+## Étape 4 — Tout installer
+
+La première fois, Scriibe s'ouvre sur l'**Accueil**. Les programmes qui font le travail (l'un transcrit votre voix, l'autre met le texte au propre) et les « modèles » (les gros fichiers qui ont appris à entendre et à écrire) ne sont pas encore là : Scriibe les pose pour vous, **après votre accord**.
+
+1. Lisez la liste : pour chaque élément, son nom, sa taille et sa source. Vérifiez la langue de l'interface et la langue dictée. Sans carte graphique, la liste dit que la mise au propre n'est pas installée (la transcription seule fonctionne) ; le lien **Choisir autrement** permet de prendre un petit modèle de mise au propre.
+2. Cliquez sur **Tout installer** (la taille totale est dans le bouton) : c'est votre accord pour toute la liste. Chaque fichier est vérifié à la réception.
+3. Les barres avancent, une par élément. **Vous pouvez passer à l'étape 5 pendant ce temps.** Si un élément échoue, la ligne dit pourquoi : cliquez sur **Réessayer**.
+
+**C'est réussi quand** chaque barre est pleine et que chaque ligne affiche **✔ installé**.
+
+## Étape 5 — Autoriser le micro, puis essayer
 
 1. Si Windows demande l'accès au micro, cliquez sur **Oui**.
-2. Sinon, ou si vous avez refusé : appuyez sur la touche **Windows**, tapez **Paramètres de confidentialité du microphone**, ouvrez le résultat, et activez **Accès au microphone**, puis **Laisser les applications de bureau accéder à votre microphone**.
+2. Sinon, rien à faire : si le micro est bloqué, une ligne **Autorisations** apparaît sous les barres avec un bouton **Ouvrir Confidentialité → Microphone**. Cliquez dessus, puis activez **Accès au microphone** et **Laisser les applications de bureau accéder à votre microphone**. La ligne disparaît toute seule.
+3. Quand tout est installé, cliquez sur **Passer à l'essai**. Cliquez dans la **zone de texte** de la fenêtre.
+4. **Maintenez la touche Ctrl de droite** (en bas à droite du clavier, à droite de la barre d'espace). Une petite pastille apparaît : attendez qu'elle affiche « J'écoute… ».
+5. Dites « Bonjour, je teste Scriibe. », puis **relâchez**. Au bout d'une ou deux secondes, le texte apparaît dans la zone.
+6. Cliquez sur **Terminer**.
 
-**C'est réussi quand** ces deux interrupteurs sont activés. Aucune autre autorisation n'est nécessaire sous Windows.
-
-## Étape 5 — Télécharger les programmes dans Scriibe
-
-Scriibe a besoin de deux petits programmes : l'un transcrit votre voix, l'autre met le texte au propre. Scriibe les télécharge pour vous et **ne télécharge rien sans votre accord** : avant chaque téléchargement, il montre le nom, la taille et la source. Il n'y a rien à installer à part.
-
-1. Dans la fenêtre de Scriibe, cliquez sur **Moteurs et modèles** dans le menu. La carte **État de l'installation** dit ce qui manque.
-2. Plus bas, dans la carte **Les programmes**, repérez **whisper-server** (la transcription). Cliquez sur **Voir la taille et la source**, lisez, puis cliquez sur **Télécharger**. Attendez la fin de la barre de progression : le mot **✔ installé** apparaît.
-3. Faites de même pour **llama-server (processeur)** (la mise au propre). Choisissez la version « processeur » : c'est la plus simple et elle convient à tous les PC.
-
-**C'est réussi quand** les deux programmes affichent **✔ installé**.
-
-## Étape 6 — Télécharger les modèles dans Scriibe
-
-Les « modèles » sont les fichiers qui contiennent l'intelligence de la transcription et de la mise au propre. Même principe : rien n'est téléchargé sans votre accord.
-
-1. Toujours dans **Moteurs et modèles**, descendez à la carte **Modèles recommandés**.
-2. Repérez le **Modèle Whisper « base »**. Cliquez sur **Voir la taille et la source**, lisez, puis cliquez sur **Télécharger**. Attendez la fin de la barre de progression.
-3. Dans la même carte, faites de même pour un modèle de mise au propre : **« Qwen 2.5 1,5 B »** (environ 1 Go) convient pour commencer.
-4. Plus haut dans la même page **Moteurs et modèles**, choisissez **Whisper** pour la transcription et **llama.cpp** pour la mise au propre.
-
-**C'est réussi quand** la carte **État de l'installation** ne signale plus rien qui manque (que des ✔).
-
-## Étape 7 — Essayer
-
-1. Ouvrez le **Bloc-notes** (touche **Windows**, tapez **Bloc-notes**, Entrée). Cliquez dans la page vide pour y mettre le curseur.
-2. **Maintenez la touche Ctrl de droite** (en bas à droite du clavier, à droite de la barre d'espace). Une petite pastille apparaît : attendez qu'elle affiche « J'écoute… ».
-3. Dites une phrase complète, par exemple « Bonjour, je teste Scriibe. »
-4. **Relâchez** la touche. Au bout d'une ou deux secondes, le texte apparaît dans la page.
-
-**C'est réussi quand** votre phrase s'écrit dans le Bloc-notes.
+**C'est réussi quand** la fenêtre affiche « C'est réussi ! ». Windows ne demande aucune autre autorisation. Vous pouvez maintenant dicter où vous voulez : Bloc-notes, Word…
 
 ## Si ça ne marche pas
 
 | Ce que vous voyez | Ce qu'il faut faire |
 |---|---|
 | La fenêtre de Scriibe ne s'ouvre pas | Clic droit sur l'icône près de l'horloge (cliquez sur la flèche **^** si elle est cachée), puis **Ouvrir Scriibe**. |
-| Windows bloque `scriibe.exe` sans proposer « Exécuter quand même » | Clic droit sur `scriibe.exe` → **Propriétés** → cochez **Débloquer** en bas → **OK**, puis relancez. |
-| Rien ne se passe quand vous maintenez la touche | Dictez dans une autre fenêtre que celle de Scriibe (le Bloc-notes). Vérifiez que Scriibe tourne (icône près de l'horloge) et que l'étape 4 est faite. |
+| Windows bloque l'installateur sans proposer « Exécuter quand même » | Clic droit sur `Scriibe-windows-setup` → **Propriétés** → cochez **Débloquer** en bas → **OK**, puis relancez. |
+| L'installateur dit que Scriibe est déjà installé dans `C:\scriibe` | Vous l'aviez installé à la main : mettez-le à jour depuis Scriibe (**Données et système → Version de Scriibe**) plutôt que de le réinstaller. |
+| Un téléchargement échoue | Cliquez sur **Réessayer** : un échec passager de GitHub ou d'Hugging Face arrive, et ce qui est déjà reçu est conservé. |
+| Rien ne se passe quand vous maintenez la touche | Dictez dans une autre fenêtre que celle de Scriibe (le Bloc-notes). Vérifiez que Scriibe tourne (icône près de l'horloge) et que le micro est autorisé (étape 5). |
 | La pastille s'affiche, mais le texte n'apparaît pas | Cliquez dans la page où écrire avant de maintenir la touche. |
 | La pastille reste bloquée en attente alors que vous avez relâché la touche | Appuyez de nouveau sur la touche, puis relâchez-la : la pastille se débloque. |
-| Le texte est vide ou faux | Vérifiez l'étape 4 (micro) et que les étapes 5 et 6 sont toutes à ✔. |
-| Un téléchargement échoue | Recommencez le même téléchargement : un échec passager de GitHub ou d'Hugging Face arrive. |
-| Autre chose | Dans Scriibe : **Réglages → Mesures et essais**, carte **Rapport à me coller**, bouton **Copier le rapport**. Collez-le dans un message à la personne qui vous a donné Scriibe : le rapport ne contient pas le texte de vos dictées. |
+| Le texte est vide ou faux | Vérifiez le micro (étape 5) et que l'installation est terminée (étape 4). |
+| Autre chose | Dans Scriibe : **Mesures et essais**, carte **Rapport à me coller**, bouton **Copier le rapport** (page visible avec « Afficher tout (affichage avancé) » dans le menu). Collez-le dans un message à la personne qui vous a donné Scriibe : le rapport ne contient pas le texte de vos dictées. |
+
+## Désinstaller
+
+Paramètres Windows → **Applications** → **Applications installées** → Scriibe → **Désinstaller**. Le désinstalleur demande s'il doit supprimer aussi vos réglages, votre historique, vos modèles et vos moteurs : la réponse par défaut est **Non**.
 
 ## Plus tard : installer une mise à jour
 
-Dans Scriibe : **Réglages → Mise à jour** → **Chercher une nouvelle version** → **Installer et redémarrer**, puis confirmez. Scriibe se rouvre tout seul. Réglages, historique et dictionnaire sont conservés. Si cela échoue, voir le [guide pour connaisseurs](INSTALLATION_WINDOWS_EXPERT.md) (mise à jour à la main).
+Dans Scriibe : **Données et système → Version de Scriibe** → **Chercher une nouvelle version** → **Installer et redémarrer**, puis confirmez. Scriibe se rouvre tout seul. Réglages, historique et dictionnaire sont conservés. Si cela échoue, voir le [guide pour connaisseurs](INSTALLATION_WINDOWS_EXPERT.md) (mise à jour à la main).

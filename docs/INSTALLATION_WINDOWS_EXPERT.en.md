@@ -6,6 +6,10 @@ Other guides: [step-by-step installation for beginners](INSTALLATION_WINDOWS.en.
 
 This guide gathers what is not in the beginners' guide: the version built by the CI (route B), online engines, the engines in detail, the manual update, building from source and publishing a release.
 
+## Installing by hand (zip archive)
+
+The path from before the installer, kept for those who want a folder of their own (USB stick, another drive): download `scriibe-windows-x64.zip` (an attachment of the Release at `https://github.com/scarou/Scriibe/releases`, not “Source code”), right-click → **Extract All…** to `C:\scriibe`, then double-click `scriibe.exe` (SmartScreen: **More info** → **Run anyway**). Started this way, the program keeps a console window, which is its log. This archive is also the one the built-in update downloads: it stays published under this name. The installer (`Scriibe-windows-setup.exe`) refuses to install over an existing `C:\scriibe`: update it from Scriibe.
+
 ## Route B: latest version built by GitHub
 
 Useful between two releases, or if the zip is not yet attached to the latest one (the `release-windows.yml` workflow adds it a few minutes after publication).

@@ -6,6 +6,10 @@ Autres guides : [installation pas à pas pour débutants](INSTALLATION_MACOS.md)
 
 Ce guide suppose que vous savez utiliser le Terminal. Il regroupe ce qui ne figure pas dans le guide pour débutants : les moteurs en ligne, Homebrew en détail, la mise à jour à la main, la compilation depuis les sources, la dictée sur une sélection et la publication d'une version.
 
+## Installation à la main (archive zip)
+
+Le chemin d'avant le `.dmg`, gardé pour qui préfère ne pas passer par l'image disque : téléchargez `Scriibe-<version>-macos.zip` (pièce jointe de la Release sur `https://github.com/scarou/Scriibe/releases`, pas « Source code »), double-cliquez dessus, faites glisser **Scriibe** dans **Applications**, puis suivez l'étape 3 du guide pour débutants (avertissement de macOS, « Ouvrir quand même »). Ce zip est aussi celui que la mise à jour intégrée télécharge : il reste publié sous ce nom.
+
 ## Homebrew et les deux moteurs locaux
 
 Scriibe appelle deux programmes externes en HTTP, comme Scribe : `whisper-server` (transcription) et `llama-server` (mise au propre).
@@ -28,7 +32,7 @@ L'installation intégrée (**Réglages → Mise à jour → Chercher une nouvell
 1. Quitter Scriibe : icône de la barre des menus → **Quitter Scriibe**.
 2. Télécharger le zip de la version la plus récente sur `https://github.com/scarou/Scriibe/releases` (comparer son numéro à celui de **Réglages → Mise à jour**).
 3. Décompresser, glisser **Scriibe** dans **Applications**, **Remplacer**.
-4. Rouvrir. Réglages, historique et dictionnaire sont conservés (rangés à part). Les autorisations le sont normalement ; sinon, les redonner (étape 4 du guide pour débutants).
+4. Rouvrir. Réglages, historique et dictionnaire sont conservés (rangés à part). Les autorisations le sont normalement ; sinon, les redonner (étape 5 du guide pour débutants).
 
 ## Autorisations et signature
 

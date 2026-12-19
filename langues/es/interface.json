@@ -1809,7 +1809,7 @@
   "Windows bloque le micro pour les applications. Ouvre le réglage et autorise l’accès au microphone, y compris pour les applications de bureau.": "Windows bloquea el micrófono para las aplicaciones. Abre el ajuste y permite el acceso al micrófono, también para las aplicaciones de escritorio.",
   "Sous GNOME, le système va ouvrir lui-même une ou deux fenêtres : l’une pour le raccourci de dictée, l’autre pour le contrôle du clavier. Accepte-les : sans elles, la touche de dictée ne fonctionne pas.": "En GNOME, el propio sistema abrirá una o dos ventanas: una para el atajo de dictado y otra para el control del teclado. Acéptalas: sin ellas, la tecla de dictado no funciona.",
   "Pour entendre ta voix quand tu maintiens la touche.": "Para oír tu voz mientras mantienes la tecla.",
-  "Surveillance de l’entrée": "Supervisión de entrada",
+  "Surveillance de l’entrée": "Monitorización de entrada",
   "Pour savoir quand tu maintiens et relâches la touche de dictée, dans n’importe quelle appli.": "Para saber cuándo mantienes y sueltas la tecla de dictado, en cualquier aplicación.",
   "Accessibilité": "Accesibilidad",
   "Pour coller le texte dicté dans l’appli que tu utilises.": "Para pegar el texto dictado en la aplicación que usas.",

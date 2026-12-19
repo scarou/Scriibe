@@ -6,6 +6,18 @@ Other guides: [step-by-step installation for beginners](INSTALLATION_LINUX.en.md
 
 This guide assumes you can use a terminal. It gathers what is not in the beginners' guide: X11 sessions and other desktops, system dependencies, building `whisper-server`, online engines, the manual update and building from source.
 
+## Installing by hand (zip archive)
+
+The path from before the script, kept for those who want full control: download `scriibe-linux-x64.zip` (an attachment of the Release at `https://github.com/scarou/Scriibe/releases`, not “Source code”), then:
+
+```bash
+mkdir -p ~/scriibe && unzip -o ~/Downloads/scriibe-linux-x64.zip -d ~/scriibe
+chmod +x ~/scriibe/scriibe
+~/scriibe/scriibe
+```
+
+Replace `Downloads` with `Téléchargements` if needed; missing `unzip`: `sudo apt install -y unzip`. Started this way, the terminal stays busy (it is the log) and there is no launcher in the applications. This archive is also the one the built-in update downloads: it stays published under this name. The install script refuses to install over an existing `~/scriibe`: update it from Scriibe.
+
 ## Session type
 
 ```bash

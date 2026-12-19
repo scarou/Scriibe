@@ -6,6 +6,18 @@ Autres guides : [installation pas à pas pour débutants](INSTALLATION_LINUX.md)
 
 Ce guide suppose que vous savez utiliser un terminal. Il regroupe ce qui ne figure pas dans le guide pour débutants : les sessions X11 et les autres bureaux, les dépendances système, la compilation de `whisper-server`, les moteurs en ligne, la mise à jour à la main et la compilation depuis les sources.
 
+## Installation à la main (archive zip)
+
+Le chemin d'avant le script, gardé pour qui veut tout contrôler : téléchargez `scriibe-linux-x64.zip` (pièce jointe de la Release sur `https://github.com/scarou/Scriibe/releases`, pas « Source code »), puis :
+
+```bash
+mkdir -p ~/scriibe && unzip -o ~/Téléchargements/scriibe-linux-x64.zip -d ~/scriibe
+chmod +x ~/scriibe/scriibe
+~/scriibe/scriibe
+```
+
+Remplacez `Téléchargements` par `Downloads` si besoin ; `unzip` manquant : `sudo apt install -y unzip`. Lancé ainsi, le terminal reste occupé (c'est le journal) et il n'y a pas de lanceur dans les applications. Cette archive est aussi celle que la mise à jour intégrée télécharge : elle reste publiée sous ce nom. Le script d'installation refuse de s'installer par-dessus un `~/scriibe` existant : mettez-le à jour depuis Scriibe.
+
 ## Type de session
 
 ```bash

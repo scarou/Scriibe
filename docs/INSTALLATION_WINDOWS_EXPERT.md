@@ -6,6 +6,10 @@ Autres guides : [installation pas à pas pour débutants](INSTALLATION_WINDOWS.m
 
 Ce guide regroupe ce qui ne figure pas dans le guide pour débutants : la version compilée par la CI (voie B), les moteurs en ligne, les moteurs en détail, la mise à jour à la main, la compilation depuis les sources et la publication d'une version.
 
+## Installation à la main (archive zip)
+
+Le chemin d'avant l'installateur, gardé pour qui veut un dossier à soi (clé USB, autre lecteur) : téléchargez `scriibe-windows-x64.zip` (pièce jointe de la Release sur `https://github.com/scarou/Scriibe/releases`, pas « Source code »), clic droit → **Extraire tout…** vers `C:\scriibe`, puis double-cliquez sur `scriibe.exe` (SmartScreen : **Informations complémentaires** → **Exécuter quand même**). Lancé ainsi, le programme garde une fenêtre de console, qui est son journal. Cette archive est aussi celle que la mise à jour intégrée télécharge : elle reste publiée sous ce nom. L'installateur (`Scriibe-windows-setup.exe`) refuse de s'installer par-dessus un `C:\scriibe` existant : mettez-le à jour depuis Scriibe.
+
 ## Voie B : dernière version compilée par GitHub
 
 Utile entre deux Releases, ou si le zip n'est pas encore attaché à la dernière (il est ajouté par le workflow `release-windows.yml` quelques minutes après la publication).

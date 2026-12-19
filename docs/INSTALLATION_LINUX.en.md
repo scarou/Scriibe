@@ -4,17 +4,15 @@
 
 Other systems: [Windows](INSTALLATION_WINDOWS.en.md) · [macOS](INSTALLATION_MACOS.en.md)
 
-**Comfortable with the terminal, or want Xfce/X11, online engines, building from source or a manual update?** See the [guide for experienced users](INSTALLATION_LINUX_EXPERT.en.md). This guide does not need any of that.
+**Comfortable with the terminal, or want Xfce/X11, installing by hand, online engines, compiling or updating by hand?** See the [guide for experienced users](INSTALLATION_LINUX_EXPERT.en.md). This guide does not need any of that.
 
-This guide is written for someone who has never installed this kind of program. No computer knowledge is needed, but you will have to **copy a few commands into a terminal**: it is explained each time. Do the steps **in order**, one at a time. Each step ends with a sentence “**It worked when…**”: if that is not the case, do not move on to the next step, go to “If it does not work” at the end.
+This guide is written for someone who has never installed this kind of program. No computer knowledge is needed, but you must **copy one command into a terminal**: it is explained. Do the steps **in order**, one at a time. Each step ends with a sentence “**It worked when…**”: if that is not the case, do not go on to the next one, go to the “If it does not work” section at the end.
 
-The Scriibe window can be switched between French and English (**Settings → Appearance → Interface language**); the labels below are the English ones.
+**What you need**: a 64-bit PC (x86-64) running **Ubuntu 25.04 or later with the GNOME desktop** (Ubuntu 26.04 is), an Internet connection, a microphone. **Time**: about 15 minutes, much of it waiting for downloads. No account is needed.
 
-**What you need**: a 64-bit (x86-64) PC running **Ubuntu 25.04 or later with the GNOME desktop** (as Ubuntu 26.04 does), an Internet connection, a microphone. **Time**: about 30 minutes, much of it waiting for downloads. No account is needed.
+> **State of this guide**: written from the path designed for the first launch (Ubuntu 26.04). The Linux program remains **experimental**, and this guide has **not yet been followed to the letter by a beginner on a new PC**. If a step does not go as written, note which one and the message shown, and tell the person who gave you Scriibe.
 
-> **Status of this guide**: written from what has been tried on its author's own PC (Ubuntu 26.04). The Linux program is still **experimental**, and this guide has **not yet been followed to the letter by a beginner on a brand-new PC**. If a step does not go as written, note which one and the message shown, and tell the person who gave you Scriibe.
-
-**How to copy a command into the terminal**: select the command in this guide, copy it (Ctrl+C), click in the terminal, paste it with **Ctrl+Shift+V** (not Ctrl+V), then press **Enter**. One command at a time.
+**How to copy a command into the terminal**: select the command in this guide, copy it (Ctrl+C), click in the terminal, paste it with **Ctrl+Shift+V** (not Ctrl+V), then press **Enter**.
 
 ## Step 0 — Check your PC
 
@@ -25,112 +23,87 @@ The Scriibe window can be switched between French and English (**Settings → Ap
 echo $XDG_SESSION_TYPE; uname -m
 ```
 
-**It worked when** the answer is **`wayland`** or **`x11`**, then **`x86_64`** (on two lines). If the second line is anything else (for example `aarch64`), Scriibe does not work on this PC: stop here. If you use a desktop other than GNOME on Wayland (KDE, for example), see the [guide for experienced users](INSTALLATION_LINUX_EXPERT.en.md) (X11 session).
+**It worked when** the answer is **`wayland`** or **`x11`**, then **`x86_64`** (on two lines). If the second line is something else (for example `aarch64`), Scriibe does not work on this PC: stop here. If you use a desktop other than GNOME on Wayland (KDE, for example), see the [guide for experienced users](INSTALLATION_LINUX_EXPERT.en.md) (X11 session).
 
-## Step 1 — Download Scriibe
+## Step 1 — Download the installer
 
-1. Open your browser and go to `https://github.com/scarou/Scriibe/releases`. It is a public page: you do not need an account.
-2. Find the latest version: it is the one **at the very top of the page** (the highest number).
-3. Under that version, look for the **Assets** section (click it if it is collapsed). Click the file **`scriibe-linux-x64.zip`**. Do not click “Source code”.
-4. The file lands in your **Downloads** folder.
+Scriibe is downloaded **from a single address, its author’s**: `https://github.com/scarou/Scriibe`. Do not get it anywhere else.
 
-**It worked when** the file `scriibe-linux-x64.zip` is in your **Downloads** folder. If it is missing from the “Assets” list, wait a few minutes (it is added shortly after publication) and reload the page.
+1. Open your browser and go to `https://github.com/scarou/Scriibe`. It is a public page: you need no account.
+2. Click **Download for Linux**. The file **`installer-scriibe-linux.sh`** arrives in your **Downloads** folder. (Direct link: `https://github.com/scarou/Scriibe/releases/latest/download/installer-scriibe-linux.sh`.)
+
+**It worked when** the file `installer-scriibe-linux.sh` is in your **Downloads** folder. It is a small script: a list of commands, which you can read before running it.
 
 ## Step 2 — Install Scriibe
 
-In the terminal (**Ctrl+Alt+T** if it is closed), copy these commands **one by one**.
+The script asks for **no administrator right**: it puts Scriibe in your home, in `~/.local/share/Scriibe/`.
 
-1. This first command creates a `scriibe` folder in your home folder and puts the program in it:
-
-```bash
-mkdir -p ~/scriibe && unzip -o ~/Téléchargements/scriibe-linux-x64.zip -d ~/scriibe
-```
-
-   - If the terminal says the folder does not exist, your folder is probably called `Downloads` (the command uses the French name `Téléchargements`): replace `Téléchargements` with `Downloads` in the command.
-   - If the terminal says `unzip` is not found, install it with `sudo apt install -y unzip` (the PC asks for your password: nothing shows as you type it, that is normal), then repeat the command above.
-
-2. This second command allows the program to run:
+1. **Recommended**: right-click the file, **Open With Text Editor**, and read it. It is under 150 lines, commented in French: what it downloads, from where, and the checksum it verifies before unpacking.
+2. Open a terminal (**Ctrl+Alt+T**) and copy this command, then Enter:
 
 ```bash
-chmod +x ~/scriibe/scriibe
+bash ~/Downloads/installer-scriibe-linux.sh
 ```
 
-**It worked when** the following command prints a line containing `scriibe`:
+   If the terminal says the file does not exist, your folder is probably called `Téléchargements`: replace `Downloads` with `Téléchargements`.
+3. The script announces what it is going to do. Answer **`o`** (yes, in French) when it asks whether you want to continue.
+4. If it shows a command starting with `sudo apt install …`, some system programs (libraries) are missing. The script **stops without installing anything**: copy that command, run it yourself (the PC asks for your password; it does not show while you type it, this is normal), then redo step 2.
 
-```bash
-ls ~/scriibe
-```
+**It worked when** the script says Scriibe is installed.
 
 ## Step 3 — Open Scriibe for the first time
 
-1. In the terminal, copy:
+1. At the end, the script starts Scriibe. Later, to open it: **Activities** button at the top left, type **Scriibe**, Enter. You no longer need the terminal.
+2. Closing the Scriibe window does not quit the program: it keeps listening for the shortcut. To really quit it: icon menu in the top bar → quit.
 
-```bash
-~/scriibe/scriibe
-```
+**It worked when** the Scriibe window opens **and** a small icon appears in the top bar, near the sound and the battery. Without the “AppIndicator” extension (Fedora, for example), the icon does not appear: the window is enough.
 
-2. The terminal stays busy: this is Scriibe's log. **Leave it open** and do not close it as long as you use Scriibe.
-3. **On GNOME with Wayland (the usual case on recent Ubuntu)**, GNOME opens some windows, **only once**:
-   - a **keyboard shortcut** to dictate, then a second one to dictate and translate, then a third one to dictate a command (the phrase you say becomes a command, never pasted text; suggested: **Ctrl + ↓**). GNOME does not accept a single key such as right Ctrl: choose a combination with an ordinary key (for example **Ctrl + ←** to dictate and **Ctrl + →** to translate, or Ctrl + Alt + Space), then click **Add**;
-   - at the first paste, a request for permission to **control the keyboard**: this is what lets Scriibe paste the text. Accept.
-4. If the program complains about a missing library, note its name, then go to “If it does not work”.
+## Step 4 — Install everything
 
-Closing the Scriibe window does not quit the program: it keeps listening for the key. To really quit: the icon menu in the top bar → quit, or **Ctrl+C** in the terminal.
+The first time, Scriibe opens on **Home**. The programs that do the work (one transcribes your voice, the other cleans up the text) and the “models” (the big files that learned to hear and to write) are not there yet: Scriibe puts them in place for you, **after your agreement**.
 
-**It worked when** the Scriibe window opens **and** a small icon appears in the top bar, near the sound and battery. Without the “AppIndicator” extension (the case on Fedora, for example), the icon does not appear: the window is enough.
+1. Read the list: for each item, its name, its size and its source. Check the interface language and the dictation language. Without a graphics card, the list says the clean-up is not installed (transcription alone works); the **Choose differently** link lets you take a small clean-up model.
+2. Click **Install everything** (the total size is in the button): this is your agreement for the whole list. Each file is checked on arrival.
+3. The bars move, one per item. **You can go on to step 5 in the meantime.** If an item fails, the line says why: click **Try again**.
 
-## Step 4 — The microphone
+**It worked when** every bar is full and every line shows **✔ installed**.
 
-On Ubuntu there is normally nothing to allow. Just check that your microphone is the right one: **Settings → Sound → Input**, speak, and the bar should move.
+## Step 5 — The GNOME windows, the microphone, then the test
 
-**It worked when** the input bar moves while you speak.
+**On GNOME with Wayland (the general case of recent Ubuntu)**, Scriibe explains on screen the windows GNOME is about to open, **only once**, before they open:
 
-## Step 5 — Download the programs inside Scriibe
+- windows to choose a **keyboard shortcut** to dictate, a second to dictate and translate, a third to dictate a command (the spoken sentence becomes a command, never pasted text; suggested: **Ctrl + ↓**). GNOME does not accept a single key such as right Ctrl: choose a combination with an ordinary key (for example **Ctrl + ←** to dictate and **Ctrl + →** to translate), then click **Add**;
+- a request to allow **keyboard control**: this is what lets Scriibe paste the text. Accept.
 
-Scriibe needs two small programs: one transcribes your voice, the other cleans up the text. Scriibe downloads them for you and **downloads nothing without your approval**: before each download it shows the name, the size and the source. They are stored in `~/.local/share/Scriibe/engines/`.
+On X11, there is nothing to allow.
 
-1. In the Scriibe window, click **Engines and models** in the menu. The **Installation status** card says what is missing.
-2. Further down, in the **Programs** card, find **whisper-server (Linux)** (transcription). Click **See the size and source**, read, then click **Download**. Wait for the progress bar to finish: **✔ installed** appears.
-3. Do the same for **llama-server (Linux, CPU)** (cleanup).
+1. Check that your microphone is the right one: **Settings → Sound → Input**, speak, and the bar should move.
+2. When everything is installed, click **Go to the test**. Click in the window’s **text area**.
+3. **Hold the dictation shortcut** you chose (on X11, it is **right Ctrl** by default). A small pill appears: wait until it shows “Listening…”.
+4. Say “Hello, I am testing Scriibe.”, then **release**. After a second or two, the text appears in the area.
+5. Click **Finish**.
 
-**It worked when** both programs show **✔ installed**.
-
-## Step 6 — Download the models inside Scriibe
-
-“Models” are the files that hold the intelligence for transcription and cleanup. Same principle: nothing is downloaded without your approval.
-
-1. Still in **Engines and models**, scroll down to the **Recommended models** card.
-2. Find the **Whisper “base” model**. Click **See the size and source**, read, then click **Download**. Wait for the progress bar to finish.
-3. In the same card, do the same for a cleanup model: **“Qwen 2.5 1.5 B”** (about 1 GB) is fine to start with.
-4. Higher up in the same **Engines and models** page, choose **Whisper** for transcription and **llama.cpp** for cleanup.
-
-**It worked when** the **Installation status** card no longer reports anything missing (only ✔).
-
-## Step 7 — Try it
-
-1. Open a text editor (for example **Text Editor**, through the application search) and click in the empty page.
-2. **Hold the dictation shortcut** chosen in step 3 (on X11 it is **right Ctrl** by default). A small indicator appears at the bottom of the screen: wait until it shows “Listening…”.
-3. Say a full sentence, for example “Hello, I am testing Scriibe.”
-4. **Release** the key. After a second or two, the text appears in the page.
-
-**It worked when** your sentence is written in the text editor.
+**It worked when** the window shows “It worked!”. You can now dictate wherever you like.
 
 ## If it does not work
 
 | What you see | What to do |
 |---|---|
-| The terminal mentions `libasound.so.2` | Copy: `sudo apt install -y libasound2t64` (or `libasound2` on an older Ubuntu), then launch Scriibe again. |
-| The terminal mentions `libwebkit2gtk-4.1.so.0` or `libayatana-appindicator3.so.1` | Copy: `sudo apt install -y libwebkit2gtk-4.1-0 libayatana-appindicator3-1`, then launch Scriibe again. |
-| The window does not open | Icon menu in the top bar → open Scriibe, or open in your browser the address shown by the terminal. |
-| Nothing happens when you hold the shortcut | Check that Scriibe is running (terminal open) and that the shortcut is the one from step 3. To change it: **Settings → Apps → Scriibe → Keyboard shortcuts**, then relaunch Scriibe. |
-| The indicator appears, but no text shows up | Click in the page where you want to write before holding the shortcut, and check that you accepted the permission to control the keyboard (step 3). |
-| In a **terminal**, the text does not appear | That is normal: a terminal pastes with **Ctrl+Shift+V**. The dictated text stays in the clipboard. |
-| The indicator stays stuck waiting although you released the key | Press the shortcut again, then release it: the indicator frees itself. |
-| The text is empty or wrong | Check step 4 (microphone) and that steps 5 and 6 are all ✔. |
-| A download fails | Repeat the same download: a passing failure of GitHub or Hugging Face does happen. |
-| Anything else | In Scriibe: **Settings → Measurements and trials**, **Report to paste to me** card, **Copy the report** button. Paste it into a message to the person who gave you Scriibe: the report does not contain the text of your dictations. |
+| The script shows a `sudo apt install …` command and stops | Copy that command, run it yourself, then run the script again (step 2). |
+| The window does not open | Icon menu in the top bar → open Scriibe, or the **Activities** button → **Scriibe**. |
+| Nothing happens when you hold the shortcut | Check that Scriibe is running and that the shortcut is the one chosen in step 5. To change it: **Settings → Apps → Scriibe → Keyboard shortcuts**. |
+| The pill shows, but the text does not appear | Click in the page where you want to write before holding the shortcut, and check that you accepted the keyboard control permission (step 5). |
+| In a **terminal**, the text does not appear | This is normal: a terminal pastes with **Ctrl+Shift+V**. The dictated text stays in the clipboard. |
+| The pill stays stuck waiting although you released the key | Press the shortcut again, then release it: the pill unlocks. |
+| The text is empty or wrong | Check the microphone (step 5) and that the installation is finished (step 4). |
+| A download fails | Click **Try again**: a passing failure of GitHub or Hugging Face happens, and what is already received is kept. |
+| The script says Scriibe is already installed in `~/scriibe` | You installed it by hand: update it from Scriibe (**Data and system → Scriibe version**) rather than reinstalling. |
+| Something else | In Scriibe: **Measurements and trials**, **Report to paste to me** card, **Copy the report** button (page shown with “Show everything (advanced view)” in the menu). Paste it into a message to the person who gave you Scriibe: the report does not contain the text of your dictations. |
 
-## Later: relaunching and updating
+## Uninstalling
 
-- **Relaunch Scriibe** after restarting the PC: open a terminal, copy `~/scriibe/scriibe`.
-- **Install an update**: in Scriibe, **Settings → Update** → **Check for a new version** → **Install and restart**, then confirm. Scriibe relaunches by itself. Settings, history and dictionary are kept. If it fails, see the [guide for experienced users](INSTALLATION_LINUX_EXPERT.en.md) (manual update).
+In a terminal: `bash ~/Downloads/installer-scriibe-linux.sh --desinstaller`. The script asks whether to also delete your settings, history, models and engines: the default answer is **No**.
+
+## Later: installing an update
+
+In Scriibe: **Data and system → Scriibe version** → **Check for a new version** → **Install and restart**, then confirm. Scriibe relaunches by itself. Settings, history and dictionary are kept. If it fails, see the [guide for experienced users](INSTALLATION_LINUX_EXPERT.en.md) (updating by hand).
