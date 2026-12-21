@@ -53,12 +53,13 @@ pub fn state_tooltip(state: &IndicatorState, idle_tip: &str, translation: Option
         },
         other => format!("Scriibe — {}", crate::indicator::describe_in(other, english)),
     };
-    let tip = match (mode.is_empty(), english) {
-        (true, _) => tip,
-        (false, false) => format!("{tip} · Mode : {mode}"),
-        (false, true) => format!("{tip} · Mode: {mode}"),
-    };
-    tip.chars().take(120).collect()
+    if mode.is_empty() {
+        return tip.chars().take(120).collect();
+    }
+    // Le mode reste en fin d'infobulle même quand le début est long : c'est le début qui est coupé.
+    let suffix = if english { format!(" · Mode: {mode}") } else { format!(" · Mode : {mode}") };
+    let room = 120usize.saturating_sub(suffix.chars().count());
+    format!("{}{suffix}", tip.chars().take(room).collect::<String>())
 }
 
 /// Longueur maximale, en signes, du nom de mode écrit à côté de l'icône ou dans l'infobulle (un mode personnel peut avoir un nom long).
@@ -177,7 +178,7 @@ mod tests {
         );
         assert_eq!(state_tooltip(&hidden, "Au repos", None, false, ""), "Au repos", "Mac : mode vide, infobulle d'avant");
         let long = state_tooltip(&IndicatorState::Listening, &"x".repeat(200), Some(&"y".repeat(200)), false, "Simple");
-        assert!(long.chars().count() <= 120);
+        assert!(long.chars().count() <= 120 && long.ends_with("· Mode : Simple"), "le mode survit à la coupe");
     }
 
     #[test]
