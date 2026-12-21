@@ -85,12 +85,19 @@ pub fn chain_for(machine: &MachineInfo, wanted: Option<&str>) -> Result<&'static
 }
 
 /// Le fichier de cet élément est-il déjà là ? Un modèle : son fichier dans le dossier des modèles ; un programme : son exécutable dans
-/// le dossier versionné du manifeste.
+/// le dossier versionné du manifeste **et** la marque `.scriibe-verifie.json` que seule l'installation par Scriibe écrit. Sans marque
+/// (moteur compilé à la main), le moteur n'est pas repris à l'installation (`engine_update::is_verified`) et la première dictée échoue
+/// (« a été modifié depuis son installation », essai PC, constat C1) : l'Accueil le compte donc « à installer ».
 pub fn is_present(resolved: &Resolved) -> bool {
     match &resolved.engine {
-        Some(install) => resolved.dest.join(super::engines_step::program_name(&install.id)).exists(),
+        Some(install) => program_ready(&resolved.dest, super::engines_step::program_name(&install.id)),
         None => resolved.dest.join(&resolved.name).exists(),
     }
+}
+
+/// Un dossier de moteur est prêt quand son programme y est et qu'une marque de vérification l'accompagne.
+fn program_ready(folder: &Path, program: &str) -> bool {
+    folder.join(program).exists() && folder.join(scriibe_engines::engine_update::VERIFIED_FILE).is_file()
 }
 
 /// La liste, avec la résolution et la présence données (essais : aucune requête).
@@ -243,6 +250,22 @@ mod tests {
             build(chain, &["whisper-turbo"], &|id| fake(id).map(|r| Resolved { sha256: None, ..r }), &|_| true)
         };
         assert!(installable(&json!({"confirmed": true}), &present).is_ok());
+    }
+
+    /// Essai PC, constat C1 : un `whisper-server` compilé à la main, sans marque, est « à installer » ; avec la marque de Scriibe, il est là.
+    #[test]
+    fn an_engine_without_the_verified_mark_is_to_install_and_with_it_is_present() {
+        let dir = std::env::temp_dir().join(format!("scriibe-first-launch-mark-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!program_ready(&dir, "whisper-server"), "dossier vide");
+        std::fs::write(dir.join("whisper-server"), b"binaire").unwrap();
+        assert!(!program_ready(&dir, "whisper-server"), "programme sans marque : compilé à la main");
+        std::fs::write(dir.join(scriibe_engines::engine_update::VERIFIED_FILE), b"{}").unwrap();
+        assert!(program_ready(&dir, "whisper-server"), "programme et marque : installé par Scriibe");
+        std::fs::remove_file(dir.join("whisper-server")).unwrap();
+        assert!(!program_ready(&dir, "whisper-server"), "marque seule : le programme manque");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
