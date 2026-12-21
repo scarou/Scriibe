@@ -32,6 +32,7 @@
   import { t } from '../lib/i18n.svelte';
   import { api } from '../lib/api';
   import { firstTarget } from '../lib/menus';
+  import { windowReduced, type Shape } from '../lib/overlayShape';
 
   /** `inline` : posé dans une page (illustration de l'Aide) au lieu de remplir la fenêtre de la pastille. */
   let { view, levels = [], inline = false }: { view: View; levels?: number[]; inline?: boolean } = $props();
@@ -54,6 +55,11 @@
   // Un message qui cite une page ou une carte (jeton) : un clic sur la pastille ouvre la fenêtre de Scriibe à cet endroit.
   let target = $derived(inline ? null : firstTarget(err ? err.message : v.state === 'message' ? (v.message ?? '') : ''));
 
+  // La marge de 12 px ne tombe (`.failing`) que quand la fenêtre est réellement réduite à la capsule mesurée : avant, la capsule saute.
+  let inner = $state({ width: 0, height: 0 });
+  let sent = $state<Shape | null>(null);
+  let reduced = $derived(!inline && windowReduced(inner, sent));
+
   /** Mesure la capsule d'erreur et la dit à Scriibe : la fenêtre s'y réduit, et c'est alors seulement qu'elle accepte la souris. */
   function measure(node: HTMLElement) {
     if (inline) return {};
@@ -63,12 +69,19 @@
       const key = `${Math.ceil(r.width) + 1}x${Math.ceil(r.height) + 1}`;
       if (key === last) return;
       last = key;
-      void api('overlay/shape', { width: Math.ceil(r.width) + 1, height: Math.ceil(r.height) + 1 }).catch(() => {});
+      const shape = { width: Math.ceil(r.width) + 1, height: Math.ceil(r.height) + 1 };
+      sent = shape;
+      void api('overlay/shape', shape).catch(() => {});
     };
     const observer = new ResizeObserver(send);
     observer.observe(node);
     send();
-    return { destroy: () => observer.disconnect() };
+    return {
+      destroy: () => {
+        observer.disconnect();
+        sent = null;
+      },
+    };
   }
 
   function openTarget() {
@@ -88,8 +101,10 @@
 </script>
 
 
+<svelte:window bind:innerWidth={inner.width} bind:innerHeight={inner.height} />
+
 {#if v.state !== 'hidden'}
-  <div class="stage" class:inline class:failing={(!!err || !!target) && !inline} style="align-items: {align}">
+  <div class="stage" class:inline class:failing={(!!err || !!target) && reduced} style="align-items: {align}">
     <div class="wrap" style="align-items: {align}; opacity: {opacity}">
       {#if err}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_to_interactive_role -->

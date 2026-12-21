@@ -164,27 +164,101 @@ fn place_overlay(
         .ok()
         .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
         .or_else(|| app.primary_monitor().ok().flatten());
-    let Some(monitor) = monitor else { return };
-    let (area, scale) = (monitor.work_area(), monitor.scale_factor());
-    let (area_x, area_width) = (f64::from(area.position.x), f64::from(area.size.width));
+    let area = monitor.map(|m| {
+        let (a, scale) = (m.work_area(), m.scale_factor());
+        WorkArea {
+            x: f64::from(a.position.x),
+            y: f64::from(a.position.y),
+            width: f64::from(a.size.width),
+            height: f64::from(a.size.height),
+            scale,
+        }
+    });
+    let placement = overlay_placement(area, position, shape);
+    // La position d'abord : la fenêtre passe sur le nouvel écran avant d'être dimensionnée, avec ses définitions et non celles de l'ancien
+    // (deux écrans de définitions différentes). Sans écran trouvé, la taille normale est remise : la fenêtre ne reste pas réduite.
+    if let Some((x, y)) = placement.position {
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
+    let _ = window.set_size(tauri::LogicalSize::new(placement.size.0, placement.size.1));
+}
+
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+/// Zone de travail d'un écran (px physiques) et son échelle.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct WorkArea {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    scale: f64,
+}
+
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+/// Taille (logique) et position (physique) de la fenêtre ; `position` est `None` quand aucun écran n'est trouvé (la taille est alors la normale).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Placement {
+    size: (f64, f64),
+    position: Option<(i32, i32)>,
+}
+
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+fn overlay_placement(area: Option<WorkArea>, position: scriibe_core::settings::CapturePosition, shape: Option<(f64, f64)>) -> Placement {
+    let Some(WorkArea { x: area_x, y: area_y, width: area_width, height: area_height, scale }) = area else {
+        return Placement { size: WINDOW_SIZE, position: None };
+    };
     let (x, y) = match shape {
         None => {
             let (width, height) = (WINDOW_SIZE.0 * scale, WINDOW_SIZE.1 * scale);
-            (
-                origin_x(position, area_x, area_width, width),
-                f64::from(area.position.y) + f64::from(area.size.height) - BOTTOM_GAP * scale - height,
-            )
+            (origin_x(position, area_x, area_width, width), area_y + area_height - BOTTOM_GAP * scale - height)
         }
         Some((w, h)) => {
             let (width, height, pad) = (w * scale, h * scale, STAGE_PADDING * scale);
-            (
-                origin_x(position, area_x + pad, area_width - 2.0 * pad, width),
-                f64::from(area.position.y) + f64::from(area.size.height) - BOTTOM_GAP * scale - pad - height,
-            )
+            (origin_x(position, area_x + pad, area_width - 2.0 * pad, width), area_y + area_height - BOTTOM_GAP * scale - pad - height)
         }
     };
-    let _ = window.set_size(tauri::LogicalSize::new(shape.map_or(WINDOW_SIZE.0, |s| s.0), shape.map_or(WINDOW_SIZE.1, |s| s.1)));
-    let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    Placement { size: shape.unwrap_or(WINDOW_SIZE), position: Some((x.round() as i32, y.round() as i32)) }
+}
+
+#[cfg(all(test, any(windows, target_os = "macos", target_os = "linux")))]
+mod tests {
+    use super::*;
+    use scriibe_core::settings::CapturePosition;
+
+    fn area(x: f64, scale: f64) -> WorkArea {
+        WorkArea { x, y: 0.0, width: 1920.0 * scale, height: 1000.0 * scale, scale }
+    }
+
+    #[test]
+    fn m5_no_monitor_found_puts_the_normal_size_back_and_places_nothing() {
+        for shape in [None, Some((200.0, 41.0))] {
+            let p = overlay_placement(None, CapturePosition::Center, shape);
+            assert_eq!(p, Placement { size: WINDOW_SIZE, position: None });
+        }
+    }
+
+    #[test]
+    fn m5_the_reduced_window_keeps_the_capsule_where_an_ordinary_pill_sits() {
+        let a = area(0.0, 2.0);
+        let normal = overlay_placement(Some(a), CapturePosition::Left, None);
+        let reduced = overlay_placement(Some(a), CapturePosition::Left, Some((200.0, 41.0)));
+        assert_eq!(normal.size, WINDOW_SIZE);
+        assert_eq!(reduced.size, (200.0, 41.0));
+        let ((nx, ny), (rx, ry)) = (normal.position.unwrap(), reduced.position.unwrap());
+        let pad = (STAGE_PADDING * 2.0) as i32;
+        assert_eq!(rx, nx + pad, "à gauche : décalée de la marge");
+        assert_eq!(ry + (41.0 * 2.0) as i32 + pad, ny + (WINDOW_SIZE.1 * 2.0) as i32, "le bas de la capsule reste à sa place");
+    }
+
+    #[test]
+    fn m5_two_screens_of_different_scales_each_give_their_own_physical_geometry() {
+        let (small, large) = (area(0.0, 1.0), area(1920.0, 2.0));
+        let a = overlay_placement(Some(small), CapturePosition::Left, Some((200.0, 41.0)));
+        let b = overlay_placement(Some(large), CapturePosition::Left, Some((200.0, 41.0)));
+        assert_eq!(a.size, b.size, "la taille est logique : la même sur les deux écrans");
+        assert!(b.position.unwrap().0 >= 1920, "la position est sur l'écran de droite");
+        assert_ne!(a.position.unwrap().1, b.position.unwrap().1);
+    }
 }
 
 /// Montre la pastille sans l'activer : `show()` prendrait le focus quand Scriibe est au premier plan, et la fenêtre perdrait la touche tenue
