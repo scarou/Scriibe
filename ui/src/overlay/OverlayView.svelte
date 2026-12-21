@@ -32,6 +32,7 @@
   import { t } from '../lib/i18n.svelte';
   import { api } from '../lib/api';
   import { firstTarget } from '../lib/menus';
+  import { isSelfTitled, stripTitle } from '../lib/failureText';
   import { windowReduced, type Shape } from '../lib/overlayShape';
 
   /** `inline` : posé dans une page (illustration de l'Aide) au lieu de remplir la fenêtre de la pastille. */
@@ -49,8 +50,13 @@
 
   // Erreur qui reste : titre selon le genre, raison dessous (rien si elle répète le titre). Une erreur de dictée n'a pas de titre.
   let err = $derived(v.state === 'message' ? (v.error ?? null) : null);
-  let headline = $derived(err?.kind === 'not_recognised' ? t('Commande non reconnue') : err?.kind === 'not_done' ? t('Commande non faite') : '');
-  let detail = $derived(err ? t(err.message) : '');
+  // Le titre dit quoi, le détail dit pourquoi : un message qui est déjà un titre (« Commande inconnue ») s'affiche seul, et le titre
+  // n'est pas répété en tête du détail (« Commande non faite : sélection illisible… »).
+  let selfTitled = $derived(!!err && err.kind !== 'dictation' && isSelfTitled(err.message));
+  let headline = $derived(
+    selfTitled && err ? t(err.message) : err?.kind === 'not_recognised' ? t('Commande non reconnue') : err?.kind === 'not_done' ? t('Commande non faite') : '',
+  );
+  let detail = $derived(err && !selfTitled ? stripTitle(t(err.message), headline) : '');
   let showDetail = $derived(detail !== '' && detail !== headline);
   // Un message qui cite une page ou une carte (jeton) : un clic sur la pastille ouvre la fenêtre de Scriibe à cet endroit.
   let target = $derived(inline ? null : firstTarget(err ? err.message : v.state === 'message' ? (v.message ?? '') : ''));
