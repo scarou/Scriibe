@@ -43,8 +43,8 @@ Este recorrido está escrito para alguien que nunca ha instalado este tipo de pr
 
 {{if windows}}1. Abre el Explorador de archivos (el icono de carpeta amarilla en la barra de tareas), haz clic en «Descargas» a la izquierda y luego doble clic en «Scriibe-windows-setup».
 2. Si aparece una ventana azul «Windows protegió su PC», haz clic en «Más información» y luego en «Ejecutar de todas formas». Windows avisa porque Scriibe no tiene una firma de pago; solo ocurre una vez.
-3. Haz clic en «Instalar»: no se pide contraseña ni derechos de administrador.
-4. Deja marcada la casilla «Abrir Scriibe» y haz clic en «Finalizar».
+3. Haz clic en «Siguiente» (no hay botón «Instalar»): no se pide contraseña ni derechos de administrador.
+4. Deja marcada la casilla «Ejecutar Scriibe» y haz clic en «Finalizar».
 
 **Lo has logrado cuando** se cierra la última ventana del instalador y se abre Scriibe.{{/if}}{{if mac}}1. Abre el Finder (el icono con forma de cara azul y blanca, abajo en la pantalla) y haz clic en «Descargas» a la izquierda.
 2. Haz doble clic en el archivo «Scriibe-macos.dmg»: se abre una ventana con Scriibe y la carpeta «Aplicaciones».
@@ -76,7 +76,7 @@ Este recorrido está escrito para alguien que nunca ha instalado este tipo de pr
 **Paso 4 — Instalarlo todo.** La primera vez, Scriibe se abre en Inicio. Los motores (los programas que hacen el trabajo) y los modelos (los archivos grandes que aprendieron a oír y a escribir) aún no están: Scriibe los pone por ti, con tu acuerdo.
 
 1. Lee la lista: para cada elemento, su nombre, su tamaño y su origen. Comprueba el idioma de la interfaz y el idioma de dictado.
-2. Haz clic en «Instalar todo» (el tamaño total está en el botón): es tu acuerdo para toda la lista. Para otra configuración, el enlace «Elegir otra opción» abre las cadenas del asistente.
+2. Haz clic en «Instalar todo» (el tamaño total está en el botón, una vez mostrada la lista; depende de la cadena elegida para tu ordenador: unos 150 MB sin tarjeta gráfica, 3,8 GB en un Mac): es tu acuerdo para toda la lista. Para otra configuración, el enlace «Elegir otra opción» abre las cadenas del asistente.
 3. Las barras avanzan, una por elemento. Puedes seguir con el paso siguiente mientras tanto. Si un elemento falla, la línea dice por qué: haz clic en «Reintentar».
 
 **Lo has logrado cuando** todas las barras están llenas y cada línea muestra «✔ instalado».
@@ -92,7 +92,7 @@ Este recorrido está escrito para alguien que nunca ha instalado este tipo de pr
 3. Cuando todo esté instalado, haz clic en «Pasar a la prueba». Haz clic en la zona de texto, mantén **{{dictate}}**, di «Hola, estoy probando Scriibe.», suelta. Cuando llegue el texto, haz clic en «Terminar».
 
 **Lo has logrado cuando** los tres ✔ están encendidos y aparece «¡Ha funcionado!» en la ventana.{{/if}}{{if linux}}1. Inicio te explica las ventanas que GNOME va a abrir, una sola vez: una para elegir los **atajos de teclado** (uno para dictar, otro para dictar y traducir, otro para dictar una orden), otra para permitir el **control del teclado**, que deja a Scriibe escribir en tus aplicaciones. GNOME rechaza una tecla sola: elige una combinación, por ejemplo Ctrl + ← para dictar, Ctrl + → para traducir, Ctrl + ↓ para una orden, haz clic en «Add» (Añadir) y acepta el control del teclado.
-2. Comprueba el micrófono: Configuración → Sonido → Entrada, la barra debe moverse cuando hablas.
+2. Comprueba el micrófono: Configuración → Sonido → Entrada, la barra debe moverse cuando hablas. En el primer dictado, GNOME pide acceso al micrófono (ventana «Compartir»): haz clic en «Compartir»; Scriibe espera tu respuesta antes de transcribir.
 3. Cuando todo esté instalado, haz clic en «Pasar a la prueba». Haz clic en la zona de texto, mantén el atajo de dictado elegido, di «Hola, estoy probando Scriibe.», suelta. Cuando llegue el texto, haz clic en «Terminar».
 
 **Lo has logrado cuando** aparece «¡Ha funcionado!» en la ventana.{{/if}}

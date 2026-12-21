@@ -33,8 +33,8 @@ Scriibe is downloaded **from a single address, its author’s**: `https://github
 
 1. Open **File Explorer** (the yellow folder icon in the taskbar), click **Downloads** in the left column, then double-click **Scriibe-windows-setup**.
 2. Windows shows a warning, because Scriibe has no paid signature (it is expensive). This is normal, and it happens only once. If a blue **“Windows protected your PC”** window appears: click **More info**, then **Run anyway**.
-3. Click **Install**. The installation is **for your account only**: no password or administrator right is asked.
-4. Leave the **Open Scriibe** box checked, then click **Finish**.
+3. Click **Next** (there is no “Install” button: the installation starts afterwards). It is **for your account only**: no password or administrator right is asked.
+4. Leave the **Run Scriibe** box checked, then click **Finish**.
 
 **It worked when** the installer’s last window closes and Scriibe opens.
 
@@ -51,7 +51,7 @@ Closing the Scriibe window does not quit the program: to really quit it, right-c
 The first time, Scriibe opens on **Home**. The programs that do the work (one transcribes your voice, the other cleans up the text) and the “models” (the big files that learned to hear and to write) are not there yet: Scriibe puts them in place for you, **after your agreement**.
 
 1. Read the list: for each item, its name, its size and its source. Check the interface language and the dictation language. Without a graphics card, the list says the clean-up is not installed (transcription alone works); the **Choose differently** link lets you take a small clean-up model.
-2. Click **Install everything** (the total size is in the button): this is your agreement for the whole list. Each file is checked on arrival.
+2. Click **Install everything** (the total size is in the button, once the list is shown; it depends on the chain Scriibe chooses for your computer: about 150 MB here without a graphics card, 3.8 GB on a Mac): this is your agreement for the whole list. Each file is checked on arrival.
 3. The bars move, one per item. **You can go on to step 5 in the meantime.** If an item fails, the line says why: click **Try again**.
 
 **It worked when** every bar is full and every line shows **✔ installed**.

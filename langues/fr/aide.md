@@ -43,8 +43,8 @@ Ce parcours est écrit pour quelqu’un qui n’a jamais installé ce genre de p
 
 {{if windows}}1. Ouvre l’Explorateur de fichiers (l’icône de dossier jaune dans la barre des tâches), clique sur « Téléchargements » à gauche, puis double-clique sur « Scriibe-windows-setup ».
 2. Si une fenêtre bleue « Windows a protégé… » apparaît, clique sur « Informations complémentaires », puis sur « Exécuter quand même ». Windows prévient parce que Scriibe n’a pas de signature payante ; cela n’arrive qu’une fois.
-3. Clique sur « Installer » : aucun mot de passe ni droit d’administrateur n’est demandé.
-4. Laisse cochée la case « Ouvrir Scriibe », puis clique sur « Terminer ».
+3. Clique sur « Suivant » (il n’y a pas de bouton « Installer ») : aucun mot de passe ni droit d’administrateur n’est demandé.
+4. Laisse cochée la case « Lancer Scriibe », puis clique sur « Terminer ».
 
 **C’est réussi quand** la dernière fenêtre de l’installateur se ferme et que Scriibe s’ouvre.{{/if}}{{if mac}}1. Ouvre le Finder (l’icône en forme de visage bleu et blanc, en bas de l’écran), puis clique sur « Téléchargements » à gauche.
 2. Double-clique sur le fichier « Scriibe-macos.dmg » : une fenêtre s’ouvre, avec Scriibe et le dossier « Applications ».
@@ -76,7 +76,7 @@ Ce parcours est écrit pour quelqu’un qui n’a jamais installé ce genre de p
 **Étape 4 — Tout installer.** La première fois, Scriibe s’ouvre sur l’Accueil. Les moteurs (les programmes qui font le travail) et les modèles (les gros fichiers qui ont appris à entendre et à écrire) ne sont pas encore là : Scriibe les pose pour toi, après ton accord.
 
 1. Lis la liste : pour chaque élément, son nom, sa taille et sa source. Vérifie la langue de l’interface et la langue dictée.
-2. Clique sur « Tout installer » (la taille totale est dans le bouton) : c’est ton accord pour toute la liste. Pour une autre configuration, le lien « Choisir autrement » ouvre les chaînes de l’assistant.
+2. Clique sur « Tout installer » (la taille totale est dans le bouton, une fois la liste affichée ; elle dépend de la chaîne choisie pour ton ordinateur : environ 150 Mo sans carte graphique, 3,8 Go sur un Mac) : c’est ton accord pour toute la liste. Pour une autre configuration, le lien « Choisir autrement » ouvre les chaînes de l’assistant.
 3. Les barres avancent, une par élément. Tu peux continuer l’étape suivante pendant ce temps. Si un élément échoue, la ligne dit pourquoi : clique sur « Réessayer ».
 
 **C’est réussi quand** chaque barre est pleine et que chaque ligne affiche « ✔ installé ».
@@ -92,7 +92,7 @@ Ce parcours est écrit pour quelqu’un qui n’a jamais installé ce genre de p
 3. Quand tout est installé, clique sur « Passer à l’essai ». Clique dans la zone de texte, maintiens **{{dictate}}**, dis « Bonjour, je teste Scriibe. », relâche. Quand le texte arrive, clique sur « Terminer ».
 
 **C’est réussi quand** les trois ✔ sont allumés et que « C’est réussi ! » s’affiche dans la fenêtre.{{/if}}{{if linux}}1. L’Accueil t’explique les fenêtres que GNOME va ouvrir, une seule fois : l’une pour choisir les **raccourcis clavier** (un pour dicter, un pour dicter et traduire, un pour dicter une commande), l’autre pour autoriser le **contrôle du clavier**, qui permet à Scriibe d’écrire dans tes applis. GNOME refuse une touche seule : choisis une combinaison, par exemple Ctrl + ← pour dicter, Ctrl + → pour traduire, Ctrl + ↓ pour une commande, puis clique sur « Add » (Ajouter), et accepte le contrôle du clavier.
-2. Vérifie le micro : Paramètres → Son → Entrée, la barre doit bouger quand tu parles.
+2. Vérifie le micro : Paramètres → Son → Entrée, la barre doit bouger quand tu parles. À la première dictée, GNOME demande l’accès au micro (fenêtre « Partager ») : clique sur « Partager » ; Scriibe attend ta réponse avant de transcrire.
 3. Quand tout est installé, clique sur « Passer à l’essai ». Clique dans la zone de texte, maintiens le raccourci de dictée choisi, dis « Bonjour, je teste Scriibe. », relâche. Quand le texte arrive, clique sur « Terminer ».
 
 **C’est réussi quand** « C’est réussi ! » s’affiche dans la fenêtre.{{/if}}

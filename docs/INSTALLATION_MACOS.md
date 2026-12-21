@@ -52,7 +52,7 @@ macOS affiche un avertissement au premier lancement, parce que Scriibe n'est pas
 La première fois, Scriibe s'ouvre sur l'**Accueil**. Les programmes qui font le travail et les « modèles » (les gros fichiers qui ont appris à entendre et à écrire) ne sont pas encore là : Scriibe les pose pour vous, **après votre accord**.
 
 1. Lisez la liste : pour chaque élément, son nom, sa taille et sa source. Vérifiez la langue de l'interface et la langue dictée.
-2. Cliquez sur **Tout installer** (la taille totale est dans le bouton) : c'est votre accord pour toute la liste. Scriibe choisit ce qui convient à votre Mac (sur 8 Go de mémoire, des modèles plus petits ; à partir de 16 Go, de plus gros). Chaque fichier est vérifié à la réception.
+2. Cliquez sur **Tout installer** (la taille totale est dans le bouton, une fois la liste affichée ; elle dépend de la chaîne choisie pour votre Mac : environ 3,8 Go ici, contre 150 Mo sur un PC sans carte graphique) : c'est votre accord pour toute la liste. Scriibe choisit ce qui convient à votre Mac (sur 8 Go de mémoire, des modèles plus petits ; à partir de 16 Go, de plus gros). Chaque fichier est vérifié à la réception.
 3. Les barres avancent, une par élément. **Vous pouvez passer à l'étape 5 pendant ce temps.** Si un élément échoue, la ligne dit pourquoi : cliquez sur **Réessayer**.
 
 **C'est réussi quand** chaque barre est pleine et que chaque ligne affiche **✔ installé**.

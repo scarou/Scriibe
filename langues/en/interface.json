@@ -1779,7 +1779,7 @@
   "vérifié": "verified",
   "déjà installé": "already installed",
   "Tout installer ({size})": "Install everything ({size})",
-  "Tout installer": "Install everything",
+  "Tout installer (taille en cours de calcul…)": "Install everything (calculating the size…)",
   "Pour aller plus loin": "Going further",
   "Scriibe marche déjà comme ça. Quand tu veux aller plus loin, trois pages t’attendent.": "Scriibe already works as it is. When you want to go further, three pages are waiting for you.",
   "Modes d’écriture": "Writing modes",

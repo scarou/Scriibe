@@ -52,7 +52,7 @@ macOS shows a warning at the first launch, because Scriibe is not signed by a pa
 The first time, Scriibe opens on **Home**. The programs that do the work and the “models” (the big files that learned to hear and to write) are not there yet: Scriibe puts them in place for you, **after your agreement**.
 
 1. Read the list: for each item, its name, its size and its source. Check the interface language and the dictation language.
-2. Click **Install everything** (the total size is in the button): this is your agreement for the whole list. Scriibe chooses what suits your Mac (smaller models with 8 GB of memory; bigger ones from 16 GB). Each file is checked on arrival.
+2. Click **Install everything** (the total size is in the button, once the list is shown; it depends on the chain chosen for your Mac: about 3.8 GB here, against 150 MB on a PC without a graphics card): this is your agreement for the whole list. Scriibe chooses what suits your Mac (smaller models with 8 GB of memory; bigger ones from 16 GB). Each file is checked on arrival.
 3. The bars move, one per item. **You can go on to step 5 in the meantime.** If an item fails, the line says why: click **Try again**.
 
 **It worked when** every bar is full and every line shows **✔ installed**.

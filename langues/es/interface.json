@@ -1791,7 +1791,7 @@
   "vérifié": "verificado",
   "déjà installé": "ya instalado",
   "Tout installer ({size})": "Instalar todo ({size})",
-  "Tout installer": "Instalar todo",
+  "Tout installer (taille en cours de calcul…)": "Instalar todo (calculando el tamaño…)",
   "Pour aller plus loin": "Para ir más lejos",
   "Scriibe marche déjà comme ça. Quand tu veux aller plus loin, trois pages t’attendent.": "Scriibe ya funciona así. Cuando quieras ir más lejos, te esperan tres páginas.",
   "Modes d’écriture": "Modos de escritura",

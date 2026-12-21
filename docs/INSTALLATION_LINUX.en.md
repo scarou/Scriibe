@@ -63,7 +63,7 @@ bash ~/Downloads/installer-scriibe-linux.sh
 The first time, Scriibe opens on **Home**. The programs that do the work (one transcribes your voice, the other cleans up the text) and the “models” (the big files that learned to hear and to write) are not there yet: Scriibe puts them in place for you, **after your agreement**.
 
 1. Read the list: for each item, its name, its size and its source. Check the interface language and the dictation language. Without a graphics card, the list says the clean-up is not installed (transcription alone works); the **Choose differently** link lets you take a small clean-up model.
-2. Click **Install everything** (the total size is in the button): this is your agreement for the whole list. Each file is checked on arrival.
+2. Click **Install everything** (the total size is in the button, once the list is shown; it depends on the chain Scriibe chooses for your computer: about 150 MB here without a graphics card, 3.8 GB on a Mac): this is your agreement for the whole list. Each file is checked on arrival.
 3. The bars move, one per item. **You can go on to step 5 in the meantime.** If an item fails, the line says why: click **Try again**.
 
 **It worked when** every bar is full and every line shows **✔ installed**.
@@ -76,6 +76,8 @@ The first time, Scriibe opens on **Home**. The programs that do the work (one tr
 - a request to allow **keyboard control**: this is what lets Scriibe paste the text. Accept.
 
 On X11, there is nothing to allow.
+
+**At the first dictation**, GNOME asks for access to the **microphone** (a “Share” window). Scriibe waits for your answer before transcribing: click **Share**. Until you answer, the dictation stays on hold (about 30 seconds in testing).
 
 1. Check that your microphone is the right one: **Settings → Sound → Input**, speak, and the bar should move.
 2. When everything is installed, click **Go to the test**. Click in the window’s **text area**.

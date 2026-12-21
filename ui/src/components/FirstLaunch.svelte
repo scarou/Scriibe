@@ -172,7 +172,7 @@
         <button class="primary" onclick={() => void installAll()} disabled={starting}>{t('Continuer')}</button>
       {:else}
         <button class="primary" onclick={() => void installAll()} disabled={strictOffline || !plan || starting}>
-          {plan ? t('Tout installer ({size})', { size: taille(plan.to_install, i18n.lang) }) : t('Tout installer')}
+          {plan ? t('Tout installer ({size})', { size: taille(plan.to_install, i18n.lang) }) : t('Tout installer (taille en cours de calcul…)')}
         </button>
       {/if}
     </div>

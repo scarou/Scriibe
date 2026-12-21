@@ -33,8 +33,8 @@ Scriibe se télécharge **depuis une seule adresse, celle de son auteur** : `htt
 
 1. Ouvrez l'**Explorateur de fichiers** (l'icône de dossier jaune dans la barre des tâches), cliquez sur **Téléchargements** dans la colonne de gauche, puis double-cliquez sur **Scriibe-windows-setup**.
 2. Windows affiche un avertissement, parce que Scriibe n'a pas de signature payante (cela coûte cher). C'est normal, et cela n'arrive qu'une seule fois. Si une fenêtre bleue **« Windows a protégé votre ordinateur »** apparaît : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
-3. Cliquez sur **Installer**. L'installation se fait **pour votre compte seulement** : aucun mot de passe ni droit d'administrateur n'est demandé.
-4. Laissez cochée la case **Ouvrir Scriibe**, puis cliquez sur **Terminer**.
+3. Cliquez sur **Suivant** (il n'y a pas de bouton « Installer » : l'installation démarre ensuite). Elle se fait **pour votre compte seulement** : aucun mot de passe ni droit d'administrateur n'est demandé.
+4. Laissez cochée la case **Lancer Scriibe**, puis cliquez sur **Terminer**.
 
 **C'est réussi quand** la dernière fenêtre de l'installateur se ferme et que Scriibe s'ouvre.
 
@@ -51,7 +51,7 @@ Fermer la fenêtre de Scriibe ne quitte pas le programme : pour le quitter vraim
 La première fois, Scriibe s'ouvre sur l'**Accueil**. Les programmes qui font le travail (l'un transcrit votre voix, l'autre met le texte au propre) et les « modèles » (les gros fichiers qui ont appris à entendre et à écrire) ne sont pas encore là : Scriibe les pose pour vous, **après votre accord**.
 
 1. Lisez la liste : pour chaque élément, son nom, sa taille et sa source. Vérifiez la langue de l'interface et la langue dictée. Sans carte graphique, la liste dit que la mise au propre n'est pas installée (la transcription seule fonctionne) ; le lien **Choisir autrement** permet de prendre un petit modèle de mise au propre.
-2. Cliquez sur **Tout installer** (la taille totale est dans le bouton) : c'est votre accord pour toute la liste. Chaque fichier est vérifié à la réception.
+2. Cliquez sur **Tout installer** (la taille totale est dans le bouton, une fois la liste affichée ; elle dépend de la chaîne que Scriibe choisit pour votre ordinateur : environ 150 Mo ici sans carte graphique, 3,8 Go sur un Mac) : c'est votre accord pour toute la liste. Chaque fichier est vérifié à la réception.
 3. Les barres avancent, une par élément. **Vous pouvez passer à l'étape 5 pendant ce temps.** Si un élément échoue, la ligne dit pourquoi : cliquez sur **Réessayer**.
 
 **C'est réussi quand** chaque barre est pleine et que chaque ligne affiche **✔ installé**.

@@ -43,8 +43,8 @@ This path is written for someone who has never installed this kind of program: n
 
 {{if windows}}1. Open File Explorer (the yellow folder icon in the taskbar), click “Downloads” on the left, then double-click “Scriibe-windows-setup”.
 2. If a blue “Windows protected your PC” window appears, click “More info”, then “Run anyway”. Windows warns because Scriibe has no paid signature; this happens only once.
-3. Click “Install”: no password or administrator right is asked.
-4. Leave the “Open Scriibe” box checked, then click “Finish”.
+3. Click “Next” (there is no “Install” button): no password or administrator right is asked.
+4. Leave the “Run Scriibe” box checked, then click “Finish”.
 
 **It worked when** the installer’s last window closes and Scriibe opens.{{/if}}{{if mac}}1. Open the Finder (the blue and white face icon at the bottom of the screen), then click “Downloads” on the left.
 2. Double-click the file “Scriibe-macos.dmg”: a window opens, with Scriibe and the “Applications” folder.
@@ -76,7 +76,7 @@ This path is written for someone who has never installed this kind of program: n
 **Step 4 — Install everything.** The first time, Scriibe opens on Home. The engines (the programs that do the work) and the models (the big files that learned to hear and to write) are not there yet: Scriibe puts them in place for you, after your agreement.
 
 1. Read the list: for each item, its name, its size and its source. Check the interface language and the dictation language.
-2. Click “Install everything” (the total size is in the button): this is your agreement for the whole list. For another setup, the “Choose differently” link opens the assistant’s chains.
+2. Click “Install everything” (the total size is in the button, once the list is shown; it depends on the chain chosen for your computer: about 150 MB without a graphics card, 3.8 GB on a Mac): this is your agreement for the whole list. For another setup, the “Choose differently” link opens the assistant’s chains.
 3. The bars move, one per item. You can go on with the next step in the meantime. If an item fails, the line says why: click “Try again”.
 
 **It worked when** every bar is full and every line shows “✔ installed”.
@@ -92,7 +92,7 @@ This path is written for someone who has never installed this kind of program: n
 3. When everything is installed, click “Go to the test”. Click in the text area, hold **{{dictate}}**, say “Hello, I am testing Scriibe.”, release. When the text arrives, click “Finish”.
 
 **It worked when** the three ✔ are lit and “It worked!” appears in the window.{{/if}}{{if linux}}1. Home explains the windows GNOME is about to open, once: one to choose the **keyboard shortcuts** (one to dictate, one to dictate and translate, one to dictate a command), the other to allow **keyboard control**, which lets Scriibe write in your apps. GNOME refuses a single key: choose a combination, for example Ctrl + ← to dictate, Ctrl + → to translate, Ctrl + ↓ for a command, then click “Add”, and accept keyboard control.
-2. Check the microphone: Settings → Sound → Input, the bar should move when you speak.
+2. Check the microphone: Settings → Sound → Input, the bar should move when you speak. At the first dictation, GNOME asks for microphone access (a “Share” window): click “Share”; Scriibe waits for your answer before transcribing.
 3. When everything is installed, click “Go to the test”. Click in the text area, hold the dictation shortcut you chose, say “Hello, I am testing Scriibe.”, release. When the text arrives, click “Finish”.
 
 **It worked when** “It worked!” appears in the window.{{/if}}

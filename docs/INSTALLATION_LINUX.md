@@ -63,7 +63,7 @@ bash ~/Téléchargements/installer-scriibe-linux.sh
 La première fois, Scriibe s'ouvre sur l'**Accueil**. Les programmes qui font le travail (l'un transcrit votre voix, l'autre met le texte au propre) et les « modèles » (les gros fichiers qui ont appris à entendre et à écrire) ne sont pas encore là : Scriibe les pose pour vous, **après votre accord**.
 
 1. Lisez la liste : pour chaque élément, son nom, sa taille et sa source. Vérifiez la langue de l'interface et la langue dictée. Sans carte graphique, la liste dit que la mise au propre n'est pas installée (la transcription seule fonctionne) ; le lien **Choisir autrement** permet de prendre un petit modèle de mise au propre.
-2. Cliquez sur **Tout installer** (la taille totale est dans le bouton) : c'est votre accord pour toute la liste. Chaque fichier est vérifié à la réception.
+2. Cliquez sur **Tout installer** (la taille totale est dans le bouton, une fois la liste affichée ; elle dépend de la chaîne que Scriibe choisit pour votre ordinateur : environ 150 Mo ici sans carte graphique, 3,8 Go sur un Mac) : c'est votre accord pour toute la liste. Chaque fichier est vérifié à la réception.
 3. Les barres avancent, une par élément. **Vous pouvez passer à l'étape 5 pendant ce temps.** Si un élément échoue, la ligne dit pourquoi : cliquez sur **Réessayer**.
 
 **C'est réussi quand** chaque barre est pleine et que chaque ligne affiche **✔ installé**.
@@ -76,6 +76,8 @@ La première fois, Scriibe s'ouvre sur l'**Accueil**. Les programmes qui font le
 - une demande d'autorisation de **contrôler le clavier** : c'est ce qui permet à Scriibe de coller le texte. Acceptez.
 
 Sous X11, il n'y a rien à autoriser.
+
+**À la première dictée**, GNOME demande l'accès au **micro** (une fenêtre « Partager »). Scriibe attend votre réponse avant de transcrire : cliquez sur **Partager**. Tant que vous n'avez pas répondu, la dictée reste en attente (30 secondes environ à l'essai).
 
 1. Vérifiez que votre micro est le bon : **Paramètres → Son → Entrée**, parlez, et la barre doit bouger.
 2. Quand tout est installé, cliquez sur **Passer à l'essai**. Cliquez dans la **zone de texte** de la fenêtre.
