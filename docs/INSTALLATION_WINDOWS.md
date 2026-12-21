@@ -33,7 +33,7 @@ Scriibe se télécharge **depuis une seule adresse, celle de son auteur** : `htt
 
 1. Ouvrez l'**Explorateur de fichiers** (l'icône de dossier jaune dans la barre des tâches), cliquez sur **Téléchargements** dans la colonne de gauche, puis double-cliquez sur **Scriibe-windows-setup**.
 2. Windows affiche un avertissement, parce que Scriibe n'a pas de signature payante (cela coûte cher). C'est normal, et cela n'arrive qu'une seule fois. Si une fenêtre bleue **« Windows a protégé votre ordinateur »** apparaît : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
-3. Cliquez sur **Suivant** (il n'y a pas de bouton « Installer » : l'installation démarre ensuite). Elle se fait **pour votre compte seulement** : aucun mot de passe ni droit d'administrateur n'est demandé.
+3. Cliquez sur **Suivant** quand l'installateur le propose (il n'y a pas de bouton « Installer »). L'installation se fait **pour votre compte seulement** : aucun mot de passe ni droit d'administrateur n'est demandé.
 4. Laissez cochée la case **Lancer Scriibe**, puis cliquez sur **Terminer**.
 
 **C'est réussi quand** la dernière fenêtre de l'installateur se ferme et que Scriibe s'ouvre.

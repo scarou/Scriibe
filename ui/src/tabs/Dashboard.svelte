@@ -104,7 +104,7 @@
   </div>
 {/if}
 
-{#if settings.value?.setupDone && !showAssistant}
+{#if settings.value?.setupDone && !showAssistant && (justFinished || settings.value.interfaceView === 'essential')}
   <!-- Après « Terminer » (premier contact § 3.3) : trois pages à découvrir, avec un lien vers chaque carte. Repliable, retenue par `Card`. -->
   <Card id="dashboard-pour-aller-plus-loin" title={t('Pour aller plus loin')} folded={!justFinished}>
     <p class="muted">{t('Scriibe marche déjà comme ça. Quand tu veux aller plus loin, trois pages t’attendent.')}</p>

@@ -33,7 +33,7 @@ Scriibe is downloaded **from a single address, its author’s**: `https://github
 
 1. Open **File Explorer** (the yellow folder icon in the taskbar), click **Downloads** in the left column, then double-click **Scriibe-windows-setup**.
 2. Windows shows a warning, because Scriibe has no paid signature (it is expensive). This is normal, and it happens only once. If a blue **“Windows protected your PC”** window appears: click **More info**, then **Run anyway**.
-3. Click **Next** (there is no “Install” button: the installation starts afterwards). It is **for your account only**: no password or administrator right is asked.
+3. Click **Next** when the installer offers it (there is no “Install” button). The installation is **for your account only**: no password or administrator right is asked.
 4. Leave the **Run Scriibe** box checked, then click **Finish**.
 
 **It worked when** the installer’s last window closes and Scriibe opens.
