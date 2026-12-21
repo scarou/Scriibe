@@ -256,11 +256,7 @@ pub fn run() -> Result<(), String> {
     let (host, real_indicator): (_, Arc<dyn Indicator>) = {
         let english = crate::langues::resolve(&settings.ui_language, &scriibe_platform::locale::system_language())
             != scriibe_core::settings::UiLang::FR;
-        let tip = if english {
-            "Scriibe — hold Right Ctrl to dictate (+ Shift: translate)"
-        } else {
-            "Scriibe — maintiens Ctrl droit pour dicter (+ Maj : traduire)"
-        };
+        let tip = if english { scriibe_platform::tray_menu::WINDOWS_IDLE_TIP_EN } else { scriibe_platform::tray_menu::WINDOWS_IDLE_TIP };
         let (host, indicator) = scriibe_platform::windows::tray::TrayHost::create(
             tip,
             config.folder().to_path_buf(),

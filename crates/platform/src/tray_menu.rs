@@ -40,8 +40,9 @@ pub fn status_icon_rgba(state: &IndicatorState) -> Vec<u8> {
 }
 
 /// L'infobulle de l'icône : au repos `idle_tip` (rappelle la touche), sinon l'état, avec la langue de traduction pendant l'écoute.
-/// Au plus 120 signes (la limite de Windows est 127). `mode` : le nom court du mode actif (`MenuView::mode_short`), ajouté en fin
-/// d'infobulle (« … · Mode : Simple ») ; vide : rien (Mac, où le mode peut s'écrire à côté de l'icône).
+/// `mode` : le nom court du mode actif (`MenuView::mode_short`), ajouté en fin d'infobulle (« … · Mode : Simple ») ; vide : rien
+/// (Mac, où le mode peut s'écrire à côté de l'icône), 120 signes au plus. Avec un mode, `TOOLTIP_MAX` signes au plus : Windows coupe
+/// l'infobulle au-delà (constaté à l'essai du 21/12/2026). Quand tout ne tient pas, « Mode : » disparaît, puis le début est coupé.
 pub fn state_tooltip(state: &IndicatorState, idle_tip: &str, translation: Option<&str>, english: bool, mode: &str) -> String {
     let tip = match state {
         IndicatorState::Hidden => idle_tip.to_string(),
@@ -56,11 +57,21 @@ pub fn state_tooltip(state: &IndicatorState, idle_tip: &str, translation: Option
     if mode.is_empty() {
         return tip.chars().take(120).collect();
     }
+    let mut suffix = if english { format!(" · Mode: {mode}") } else { format!(" · Mode : {mode}") };
+    if tip.chars().count() + suffix.chars().count() > TOOLTIP_MAX {
+        suffix = format!(" · {mode}");
+    }
     // Le mode reste en fin d'infobulle même quand le début est long : c'est le début qui est coupé.
-    let suffix = if english { format!(" · Mode: {mode}") } else { format!(" · Mode : {mode}") };
-    let room = 120usize.saturating_sub(suffix.chars().count());
+    let room = TOOLTIP_MAX.saturating_sub(suffix.chars().count());
     format!("{}{suffix}", tip.chars().take(room).collect::<String>())
 }
+
+/// L'infobulle au repos sous Windows (rappelle les touches), courte pour laisser la place au mode.
+pub const WINDOWS_IDLE_TIP: &str = "Scriibe — Ctrl droit : dicter, +Maj traduire";
+pub const WINDOWS_IDLE_TIP_EN: &str = "Scriibe — Right Ctrl: dictate, +Shift translate";
+
+/// Longueur maximale, en signes, d'une infobulle qui porte le mode (limite constatée de Windows).
+pub const TOOLTIP_MAX: usize = 63;
 
 /// Longueur maximale, en signes, du nom de mode écrit à côté de l'icône ou dans l'infobulle (un mode personnel peut avoir un nom long).
 pub const MODE_NAME_MAX: usize = 14;
@@ -178,7 +189,14 @@ mod tests {
         );
         assert_eq!(state_tooltip(&hidden, "Au repos", None, false, ""), "Au repos", "Mac : mode vide, infobulle d'avant");
         let long = state_tooltip(&IndicatorState::Listening, &"x".repeat(200), Some(&"y".repeat(200)), false, "Simple");
-        assert!(long.chars().count() <= 120 && long.ends_with("· Mode : Simple"), "le mode survit à la coupe");
+        assert!(long.chars().count() <= TOOLTIP_MAX && long.ends_with(" · Simple"), "le mode survit à la coupe");
+        // Les infobulles de repos de Windows tiennent avec leur mode, même le plus long (limite de Windows).
+        for (idle, english) in [(WINDOWS_IDLE_TIP, false), (WINDOWS_IDLE_TIP_EN, true)] {
+            let short = state_tooltip(&hidden, idle, None, english, "Simple");
+            assert!(short.starts_with(idle) && short.ends_with(": Simple") && short.chars().count() <= TOOLTIP_MAX, "{short}");
+            let longest = state_tooltip(&hidden, idle, None, english, &"m".repeat(MODE_NAME_MAX));
+            assert!(longest.starts_with(idle) && longest.chars().count() <= TOOLTIP_MAX, "{longest}");
+        }
     }
 
     #[test]
