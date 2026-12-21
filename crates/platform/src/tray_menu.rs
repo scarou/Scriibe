@@ -68,7 +68,7 @@ pub fn state_tooltip(state: &IndicatorState, idle_tip: &str, translation: Option
 
 /// L'infobulle au repos sous Windows (rappelle les touches), courte pour laisser la place au mode.
 pub const WINDOWS_IDLE_TIP: &str = "Scriibe — Ctrl droit : dicter, +Maj traduire";
-pub const WINDOWS_IDLE_TIP_EN: &str = "Scriibe — Right Ctrl: dictate, +Shift translate";
+pub const WINDOWS_IDLE_TIP_EN: &str = "Scriibe — Right Ctrl dictate, +Shift translate";
 
 /// Longueur maximale, en signes, d'une infobulle qui porte le mode (limite constatée de Windows).
 pub const TOOLTIP_MAX: usize = 63;
