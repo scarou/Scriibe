@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { installPhase, itemPercent, receivedDictation, totalPercent, trialActions, type InstallState, type Plan, type PlanItem } from './firstLaunch';
+import { GO_FURTHER, installPhase, itemPercent, receivedDictation, totalPercent, trialActions, type InstallState, type Plan, type PlanItem } from './firstLaunch';
+import { menus } from './menus';
 
 const item = (id: string, size: number, present = false): PlanItem => ({ id, label: id, kind: 'model', name: id, size, source: 'GitHub', present, verified: true });
 const plan = (items: PlanItem[]): Plan => ({ ok: true, chain: 'mac-apple', items, total: 0, to_install: 0, all_verified: true });
@@ -44,5 +45,35 @@ describe('accueil : zone d’essai (P10)', () => {
     expect(receivedDictation([{ id: 'old' }], before)).toBeNull();
     expect(receivedDictation([{ id: 'cmd', command: 'x' }, { id: 'old' }], before)).toBeNull();
     expect(receivedDictation([{ id: 'new' }, { id: 'old' }], before)?.id).toBe('new');
+  });
+});
+
+describe('accueil : encart « Pour aller plus loin »', () => {
+  const packs = import.meta.glob('../../../langues/*/interface.json', { import: 'default', eager: true }) as Record<string, Record<string, string>>;
+  const pack = (code: string) => Object.entries(packs).find(([file]) => file.includes('/' + code + '/'))![1];
+  const TEXTS = [
+    'Pour aller plus loin', 'Scriibe marche déjà comme ça. Quand tu veux aller plus loin, trois pages t’attendent.',
+    'Modes d’écriture', 'Le mode décide comment ton texte est mis au propre. Choisis-en un autre, ou crée le tien.', 'Ouvrir les modes d’écriture',
+    'Dictionnaire', 'Apprends à Scriibe les noms propres, les sigles et les mots qu’il écrit de travers.', 'Ouvrir le dictionnaire',
+    'Affichage avancé', 'Passe en « Avancé » pour voir tous les réglages : moteurs, modes et commandes personnels, mesures.', 'Ouvrir l’affichage',
+  ];
+
+  it('mène à une page du menu et, quand il en vise une, à une carte qui existe', () => {
+    expect(GO_FURTHER.map((g) => g.id)).toEqual(['modes', 'dictionary', 'display']);
+    for (const g of GO_FURTHER) {
+      expect(menus.pages.some((p) => p.id === g.tab), g.tab).toBe(true);
+      if (g.anchor) expect(menus.cards.find((c) => c.id === g.anchor)?.page, g.anchor).toBe(g.tab);
+    }
+  });
+
+  it('n’ouvre qu’une carte non avancée en premier, et l’encart est au registre de l’Accueil', () => {
+    expect(menus.cards.find((c) => c.id === 'dashboard-pour-aller-plus-loin')).toMatchObject({ page: 'dashboard', title: 'Pour aller plus loin' });
+  });
+
+  it('est traduit en anglais et en espagnol, avec tutoiement', () => {
+    for (const code of ['en', 'es']) {
+      for (const text of TEXTS) expect(pack(code)[text], code + ' : ' + text).toBeTruthy();
+    }
+    for (const text of TEXTS) expect(text).not.toMatch(/\b(vous|votre|vos)\b/i);
   });
 });

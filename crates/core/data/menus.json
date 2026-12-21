@@ -23,6 +23,7 @@
     { "id": "dashboard-mots-par-jour", "title": "Mots dictés par jour", "page": "dashboard", "advanced": false },
     { "id": "dashboard-ou-je-dicte", "title": "Où je dicte", "page": "dashboard", "advanced": false },
     { "id": "dashboard-dernieres-dictees", "title": "Dernières dictées", "page": "dashboard", "advanced": false },
+    { "id": "dashboard-pour-aller-plus-loin", "title": "Pour aller plus loin", "page": "dashboard", "advanced": false },
     { "id": "assistant-premier-lancement", "title": "Assistant de premier lancement", "page": "dashboard", "advanced": false },
     { "id": "conservation", "title": "Confidentialité de l’historique", "page": "history", "advanced": false },
     { "id": "dictee", "title": "Dictée", "page": "dictate", "advanced": false },

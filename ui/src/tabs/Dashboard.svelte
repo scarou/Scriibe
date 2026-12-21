@@ -6,7 +6,8 @@
   import { status } from '../lib/status.svelte';
   import { milliers, spoken } from '../lib/format';
   import { settings } from '../lib/settings.svelte';
-  import { i18n, keyName, t } from '../lib/i18n.svelte';
+  import { i18n, keyName, t, tx } from '../lib/i18n.svelte';
+  import { GO_FURTHER, type GoFurtherId } from '../lib/firstLaunch';
   import Assistant from '../components/Assistant.svelte';
   import FirstLaunch from '../components/FirstLaunch.svelte';
   import type { TabId } from '../lib/tabs';
@@ -17,6 +18,13 @@
 
   let { goto }: { goto: (tab: TabId, anchor?: string) => void } = $props();
   let showAssistant = $state(false);
+  /** « Terminer » vient d'être cliqué : l'encart « Pour aller plus loin » s'ouvre une fois ; pour qui avait déjà fini (ou vient de la 0.29), il reste replié. */
+  let justFinished = $state(false);
+  const goFurtherText: Record<GoFurtherId, { title: string; text: string; button: string }> = {
+    modes: { title: tx('Modes d’écriture'), text: tx('Le mode décide comment ton texte est mis au propre. Choisis-en un autre, ou crée le tien.'), button: tx('Ouvrir les modes d’écriture') },
+    dictionary: { title: tx('Dictionnaire'), text: tx('Apprends à Scriibe les noms propres, les sigles et les mots qu’il écrit de travers.'), button: tx('Ouvrir le dictionnaire') },
+    display: { title: tx('Affichage avancé'), text: tx('Passe en « Avancé » pour voir tous les réglages : moteurs, modes et commandes personnels, mesures.'), button: tx('Ouvrir l’affichage') },
+  };
   /** « Choisir autrement » (écran de bienvenue) : les chaînes de l'assistant actuel remplacent l'accueil de premier lancement. */
   let otherChains = $state(false);
   // Réglage propre à l'onde (carte « Animations ») ; même respect de « réduire les animations » que le logo.
@@ -92,8 +100,21 @@
 {:else if settings.value && !settings.value.setupDone}
   <!-- Premier lancement : bienvenue, installation, essai. « Choisir autrement » mène aux chaînes de l'assistant. -->
   <div id="assistant">
-    <FirstLaunch onother={() => (otherChains = true)} onclose={() => void settings.load()} />
+    <FirstLaunch onother={() => (otherChains = true)} onclose={() => { justFinished = true; void settings.load(); }} />
   </div>
+{/if}
+
+{#if settings.value?.setupDone && !showAssistant}
+  <!-- Après « Terminer » (premier contact § 3.3) : trois pages à découvrir, avec un lien vers chaque carte. Repliable, retenue par `Card`. -->
+  <Card id="dashboard-pour-aller-plus-loin" title={t('Pour aller plus loin')} folded={!justFinished}>
+    <p class="muted">{t('Scriibe marche déjà comme ça. Quand tu veux aller plus loin, trois pages t’attendent.')}</p>
+    {#each GO_FURTHER as g (g.id)}
+      <div class="further">
+        <div class="what"><b>{t(goFurtherText[g.id].title)}</b><span class="muted">{t(goFurtherText[g.id].text)}</span></div>
+        <button onclick={() => goto(g.tab, g.anchor)}>{t(goFurtherText[g.id].button)}</button>
+      </div>
+    {/each}
+  </Card>
 {/if}
 
 {#if s}
@@ -162,6 +183,8 @@
   @keyframes wave { 0%, 100% { transform: scaleY(0.75); } 50% { transform: scaleY(1); } }
   .wave.still span { animation: none; }
   @media (prefers-reduced-motion: reduce) { .wave span { animation: none; } }
+  .further { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin: 10px 0; }
+  .further .what { display: flex; flex-direction: column; min-width: 0; flex: 1 1 260px; }
   .head { justify-content: space-between; margin: 0 0 6px; }
   .recent { display: flex; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); }
   .recent:first-of-type { border-top: 0; }

@@ -82,6 +82,15 @@ export function receivedDictation(history: { id: string; command?: unknown }[], 
 /** Délai (ms) avant de dire la cause probable d'un essai sans résultat. */
 export const TRIAL_HINT_AFTER_MS = 60_000;
 
+export type GoFurtherId = 'modes' | 'dictionary' | 'display';
+
+/** Les trois pages de l'encart « Pour aller plus loin » (Accueil, après « Terminer ») : la page et la carte que chaque bouton ouvre. */
+export const GO_FURTHER: { id: GoFurtherId; tab: 'style' | 'dictionary' | 'appearance'; anchor?: string }[] = [
+  { id: 'modes', tab: 'style' },
+  { id: 'dictionary', tab: 'dictionary', anchor: 'dictionary-mots-a-ecrire-exactement' },
+  { id: 'display', tab: 'appearance', anchor: 'affichage' },
+];
+
 /** « Terminer » n'apparaît qu'après une dictée reçue ; « Passer l'essai » reste toujours possible (P10). */
 export function trialActions(received: boolean): { finish: boolean; skip: boolean } {
   return { finish: received, skip: true };
