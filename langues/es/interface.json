@@ -737,6 +737,8 @@
   "Il n’y a pas encore d’icône sous Linux. La pastille à l’écran ajoute l’état de la dictée, le niveau du micro et les alertes, sans jamais prendre le focus.": "Todavía no hay icono en Linux. El indicador flotante en pantalla añade el estado del dictado, el nivel del micrófono y las alertas, sin tomar nunca el foco.",
   "L’icône près de l’horloge change toujours de couleur. La pastille à l’écran ajoute l’état de la dictée, le niveau du micro et les alertes, sans jamais prendre le focus.": "El icono junto al reloj siempre cambia de color. El indicador flotante en pantalla añade el estado del dictado, el nivel del micrófono y las alertas, sin tomar nunca el foco.",
   "Afficher la pastille à l’écran": "Mostrar el indicador flotante en pantalla",
+  "Écrire le mode actif à côté de l’icône de la barre des menus": "Escribir el modo activo junto al icono de la barra de menús",
+  "Le mode actif et l’état se lisent dans l’infobulle de l’icône : laisse la souris dessus.": "El modo activo y el estado se leen en la información emergente del icono: deja el ratón encima.",
   "Style :": "Estilo:",
   "Position :": "Posición:",
   "Couleur :": "Color:",

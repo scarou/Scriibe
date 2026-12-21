@@ -34,13 +34,48 @@ pub struct TrayState {
     translation: Mutex<Option<String>>,
     english: AtomicBool,
     idle_tip: Mutex<String>,
+    /// Le nom court du mode actif (`MenuView::mode_short`) : dans l'infobulle hors Mac (sous Mac, il s'écrit à côté de l'icône si le réglage est coché).
+    mode: Mutex<String>,
+    /// Le dernier état montré, pour refaire l'infobulle quand le mode change sans que l'état change.
+    last: Mutex<IndicatorState>,
 }
 
 impl TrayState {
+    /// Le mode à écrire dans l'infobulle : aucun sous Mac (texte à côté de l'icône, voir `set_bar_title`).
+    fn tooltip_mode(&self) -> String {
+        if cfg!(target_os = "macos") {
+            String::new()
+        } else {
+            self.mode.lock().map(|m| m.clone()).unwrap_or_default()
+        }
+    }
+
+    /// Le mode actif a changé : l'infobulle (hors Mac) le dit tout de suite, sans attendre le prochain changement d'état.
+    fn set_mode(&self, mode: &str) {
+        let changed = self.mode.lock().map(|mut m| std::mem::replace(&mut *m, mode.to_string()) != mode).unwrap_or(false);
+        if changed && !cfg!(target_os = "macos") {
+            let last = self.last.lock().map(|l| l.clone()).unwrap_or(IndicatorState::Hidden);
+            self.apply(&last);
+        }
+    }
+
+    /// Mac : le texte à côté de l'icône de la barre des menus (`None` : seulement l'icône).
+    fn set_bar_title(&self, title: Option<String>) {
+        #[cfg(target_os = "macos")]
+        if let Some(icon) = self.icon.lock().ok().and_then(|i| i.clone()) {
+            let _ = icon.set_title(title);
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = title;
+    }
+
     fn apply(&self, state: &IndicatorState) {
+        if let Ok(mut last) = self.last.lock() {
+            *last = state.clone();
+        }
         let translation = self.translation.lock().ok().and_then(|t| t.clone());
         let idle = self.idle_tip.lock().map(|t| t.clone()).unwrap_or_default();
-        let tip = tray_menu::state_tooltip(state, &idle, translation.as_deref(), self.english.load(Ordering::SeqCst));
+        let tip = tray_menu::state_tooltip(state, &idle, translation.as_deref(), self.english.load(Ordering::SeqCst), &self.tooltip_mode());
         if matches!(state, IndicatorState::Hidden | IndicatorState::Done) {
             if let Ok(mut t) = self.translation.lock() {
                 *t = None;
@@ -67,6 +102,8 @@ pub fn indicator(idle_tip: &str) -> (Arc<TrayState>, TrayIndicator) {
         translation: Mutex::new(None),
         english: AtomicBool::new(false),
         idle_tip: Mutex::new(idle_tip.to_string()),
+        mode: Mutex::new(String::new()),
+        last: Mutex::new(IndicatorState::Hidden),
     });
     (state.clone(), TrayIndicator { state })
 }
@@ -395,6 +432,8 @@ pub fn install(app: &AppHandle, shell: Shell) -> Result<(), String> {
                 if let Some(view) = source.lock().ok().and_then(|s| s.clone()).map(|s| s.view()) {
                     if needs_refresh(shown.as_ref(), &view, forced) {
                         state.english.store(view.english, Ordering::SeqCst);
+                        state.set_mode(&view.mode_short);
+                        state.set_bar_title(tray_menu::menu_bar_title(&view));
                         if items.refresh(&app, &view, shown.as_ref()).is_ok() {
                             if let Ok(mut profile) = SHOWN_PROFILE.lock() {
                                 *profile = view.profile_id.clone();

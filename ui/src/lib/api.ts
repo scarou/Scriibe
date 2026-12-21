@@ -196,6 +196,8 @@ export interface Settings {
   theme: 'auto' | 'light' | 'dark';
   /** Affichage de la fenêtre : « Essentiel » (pages et cartes du quotidien) ou « Avancé » (tout) ; absent d'un vieux fichier : Avancé. */
   interfaceView?: 'essential' | 'advanced';
+  /** Mac : le nom court du mode actif s'écrit à côté de l'icône de la barre des menus (absent = décoché). */
+  menuBarMode?: boolean;
   /** Chercher toutes les 6 heures s'il existe une nouvelle version. */
   checkUpdates: boolean;
   /** « Hors ligne strict » : rien de ce qui part tout seul ne sort de cet ordinateur ; les moteurs en ligne sont refusés (absent = décoché). */

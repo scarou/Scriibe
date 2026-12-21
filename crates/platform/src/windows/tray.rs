@@ -91,6 +91,10 @@ pub struct TrayHost {
     idle_tip: String,
     translation: Option<String>,
     english: bool,
+    /// Le nom court du mode actif (`MenuView::mode_short`), ajouté à l'infobulle.
+    mode: String,
+    /// Le dernier état montré, pour refaire l'infobulle quand le mode change sans que l'état change.
+    last_state: IndicatorState,
 }
 
 /// L'icône de la zone de notification pour cet état.
@@ -173,6 +177,8 @@ impl TrayHost {
             idle_tip: idle_tip.to_string(),
             translation: None,
             english: false,
+            mode: String::new(),
+            last_state: IndicatorState::Hidden,
         };
         Ok((host, indicator))
     }
@@ -181,14 +187,25 @@ impl TrayHost {
         match command {
             Command::Translation(language) => self.translation = language,
             Command::State(state) => {
-                let tip = crate::tray_menu::state_tooltip(&state, &self.idle_tip, self.translation.as_deref(), self.english);
+                let tip = crate::tray_menu::state_tooltip(&state, &self.idle_tip, self.translation.as_deref(), self.english, &self.mode);
                 if state == IndicatorState::Hidden || state == IndicatorState::Done {
                     self.translation = None;
                 }
                 let _ = self.tray.set_icon(Some(circle(&state)));
                 let _ = self.tray.set_tooltip(Some(tip));
+                self.last_state = state;
             }
         }
+    }
+
+    /// Le mode actif a changé : l'infobulle le dit tout de suite, sans attendre le prochain changement d'état.
+    fn set_mode(&mut self, mode: &str) {
+        if self.mode == mode {
+            return;
+        }
+        self.mode = mode.to_string();
+        let tip = crate::tray_menu::state_tooltip(&self.last_state, &self.idle_tip, self.translation.as_deref(), self.english, &self.mode);
+        let _ = self.tray.set_tooltip(Some(tip));
     }
 
     /// Le sous-menu des utilisateurs : retiré du menu tant qu'il n'y a pas deux utilisateurs, sinon placé juste avant « Mode ».
@@ -237,6 +254,7 @@ impl TrayHost {
             b.groups.iter().flatten().map(|m| (&m.id, &m.label)).eq(view.groups.iter().flatten().map(|m| (&m.id, &m.label)))
         });
         self.english = view.english;
+        self.set_mode(&view.mode_short);
         self.open_page.set_text(&view.labels.open_page);
         self.copy_last.set_text(&view.labels.copy_last);
         self.open_data.set_text(&view.labels.open_data);

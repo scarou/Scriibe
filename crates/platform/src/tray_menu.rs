@@ -40,8 +40,9 @@ pub fn status_icon_rgba(state: &IndicatorState) -> Vec<u8> {
 }
 
 /// L'infobulle de l'icône : au repos `idle_tip` (rappelle la touche), sinon l'état, avec la langue de traduction pendant l'écoute.
-/// Au plus 120 signes (la limite de Windows est 127).
-pub fn state_tooltip(state: &IndicatorState, idle_tip: &str, translation: Option<&str>, english: bool) -> String {
+/// Au plus 120 signes (la limite de Windows est 127). `mode` : le nom court du mode actif (`MenuView::mode_short`), ajouté en fin
+/// d'infobulle (« … · Mode : Simple ») ; vide : rien (Mac, où le mode peut s'écrire à côté de l'icône).
+pub fn state_tooltip(state: &IndicatorState, idle_tip: &str, translation: Option<&str>, english: bool, mode: &str) -> String {
     let tip = match state {
         IndicatorState::Hidden => idle_tip.to_string(),
         IndicatorState::Listening => match (translation, english) {
@@ -52,7 +53,30 @@ pub fn state_tooltip(state: &IndicatorState, idle_tip: &str, translation: Option
         },
         other => format!("Scriibe — {}", crate::indicator::describe_in(other, english)),
     };
+    let tip = match (mode.is_empty(), english) {
+        (true, _) => tip,
+        (false, false) => format!("{tip} · Mode : {mode}"),
+        (false, true) => format!("{tip} · Mode: {mode}"),
+    };
     tip.chars().take(120).collect()
+}
+
+/// Longueur maximale, en signes, du nom de mode écrit à côté de l'icône ou dans l'infobulle (un mode personnel peut avoir un nom long).
+pub const MODE_NAME_MAX: usize = 14;
+
+/// Le nom court d'un mode : tel quel jusqu'à `MODE_NAME_MAX` signes, sinon coupé avec « … ».
+pub fn short_mode_name(name: &str) -> String {
+    let name = name.trim();
+    if name.chars().count() <= MODE_NAME_MAX {
+        return name.to_string();
+    }
+    let kept: String = name.chars().take(MODE_NAME_MAX - 1).collect();
+    format!("{}…", kept.trim_end())
+}
+
+/// Le texte écrit à côté de l'icône de la barre des menus du Mac : le nom court du mode actif, seulement si le réglage est coché.
+pub fn menu_bar_title(view: &MenuView) -> Option<String> {
+    (view.mode_in_bar && !view.mode_short.is_empty()).then(|| view.mode_short.clone())
 }
 
 /// Un texte de menu pour Windows : le « & » y marque le raccourci clavier de la lettre suivante (« Tom & Jerry » s'afficherait « Tom  Jerry »).
@@ -104,6 +128,11 @@ pub struct MenuView {
     pub translate_hint: String,
     /// « Mode : Simple », « Mode : reformulation coupée »…
     pub mode_title: String,
+    /// Le nom court du mode actif (« Simple ») pour l'infobulle et la barre des menus du Mac ; « Littéral » quand la reformulation est coupée
+    /// ou qu'il n'y a aucun moteur (le texte sort tel que transcrit).
+    pub mode_short: String,
+    /// Mac : écrire `mode_short` à côté de l'icône (réglage `menuBarMode`).
+    pub mode_in_bar: bool,
     /// Aucun moteur de mise au propre : les modes ne sont pas choisissables.
     pub modes_enabled: bool,
     /// Les modes livrés par groupes (séparés par un trait), puis les modes personnels.
@@ -132,7 +161,40 @@ pub trait TrayMenuSource: Send + Sync {
 
 #[cfg(test)]
 mod tests {
-    use super::windows_menu_text;
+    use super::*;
+
+    #[test]
+    fn the_tooltip_names_the_mode_after_the_state_and_stays_short() {
+        let hidden = IndicatorState::Hidden;
+        assert_eq!(
+            state_tooltip(&hidden, "Maintiens Ctrl droit pour dicter", None, false, "Simple"),
+            "Maintiens Ctrl droit pour dicter · Mode : Simple"
+        );
+        assert_eq!(state_tooltip(&IndicatorState::Listening, "x", None, true, "Formal"), "Scriibe — listening… · Mode: Formal");
+        assert_eq!(
+            state_tooltip(&IndicatorState::Listening, "x", Some("anglais"), false, "Simple"),
+            "Scriibe — à l'écoute (traduction : anglais) · Mode : Simple"
+        );
+        assert_eq!(state_tooltip(&hidden, "Au repos", None, false, ""), "Au repos", "Mac : mode vide, infobulle d'avant");
+        let long = state_tooltip(&IndicatorState::Listening, &"x".repeat(200), Some(&"y".repeat(200)), false, "Simple");
+        assert!(long.chars().count() <= 120);
+    }
+
+    #[test]
+    fn a_long_mode_name_is_cut_with_an_ellipsis() {
+        assert_eq!(short_mode_name("Simple"), "Simple");
+        assert_eq!(short_mode_name("  Formel  "), "Formel");
+        assert_eq!(short_mode_name("Courriel au client"), "Courriel au c…");
+        assert_eq!(short_mode_name("Courriel au client").chars().count(), MODE_NAME_MAX);
+    }
+
+    #[test]
+    fn the_menu_bar_text_needs_the_setting_and_a_mode() {
+        let view = MenuView { mode_short: "Simple".into(), ..MenuView::default() };
+        assert_eq!(menu_bar_title(&view), None, "réglage décoché (par défaut) : rien à côté de l'icône");
+        assert_eq!(menu_bar_title(&MenuView { mode_in_bar: true, ..view.clone() }), Some("Simple".to_string()));
+        assert_eq!(menu_bar_title(&MenuView { mode_in_bar: true, ..MenuView::default() }), None);
+    }
 
     #[test]
     fn an_ampersand_in_a_name_is_doubled_for_the_windows_menu_so_it_shows_as_written() {

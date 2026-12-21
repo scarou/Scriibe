@@ -582,6 +582,11 @@ pub struct AppSettings {
     /// Propre à Scriibe, à l'ordinateur.
     #[serde(rename = "interfaceView")]
     pub interface_view: InterfaceView,
+    /// Mac seulement : le nom court du mode actif s'écrit à côté de l'icône de la barre des menus (C8, tâche 3). Faux par défaut. Sous
+    /// Windows et Linux le texte à côté de l'icône n'existe pas : le mode est toujours dans l'infobulle, sans réglage. Propre à Scriibe,
+    /// à l'ordinateur (`docs/ECARTS.md`).
+    #[serde(rename = "menuBarMode")]
+    pub menu_bar_mode: bool,
     /// Chercher toutes les 6 heures s'il existe une nouvelle version (S12) ; faux (par défaut, décision de l'auteur en S13) : seulement le bouton de l'onglet « Mise à jour ». Propre à Scriibe.
     #[serde(rename = "checkUpdates")]
     pub check_updates: bool,
@@ -685,6 +690,7 @@ impl Default for AppSettings {
             ui_language: UiLanguage::default(),
             theme: Theme::default(),
             interface_view: InterfaceView::default(),
+            menu_bar_mode: false,
             check_updates: false,
             strict_offline: false,
             use_system_engines: false,
@@ -782,6 +788,7 @@ pub const COMPUTER_KEYS: &[&str] = &[
     "uiLanguage",
     "theme",
     "interfaceView",
+    "menuBarMode",
     "overlayEnabled",
     "captureStyle",
     "capturePosition",
@@ -978,6 +985,7 @@ impl AppSettings {
                 ui_language: get(o, "uiLanguage").unwrap_or(d.ui_language),
                 theme: get(o, "theme").unwrap_or(d.theme),
                 interface_view: get(o, "interfaceView").unwrap_or(d.interface_view),
+                menu_bar_mode: get(o, "menuBarMode").unwrap_or(d.menu_bar_mode),
                 check_updates: get(o, "checkUpdates").unwrap_or(d.check_updates),
                 strict_offline: get(o, "strictOffline").unwrap_or(d.strict_offline),
                 use_system_engines: get(o, "useSystemEngines").unwrap_or(d.use_system_engines),

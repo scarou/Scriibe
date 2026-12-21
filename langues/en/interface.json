@@ -737,6 +737,8 @@
   "Il n’y a pas encore d’icône sous Linux. La pastille à l’écran ajoute l’état de la dictée, le niveau du micro et les alertes, sans jamais prendre le focus.": "There is no icon on Linux yet. The on-screen pill adds the dictation state, the microphone level and alerts, and never takes the focus.",
   "L’icône près de l’horloge change toujours de couleur. La pastille à l’écran ajoute l’état de la dictée, le niveau du micro et les alertes, sans jamais prendre le focus.": "The icon near the clock always changes colour. The on-screen pill adds the dictation state, the microphone level and alerts, and never takes the focus.",
   "Afficher la pastille à l’écran": "Show the on-screen pill",
+  "Écrire le mode actif à côté de l’icône de la barre des menus": "Write the active mode next to the menu bar icon",
+  "Le mode actif et l’état se lisent dans l’infobulle de l’icône : laisse la souris dessus.": "The active mode and the state are shown in the icon's tooltip: hover the mouse over it.",
   "Style :": "Style:",
   "Position :": "Position:",
   "Couleur :": "Colour:",

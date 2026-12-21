@@ -92,6 +92,17 @@ fn the_animated_logo_is_on_by_default_and_is_kept() {
 }
 
 #[test]
+fn the_mode_beside_the_menu_bar_icon_is_off_by_default_and_belongs_to_the_computer() {
+    assert!(!AppSettings::default().menu_bar_mode);
+    assert!(!AppSettings::from_json("{}").unwrap().menu_bar_mode, "absent d'un fichier existant : décoché");
+    let on = AppSettings::from_json(r#"{"menuBarMode": true}"#).unwrap();
+    assert!(on.menu_bar_mode);
+    let back = AppSettings::from_json(&serde_json::to_string(&on).unwrap()).unwrap();
+    assert!(back.menu_bar_mode);
+    assert_eq!(scriibe_core::settings::owner_of("menuBarMode"), Some(scriibe_core::settings::Owner::Computer));
+}
+
+#[test]
 fn the_update_check_is_off_by_default_and_can_be_turned_on() {
     assert!(!AppSettings::default().check_updates);
     let on = AppSettings::from_json(r#"{"checkUpdates": true}"#).unwrap();

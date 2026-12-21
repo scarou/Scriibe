@@ -429,6 +429,14 @@
       <label><input type="checkbox" checked={v.overlayEnabled} onchange={(e) => settings.change({ overlayEnabled: e.currentTarget.checked })} />
         {t('Afficher la pastille à l’écran')}</label>
     </div>
+    {#if osName === 'macos'}
+    <div class="row">
+      <label><input type="checkbox" checked={v.menuBarMode === true} onchange={(e) => settings.change({ menuBarMode: e.currentTarget.checked })} />
+        {t('Écrire le mode actif à côté de l’icône de la barre des menus')}</label>
+    </div>
+    {:else if osName === 'windows'}
+    <p class="muted">{t('Le mode actif et l’état se lisent dans l’infobulle de l’icône : laisse la souris dessus.')}</p>
+    {/if}
     <div class="row">
       <label>{t('Style :')}
         <select value={v.captureStyle} onchange={(e) => settings.change({ captureStyle: e.currentTarget.value as never })}>

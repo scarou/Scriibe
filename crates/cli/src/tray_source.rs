@@ -87,6 +87,14 @@ pub fn menu_view_in(settings: &AppSettings, version: &str, lang: &UiLang) -> Men
     let mode_label = RewriteMode::from_raw(&settings.mode_choice())
         .filter(|_| english)
         .map_or_else(|| settings.active_mode_label(), |m| tr(m.label(), m.label_en()));
+    // Nom court pour l'infobulle et la barre des menus : le mode actif ; « Littéral » quand le texte sort tel que transcrit.
+    let mode_short = scriibe_platform::tray_menu::short_mode_name(&if has_engine && settings.rewriting_on() {
+        // Le nom seul, sans « (consigne modifiée) » : un mode livré par sa langue, un mode personnel par son nom.
+        RewriteMode::from_raw(&settings.mode_choice())
+            .map_or_else(|| settings.active_mode_label(), |m| if english { tr(m.label(), m.label_en()) } else { m.label().to_string() })
+    } else {
+        tr("Littéral", "Literal")
+    });
     let (dictation_hint, translate_hint, mode_title, labels) = if english {
         (
             tr("Maintiens {dictation} pour dicter", "Hold {dictation} to dictate").replace("{dictation}", &dictation),
@@ -150,6 +158,8 @@ pub fn menu_view_in(settings: &AppSettings, version: &str, lang: &UiLang) -> Men
         dictation_hint,
         translate_hint,
         mode_title,
+        mode_short,
+        mode_in_bar: settings.menu_bar_mode,
         modes_enabled: has_engine,
         groups,
         version: format!("Scriibe {version}"),
@@ -326,6 +336,47 @@ mod tests {
         assert_eq!(view.mode_title, "Mode : aucun moteur (transcription littérale)");
         assert_eq!(view.translate_hint, "Traduction indisponible : aucun moteur de mise au propre");
         assert!(view.groups.iter().flatten().all(|m| !m.checked));
+    }
+
+    #[test]
+    fn the_short_mode_name_follows_the_active_mode_and_the_language() {
+        let mut s = settings(CleanupEngine::LlamaCpp);
+        assert_eq!(menu_view_in(&s, "0.1.0", &UiLang::FR).mode_short, "Simple");
+        s.rewrite_mode = RewriteMode::Formal;
+        assert_eq!(menu_view_in(&s, "0.1.0", &UiLang::FR).mode_short, RewriteMode::Formal.label());
+        assert_eq!(menu_view_in(&s, "0.1.0", &UiLang::EN).mode_short, RewriteMode::Formal.label_en());
+        // Sans moteur ou reformulation coupée : le texte sort tel que transcrit.
+        assert_eq!(menu_view_in(&settings(CleanupEngine::None), "0.1.0", &UiLang::FR).mode_short, "Littéral");
+        let mut off = settings(CleanupEngine::OpenRouter);
+        off.cleanup_enabled = false;
+        assert_eq!(menu_view_in(&off, "0.1.0", &UiLang::EN).mode_short, "Literal");
+    }
+
+    #[test]
+    fn the_mode_in_the_menu_bar_is_unchecked_by_default_and_follows_the_setting() {
+        let mut s = settings(CleanupEngine::LlamaCpp);
+        let off = menu_view_in(&s, "0.1.0", &UiLang::FR);
+        assert!(!off.mode_in_bar);
+        assert_eq!(scriibe_platform::tray_menu::menu_bar_title(&off), None);
+        s.menu_bar_mode = true;
+        let on = menu_view_in(&s, "0.1.0", &UiLang::FR);
+        assert_eq!(scriibe_platform::tray_menu::menu_bar_title(&on), Some("Simple".to_string()));
+        assert_ne!(off, on, "le menu se remet à jour quand le réglage change");
+        // Changer de mode change la vue : le libellé suit.
+        s.rewrite_mode = RewriteMode::Calm;
+        assert_ne!(on, menu_view_in(&s, "0.1.0", &UiLang::FR));
+    }
+
+    #[test]
+    fn a_long_custom_mode_name_is_cut_in_the_menu_bar_text() {
+        let mut s = settings(CleanupEngine::LlamaCpp);
+        s.custom_modes = vec![CustomMode::from_value(
+            &serde_json::json!({"id": "4F6D1B7E-0C1A-4E55-9C0B-2A7F3C9D8E11", "name": "Courriel au client important", "style": "Court."}),
+        )
+        .unwrap()];
+        s.custom_mode_id = Some("4F6D1B7E-0C1A-4E55-9C0B-2A7F3C9D8E11".to_string());
+        let short = menu_view_in(&s, "0.1.0", &UiLang::FR).mode_short;
+        assert!(short.ends_with('…') && short.chars().count() <= scriibe_platform::tray_menu::MODE_NAME_MAX, "{short}");
     }
 
     #[test]

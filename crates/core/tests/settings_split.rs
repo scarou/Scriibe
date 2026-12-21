@@ -56,9 +56,17 @@ fn the_decision_one_table_is_followed() {
     for key in ["hotkey", "dictationKeys", "translateKeys", "formatShortcuts", "microphoneUID", "startSoundName", "transcriptionEngine"] {
         assert_eq!(owner_of(key), Some(Owner::Computer), "{key}");
     }
-    for key in
-        ["cleanupEngine", "lmStudioURL", "whisperIdleMinutes", "cleanupEnabled", "pauseMedia", "uiLanguage", "theme", "captureOpacity"]
-    {
+    for key in [
+        "cleanupEngine",
+        "lmStudioURL",
+        "whisperIdleMinutes",
+        "cleanupEnabled",
+        "pauseMedia",
+        "uiLanguage",
+        "theme",
+        "captureOpacity",
+        "menuBarMode",
+    ] {
         assert_eq!(owner_of(key), Some(Owner::Computer), "{key}");
     }
     for key in ["trialCandidates", "trialText", "checkUpdates", "setupDone", "schemaVersion", "activeProfile"] {
