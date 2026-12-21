@@ -2,14 +2,14 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
-## Non publié — 2026-12-19 · Installateurs
+## 0.30.0 — 2026-12-21 · Premier contact : accueil et installateurs
 
 - **Ce que tu vois** : `Scriibe-macos.dmg`, à ouvrir puis glisser Scriibe sur Applications ; bouton « Télécharger pour Mac » dans le README (actif à la publication). L'image n'est pas signée : l'avertissement de macOS est expliqué dans l'Aide et le guide.
 - **Windows** : `Scriibe-windows-setup.exe`, sans droit d'administrateur, raccourci sans console, désinstallation depuis « Applications installées ». **Linux** : `installer-scriibe-linux.sh`, lisible, somme du zip vérifiée, `--desinstaller`. Construits par la CI ; pas encore essayés sur un vrai PC.
 - **Après l'essai sur Mac** : en affichage Essentiel, la carte « Modèles installés » est repliée ; l'Aide et les guides envoient le rapport sur la page GitHub « Issues ».
 - **Publication** : `publier_macos.sh` construit et dépose l'image (`tools/faire_dmg_macos.sh`) ; `signer_manifeste.sh` la vérifie et l'inscrit au manifeste (bloc `installers`).
 
-## Non publié — 2026-12-18 · Moteurs chez leurs auteurs, journal complet
+### Aussi dans la 0.30.0 — Moteurs chez leurs auteurs, journal complet
 
 - **Ce que tu vois** : (1) « Installer » sur la veille des nouvelles versions prend le moteur chez son auteur, sans attendre une version de Scriibe ; il est marqué « non vérifiée par Scriibe » (whisper.cpp ne publie rien pour le Mac) ; (2) le résultat du test d'une version donne la mémoire qu'elle occupe.
 - **Journal** : chaque dysfonctionnement est consigné (messages de la pastille, mise au propre non faite, échecs réseau, moteur arrêté seul, erreurs de la page, plantages), sans texte dicté ; 4 Mo au lieu de 512 Ko.
