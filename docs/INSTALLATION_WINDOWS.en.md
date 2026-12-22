@@ -60,6 +60,7 @@ The first time, Scriibe opens on **Home**. The programs that do the work (one tr
 
 1. If Windows asks for access to the microphone, click **Yes**.
 2. Otherwise, nothing to do: if the microphone is blocked, a **Permissions** line appears under the bars with an **Open Privacy → Microphone** button. Click it, then turn on **Microphone access** and **Let desktop apps access your microphone**. The line disappears by itself.
+3. If your antivirus asks for approval for the microphone, allow Scriibe.
 3. When everything is installed, click **Go to the test**. Click in the window’s **text area**.
 4. **Hold the right Ctrl key** (bottom right of the keyboard, to the right of the space bar). A small pill appears: wait until it shows “Listening…”.
 5. Say “Hello, I am testing Scriibe.”, then **release**. After a second or two, the text appears in the area.
@@ -76,6 +77,7 @@ The first time, Scriibe opens on **Home**. The programs that do the work (one tr
 | The installer says Scriibe is already installed in `C:\scriibe` | You installed it by hand: update it from Scriibe (**Data and system → Scriibe version**) rather than reinstalling. |
 | A download fails | Click **Try again**: a passing failure of GitHub or Hugging Face happens, and what is already received is kept. |
 | Nothing happens when you hold the key | Dictate in a window other than Scriibe’s (Notepad). Check that Scriibe is running (icon near the clock) and that the microphone is allowed (step 5). |
+| “The microphone did not open in time” | Your antivirus may be waiting for your approval: look for its window, allow Scriibe, then try again. |
 | The pill shows, but the text does not appear | Click in the page where you want to write before holding the key. |
 | The pill stays stuck waiting although you released the key | Press the key again, then release it: the pill unlocks. |
 | The text is empty or wrong | Check the microphone (step 5) and that the installation is finished (step 4). |

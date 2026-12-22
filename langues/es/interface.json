@@ -1740,6 +1740,8 @@
   "Phrase non gardée (réglage « Garder le texte des commandes vocales »).": "Frase no guardada (ajuste «Guardar el texto de los comandos de voz»).",
   "Garder le texte des commandes vocales (sinon seuls la commande et son résultat restent)": "Guardar el texto de los comandos de voz (si no, solo quedan el comando y su resultado)",
   "Le micro n'a pas pu s'ouvrir : un autre programme l'utilise peut-être, ou il vient d'être reconfiguré. Débranche-le puis rebranche-le, et réessaie.": "No se pudo abrir el micrófono: quizá otro programa lo esté usando, o acaba de reconfigurarse. Desconéctalo y vuelve a conectarlo, y vuelve a intentarlo.",
+  "Le micro ne s'est pas ouvert à temps. Ton antivirus attend peut-être ton accord : cherche sa fenêtre, autorise Scriibe, puis réessaie.": "El micrófono no se abrió a tiempo. Quizá tu antivirus espere tu permiso: busca su ventana, autoriza Scriibe y vuelve a intentarlo.",
+  "Le micro ne s'est pas ouvert à temps. Réponds à une éventuelle demande d'autorisation, ou débranche puis rebranche le micro, et réessaie.": "El micrófono no se abrió a tiempo. Responde a una posible petición de permiso, o desconecta y vuelve a conectar el micrófono, y vuelve a intentarlo.",
   "Unsloth Desktop (sur cet ordinateur)": "Unsloth Desktop (en este equipo)",
   "(le modèle chargé dans Unsloth Desktop)": "(el modelo cargado en Unsloth Desktop)",
   "Unsloth Desktop : seule l’adresse de cet ordinateur (localhost ou 127.0.0.1) est acceptée, car la clé n’est jamais envoyée ailleurs.": "Unsloth Desktop: solo se acepta la dirección de este equipo (localhost o 127.0.0.1), porque la clave nunca se envía a otro sitio.",

@@ -1728,6 +1728,8 @@
   "Phrase non gardée (réglage « Garder le texte des commandes vocales »).": "Phrase not kept (“Keep the text of voice commands” setting).",
   "Garder le texte des commandes vocales (sinon seuls la commande et son résultat restent)": "Keep the text of voice commands (otherwise only the command and its result remain)",
   "Le micro n'a pas pu s'ouvrir : un autre programme l'utilise peut-être, ou il vient d'être reconfiguré. Débranche-le puis rebranche-le, et réessaie.": "The microphone could not be opened: another program may be using it, or it has just been reconfigured. Unplug it and plug it back in, then try again.",
+  "Le micro ne s'est pas ouvert à temps. Ton antivirus attend peut-être ton accord : cherche sa fenêtre, autorise Scriibe, puis réessaie.": "The microphone did not open in time. Your antivirus may be waiting for your approval: look for its window, allow Scriibe, then try again.",
+  "Le micro ne s'est pas ouvert à temps. Réponds à une éventuelle demande d'autorisation, ou débranche puis rebranche le micro, et réessaie.": "The microphone did not open in time. Answer any permission request, or unplug the microphone and plug it back in, then try again.",
   "Unsloth Desktop (sur cet ordinateur)": "Unsloth Desktop (on this computer)",
   "(le modèle chargé dans Unsloth Desktop)": "(the model loaded in Unsloth Desktop)",
   "Unsloth Desktop : seule l’adresse de cet ordinateur (localhost ou 127.0.0.1) est acceptée, car la clé n’est jamais envoyée ailleurs.": "Unsloth Desktop: only this computer's address (localhost or 127.0.0.1) is accepted, because the key is never sent anywhere else.",

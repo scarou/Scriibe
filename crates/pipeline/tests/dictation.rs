@@ -695,6 +695,15 @@ fn a_refused_microphone_shows_the_clear_message_and_the_journal_keeps_the_system
 }
 
 #[test]
+fn a_microphone_that_times_out_shows_the_message_of_the_system() {
+    let r = rig("x", "x");
+    r.recorder.fail_to_start(scriibe_platform::mic_open::MIC_TIMEOUT);
+    r.key_down();
+    assert!(!r.controller.is_recording());
+    assert_eq!(r.indicator.states(), vec![message(scriibe_platform::mic_open::MIC_TIMEOUT)]);
+}
+
+#[test]
 fn a_microphone_that_will_not_open_is_reported_and_nothing_starts() {
     let r = rig("x", "x");
     r.recorder.fail_to_start("Aucun micro disponible");

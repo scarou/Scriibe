@@ -647,7 +647,7 @@ Pruebas de rendimiento → «Informe para pegármelo» → «Copiar el informe»
 
 #### Scriibe no oye nada.
 
-El nivel del micrófono se ve en el banco de pruebas (Pruebas de rendimiento). {{if mac}}En Mac, comprueba «Micrófono» en Ajustes del Sistema → Privacidad y seguridad: el interruptor de Scriibe debe estar activado; después sal de Scriibe y vuelve a abrirlo.{{/if}}{{if linux}}Comprueba el volumen de entrada en los ajustes de sonido del sistema.{{/if}}{{if windows}}En Windows, comprueba Configuración → Privacidad → Micrófono: el acceso al micrófono debe estar permitido.{{/if}} Comprueba también el micrófono elegido (Dictar → Micrófono).
+El nivel del micrófono se ve en el banco de pruebas (Pruebas de rendimiento). {{if mac}}En Mac, comprueba «Micrófono» en Ajustes del Sistema → Privacidad y seguridad: el interruptor de Scriibe debe estar activado; después sal de Scriibe y vuelve a abrirlo.{{/if}}{{if linux}}Comprueba el volumen de entrada en los ajustes de sonido del sistema.{{/if}}{{if windows}}En Windows, comprueba Configuración → Privacidad → Micrófono: el acceso al micrófono debe estar permitido. Tu antivirus también puede pedir tu permiso antes de abrir el micrófono: autoriza Scriibe en su ventana y vuelve a intentarlo.{{/if}} Comprueba también el micrófono elegido (Dictar → Micrófono).
 
 #### No se pega nada, o falta una frase.
 

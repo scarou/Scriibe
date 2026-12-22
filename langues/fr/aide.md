@@ -647,7 +647,7 @@ Mesures et essais → « Rapport à me coller » → « Copier le rapport » met
 
 #### Scriibe n’entend rien.
 
-Le niveau du micro se voit dans le banc d’essai (Mesures et essais). {{if mac}}Sur Mac, vérifie « Microphone » dans Réglages Système → Confidentialité et sécurité : l’interrupteur de Scriibe doit être activé ; quitte ensuite Scriibe et relance-le.{{/if}}{{if linux}}Vérifie le volume d’entrée dans les réglages son du système.{{/if}}{{if windows}}Sous Windows, vérifie Paramètres → Confidentialité → Microphone : l’accès au micro doit être autorisé.{{/if}} Vérifie aussi le micro choisi (Dicter → Micro).
+Le niveau du micro se voit dans le banc d’essai (Mesures et essais). {{if mac}}Sur Mac, vérifie « Microphone » dans Réglages Système → Confidentialité et sécurité : l’interrupteur de Scriibe doit être activé ; quitte ensuite Scriibe et relance-le.{{/if}}{{if linux}}Vérifie le volume d’entrée dans les réglages son du système.{{/if}}{{if windows}}Sous Windows, vérifie Paramètres → Confidentialité → Microphone : l’accès au micro doit être autorisé. Ton antivirus peut aussi demander son accord avant d’ouvrir le micro : autorise Scriibe dans sa fenêtre, puis réessaie.{{/if}} Vérifie aussi le micro choisi (Dicter → Micro).
 
 #### Rien ne se colle, ou une phrase manque.
 

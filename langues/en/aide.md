@@ -647,7 +647,7 @@ Measurements and trials → “Report to paste to me” → “Copy the report�
 
 #### Scriibe hears nothing.
 
-The microphone level shows in the Test bench (Measurements and trials). {{if mac}}On Mac, check “Microphone” in System Settings → Privacy & Security: Scriibe’s switch must be on; then quit Scriibe and restart it.{{/if}}{{if linux}}Check the input volume in the system’s sound settings.{{/if}}{{if windows}}On Windows, check Settings → Privacy → Microphone: microphone access must be allowed.{{/if}} Also check the chosen microphone (Dictate → Microphone).
+The microphone level shows in the Test bench (Measurements and trials). {{if mac}}On Mac, check “Microphone” in System Settings → Privacy & Security: Scriibe’s switch must be on; then quit Scriibe and restart it.{{/if}}{{if linux}}Check the input volume in the system’s sound settings.{{/if}}{{if windows}}On Windows, check Settings → Privacy → Microphone: microphone access must be allowed. Your antivirus may also ask for your approval before the microphone opens: allow Scriibe in its window, then try again.{{/if}} Also check the chosen microphone (Dictate → Microphone).
 
 #### Nothing is pasted, or a phrase is missing.
 
