@@ -712,6 +712,9 @@ struct HistoryState {
     /// inconnus, et une entrée illisible reste dans le fichier (R8).
     raw_history: Vec<Value>,
     raw_archive: Vec<Value>,
+    /// Numéro de l'état montré : il n'avance que si le contenu change (voir `FileHistory::stamp`). Il part de l'heure du lancement,
+    /// pour qu'une page restée ouverte ne prenne pas l'état d'après une relance pour celui d'avant.
+    revision: u64,
 }
 
 /// Historique dans `history.json` et `history-totals.json`. Le dossier peut changer (`switch`) : c'est celui de l'utilisateur actif.
@@ -757,7 +760,8 @@ impl FileHistory {
     /// `settings` : les réglages courants (« garder le texte », durée de conservation).
     pub fn open(folder: PathBuf, settings: impl Fn() -> AppSettings + Send + Sync + 'static) -> Self {
         let (store, raw_history, raw_archive) = load_store(&folder);
-        let state = Mutex::new(HistoryState { folder, store, raw_history, raw_archive });
+        let revision = Utc::now().timestamp_millis() as u64;
+        let state = Mutex::new(HistoryState { folder, store, raw_history, raw_archive, revision });
         Self { state, settings: Box::new(settings), may_erase: Box::new(|| true) }
     }
 
@@ -803,8 +807,15 @@ impl FileHistory {
             return;
         }
         let (store, raw_history, raw_archive) = load_store(&folder);
-        *state = HistoryState { folder, store, raw_history, raw_archive };
+        let revision = state.revision + 1;
+        *state = HistoryState { folder, store, raw_history, raw_archive, revision };
         self.purge(&mut state);
+    }
+
+    /// Repère léger de ce que la page Historique montre : sans relire, calculer ni écrire. Le jour y figure, pour que la page relise
+    /// (et que la durée de conservation s'applique) quand il change.
+    pub fn stamp(&self) -> String {
+        format!("{}-{}", self.lock().revision, Local::now().format("%Y%m%d"))
     }
 
     pub fn dictation_count(&self) -> usize {
@@ -835,8 +846,12 @@ impl FileHistory {
         let archive: Vec<Value> = state.store.archive.iter().map(to_value).collect();
         let dictation = ListSpec { read: |v| Dictation::from_value(v).map(|d| to_value(&d)), ident: Some("id") };
         let total = ListSpec { read: |v| DayTotal::from_value(v).map(|d| to_value(&d)), ident: Some("day") };
-        state.raw_history = overlay_list(&state.raw_history, dictation, &history);
-        state.raw_archive = overlay_list(&state.raw_archive, total, &archive);
+        let raw_history = overlay_list(&state.raw_history, dictation, &history);
+        let raw_archive = overlay_list(&state.raw_archive, total, &archive);
+        if raw_history != state.raw_history || raw_archive != state.raw_archive {
+            state.revision += 1;
+        }
+        (state.raw_history, state.raw_archive) = (raw_history, raw_archive);
         for (name, items) in [("history.json", &state.raw_history), ("history-totals.json", &state.raw_archive)] {
             if let Ok(json) = serde_json::to_string_pretty(items) {
                 let _ = write_atomic(&state.folder.join(name), &json);
@@ -976,6 +991,26 @@ mod tests {
 
         history.update(|store, _, _| store.delete(&fresh_id));
         assert_eq!(history.dictation_count(), 0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_history_stamp_moves_only_when_the_history_changes() {
+        let dir = temp("history-stamp");
+        let history = FileHistory::open(dir.clone(), AppSettings::default);
+        let dictation = Dictation::new(Utc::now(), "Notes", "brut", "propre", 2, 1.0, 0);
+        let id = dictation.id.clone();
+        let start = history.stamp();
+        history.record(dictation);
+        let recorded = history.stamp();
+        assert_ne!(recorded, start);
+        history.read(|store, _, _| store.history.len());
+        assert_eq!(history.stamp(), recorded, "relire ne change rien");
+        history.update(|store, _, _| store.delete(&id));
+        let deleted = history.stamp();
+        assert_ne!(deleted, recorded);
+        history.switch(temp("history-stamp-other"));
+        assert_ne!(history.stamp(), deleted, "autre utilisateur, autre repère");
         let _ = std::fs::remove_dir_all(dir);
     }
 

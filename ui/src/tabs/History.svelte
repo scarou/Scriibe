@@ -9,6 +9,7 @@
   import { outcomeLabels } from '../lib/timings';
   import { settings } from '../lib/settings.svelte';
   import { dayKey, groupByDay, isCommand, isRewritten, matchesHistory, timeSaved, type Period } from '../lib/historyfilter';
+  import { historyRefresher } from '../lib/historyrefresh';
   import { commandLabelStyle } from '../lib/appearance';
   import { spoken } from '../lib/format';
 
@@ -71,11 +72,14 @@
     search = '';
   }
 
-  async function load() {
-    const out = await api<{ items: HistoryItem[]; apps: string[] }>('history');
-    items = out.items;
-    apps = out.apps;
-  }
+  const history = historyRefresher(
+    async () => (await api<{ stamp: string }>('history/stamp')).stamp,
+    () => api<{ items: HistoryItem[]; apps: string[] }>('history'),
+    (out) => {
+      items = out.items;
+      apps = out.apps;
+    },
+  );
 
   async function copy(text: string) {
     try {
@@ -88,8 +92,7 @@
   }
 
   async function remove(id: string) {
-    await api('history/delete', { id });
-    await load();
+    await history.change(() => api('history/delete', { id }));
   }
 
   // Cases à cocher : les dictées choisies, effaçables d'un coup.
@@ -106,15 +109,13 @@
   async function removeMany(ids: string[], what: string) {
     if (!ids.length) return;
     if (!(await confirmBox(t('Effacer {what} ? C’est définitif.', { what }), { confirm: t('Effacer'), danger: true }))) return;
-    await api('history/delete_many', { ids });
     selected = selected.filter((id) => !ids.includes(id));
-    await load();
+    await history.change(() => api('history/delete_many', { ids }));
   }
 
   async function clearAll() {
     if (!(await confirmBox(t('Effacer tout l’historique, y compris les chiffres du tableau de bord ? C’est définitif.'), { confirm: t('Tout effacer'), danger: true }))) return;
-    await api('history/clear', { confirmed: true });
-    await load();
+    await history.change(() => api('history/clear', { confirmed: true }));
   }
 
   async function previewChange() {
@@ -128,9 +129,8 @@
   async function applyChange() {
     await previewChange();
     if (!(await confirmBox(`${preview}\n\n${t('Appliquer ces réglages ? C’est définitif.')}`, { confirm: t('Appliquer'), danger: true }))) return;
-    await api('history/apply', { keep_text: keepText, keep_command_text: keepCommandText,keep_days: keepDays, confirmed: true });
+    await history.change(() => api('history/apply', { keep_text: keepText, keep_command_text: keepCommandText,keep_days: keepDays, confirmed: true }));
     await settings.load();
-    await load();
   }
 
   onMount(() => {
@@ -139,10 +139,10 @@
       keepText = settings.value?.keepDictationText ?? true;
       keepCommandText = settings.value?.keepCommandText ?? false;
       keepDays = (settings.value?.historyKeepDays as number | null | undefined) ?? null;
-      await load();
+      await history.poll();
     })();
     // La page reste ouverte pendant qu'on dicte : la liste se relit d'elle-même (un échec est dit par le bandeau « ne répond plus »).
-    const timer = setInterval(() => void load().catch(() => {}), 3000);
+    const timer = setInterval(() => void history.poll().catch(() => {}), 3000);
     return () => clearInterval(timer);
   });
 </script>

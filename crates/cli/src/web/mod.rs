@@ -700,6 +700,8 @@ fn handle(ctx: &Context, mut request: Request) {
             }
             guarded(request, switched.map(|_| profiles_io::view(&ctx.app.config)));
         }
+        // La page Historique le demande toutes les 3 s, et ne relit l'historique que s'il a changé.
+        (Method::Get, "api/history/stamp") => ok(request, json!({"stamp": ctx.history.stamp()})),
         (Method::Get, "api/history") => ok(request, ctx.history.read(|store, _, _| data::history(store))),
         (Method::Get, "api/stats") => ok(request, ctx.history.read(data::stats)),
         (Method::Post, "api/history/delete") => {
