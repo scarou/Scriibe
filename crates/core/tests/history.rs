@@ -320,3 +320,18 @@ fn voice_commands_4_10_the_entry_round_trips_and_old_entries_still_load() {
     old["command"] = serde_json::json!("illisible");
     assert!(Dictation::from_value(&old).unwrap().command.is_none(), "une valeur illisible ne fait pas perdre l'entrée");
 }
+
+/// Le champ `transcriber` est facultatif : une entrée ancienne se lit sans lui et se réécrit sans lui ; une nouvelle le garde.
+#[test]
+fn an_old_entry_without_transcriber_reads_and_writes_as_before() {
+    let old =
+        serde_json::json!({"id": "a", "date": "2026-01-02T03:04:05Z", "appName": "Notes", "rawText": "x", "finalText": "x", "words": 1});
+    let entry = Dictation::from_value(&old).unwrap();
+    assert_eq!(entry.transcriber, None);
+    assert!(serde_json::to_value(&entry).unwrap().get("transcriber").is_none(), "pas de champ inventé à l'écriture");
+    let mut new = entry.clone();
+    new.transcriber = Some("deepgram".into());
+    let written = serde_json::to_value(&new).unwrap();
+    assert_eq!(written["transcriber"], "deepgram");
+    assert_eq!(Dictation::from_value(&written).unwrap().transcriber.as_deref(), Some("deepgram"));
+}

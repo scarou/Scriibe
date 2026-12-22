@@ -53,6 +53,7 @@ fn dictation(d: &Dictation) -> Value {
         "timing": d.timing,
         "mode": d.mode,
         "model": d.model,
+        "transcriber": d.transcriber,
         "command": d.command,
     })
 }

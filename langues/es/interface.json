@@ -1367,6 +1367,7 @@
   "Plus précis, plus lent.": "Más preciso, más lento.",
   "Modèle Whisper « large-v3-turbo » (quantifié) — recommandé": "Modelo Whisper «large-v3-turbo» (cuantizado) — recomendado",
   "Le plus précis ; pour une machine puissante (carte graphique, 12 Go de mémoire ou plus). Plus lourd et plus lent sur le processeur seul.": "El más preciso; para un equipo potente (tarjeta gráfica, 12 GB de memoria o más). Más pesado y más lento solo con el procesador.",
+  "Transcrit par {engine}": "Transcrito por {engine}",
   "Il manque la clé de ce moteur en ligne : enregistre-la dans Profil.": "Falta la clave de este motor en línea: guárdala en Perfil.",
   "Il manque la clé du moteur en ligne (Deepgram) : enregistre-la dans Profil, ou choisis une chaîne Whisper sur cet ordinateur.": "Falta la clave del motor en línea (Deepgram): guárdala en Perfil, o elige una cadena Whisper en este ordenador.",
   "Il manque le moteur de transcription (whisper-server) : installe-le dans {page:engines}.": "Falta el motor de transcripción (whisper-server): instálalo en {page:engines}.",

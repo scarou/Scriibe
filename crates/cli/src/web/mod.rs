@@ -1561,6 +1561,10 @@ fn patch_settings(ctx: &Context, changes: &Value) -> Result<Value, Failure> {
         ctx.app.llama.set_idle_limit(crate::app::idle_limit(after.llama_idle_minutes));
     }
     ctx.app.config.save_settings(&after).map_err(|e| Failure::Failed(e.to_string()))?;
+    if after.transcription_engine != before.transcription_engine {
+        // L'ancien moteur local est arrêté, sauf pendant une dictée : elle finit avec lui, puis le contrôleur l'arrête.
+        ctx.app.controller.release_unused_engines();
+    }
     if changes.get("extraModelsFolder").is_some() {
         // Le dossier choisi (ou rechoisi après y avoir ajouté un modèle) est relu tout de suite, sans attendre la fin du cache.
         ctx.app.library.refresh();

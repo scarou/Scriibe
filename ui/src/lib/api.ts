@@ -266,6 +266,8 @@ export interface Take {
 export interface BenchSetup {
   version: string;
   transcription: string;
+  /** Le moteur de transcription (`whisper`, `deepgram`) ; absent d'un ancien passage. */
+  transcriber?: string;
   cleanup: string;
   mode: string;
   modeDetail: string;
@@ -413,6 +415,8 @@ export interface HistoryItem {
   mode?: string | null;
   /** Le modèle qui a servi à la mise au propre ou à la traduction (absent : aucun appel, ou ancienne dictée). */
   model?: string | null;
+  /** Le moteur de transcription qui a servi (`whisper`, `deepgram`) ; absent : ancienne dictée (affichée comme avant). */
+  transcriber?: string | null;
   /** Présent : l'entrée est une commande vocale (identifiant, réussie ou non) ; `text` et `raw` sont alors la phrase entendue. */
   command?: { id: string; ok: boolean } | null;
 }

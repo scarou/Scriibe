@@ -141,6 +141,14 @@ impl Transcriber {
         self.engine(settings.transcription_engine).warm_up(settings)
     }
 
+    /// Arrête tout moteur qui n'est pas le moteur choisi (changement de moteur : l'ancien moteur local ne reste pas en mémoire). L'appelant
+    /// ne l'appelle jamais pendant une dictée.
+    pub fn stop_unused(&self, chosen: TranscriptionEngine) {
+        for engine in TranscriptionEngine::ALL.into_iter().filter(|e| *e != chosen) {
+            self.engine(engine).stop();
+        }
+    }
+
     pub fn transcribe(&self, wav: &[u8], settings: &AppSettings, vocabulary: &[String]) -> Result<String, ServiceError> {
         // Hors ligne strict : refusé avant de lire la clé et avant toute requête, sans repli sur Whisper (D4).
         if let Some(message) = scriibe_core::offline::transcription_refusal(settings) {

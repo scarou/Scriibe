@@ -53,6 +53,8 @@ pub trait SpeechEngine {
     fn release_if_idle(&self) -> bool {
         false
     }
+    /// Arrête le moteur tout de suite (changement de moteur choisi). Un moteur sans processus n'a rien à arrêter.
+    fn stop(&self) {}
 }
 
 /// Les capacités d'un moteur, sans l'instancier (voir `TranscriptionEngine::caps`).
@@ -96,6 +98,10 @@ impl SpeechEngine for WhisperSpeech<'_> {
 
     fn release_if_idle(&self) -> bool {
         self.whisper.release_if_idle()
+    }
+
+    fn stop(&self) {
+        self.whisper.stop();
     }
 }
 

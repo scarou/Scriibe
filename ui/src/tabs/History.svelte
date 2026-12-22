@@ -233,8 +233,9 @@
             {:else}
               <div class="muted">{d.command ? t('Phrase non gardée (réglage « Garder le texte des commandes vocales »).') : t('Texte non gardé (réglage « Garder le texte des dictées »).')}</div>
             {/if}
-            {#if d.mode || d.timing || d.model}
+            {#if d.mode || d.timing || d.model || d.transcriber}
               <div class="muted">
+                {#if d.transcriber}{t('Transcrit par {engine}', { engine: d.transcriber === 'deepgram' ? 'Deepgram' : d.transcriber === 'whisper' ? 'Whisper' : d.transcriber })}{d.mode || d.model || d.timing ? ' · ' : ''}{/if}
                 {#if d.mode}{t('Mode : {mode}', { mode: t(d.mode) })}{#if d.timing}{' — ' + t(outcomeLabels[d.timing.outcome] ?? d.timing.outcome)}{/if}{/if}
                 {#if d.model}{d.mode ? ' · ' : ''}{t('Modèle utilisé : {model}', { model: d.model })}{/if}
                 {#if d.timing}{d.mode || d.model ? ' · ' : ''}{t('transcription {a} s · mise au propre {b} s · total {c} s', { a: fmt(d.timing.transcription), b: fmt(d.timing.cleanup), c: fmt(d.timing.total) })}{/if}

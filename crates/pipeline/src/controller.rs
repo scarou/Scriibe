@@ -310,6 +310,19 @@ impl Controller {
         lock(&self.inner.state).busy
     }
 
+    /// Arrête les moteurs de transcription qui ne sont plus le moteur choisi, **hors dictée** : pendant une prise ou un traitement, rien
+    /// n'est arrêté (la dictée finit avec l'ancien moteur) ; la fin de la dictée rappelle cette méthode. Sans effet si rien ne tourne.
+    pub fn release_unused_engines(&self) {
+        let deps = &self.inner.deps;
+        {
+            let state = lock(&self.inner.state);
+            if state.recording || state.busy {
+                return;
+            }
+        }
+        deps.transcriber.stop_unused(deps.config.settings().transcription_engine);
+    }
+
     /// Un événement de clavier du système. Le crochet du système ne fait que les poster : cette méthode peut prendre son temps.
     pub fn handle_key(&self, event: KeyEvent) {
         *lock(&self.inner.last_hook_event) = Some(self.inner.deps.clock.now());
@@ -963,6 +976,8 @@ impl Controller {
                 };
                 this.process(&job, &settings, intent);
                 lock(&this.inner.state).busy = false;
+                // Le moteur a pu être changé pendant la dictée : elle a fini avec l'ancien, qu'on arrête maintenant.
+                this.release_unused_engines();
             }),
         );
     }
@@ -1789,6 +1804,7 @@ impl Controller {
         dictation.bundle_id = job.target.id.clone();
         dictation.translation = translated;
         dictation.timing = Some(timing);
+        dictation.transcriber = Some(settings.transcription_engine.id().to_string());
         dictation.mode = settings.rewriting_on().then(|| settings.active_mode_label());
         // Le modèle n'est cité que si on l'a appelé (une dictée courte, sautée ou sans mise au propre n'en a pas eu).
         dictation.model = matches!(outcome, Cleanup::Model | Cleanup::Translated | Cleanup::Fallback | Cleanup::Rejected | Cleanup::Failed)

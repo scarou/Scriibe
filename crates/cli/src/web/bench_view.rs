@@ -47,6 +47,7 @@ pub fn setup_for(settings: &AppSettings, version: &str, whisper_model: &str, lla
     BenchSetup {
         version: version.to_string(),
         transcription,
+        transcriber: engine.id().to_string(),
         cleanup: if settings.uses_cleanup_model() {
             format!("{} · {model}", settings.cleanup_engine.name())
         } else {
@@ -174,6 +175,9 @@ mod tests {
         };
         let setup = setup_for(&settings, "0.1.0 (abc1234)", "C:\\m\\ggml-base.bin", "C:\\m\\qwen2.5-1.5b-instruct-q4_k_m.gguf", "");
         assert_eq!(setup.transcription, "Whisper · ggml-base");
+        assert_eq!(setup.transcriber, "whisper");
+        let online = AppSettings { transcription_engine: TranscriptionEngine::Deepgram, ..settings.clone() };
+        assert_eq!(setup_for(&online, "v", "", "", "").transcriber, "deepgram");
         assert_eq!(setup.cleanup, "llama.cpp · qwen2.5-1.5b-instruct-q4_k_m.gguf");
         assert_eq!(setup.mode, "Simple");
         assert_eq!(setup.microphone, "Micro du système");

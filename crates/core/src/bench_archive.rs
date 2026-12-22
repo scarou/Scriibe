@@ -12,11 +12,24 @@ use serde::ser::Serializer;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::settings::TranscriptionEngine;
+
+/// Le moteur de transcription que dit le texte d'un ancien passage (`display_name` du moteur en tête) ; vide si on ne le reconnaît pas.
+fn engine_of(transcription: &str) -> String {
+    TranscriptionEngine::ALL
+        .into_iter()
+        .find(|e| transcription.starts_with(e.display_name()))
+        .map(|e| e.id().to_string())
+        .unwrap_or_default()
+}
+
 /// Les réglages d'un passage, écrits comme on les lit (pour reconnaître une version, un modèle, un mode).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 pub struct BenchSetup {
     pub version: String,
     pub transcription: String,
+    /// Le moteur de transcription (valeur du réglage : `whisper`, `deepgram`) ; vide dans un ancien passage.
+    pub transcriber: String,
     pub cleanup: String,
     pub mode: String,
     /// Empreinte de la consigne et des exemples du mode : même nom, consigne différente → réglages différents.
@@ -44,6 +57,9 @@ impl BenchSetup {
         Self {
             version: s("version"),
             transcription: s("transcription"),
+            // Un ancien passage n'a que le texte `transcription` (« Whisper · … », « Deepgram · … ») : le moteur s'y lit, pour que deux passages
+            // identiques ne soient pas pris pour des réglages différents.
+            transcriber: Some(s("transcriber")).filter(|t| !t.is_empty()).unwrap_or_else(|| engine_of(&s("transcription"))),
             cleanup: s("cleanup"),
             mode: s("mode"),
             mode_detail: s("modeDetail"),
@@ -456,6 +472,19 @@ mod tests {
         assert_eq!(run.entries[0].timing.outcome, Cleanup::None);
         assert_eq!(run.setup, BenchSetup::default());
         assert_eq!(BenchSetup::from_value(&serde_json::json!({"version": 3})), BenchSetup::default(), "réglages illisibles → vides");
+    }
+
+    /// Un ancien passage (sans `transcriber`) lit son moteur dans le texte `transcription` : il reste égal à un passage neuf de mêmes réglages.
+    #[test]
+    fn an_old_setup_reads_its_engine_from_the_transcription_text() {
+        let old = serde_json::json!({"version": "1", "transcription": "Whisper · ggml-base", "cleanup": "Sans modèle"});
+        let new =
+            serde_json::json!({"version": "1", "transcription": "Whisper · ggml-base", "transcriber": "whisper", "cleanup": "Sans modèle"});
+        assert_eq!(BenchSetup::from_value(&old), BenchSetup::from_value(&new));
+        assert_eq!(BenchSetup::from_value(&old).transcriber, "whisper");
+        let cloud = serde_json::json!({"transcription": "Deepgram · nova-3"});
+        assert_eq!(BenchSetup::from_value(&cloud).transcriber, "deepgram");
+        assert_eq!(BenchSetup::from_value(&serde_json::json!({"transcription": "Autre"})).transcriber, "");
     }
 
     #[test]
