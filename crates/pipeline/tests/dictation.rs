@@ -2236,7 +2236,9 @@ fn under_the_command_key_ticked_the_words_said_are_only_in_the_history() {
     }
 }
 
-/// La commande l'emporte sur la traduction : l'indicateur de traduction est effacé et le modèle de traduction n'est jamais appelé.
+/// La commande décide de ce qui se passe : tenue avec la touche de traduction (dans un sens ou dans l'autre), une commande qui n'est pas
+/// une recherche s'exécute comme sans traduction (le modèle n'est jamais appelé, rien n'est collé ni gardé). Depuis C11 (tâche 1) la
+/// traduction demandée est retenue et montrée avec la commande (indicateur de traduction gardé, plus effacé).
 #[test]
 fn the_command_key_wins_over_the_translation_key() {
     let r = command_rig("Ajoute au dictionnaire");
@@ -2247,17 +2249,220 @@ fn the_command_key_wins_over_the_translation_key() {
     r.controller.handle_key(KeyEvent::Changed { changed: translate, down: true, held: vec![Key::RightOption, translate] });
     assert_eq!(r.indicator.translations(), vec![Some("anglais".to_string())]);
     r.controller.handle_key(KeyEvent::Changed { changed: command, down: true, held: vec![Key::RightOption, translate, command] });
-    assert_eq!(r.indicator.translations(), vec![Some("anglais".to_string()), None], "l'indicateur de traduction est effacé");
+    assert_eq!(r.indicator.translations(), vec![Some("anglais".to_string())], "la traduction reste demandée avec la commande");
+    assert_eq!(r.indicator.commands(), vec![true], "la pastille montre la commande en même temps");
     r.option_up(vec![translate, command]);
-    assert_eq!(*r.commands.heard.lock().unwrap(), vec!["cri be".to_string()]);
+    assert_eq!(*r.commands.heard.lock().unwrap(), vec!["cri be".to_string()], "la commande s'exécute comme sans traduction");
     assert!(r.cleanup_requests().is_empty() && r.paster.pasted().is_empty() && r.dictations().is_empty());
-    // La traduction demandée après la commande ne reprend pas la main.
+    // La traduction demandée après la commande est retenue de la même façon.
     let r = command_rig("Ajoute au dictionnaire");
     r.paster.set_selected(FakeSelected::Text("cri be".into()));
     r.option_down();
     r.command_down();
     r.controller.handle_key(KeyEvent::Changed { changed: translate, down: true, held: vec![Key::RightOption, command, translate] });
-    assert!(r.indicator.translations().is_empty(), "pas de traduction sous la touche de commande");
+    assert_eq!(r.indicator.translations(), vec![Some("anglais".to_string())], "traduction retenue sous la touche de commande");
+    assert_eq!(r.indicator.commands(), vec![true]);
+    r.option_up(vec![command, translate]);
+    assert_eq!(*r.commands.heard.lock().unwrap(), vec!["cri be".to_string()]);
+    assert!(r.cleanup_requests().is_empty() && r.paster.pasted().is_empty() && r.dictations().is_empty());
+    // Une autre commande (ici « mets en gras ») garde son comportement : son raccourci part, sans traduction.
+    let r = command_rig("Mets en gras");
+    r.paster.set_selected(FakeSelected::Text("cri be".into()));
+    r.option_down();
+    r.controller.handle_key(KeyEvent::Changed { changed: translate, down: true, held: vec![Key::RightOption, translate] });
+    r.controller.handle_key(KeyEvent::Changed { changed: command, down: true, held: vec![Key::RightOption, translate, command] });
+    r.option_up(vec![translate, command]);
+    assert_eq!(r.paster.shortcuts().len(), 1);
+    assert!(r.cleanup_requests().is_empty() && r.paster.pasted().is_empty() && r.paster.opened().is_empty());
+}
+
+// ---- C11, tâche 1 : recherche traduite (touches de dictée, de traduction et de commande tenues ensemble) ----
+
+/// Appuie les touches de dictée, de traduction et de commande dans l'ordre `order` (« d », « t », « c »), une touche à la fois ; rend les
+/// touches tenues. Les touches sont celles du système en cours (`binding`).
+fn press_in_order(r: &Rig, order: [char; 3]) -> Vec<Key> {
+    let b = r.binding();
+    let mut held: Vec<Key> = Vec::new();
+    for group in order {
+        let keys = match group {
+            'd' => b.dictation.clone(),
+            't' => vec![b.translate[0]],
+            _ => vec![b.command[0]],
+        };
+        for key in keys {
+            held.push(key);
+            r.controller.handle_key(KeyEvent::Changed { changed: key, down: true, held: held.clone() });
+        }
+    }
+    held
+}
+
+/// Relâche la touche de dictée (les autres restent tenues) : la prise est traitée.
+fn release_dictation(r: &Rig, mut held: Vec<Key>) {
+    let first = r.binding().dictation[0];
+    held.retain(|k| *k != first);
+    r.controller.handle_key(KeyEvent::Changed { changed: first, down: false, held });
+}
+
+/// Deepgram entend `heard` ; le moteur de mise au propre et de traduction (LM Studio) répond `translated`.
+fn translating_search_rig(heard: &'static str, translated: &'static str, settings: AppSettings) -> Rig {
+    rig_with(settings, heard, translated, true)
+}
+
+const ALL_ORDERS: [[char; 3]; 6] = [['d', 't', 'c'], ['d', 'c', 't'], ['t', 'd', 'c'], ['c', 'd', 't'], ['t', 'c', 'd'], ['c', 't', 'd']];
+
+/// Les trois touches tenues dans n'importe quel ordre : « nouvelle recherche Google recette de pain » ouvre Google avec les seuls mots
+/// cherchés traduits (anglais par défaut). Le modèle ne reçoit que ces mots, jamais le nom du site ni la phrase de commande ; ni le
+/// journal ni la pastille ne contiennent les mots cherchés ni leur traduction ; la pastille montre commande et traduction ensemble.
+#[test]
+fn a_translated_search_opens_the_site_with_the_translated_words_in_any_key_order() {
+    for order in ALL_ORDERS {
+        let r = translating_search_rig("Nouvelle recherche Google recette de pain", "bread recipe", command_settings());
+        let held = press_in_order(&r, order);
+        release_dictation(&r, held);
+        assert_eq!(r.paster.opened(), vec!["https://www.google.com/search?q=bread%20recipe".to_string()], "{order:?}");
+        let sent = r.cleanup_requests();
+        assert_eq!(sent.len(), 1, "{order:?} : un seul appel au moteur de traduction");
+        let messages = sent[0]["messages"].as_array().unwrap();
+        assert!(
+            messages.last().unwrap()["content"].as_str().unwrap().starts_with("<dictée>\nrecette de pain\n</dictée>\n"),
+            "{order:?} : seuls les mots cherchés sont traduits : {messages:?}"
+        );
+        let prompt = sent[0]["messages"].to_string().to_lowercase();
+        assert!(!prompt.contains("google") && !prompt.contains("nouvelle recherche"), "{order:?} : ni le site ni la phrase de commande");
+        assert!(sent[0]["messages"].to_string().contains("anglais"), "{order:?} : consigne de traduction vers l'anglais");
+        assert!(r.paster.pasted().is_empty() && r.dictations().is_empty() && !r.controller.is_busy(), "{order:?}");
+        assert_eq!(r.indicator.translations(), vec![Some("anglais".to_string())], "{order:?} : traduction annoncée, jamais effacée");
+        assert_eq!(r.indicator.commands(), vec![true], "{order:?} : commande annoncée en même temps");
+        assert!(r.indicator.states().contains(&IndicatorState::Done), "{order:?}");
+        let entries = r.command_entries();
+        assert_eq!(entries.len(), 1, "{order:?}");
+        assert_eq!(entries[0].command.as_ref().map(|c| (c.id.as_str(), c.ok)), Some(("recherche.1", true)));
+        let log = r.world.log.lines().join("\n");
+        assert!(log.contains("commande: recherche.1 — traduction des mots cherchés en anglais (15 signes)"), "{log}");
+        assert!(
+            !log.contains("recette") && !log.contains("bread") && !log.contains("pain"),
+            "{order:?} : les mots cherchés sont dans le journal : {log}"
+        );
+        let shown = format!("{:?}|{:?}", r.indicator.states(), r.history.items());
+        assert!(!shown.contains("recette") && !shown.contains("bread"), "{order:?} : {shown}");
+    }
+}
+
+/// La langue de traduction réglée vaut (espagnol) et Wikipédia s'ouvre dans la langue de la traduction ; tout site de recherche est traduit,
+/// y compris ceux de la personne.
+#[test]
+fn a_translated_search_follows_the_translation_language_and_works_for_every_site() {
+    let settings = AppSettings {
+        translation_language: scriibe_core::translation::TranslationLanguage::Es,
+        web_searches: vec![amazon()],
+        ..command_settings()
+    };
+    let r = translating_search_rig("Nouvelle recherche Wikipédia recette de pain", "receta de pan", settings.clone());
+    let held = press_in_order(&r, ['d', 't', 'c']);
+    release_dictation(&r, held);
+    assert_eq!(r.paster.opened(), vec!["https://es.wikipedia.org/w/index.php?search=receta%20de%20pan".to_string()]);
+    assert_eq!(r.indicator.translations(), vec![Some("espagnol".to_string())]);
+    let r = translating_search_rig("Nouvelle recherche Amazon stylo bleu", "bolígrafo azul", settings);
+    let held = press_in_order(&r, ['d', 'c', 't']);
+    release_dictation(&r, held);
+    assert_eq!(r.paster.opened(), vec!["https://www.amazon.fr/s?k=bol%C3%ADgrafo%20azul".to_string()]);
+    let sent = r.cleanup_requests();
+    assert!(sent[0]["messages"].as_array().unwrap().last().unwrap()["content"]
+        .as_str()
+        .unwrap()
+        .starts_with("<dictée>\nstylo bleu\n</dictée>"));
+    assert!(!sent[0]["messages"].to_string().to_lowercase().contains("amazon"), "le nom du site n'est pas traduit");
+}
+
+/// Sans la touche de traduction, la recherche reste telle quelle (mots dits, aucun appel au modèle).
+#[test]
+fn a_search_without_the_translation_key_is_not_translated() {
+    let r = translating_search_rig("Nouvelle recherche Google recette de pain", "bread recipe", command_settings());
+    r.dictate_under_key();
+    assert_eq!(r.paster.opened(), vec!["https://www.google.com/search?q=recette%20de%20pain".to_string()]);
+    assert!(r.cleanup_requests().is_empty());
+    assert!(r.indicator.translations().is_empty());
+}
+
+/// Traduction ratée (moteur en erreur) ou écartée par le garde-fou : rien ne s'ouvre, un message clair le dit, l'historique note un échec.
+#[test]
+fn a_failed_or_rejected_translation_opens_nothing_and_says_so() {
+    let r = translating_search_rig("Nouvelle recherche Google recette de pain", "bread recipe", command_settings());
+    r.cleanup_fails.store(true, Ordering::SeqCst);
+    let held = press_in_order(&r, ['d', 't', 'c']);
+    release_dictation(&r, held);
+    assert!(r.paster.opened().is_empty() && r.paster.pasted().is_empty());
+    let states = r.indicator.states();
+    assert!(
+        states.iter().any(|s| matches!(s, IndicatorState::Message(m) if m.starts_with("Recherche non ouverte : traduction impossible — "))),
+        "{states:?}"
+    );
+    assert_eq!(r.command_entries()[0].command.as_ref().map(|c| (c.id.as_str(), c.ok)), Some(("recherche.1", false)));
+    assert!(!r.world.log.lines().join("\n").contains("recette"));
+    assert!(!r.controller.is_busy());
+    // Réponse écartée par le garde-fou (bien trop longue pour trois mots) : même résultat, message propre.
+    let long = "Here is a very long answer that is certainly not the translation of three small words, so it is rejected.";
+    let r = translating_search_rig("Nouvelle recherche Google recette de pain", long, command_settings());
+    let held = press_in_order(&r, ['d', 'c', 't']);
+    release_dictation(&r, held);
+    assert!(r.paster.opened().is_empty() && r.paster.pasted().is_empty());
+    assert!(r.indicator.states().contains(&message("Recherche non ouverte : traduction écartée")), "{:?}", r.indicator.states());
+    assert_eq!(r.command_entries()[0].command.as_ref().map(|c| c.ok), Some(false));
+}
+
+/// Hors ligne strict : un moteur de mise au propre en ligne refuse la traduction des mots cherchés comme celle d'une dictée (rien ne part,
+/// rien ne s'ouvre, le message dit pourquoi), mais une autre commande reste possible.
+#[test]
+fn strict_offline_refuses_the_translation_of_a_search_but_not_another_command() {
+    // Littéral : l'appui n'appelle aucun moteur (il est permis) ; seule la traduction appellerait OpenRouter.
+    let strict =
+        AppSettings { hotkey: Hotkey::RightOption, rewrite_mode: scriibe_core::modes::RewriteMode::Literal, ..strict_whisper_openrouter() };
+    let r = rig_with(strict.clone(), "x", "bread recipe", true);
+    r.world.route_fixed("/inference", 200, r#"{"text": " Nouvelle recherche Google recette de pain"}"#);
+    let held = press_in_order(&r, ['d', 't', 'c']);
+    assert!(r.controller.is_recording(), "l'appui est permis : la traduction n'est refusée qu'au moment de la recherche");
+    release_dictation(&r, held);
+    assert!(r.paster.opened().is_empty() && r.paster.pasted().is_empty());
+    assert!(
+        r.indicator.states().iter().any(|s| matches!(s, IndicatorState::Message(m) if m.contains(scriibe_core::offline::OPENROUTER))),
+        "{:?}",
+        r.indicator.states()
+    );
+    assert!(went_online(&r).is_empty(), "rien ne sort de l'ordinateur : {:?}", went_online(&r));
+    // Une autre commande n'est pas concernée par la traduction : elle s'exécute.
+    let r = rig_with(strict, "x", "x", true);
+    r.world.route_fixed("/inference", 200, r#"{"text": " Mets en gras"}"#);
+    r.paster.set_selected(FakeSelected::Text("cri be".into()));
+    let held = press_in_order(&r, ['d', 't', 'c']);
+    release_dictation(&r, held);
+    assert_eq!(r.paster.shortcuts().len(), 1);
+    assert!(went_online(&r).is_empty());
+}
+
+/// Avec l'appui long (combinaison de touches de modification seules, Mac), les trois touches tenues dans n'importe quel ordre donnent la
+/// même recherche traduite : les demandes faites pendant l'attente sont toutes retenues.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_translated_search_works_with_the_long_press_in_any_key_order() {
+    let settings = AppSettings {
+        dictation_keys: vec!["right_option".into(), "left_control".into()],
+        translate_keys: vec!["left_shift".into()],
+        command_keys: vec!["right_command".into()],
+        ..command_settings()
+    };
+    for order in ALL_ORDERS {
+        let r = translating_search_rig("Nouvelle recherche Google recette de pain", "bread recipe", settings.clone());
+        assert_eq!(r.binding().hold_ms, scriibe_platform::keys::HOLD_MS, "l'essai suppose l'appui long");
+        let held = press_in_order(&r, order);
+        assert!(!r.controller.is_recording(), "{order:?} : pas avant la fin de l'attente");
+        std::thread::sleep(Duration::from_millis(u64::from(scriibe_platform::keys::HOLD_MS) + 400));
+        assert!(r.controller.is_recording(), "{order:?} : l'écoute a commencé");
+        release_dictation(&r, held);
+        assert_eq!(r.paster.opened(), vec!["https://www.google.com/search?q=bread%20recipe".to_string()], "{order:?}");
+        assert_eq!(r.indicator.translations(), vec![Some("anglais".to_string())], "{order:?}");
+        assert_eq!(r.indicator.commands(), vec![true], "{order:?}");
+    }
 }
 
 /// Le préchauffage de la mise au propre, inutile sous la touche, n'est pas fait quand la touche de commande est déjà tenue à l'appui.

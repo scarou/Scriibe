@@ -59,6 +59,9 @@ pub enum Intent {
     Dictation,
     Translation(TranslationLanguage),
     Command,
+    /// Touche de commande **et** touche de traduction tenues ensemble (C11, tâche 1) : une recherche vocale (« nouvelle recherche Google … »)
+    /// traduit les seuls mots cherchés dans cette langue ; toute autre commande s'exécute comme sous `Command`, sans traduction.
+    CommandTranslated(TranslationLanguage),
 }
 
 impl Intent {
@@ -499,10 +502,11 @@ impl Controller {
                 (std::mem::take(&mut state.pending_translate), std::mem::take(&mut state.pending_command))
             };
             this.press(command);
-            // La commande l'emporte sur la traduction.
+            // Quel que soit l'ordre d'appui, les deux demandes sont retenues (la traduction ne sert qu'à une recherche, voir `process_command`).
             if command {
                 this.request_command();
-            } else if translate {
+            }
+            if translate {
                 this.request_translation();
             }
         });
@@ -829,8 +833,8 @@ impl Controller {
         }
         {
             let mut state = lock(&self.inner.state);
-            // Sous la touche de commande, rien ne se traduit : la commande l'emporte.
-            if !state.recording || state.translating || state.commanding {
+            // Sous la touche de commande, la traduction est retenue avec la commande : elle ne sert qu'à une recherche vocale.
+            if !state.recording || state.translating {
                 return;
             }
             state.translating = true;
@@ -839,23 +843,19 @@ impl Controller {
         deps.indicator.set_translation(Some(settings.translation_language.name().to_string()));
     }
 
-    /// La touche de commande ajoutée pendant l'écoute : la transcription sera une commande, jamais du texte collé. Elle l'emporte sur la
-    /// traduction (indicateur effacé, préchauffage de la traduction annulé). Rien n'est préchauffé pour la mise au propre.
+    /// La touche de commande ajoutée pendant l'écoute : la transcription sera une commande, jamais du texte collé. Une traduction déjà
+    /// demandée reste demandée (indicateur et préchauffage gardés) : elle servira si la commande est une recherche. Rien n'est préchauffé
+    /// pour la mise au propre.
     fn request_command(&self) {
         let deps = &self.inner.deps;
-        let was_translating = {
+        {
             let mut state = lock(&self.inner.state);
             if !state.recording || state.commanding {
                 return;
             }
             state.commanding = true;
-            state.translation_warm_up_due = None;
-            std::mem::take(&mut state.translating)
-        };
-        deps.indicator.set_command(true);
-        if was_translating {
-            deps.indicator.set_translation(None);
         }
+        deps.indicator.set_command(true);
     }
 
     /// Mains libres : la touche vient d'être relâchée. Si l'appui a duré moins de `HANDS_FREE_TAP`, l'écoute continue sans la touche
@@ -967,7 +967,9 @@ impl Controller {
                     target,
                     input,
                 };
-                let intent = if commanding {
+                let intent = if commanding && translating {
+                    Intent::CommandTranslated(settings.translation_language)
+                } else if commanding {
                     Intent::Command
                 } else if translating {
                     Intent::Translation(settings.translation_language)
@@ -1045,10 +1047,16 @@ impl Controller {
 
     /// Sous la touche de commande : jamais rien de collé comme du texte. Une phrase qui n'est pas une commande donne un message fixe de la
     /// pastille (jamais les mots dits), et rien d'autre. La transcription n'est ni corrigée, ni mise au propre, ni gardée dans l'historique.
-    fn process_command(&self, raw: &str, settings: &AppSettings, target: &AppInfo) {
+    ///
+    /// `translate_to` (touche de traduction tenue avec celle de commande, C11 tâche 1) ne sert qu'à une recherche vocale : seuls les mots
+    /// cherchés sont traduits. Toute autre commande s'exécute sans traduction.
+    fn process_command(&self, raw: &str, settings: &AppSettings, target: &AppInfo, translate_to: Option<TranslationLanguage>) {
         use scriibe_core::commands::{Context, Route};
         let deps = &self.inner.deps;
         match scriibe_core::commands::route_under_key(raw, settings) {
+            Route::Command(command) if translate_to.is_some() && scriibe_core::web_search::is_search(&command.id) => {
+                self.run_translated_search(raw, command, settings, translate_to.unwrap_or_default());
+            }
             // « Reformuler » (C2, tâche 4) : le même canal que la consigne libre, avec la consigne fixe de la langue de la phrase dite ;
             // elle a besoin de l'application de l'appui (`target`), que `run_command` n'a pas.
             Route::Command(command) if scriibe_core::rewrite::is_simple(&command.id) => {
@@ -1089,6 +1097,62 @@ impl Controller {
                 self.refuse(FailureKind::NotRecognised, "Site de recherche inconnu");
             }
         }
+    }
+
+    /// Recherche vocale sous les touches de commande et de traduction (C11, tâche 1) : les seuls mots cherchés passent par le moteur de
+    /// traduction de la dictée (`Cleaner::translate` : mêmes contrôles du hors ligne strict, même garde-fou), jamais le nom du site ni la
+    /// phrase de commande. Traduction refusée ou ratée : rien ne s'ouvre, un message clair le dit, l'historique note un échec. Wikipédia
+    /// s'ouvre dans la langue de la traduction (anglais pour une langue sans pack). Le journal n'a que l'identifiant, des longueurs et
+    /// la durée, jamais les mots cherchés ni leur traduction.
+    fn run_translated_search(
+        &self,
+        raw: &str,
+        mut command: scriibe_core::commands::Recognized,
+        settings: &AppSettings,
+        language: TranslationLanguage,
+    ) {
+        use scriibe_core::commands::{Context, Lang};
+        let deps = &self.inner.deps;
+        let query = command.argument.clone().unwrap_or_default();
+        deps.log.write(&format!(
+            "commande: {} — traduction des mots cherchés en {} ({} signes)",
+            command.id,
+            language.name(),
+            query.chars().count()
+        ));
+        let started = deps.clock.now();
+        let words = deps.config.dictionary().words;
+        let result = deps.cleaner.translate(&query, language, settings, &words);
+        let took = seconds(deps.clock.now().saturating_sub(started));
+        let translated = match result {
+            Ok(out) if !out.trim().is_empty() => out,
+            other => {
+                let (why, message) = match other {
+                    Ok(_) => ("réponse vide".to_string(), "Recherche non ouverte : traduction vide".to_string()),
+                    Err(e) if e.message == cleaner::TRANSLATION_REJECTED => {
+                        (e.to_string(), "Recherche non ouverte : traduction écartée".to_string())
+                    }
+                    Err(e) => (e.to_string(), format!("Recherche non ouverte : traduction impossible — {e}")),
+                };
+                deps.log.write(&format!("commande: {} — traduction non faite ({why}, {took}) — rien n'est ouvert", command.id));
+                self.fail_command(FailureKind::NotDone, message);
+                let heard = if settings.keep_command_text { raw } else { "" };
+                deps.history.record(Dictation::voice_command((deps.wall_clock)(), &deps.apps.current().name, heard, &command.id, false));
+                return;
+            }
+        };
+        deps.log.write(&format!("commande: {} — traduction faite ({took})", command.id));
+        let code = match language {
+            TranslationLanguage::En => "en",
+            TranslationLanguage::Es => "es",
+            TranslationLanguage::De => "de",
+            TranslationLanguage::It => "it",
+            TranslationLanguage::Pt => "pt",
+        };
+        command.lang = Lang::from_code(code).unwrap_or(Lang::EN);
+        command.argument = Some(translated);
+        // Le résultat est ignoré : sous la touche, `run_command` ne rend jamais « du texte à coller ».
+        let _ = self.run_and_record(raw, command, settings, Context::UnderKey);
     }
 
     /// « Reformuler » (C2, tâche 4) : exécute la reformulation simple puis, comme une commande ordinaire, l'écrit dans l'historique : la
@@ -1576,7 +1640,9 @@ impl Controller {
         // Hors ligne strict : réglages relus à la fin de la prise (ils ont pu changer pendant qu'on parlait) ; la dictée est refusée en
         // entier, jamais collée à moitié (pas de texte brut collé faute de mise au propre, pas de repli sur un autre moteur) (D4).
         let refusal = match intent {
-            Intent::Command => scriibe_core::offline::transcription_refusal(settings),
+            // Sous la touche de commande, seule la transcription est contrôlée d'avance : la traduction d'une recherche est refusée
+            // plus tard, par le moteur, sans empêcher une autre commande.
+            Intent::Command | Intent::CommandTranslated(_) => scriibe_core::offline::transcription_refusal(settings),
             Intent::Translation(_) => scriibe_core::offline::dictation_refusal(settings, true),
             Intent::Dictation => scriibe_core::offline::dictation_refusal(settings, false),
         };
@@ -1611,13 +1677,17 @@ impl Controller {
         }
 
         // Sous la touche de commande, la transcription brute est une commande : ni dictionnaire, ni mise au propre, ni collage, ni historique.
-        if intent == Intent::Command {
-            self.process_command(&raw, settings, &job.target);
+        if matches!(intent, Intent::Command | Intent::CommandTranslated(_)) {
+            let with_translation = match intent {
+                Intent::CommandTranslated(language) => Some(language),
+                _ => None,
+            };
+            self.process_command(&raw, settings, &job.target, with_translation);
             return;
         }
         let translate_to = match intent {
             Intent::Translation(language) => Some(language),
-            Intent::Dictation | Intent::Command => None,
+            Intent::Dictation | Intent::Command | Intent::CommandTranslated(_) => None,
         };
 
         // Commande vocale : la phrase est toute la transcription (avant `dictionary::apply`, qui la réécrirait). La sélection n'est lue qu'ici.

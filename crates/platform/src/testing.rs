@@ -450,12 +450,18 @@ impl ForegroundApp for FakeApps {
 pub struct FakeIndicator {
     states: Mutex<Vec<IndicatorState>>,
     translation: Mutex<Vec<Option<String>>>,
+    command: Mutex<Vec<bool>>,
     levels: Mutex<Vec<f32>>,
     mic: Mutex<Vec<MicLevel>>,
     failures: Mutex<Vec<Failure>>,
 }
 
 impl FakeIndicator {
+    /// Les valeurs données à la marque « commande » de la pastille, dans l'ordre.
+    pub fn commands(&self) -> Vec<bool> {
+        lock(&self.command).clone()
+    }
+
     /// Les erreurs qui devaient rester affichées (avec leur genre), dans l'ordre.
     pub fn failures(&self) -> Vec<Failure> {
         lock(&self.failures).clone()
@@ -489,6 +495,10 @@ impl Indicator for FakeIndicator {
 
     fn set_translation(&self, language: Option<String>) {
         lock(&self.translation).push(language);
+    }
+
+    fn set_command(&self, on: bool) {
+        lock(&self.command).push(on);
     }
 
     fn set_level(&self, level: f32) {

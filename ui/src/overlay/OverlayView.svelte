@@ -150,9 +150,9 @@
             <span class="text">{listeningText(v.mic, t)}</span>
             {#if v.translation}<span class="text soft">→ {t(v.translation)}</span>{/if}
           {:else if v.state === 'working'}
-            <span class="spinner"></span><span class="text">{v.translation ? t('Traduction en {language}…', { language: t(v.translation) }) : t('Mise au propre…')}</span>
+            <span class="spinner"></span><span class="text">{v.translation && !v.command ? t('Traduction en {language}…', { language: t(v.translation) }) : t('Mise au propre…')}</span>
           {:else}
-            <span class="icon">✓</span><span class="text">{v.translation ? t('Collé en {language}', { language: t(v.translation) }) : t('Collé')}</span>
+            <span class="icon">✓</span><span class="text">{v.translation && !v.command ? t('Collé en {language}', { language: t(v.translation) }) : t('Collé')}</span>
           {/if}
         </div>
       {:else if v.appearance.style === 'dot'}

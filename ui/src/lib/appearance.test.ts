@@ -66,9 +66,10 @@ describe('modeColor et modeSign', () => {
     expect(modeColor({ translation: 'anglais', appearance })).toBe('orange');
     expect(modeSign({ translation: 'anglais' })?.glyph).toBe('A→');
   });
-  it('la commande l\'emporte sur la traduction, comme à la dictée', () => {
+  it('la commande garde sa couleur, et le signe montre la commande et la traduction ensemble (recherche traduite)', () => {
     expect(modeColor({ command: true, translation: 'anglais', appearance })).toBe('pink');
-    expect(modeSign({ command: true, translation: 'anglais' })?.glyph).toBe('›_');
+    expect(modeSign({ command: true, translation: 'anglais' })?.glyph).toBe('›_ A→');
+    expect(modeSign({ command: true, translation: null })?.glyph).toBe('›_');
   });
   it('sans couleur propre (illustration de l\'Aide), celle de la pastille reste', () => {
     expect(modeColor({ command: true, translation: null, appearance: { color: 'blue' } })).toBe('blue');

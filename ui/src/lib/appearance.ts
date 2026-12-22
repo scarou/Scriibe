@@ -83,8 +83,9 @@ export function modeColor(view: {
   return a.color;
 }
 
-/** Le signe qui double la couleur : « ›_ » pour une commande, « A→ » pour une traduction ; `null` pour une dictée ordinaire. */
+/** Le signe qui double la couleur : « ›_ » pour une commande, « A→ » pour une traduction, « ›_ A→ » pour les deux (recherche traduite) ; `null` pour une dictée ordinaire. */
 export function modeSign(view: { command?: boolean; translation: string | null }): { glyph: string; title: () => string } | null {
+  if (view.command && view.translation) return { glyph: '›_ A→', title: () => tx('Commande avec traduction') };
   if (view.command) return { glyph: '›_', title: () => tx('Dictée de commande') };
   if (view.translation) return { glyph: 'A→', title: () => tx('Traduction') };
   return null;
