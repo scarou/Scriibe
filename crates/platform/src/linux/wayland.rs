@@ -207,6 +207,11 @@ fn dictation_keys() -> Vec<Key> {
     }
 }
 
+/// Les touches de `wanted` qui ne sont pas déjà tenues, dans leur ordre.
+fn missing_keys(pressed: &[Key], wanted: Vec<Key>) -> Vec<Key> {
+    wanted.into_iter().filter(|k| !pressed.contains(k)).collect()
+}
+
 /// Traduire = dicter en tenant aussi une touche de traduction (Maj par défaut) : le raccourci de traduction rejoue les deux.
 fn translate_keys() -> Vec<Key> {
     let binding = crate::keys::current_hook_rules().binding.unwrap_or_else(|| Binding::from_hotkey(Hotkey::RightControl));
@@ -308,18 +313,28 @@ async fn listen(
             }
             Some(signal) = activated.next() => {
                 let id = signal.shortcut_id();
-                if pressed.is_empty() && (id == SHORTCUT_DICTATION || id == SHORTCUT_TRANSLATE || id == SHORTCUT_COMMAND) {
+                let wanted = match id {
+                    SHORTCUT_DICTATION => dictation_keys(),
+                    SHORTCUT_TRANSLATE => translate_keys(),
+                    SHORTCUT_COMMAND => command_keys(),
+                    _ => continue,
+                };
+                // GNOME répète `Activated` tant que la touche est tenue ; un second raccourci (traduction pendant la commande, ou
+                // l'inverse) n'ajoute que ses touches nouvelles.
+                let added = missing_keys(&pressed, wanted);
+                if added.is_empty() {
+                    continue;
+                }
+                if pressed.is_empty() {
                     active = id.to_string();
-                    pressed = match id {
-                        SHORTCUT_TRANSLATE => translate_keys(),
-                        SHORTCUT_COMMAND => command_keys(),
-                        _ => dictation_keys(),
-                    };
                     eprintln!("portails: raccourci « {id} » appuyé");
-                    for key in &pressed {
-                        if let Some(event) = translate_key(&mut held, *key, true) {
-                            let _ = sink.send(event);
-                        }
+                } else {
+                    eprintln!("portails: raccourci « {id} » ajouté");
+                }
+                for key in added {
+                    pressed.push(key);
+                    if let Some(event) = translate_key(&mut held, key, true) {
+                        let _ = sink.send(event);
                     }
                 }
             }
@@ -524,7 +539,17 @@ pub fn send_chord_blocking(steps: Vec<crate::chord::Step>, what: &str) -> Result
 
 #[cfg(test)]
 mod tests {
-    use super::pretty_trigger;
+    use super::{missing_keys, pretty_trigger, Key};
+
+    #[test]
+    fn a_second_shortcut_adds_only_its_new_keys() {
+        use Key::{LeftControl, LeftShift, RightControl};
+        let command = vec![RightControl, LeftControl];
+        assert_eq!(missing_keys(&[], command.clone()), command);
+        // La traduction ajoutée pendant la commande : seule sa touche s'ajoute ; la répétition de GNOME n'ajoute plus rien.
+        assert_eq!(missing_keys(&command, vec![RightControl, LeftShift]), vec![LeftShift]);
+        assert_eq!(missing_keys(&[RightControl, LeftControl, LeftShift], command), Vec::<Key>::new());
+    }
 
     #[test]
     fn the_gnome_trigger_is_shown_with_scriibe_key_names() {
