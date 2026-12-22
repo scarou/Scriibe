@@ -27,6 +27,7 @@
     "recherche.4": "https://duckduckgo.com/?q={q}"
   },
   "amorcesRecherche": ["nueva búsqueda"],
+  "amorcesApplications": ["abre", "abrir", "abrid", "lanza", "lanzar", "lanzad", "carga", "cargar", "cargad"],
   "objetsCourriel": ["asunto"],
   "pivots": ["negrita", "cursiva", "subrayar", "subraya", "subrayado", "parentesis", "comillas", "corchete", "corchetes", "llave", "llaves", "diccionario"],
   "guillemets": {"ouvrant": "«", "fermant": "»"},

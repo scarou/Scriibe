@@ -109,6 +109,8 @@ pub struct Language {
     /// Le début des phrases de recherche (« nouvelle recherche »), tel qu'écrit : une phrase qui commence ainsi sans site connu est une
     /// recherche inconnue, jamais une consigne.
     pub search_leads: Vec<&'static str>,
+    /// Les mots d'ouverture des applications (« ouvre », « lance »…), défaut du réglage `voiceAppOpeners` (`amorcesApplications`).
+    pub app_openers: Vec<&'static str>,
     /// Les mots qui, en tête du reste de « nouveau mail », annoncent l'objet (« objet », « sujet »).
     pub subject_leads: Vec<&'static str>,
     /// Mots pivots d'une commande sur sélection (formes normalisées) : une phrase qui en contient un est prise pour une commande mal dite.
@@ -239,6 +241,7 @@ struct Dictation {
     commands: BTreeMap<String, Vec<String>>,
     sites: BTreeMap<String, String>,
     search_leads: Vec<&'static str>,
+    app_openers: Vec<&'static str>,
     subject_leads: Vec<&'static str>,
     pivots: Vec<&'static str>,
     quotes: Option<(&'static str, &'static str)>,
@@ -407,6 +410,7 @@ fn read_with(code: &str, get: &dyn Fn(&str) -> Option<String>) -> Result<Languag
         commands: d.commands,
         sites: d.sites,
         search_leads: d.search_leads,
+        app_openers: d.app_openers,
         subject_leads: d.subject_leads,
         pivots: d.pivots,
         quotes: d.quotes,
@@ -675,6 +679,7 @@ fn read_dictation(code: &'static str, raw: &str) -> Result<Dictation, String> {
         commands,
         sites,
         search_leads: texts("amorcesRecherche")?,
+        app_openers: texts("amorcesApplications")?,
         subject_leads: texts("objetsCourriel")?,
         pivots: texts("pivots")?,
         quotes,

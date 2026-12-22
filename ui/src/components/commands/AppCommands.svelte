@@ -5,7 +5,7 @@
   import { i18n, t } from '../../lib/i18n.svelte';
   import '../commands/commands.css';
   import { onMount } from 'svelte';
-  import { isOff, takenMessage, snippetPhraseMessage, type Check, type VoiceApp } from './shared';
+  import { isOff, takenMessage, snippetPhraseMessage, nameOf, labelOf, type AppsView, type Check, type VoiceApp } from './shared';
   import CommandSwitch from './CommandSwitch.svelte';
 
   let v = $derived(settings.value);
@@ -17,6 +17,7 @@
   let installedLoaded = $state(false);
   let appDraft = $state({ appId: '', phrase: '' });
   let appError = $state('');
+  let view = $state<AppsView | null>(null);
   const nextAppId = () => 'appli.' + (Math.max(0, ...voiceApps.map((a) => Number(a.id.split('.')[1]) || 0)) + 1);
 
   async function loadInstalled() {
@@ -28,20 +29,39 @@
     }
   }
 
+  /** Les phrases calculées et les doublons écartés : relus à chaque changement des applications ou des mots d'ouverture. */
+  async function loadView() {
+    try {
+      view = (await api<{ apps: AppsView }>('commands')).apps;
+    } catch {
+      view = null;
+    }
+  }
+  $effect(() => {
+    void JSON.stringify(v?.voiceApps);
+    void JSON.stringify(v?.voiceAppOpeners);
+    void loadView();
+  });
+
   async function addApp() {
     const app = installed.find((a) => a.id === appDraft.appId);
     const phrase = appDraft.phrase.trim();
-    if (!app || !phrase) {
-      appError = t('Choisis une application et donne une phrase à dire.');
+    if (!app) {
+      appError = t('Choisis une application installée.');
       return;
     }
-    const check = await api<Check>('commands/validate-phrase', { id: 'appli.nouveau', lang: i18n.lang, phrase });
-    if (!check.ok) {
-      appError = check.error === 'taken' ? takenMessage(check.other) : snippetPhraseMessage();
-      return;
+    // La phrase écrite est facultative : l'application se dit aussi par les mots d'ouverture et son nom.
+    let phrases: string[] = [];
+    if (phrase) {
+      const check = await api<Check>('commands/validate-phrase', { id: 'appli.nouveau', lang: i18n.lang, phrase });
+      if (!check.ok) {
+        appError = check.error === 'taken' ? takenMessage(check.other) : snippetPhraseMessage();
+        return;
+      }
+      phrases = [check.phrase!];
     }
     appError = '';
-    await settings.change({ voiceApps: [...voiceApps, { id: nextAppId(), name: app.name, appId: app.id, phrases: [check.phrase!] }] });
+    await settings.change({ voiceApps: [...voiceApps, { id: nextAppId(), name: app.name, appId: app.id, phrases }] });
     appDraft = { appId: '', phrase: '' };
   }
 
@@ -62,12 +82,61 @@
     if (!a.phrases.some((p) => p.toLowerCase() === check.phrase!.toLowerCase())) await updateApp(a.id, { phrases: [...a.phrases, check.phrase!] });
   }
 
+  /** Les noms à dire : ceux de la liste, sinon le nom de l'application. */
+  const namesOf = (a: VoiceApp) => (a.names && a.names.length > 0 ? a.names : [a.name]);
+
+  async function addName(a: VoiceApp) {
+    const key = a.id + ':name';
+    const typed = (drafts[key] ?? '').trim().replace(/\s+/g, ' ');
+    if (!typed) return;
+    drafts[key] = '';
+    const names = namesOf(a);
+    if (!names.some((n) => n.toLowerCase() === typed.toLowerCase())) await updateApp(a.id, { names: [...names, typed] });
+  }
+
+  const removeName = (a: VoiceApp, i: number) => updateApp(a.id, { names: namesOf(a).filter((_, j) => j !== i) });
+
+  const openers = $derived(view?.openers ?? []);
+  const customOpeners = $derived(v?.voiceAppOpeners != null);
+  const setOpeners = (list: string[] | null) => settings.change({ voiceAppOpeners: list });
+
+  async function addOpener() {
+    const typed = (drafts['openers'] ?? '').trim().replace(/\s+/g, ' ');
+    if (!typed) return;
+    drafts['openers'] = '';
+    if (!openers.some((o) => o.toLowerCase() === typed.toLowerCase())) await setOpeners([...openers, typed]);
+  }
+
+  /** Pourquoi une phrase calculée est écartée : ce qui la détient déjà. */
+  function conflictMessage(c: { phrase: string; taken_by: string; taken_name: string | null }) {
+    if (c.taken_by === 'signe') return t('Phrase écartée : « {phrase} » est un signe dicté.', { phrase: c.phrase });
+    return t('Phrase écartée : « {phrase} » sert déjà à « {name} ».', { phrase: c.phrase, name: nameOf(c.taken_by) ?? t(labelOf(c.taken_by)) });
+  }
+
+  /** Quelques phrases calculées en exemple, pour que la personne voie ce qu'elle peut dire. */
+  function examples(id: string): string {
+    const list = view?.calculated[id] ?? [];
+    return list.length > 0 ? ' — ' + list.slice(0, 3).map((p) => '« ' + p + ' »').join(', ') + (list.length > 3 ? '…' : '') : '';
+  }
+
   onMount(() => void loadInstalled());
 </script>
 
 <Card id="commandes-applications" title={t('Mes applications')} help="commands">
 <div class="vc">
-    <p class="muted">{t('Choisis une application installée sur cet ordinateur et une phrase : dite sous la touche de commande, elle ouvre l’application. Seules les applications de cette liste peuvent s’ouvrir, sans rien d’autre (ni commande, ni option). Cette liste reste sur cet ordinateur : elle n’est pas exportée avec l’utilisateur.')}</p>
+    <p class="muted">{t('Choisis une application installée sur cet ordinateur : dite sous la touche de commande avec un mot d’ouverture (« ouvre Safari »), elle s’ouvre. Seules les applications de cette liste peuvent s’ouvrir, sans rien d’autre (ni commande, ni option). Cette liste reste sur cet ordinateur : elle n’est pas exportée avec l’utilisateur.')}</p>
+    <div class="command">
+      <div class="head"><b>{t('Mots d’ouverture communs')}</b></div>
+      <p class="muted nomargin">{t('Chaque mot d’ouverture se combine avec chaque nom d’application : « ouvre » + « Safari » donne « ouvre Safari ». Modifier cette liste vaut aussitôt pour toutes les applications.')}</p>
+      <div class="chips">
+        {#each openers as o, i (o)}
+          <span class="chip">{o}<button class="x" title={t('Retirer')} onclick={() => setOpeners(openers.filter((_, j) => j !== i))}>×</button></span>
+        {/each}
+        <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Ajouter un mot d’ouverture')} bind:value={drafts['openers']} onkeydown={(e) => e.key === 'Enter' && addOpener()} />
+        <button onclick={addOpener} disabled={!(drafts['openers'] ?? '').trim()}>{t('Ajouter')}</button>
+        {#if customOpeners}<button class="link" onclick={() => setOpeners(null)}>{t('Rétablir les mots par défaut')}</button>{/if}
+      </div>
+    </div>
     {#each voiceApps as a (a.id)}
       <div class="command" class:off={isOff(a.id)}>
         <div class="head">
@@ -76,10 +145,22 @@
           <CommandSwitch id={a.id} />
         </div>
         <div class="langrow">
+          <span class="lang muted">{t('Noms à dire')}</span>
+          <div class="chips">
+            {#each namesOf(a) as name, i (name)}
+              <span class="chip">{name}<button class="x" title={namesOf(a).length < 2 ? t('Un nom au moins') : t('Retirer')} disabled={namesOf(a).length < 2} onclick={() => removeName(a, i)}>×</button></span>
+            {/each}
+            <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Ajouter un nom (ex. : le traitement de texte)')} bind:value={drafts[a.id + ':name']} onkeydown={(e) => e.key === 'Enter' && addName(a)} />
+            <button onclick={() => addName(a)} disabled={!(drafts[a.id + ':name'] ?? '').trim()}>{t('Ajouter')}</button>
+          </div>
+        </div>
+        {#if view?.calculated[a.id]}<p class="muted nomargin">{t('Phrases calculées : {count}', { count: view.calculated[a.id].length })}{examples(a.id)}</p>{/if}
+        {#each (view?.conflicts ?? []).filter((c) => c.app === a.id).slice(0, 3) as c (c.phrase)}<p class="error nomargin">{conflictMessage(c)}</p>{/each}
+        <div class="langrow">
           <span class="lang muted">{t('Phrases')}</span>
           <div class="chips">
             {#each a.phrases as phrase, i (phrase)}
-              <span class="chip">{phrase}<button class="x" title={a.phrases.length < 2 ? t('Une commande garde au moins une phrase') : t('Retirer')} disabled={a.phrases.length < 2} onclick={() => updateApp(a.id, { phrases: a.phrases.filter((_, j) => j !== i) })}>×</button></span>
+              <span class="chip">{phrase}<button class="x" title={t('Retirer')} onclick={() => updateApp(a.id, { phrases: a.phrases.filter((_, j) => j !== i) })}>×</button></span>
             {/each}
             <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Ajouter une phrase')} bind:value={drafts[a.id + ':phrase']} onkeydown={(e) => e.key === 'Enter' && addAppPhrase(a)} />
             <button onclick={() => addAppPhrase(a)} disabled={!(drafts[a.id + ':phrase'] ?? '').trim()}>{t('Ajouter')}</button>
@@ -97,7 +178,7 @@
           <option value="">{t('Choisir une application…')}</option>
           {#each installed as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
         </select>
-        <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Phrase à dire (ex. : ouvre le navigateur)')} bind:value={appDraft.phrase} />
+        <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Phrase à dire (facultatif, ex. : ouvre le navigateur)')} bind:value={appDraft.phrase} />
         <button onclick={addApp}>{t('Ajouter l’application')}</button>
       </div>
       {#if appError}<p class="error nomargin">{appError}</p>{/if}

@@ -340,13 +340,20 @@ impl CustomCommand {
 
 /// Toutes les commandes en vigueur : celles du programme, puis celles de la personne (à phrase égale, celles du programme l'emportent).
 pub fn all_defs(settings: &AppSettings) -> Vec<CommandDef> {
+    let mut defs = other_defs(settings);
+    defs.extend(crate::voice_app::defs(settings));
+    defs
+}
+
+/// Toutes les commandes en vigueur **sauf les applications** : celles dont les phrases calculées des applications ne doivent pas reprendre
+/// les phrases (`voice_app::calculated`).
+pub fn other_defs(settings: &AppSettings) -> Vec<CommandDef> {
     let mut defs = builtin();
     defs.extend(settings.custom_commands.iter().map(CustomCommand::def));
     defs.extend(crate::web_search::defs(settings));
     defs.extend(crate::snippet::defs(settings));
     defs.extend(crate::mail::defs());
     defs.extend(crate::rewrite::defs());
-    defs.extend(crate::voice_app::defs(settings));
     defs
 }
 

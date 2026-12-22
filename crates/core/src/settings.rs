@@ -568,6 +568,10 @@ pub struct AppSettings {
     /// système) : jamais exporté. Contrôlé à la lecture ; le lancement relit la liste fraîche des applications installées.
     #[serde(rename = "voiceApps")]
     pub voice_apps: Vec<crate::voice_app::VoiceApp>,
+    /// Les mots d'ouverture communs des applications (« ouvre », « lance »…), multipliés par les noms de chaque application pour calculer
+    /// leurs phrases (C11, tâche 2). `None` : ceux des packs de langue. **Propre à l'ordinateur**, comme `voiceApps`.
+    #[serde(rename = "voiceAppOpeners")]
+    pub voice_app_openers: Option<crate::voice_app::Openers>,
     /// Accord pour envoyer la sélection à reformuler (chantier 6, étape 4) à un moteur qui n'est **pas** sur cet ordinateur : lié au
     /// moteur, au modèle et à l'adresse (`crate::rewrite::RewriteConsent`), il tombe à la lecture dès que l'un des trois change. `None`
     /// (par défaut) : la sélection ne part que vers un moteur sur cet ordinateur. **Propre à l'ordinateur** : jamais exporté avec
@@ -706,6 +710,7 @@ impl Default for AppSettings {
             web_searches: Vec::new(),
             snippets: Vec::new(),
             voice_apps: Vec::new(),
+            voice_app_openers: None,
             rewrite_consent: None,
             history_keep_days: None,
             llama_device: String::new(),
@@ -835,6 +840,7 @@ pub const COMPUTER_KEYS: &[&str] = &[
     "setupDone",
     "activeProfile",
     "voiceApps",
+    "voiceAppOpeners",
     "rewriteConsent",
 ];
 
@@ -1013,6 +1019,10 @@ impl AppSettings {
                 voice_apps: o.get("voiceApps").and_then(Value::as_array).map_or(d.voice_apps, |list| {
                     crate::voice_app::VoiceApp::cleaned(list.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect())
                 }),
+                voice_app_openers: o
+                    .get("voiceAppOpeners")
+                    .and_then(Value::as_array)
+                    .map(|list| crate::voice_app::clean_openers(list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())),
                 history_keep_days: get::<i64>(o, "historyKeepDays").map(retention::clamped),
                 llama_device: get::<String>(o, "llamaDevice").filter(|d| is_device_name(d)).unwrap_or(d.llama_device),
                 llama_idle_minutes: get::<i64>(o, "llamaIdleMinutes").map_or(d.llama_idle_minutes, |m| m.clamp(0, 24 * 60)),

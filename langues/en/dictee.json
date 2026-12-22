@@ -23,6 +23,7 @@
     "recherche.4": "https://duckduckgo.com/?q={q}"
   },
   "amorcesRecherche": ["new search"],
+  "amorcesApplications": ["open", "launch", "start", "run", "load"],
   "objetsCourriel": ["subject"],
   "pivots": ["bold", "italic", "italics", "underline", "underlined", "parenthesis", "parentheses", "quote", "quotes", "bracket", "brackets", "brace", "braces", "dictionary"],
   "guillemets": {"ouvrant": "\"", "fermant": "\""},

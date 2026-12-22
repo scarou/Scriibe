@@ -6,7 +6,14 @@ import { t, tx } from '../../lib/i18n.svelte';
 export type Check = { ok: boolean; phrase?: string; error?: 'too_short' | 'taken' | 'unknown'; other?: string };
 export type Site = { id: string; name: string; url: string; phrases: string[] };
 export type Snippet = { id: string; name: string; phrases: string[]; text: string };
-export type VoiceApp = { id: string; name: string; appId: string; phrases: string[] };
+export type VoiceApp = { id: string; name: string; appId: string; phrases: string[]; names?: string[] };
+/** Ce que la page « Mes applications » lit de `api/commands` : mots d'ouverture, phrases calculées, doublons écartés. */
+export type AppsView = {
+  openers_default: string[];
+  openers: string[];
+  calculated: Record<string, string[]>;
+  conflicts: { app: string; phrase: string; taken_by: string; taken_name: string | null }[];
+};
 export type Custom = { id: string; name: string; phrases: string[]; shortcut: string; needsSelection: boolean };
 
 /** Les commandes, par groupe, avec leur libellé (traduit à l'affichage). */

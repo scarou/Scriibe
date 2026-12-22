@@ -2690,6 +2690,7 @@ fn navigateur() -> scriibe_core::voice_app::VoiceApp {
         name: "Navigateur SECRET-NOM".into(),
         app_id: "com.SECRET-ID.App".into(),
         phrases: vec!["ouvre le navigateur SECRET-PHRASE".into()],
+        names: Vec::new(),
     }
 }
 
@@ -2732,6 +2733,45 @@ fn under_the_command_key_new_mail_opens_the_encoded_subject_and_leaves_no_trace(
     assert!(r.paster.opened().is_empty());
     assert!(r.indicator.states().contains(&message("Mail non ouvert")), "{:?}", r.indicator.states());
     assert!(!format!("{:?}", r.indicator.states()).contains("SECRET"));
+}
+
+/// C11 tâche 2 : une phrase **calculée** (mot d'ouverture × nom à dire) ouvre l'application de la liste, et seulement elle (retrouvée dans
+/// l'énumération fraîche) ; une application hors liste ou une application disparue ne s'ouvre pas ; ni le journal ni la pastille ni
+/// l'historique ne contiennent le nom, ni les mots d'ouverture dits.
+#[test]
+fn under_the_command_key_a_computed_app_phrase_opens_only_an_app_of_the_list_and_leaves_no_trace() {
+    let word = scriibe_core::voice_app::VoiceApp {
+        id: "appli.1".into(),
+        name: "Microsoft Word".into(),
+        app_id: "com.SECRET-ID.Word".into(),
+        phrases: Vec::new(),
+        names: vec!["Word SECRET-NOM".into(), "le traitement de texte".into()],
+    };
+    let settings = AppSettings { voice_apps: vec![word], ..command_settings() };
+    for heard in ["Lance Word SECRET-NOM.", "Ouvrez le traitement de texte", "Open Word SECRET-NOM"] {
+        let r = rig_with(settings.clone(), heard, "ne doit pas servir", true);
+        r.paster.set_installed_apps(&["com.apple.Notes", "com.SECRET-ID.Word"]);
+        r.dictate_under_key();
+        assert_eq!(r.paster.opened_apps(), vec!["com.SECRET-ID.Word".to_string()], "{heard}");
+        assert!(
+            r.paster.pasted().is_empty() && r.paster.opened().is_empty() && r.dictations().is_empty() && r.cleanup_requests().is_empty()
+        );
+        let everything = format!("{}|{:?}|{:?}", r.world.log.lines().join("\n"), r.indicator.states(), r.history.items());
+        let lower = everything.to_lowercase();
+        assert!(
+            !everything.contains("SECRET") && !lower.contains("microsoft") && !lower.contains("traitement") && !lower.contains("lance"),
+            "{heard} : trace : {everything}"
+        );
+    }
+    // Hors liste : une application installée mais pas dans la liste ne s'ouvre jamais ; l'application retirée de l'ordinateur non plus.
+    let r = rig_with(settings.clone(), "Ouvre Notes", "ne doit pas servir", true);
+    r.paster.set_installed_apps(&["com.apple.Notes", "com.SECRET-ID.Word"]);
+    r.dictate_under_key();
+    assert!(r.paster.opened_apps().is_empty(), "Notes n'est pas dans la liste");
+    let r = rig_with(settings, "Ouvre le traitement de texte", "ne doit pas servir", true);
+    r.paster.set_installed_apps(&["com.apple.Notes"]);
+    r.dictate_under_key();
+    assert!(r.paster.opened_apps().is_empty(), "l'application n'est plus installée : rien ne se lance");
 }
 
 /// Non-régression : sans la touche de commande, « nouveau mail … » est du texte comme un autre, et rien n'est ouvert.

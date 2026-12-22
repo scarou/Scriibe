@@ -27,6 +27,7 @@
     "recherche.4": "https://duckduckgo.com/?q={q}"
   },
   "amorcesRecherche": ["nouvelle recherche"],
+  "amorcesApplications": ["ouvre", "ouvrir", "ouvrez", "lance", "lancer", "lancez", "charge", "charger", "chargez"],
   "objetsCourriel": ["objet", "sujet"],
   "pivots": ["gras", "italique", "souligne", "parenthese", "parentheses", "guillemet", "guillemets", "crochet", "crochets", "accolade", "accolades", "dictionnaire"],
   "guillemets": {"ouvrant": "«\u00a0", "fermant": "\u00a0»"},

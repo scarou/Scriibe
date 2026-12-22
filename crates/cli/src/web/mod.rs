@@ -2362,7 +2362,18 @@ fn commands_view(settings: &scriibe_core::settings::AppSettings) -> Value {
             Value::Object(entry)
         })
         .collect();
-    json!({"enabled": settings.voice_commands_enabled, "disabled": settings.disabled_commands, "commands": commands})
+    // « Mes applications » (C11, tâche 2) : les mots d'ouverture (par défaut et en vigueur), les phrases calculées de chaque application et
+    // les doublons écartés avec ce qui les détient. Ces textes ne vont qu'à la page de cet ordinateur, jamais au journal.
+    let computed = scriibe_core::voice_app::calculated(settings);
+    let calculated: serde_json::Map<String, Value> =
+        settings.voice_apps.iter().zip(&computed.phrases).map(|(a, phrases)| (a.id.clone(), json!(phrases))).collect();
+    let apps = json!({
+        "openers_default": scriibe_core::voice_app::default_openers(),
+        "openers": scriibe_core::voice_app::openers(settings),
+        "calculated": calculated,
+        "conflicts": computed.conflicts,
+    });
+    json!({"enabled": settings.voice_commands_enabled, "disabled": settings.disabled_commands, "commands": commands, "apps": apps})
 }
 
 /// Contrôle d'une phrase que la personne veut donner à une commande : au moins deux mots, pas déjà prise par une autre commande.
@@ -2685,6 +2696,7 @@ mod tests {
             name: "Safari".into(),
             app_id: "com.apple.Safari".into(),
             phrases: vec!["ouvre le navigateur".into()],
+            names: Vec::new(),
         };
         let settings = AppSettings { voice_apps: scriibe_core::voice_app::VoiceApp::cleaned(vec![app]), ..AppSettings::default() };
         let check =

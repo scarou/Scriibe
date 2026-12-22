@@ -179,7 +179,9 @@ export interface Settings {
   webSearches: { id: string; name: string; url: string; phrases: string[] }[];
   snippets: { id: string; name: string; phrases: string[]; text: string }[];
   /** Applications ouvertes à la voix (liste autorisée, sous la touche de commande) : propre à l'ordinateur, jamais exporté. */
-  voiceApps: { id: string; name: string; appId: string; phrases: string[] }[];
+  voiceApps: { id: string; name: string; appId: string; phrases: string[]; names?: string[] }[];
+  /** Mots d'ouverture communs des applications ; `null` : ceux des packs de langue. */
+  voiceAppOpeners?: string[] | null;
   /** Accord pour envoyer la sélection à reformuler à un moteur hors de cet ordinateur (lié au moteur, au modèle et à l'adresse). La page
    *  n'écrit que `true` (l'accord pour le moteur montré, lié par le serveur) ou `false` ; elle lit l'objet rangé, ou `null`. */
   rewriteConsent: { engine: string; model: string; address: string } | null | boolean;
