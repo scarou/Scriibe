@@ -4,8 +4,9 @@
 # `tools/signer_manifeste.sh x.y.z` vérifie, signe le manifeste et propose de publier le brouillon.
 # Usage : après `cd ui && npm ci && npm run build` et `cargo build --release`, `tools/publier_macos.sh 0.14.0`.
 # Dépôt d'essai : `SCRIIBE_DEPOT=scarou/scriibe-essai`, compilation `cargo build --release --features depot-essai`, remote git `essai`.
-# Notes de version : installation par système, mise à jour, SCRIIBE_NOTES_FILE s'il est donné, puis détails techniques
-# (commit, manifeste, essais de tools/essais_systemes.txt) ;
+# Notes de version : le français entier dans un bloc à déplier, puis l'anglais visible (même structure : installation par système,
+# mise à jour, nouveautés, détails techniques avec commit, manifeste et essais de tools/essais_systemes.txt). Les nouveautés sont
+# obligatoires dans les deux langues : SCRIIBE_NOTES_FR=nouveautes.md SCRIIBE_NOTES_EN=news.md (sans titre « # » ni « ## ») ;
 # `tools/publier_macos.sh x.y.z --notes-seules` les affiche à blanc, sans rien vérifier ni publier.
 # Montre l'aperçu (version, commit, taille, signature) et ne crée le brouillon qu'après un « oui ».
 set -euo pipefail
@@ -14,8 +15,9 @@ version="${1:-}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Usage : tools/publier_macos.sh x.y.z [--notes-seules] (par exemple 0.14.0)"; exit 1; }
 
 # Statut d'essai de chaque système, lu dans tools/essais_systemes.txt (une ligne : système, date ou « - », version facultative).
+# $1 : langue de la phrase (fr ou en).
 statut_essais() {
-  local fichier=tools/essais_systemes.txt nom date ver ligne parties=()
+  local langue="${1:-fr}" fichier=tools/essais_systemes.txt nom date ver ligne parties=()
   [ -f "$fichier" ] || { echo "Absent : $fichier" >&2; return 1; }
   for systeme in macos:Mac windows:Windows linux:Linux; do
     nom="${systeme#*:}"
@@ -23,26 +25,49 @@ statut_essais() {
     [ -n "$ligne" ] || { echo "Ligne « ${systeme%%:*} » absente de $fichier" >&2; return 1; }
     read -r _ date ver <<<"$ligne"
     if [ "$date" = "-" ]; then
-      parties+=("$nom : non essayé")
+      if [ "$langue" = en ]; then parties+=("$nom: not tested"); else parties+=("$nom : non essayé"); fi
     elif [[ "$date" =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})$ ]]; then
-      parties+=("$nom : essayé le ${BASH_REMATCH[3]}/${BASH_REMATCH[2]}/${BASH_REMATCH[1]}${ver:+ (version $ver)}")
+      if [ "$langue" = en ]; then
+        parties+=("$nom: tested on $date${ver:+ (version $ver)}")
+      else
+        parties+=("$nom : essayé le ${BASH_REMATCH[3]}/${BASH_REMATCH[2]}/${BASH_REMATCH[1]}${ver:+ (version $ver)}")
+      fi
     else
       echo "Date illisible pour ${systeme%%:*} dans $fichier : $date (attendu AAAA-MM-JJ ou -)" >&2; return 1
     fi
   done
-  local texte="" p
-  for p in "${parties[@]}"; do texte+="${texte:+ ; }$p"; done
-  echo "Essais à la main : $texte."
+  local texte="" p separateur=" ; "
+  [ "$langue" = en ] && separateur="; "
+  for p in "${parties[@]}"; do texte+="${texte:+$separateur}$p"; done
+  if [ "$langue" = en ]; then echo "Tested by hand: $texte."; else echo "Essais à la main : $texte."; fi
+}
+
+# Les nouveautés d'une version, dans les deux langues : sans l'une des deux, rien n'est publié.
+verifier_nouveautes() {
+  local variable manque=0
+  for variable in SCRIIBE_NOTES_FR SCRIIBE_NOTES_EN; do
+    if [ -z "${!variable:-}" ]; then
+      echo "Nouveautés manquantes : $variable n'est pas donné (un fichier par langue)." >&2; manque=1
+    elif [ ! -s "${!variable}" ]; then
+      echo "Nouveautés manquantes : le fichier de $variable est absent ou vide (${!variable})." >&2; manque=1
+    fi
+  done
+  return $manque
 }
 
 # Texte de la Release, lu par qui vient installer Scriibe sans connaître GitHub : installation d'abord, détails techniques à la fin.
 # Étapes et libellés repris de docs/INSTALLATION_*.md (et .en.md) : les changer ici quand un guide change.
 notes_version() {
-  local commit="$1" essais fichiers guides
-  essais="$(statut_essais)" || return 1
+  local commit="$1" essais essais_en fichiers guides
+  essais="$(statut_essais fr)" || return 1
+  essais_en="$(statut_essais en)" || return 1
+  verifier_nouveautes || return 1
   fichiers="https://github.com/$depot/releases/download/v$version"
   guides="https://github.com/scarou/Scriibe/blob/main/docs"
   cat <<NOTES
+<details>
+<summary>🇫🇷 Lire en français</summary>
+
 ## Installer Scriibe
 
 Télécharge **le seul fichier de ton ordinateur**, avec le lien ci-dessous. Les autres fichiers de la liste « Assets », en bas, servent à Scriibe : ne les télécharge pas.
@@ -83,25 +108,11 @@ Télécharge **le seul fichier de ton ordinateur**, avec le lien ci-dessous. Les
 
 📖 [Guide complet pas à pas pour Linux]($guides/INSTALLATION_LINUX.md) · autre bureau ou session X11 : [guide pour connaisseurs]($guides/INSTALLATION_LINUX_EXPERT.md)
 
-<details>
-<summary>🇬🇧 How to install (English)</summary>
-
-Download **only the file for your computer** (links above). The other files under “Assets” are used by Scriibe itself.
-
-**Mac** (Apple chip, macOS 14 or later): open \`Scriibe-macos.dmg\` and drag **Scriibe** onto **Applications**. Open it: macOS blocks it the first time, which is normal. Click **Done**, then **System Settings → Privacy & Security → Open Anyway**, then **Open**. In Scriibe, click **Install everything** and grant the three permissions. [Full guide]($guides/INSTALLATION_MACOS.en.md)
-
-**Windows** (10 or 11, 64-bit): double-click \`Scriibe-windows-setup.exe\`. If a blue “Windows protected your PC” window appears (normal): **More info**, then **Run anyway**. Click **Next**, keep **Run Scriibe** checked, **Finish**. In Scriibe, click **Install everything**. [Full guide]($guides/INSTALLATION_WINDOWS.en.md)
-
-**Linux** (64-bit, Ubuntu 25.04 or later with GNOME, experimental): open a terminal (Ctrl+Alt+T), run \`bash ~/Downloads/installer-scriibe-linux.sh\`, answer **o** (yes). If it shows a \`sudo apt install …\` command, run it, then run the script again. In Scriibe, click **Install everything**. [Full guide]($guides/INSTALLATION_LINUX.en.md)
-
-</details>
-
 ## Déjà installé ?
 
 Dans Scriibe : **Données et système → Version de Scriibe** → **Chercher une nouvelle version** → **Installer et redémarrer**. Réglages, historique et dictionnaire sont conservés.
 NOTES
-  # Nouveautés et limites : SCRIIBE_NOTES_FILE=chemin.md (sans titre de premier ou second niveau).
-  if [ -n "${SCRIIBE_NOTES_FILE:-}" ]; then printf '\n## Nouveautés\n\n'; cat "$SCRIIBE_NOTES_FILE" || return 1; fi
+  printf '\n## Nouveautés\n\n'; cat "$SCRIIBE_NOTES_FR" || return 1
   cat <<NOTES
 
 ## Détails techniques
@@ -109,6 +120,64 @@ NOTES
 Scriibe $version (commit $commit). Chaque fichier d'une mise à jour est vérifié par le manifeste signé \`scriibe-manifest.json\`.
 
 $essais
+
+</details>
+
+## Install Scriibe
+
+Download **only the file for your computer**, with the link below. The other files in the “Assets” list, at the bottom, are used by Scriibe itself: do not download them.
+
+### 🍎 Mac (Apple chip M1 or later, macOS 14 or later)
+
+**[⬇️ Scriibe-macos.dmg]($fichiers/Scriibe-macos.dmg)**
+
+1. Open the file, then drag **Scriibe** onto **Applications**.
+2. In **Applications**, open Scriibe. macOS blocks it the first time, which is normal: click **Done**.
+3. **System Settings → Privacy & Security**, **Security** section: **Open Anyway**, then **Open**.
+4. In Scriibe, click **Install everything**, then grant the three permissions.
+
+📖 [Full step-by-step guide for Mac]($guides/INSTALLATION_MACOS.en.md)
+
+### 🪟 Windows (10 or 11, 64-bit)
+
+**[⬇️ Scriibe-windows-setup.exe]($fichiers/Scriibe-windows-setup.exe)**
+
+1. Double-click the file.
+2. If a blue **“Windows protected your PC”** window appears, this is normal: **More info**, then **Run anyway**.
+3. Click **Next** when the installer offers it, leave **Run Scriibe** checked, then **Finish**.
+4. In Scriibe, click **Install everything**.
+
+📖 [Full step-by-step guide for Windows]($guides/INSTALLATION_WINDOWS.en.md)
+
+### 🐧 Linux (64-bit PC, Ubuntu 25.04 or later with GNOME; experimental)
+
+**[⬇️ installer-scriibe-linux.sh]($fichiers/installer-scriibe-linux.sh)**
+
+1. Open a terminal (**Ctrl+Alt+T**).
+2. Copy this command, paste it with **Ctrl+Shift+V**, then Enter (folder \`Téléchargements\` instead of \`Downloads\` on some PCs):
+   \`\`\`bash
+   bash ~/Downloads/installer-scriibe-linux.sh
+   \`\`\`
+3. Answer **o** (yes, in French). If it shows a \`sudo apt install …\` command, run it, then run the one in step 2 again.
+4. In Scriibe, click **Install everything**.
+
+📖 [Full step-by-step guide for Linux]($guides/INSTALLATION_LINUX.en.md) · other desktop or X11 session: [guide for experienced users]($guides/INSTALLATION_LINUX_EXPERT.en.md)
+
+## Already installed?
+
+In Scriibe: **Data and system → Scriibe version** → **Check for a new version** → **Install and restart**. Settings, history and dictionary are kept.
+
+## What's new
+
+NOTES
+  cat "$SCRIIBE_NOTES_EN" || return 1
+  cat <<NOTES
+
+## Technical details
+
+Scriibe $version (commit $commit). Every file of an update is verified against the signed manifest \`scriibe-manifest.json\`.
+
+$essais_en
 NOTES
 }
 
@@ -119,7 +188,9 @@ if [ "${2:-}" = "--notes-seules" ]; then
   notes_version "$(git rev-parse --short=7 HEAD)"
   exit $?
 fi
+# Avant toute compilation : essais lisibles et nouveautés dans les deux langues.
 statut_essais >/dev/null || exit 1
+verifier_nouveautes || exit 1
 case "$depot" in
   scarou/Scriibe) remote=origin ;;
   scarou/scriibe-essai) remote=essai ;;
