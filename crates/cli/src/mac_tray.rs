@@ -34,7 +34,7 @@ pub struct TrayState {
     translation: Mutex<Option<String>>,
     english: AtomicBool,
     idle_tip: Mutex<String>,
-    /// Le nom court du mode actif (`MenuView::mode_short`) : dans l'infobulle hors Mac (sous Mac, il s'écrit à côté de l'icône si le réglage est coché).
+    /// Le nom court du mode actif (`MenuView::mode_short`) : dans l'infobulle hors Mac (sous Mac et Linux, il s'écrit aussi à côté de l'icône si le réglage est coché).
     mode: Mutex<String>,
     /// Le dernier état montré, pour refaire l'infobulle quand le mode change sans que l'état change.
     last: Mutex<IndicatorState>,
@@ -59,14 +59,11 @@ impl TrayState {
         }
     }
 
-    /// Mac : le texte à côté de l'icône de la barre des menus (`None` : seulement l'icône).
+    /// Le texte à côté de l'icône, barre des menus (Mac) ou barre du haut (Linux, étiquette AppIndicator) ; `None` : seulement l'icône.
     fn set_bar_title(&self, title: Option<String>) {
-        #[cfg(target_os = "macos")]
         if let Some(icon) = self.icon.lock().ok().and_then(|i| i.clone()) {
             let _ = icon.set_title(title);
         }
-        #[cfg(not(target_os = "macos"))]
-        let _ = title;
     }
 
     fn apply(&self, state: &IndicatorState) {

@@ -86,7 +86,7 @@ pub fn short_mode_name(name: &str) -> String {
     format!("{}…", kept.trim_end())
 }
 
-/// Le texte écrit à côté de l'icône de la barre des menus du Mac : le nom court du mode actif, seulement si le réglage est coché.
+/// Le texte écrit à côté de l'icône (barre des menus du Mac, barre du haut de Linux) : le nom court du mode actif, seulement si le réglage est coché.
 pub fn menu_bar_title(view: &MenuView) -> Option<String> {
     (view.mode_in_bar && !view.mode_short.is_empty()).then(|| view.mode_short.clone())
 }
@@ -143,7 +143,7 @@ pub struct MenuView {
     /// Le nom court du mode actif (« Simple ») pour l'infobulle et la barre des menus du Mac ; « Littéral » quand la reformulation est coupée
     /// ou qu'il n'y a aucun moteur (le texte sort tel que transcrit).
     pub mode_short: String,
-    /// Mac : écrire `mode_short` à côté de l'icône (réglage `menuBarMode`).
+    /// Mac et Linux : écrire `mode_short` à côté de l'icône (réglage `menuBarMode`).
     pub mode_in_bar: bool,
     /// Aucun moteur de mise au propre : les modes ne sont pas choisissables.
     pub modes_enabled: bool,

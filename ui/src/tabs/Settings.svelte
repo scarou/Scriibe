@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modeBesideIconLabel } from '../lib/barIcon';
   import Card from '../components/Card.svelte';
   import { notice } from '../lib/dialog.svelte';
   import HelpButton from '../components/HelpButton.svelte';
@@ -424,15 +425,15 @@
   {/if}
 
   {#if section === 'appearance'}
-  <Card id="indicateur" title={t('Apparence de l’indicateur')} help="indicator" intro={osName === 'macos' ? t('L’icône de la barre des menus change toujours de couleur. La pastille à l’écran ajoute l’état de la dictée, le niveau du micro et les alertes, sans jamais prendre le focus.') : osName === 'linux' ? t('Il n’y a pas encore d’icône sous Linux. La pastille à l’écran ajoute l’état de la dictée, le niveau du micro et les alertes, sans jamais prendre le focus.') : t('L’icône près de l’horloge change toujours de couleur. La pastille à l’écran ajoute l’état de la dictée, le niveau du micro et les alertes, sans jamais prendre le focus.')}>
+  <Card id="indicateur" title={t('Apparence de l’indicateur')} help="indicator" intro={osName === 'macos' ? t('L’icône de la barre des menus change toujours de couleur. La pastille à l’écran ajoute l’état de la dictée, le niveau du micro et les alertes, sans jamais prendre le focus.') : osName === 'linux' ? t('L’icône de la barre du haut change de couleur, sur les bureaux qui l’affichent. La pastille à l’écran ajoute l’état de la dictée, le niveau du micro et les alertes, sans jamais prendre le focus.') : t('L’icône près de l’horloge change toujours de couleur. La pastille à l’écran ajoute l’état de la dictée, le niveau du micro et les alertes, sans jamais prendre le focus.')}>
     <div class="row">
       <label><input type="checkbox" checked={v.overlayEnabled} onchange={(e) => settings.change({ overlayEnabled: e.currentTarget.checked })} />
         {t('Afficher la pastille à l’écran')}</label>
     </div>
-    {#if osName === 'macos'}
+    {#if modeBesideIconLabel(osName)}
     <div class="row">
       <label><input type="checkbox" checked={v.menuBarMode === true} onchange={(e) => settings.change({ menuBarMode: e.currentTarget.checked })} />
-        {t('Écrire le mode actif à côté de l’icône de la barre des menus')}</label>
+        {modeBesideIconLabel(osName)}</label>
     </div>
     {:else if osName === 'windows'}
     <p class="muted">{t('Le mode actif et l’état se lisent dans l’infobulle de l’icône : laisse la souris dessus.')}</p>

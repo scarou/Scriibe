@@ -582,8 +582,8 @@ pub struct AppSettings {
     /// Propre à Scriibe, à l'ordinateur.
     #[serde(rename = "interfaceView")]
     pub interface_view: InterfaceView,
-    /// Mac seulement : le nom court du mode actif s'écrit à côté de l'icône de la barre des menus (C8, tâche 3). Faux par défaut. Sous
-    /// Windows et Linux le texte à côté de l'icône n'existe pas : le mode est toujours dans l'infobulle, sans réglage. Propre à Scriibe,
+    /// Mac et Linux : le nom court du mode actif s'écrit à côté de l'icône (barre des menus, barre du haut). Faux par défaut. Sous
+    /// Windows le texte à côté de l'icône n'existe pas : le mode est toujours dans l'infobulle, sans réglage. Propre à Scriibe,
     /// à l'ordinateur (`docs/ECARTS.md`).
     #[serde(rename = "menuBarMode")]
     pub menu_bar_mode: bool,
