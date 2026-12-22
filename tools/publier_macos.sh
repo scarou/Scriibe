@@ -4,7 +4,8 @@
 # `tools/signer_manifeste.sh x.y.z` vérifie, signe le manifeste et propose de publier le brouillon.
 # Usage : après `cd ui && npm ci && npm run build` et `cargo build --release`, `tools/publier_macos.sh 0.14.0`.
 # Dépôt d'essai : `SCRIIBE_DEPOT=scarou/scriibe-essai`, compilation `cargo build --release --features depot-essai`, remote git `essai`.
-# Notes de version : en-tête, statut d'essai de chaque système (tools/essais_systemes.txt), puis SCRIIBE_NOTES_FILE s'il est donné ;
+# Notes de version : installation par système, mise à jour, SCRIIBE_NOTES_FILE s'il est donné, puis détails techniques
+# (commit, manifeste, essais de tools/essais_systemes.txt) ;
 # `tools/publier_macos.sh x.y.z --notes-seules` les affiche à blanc, sans rien vérifier ni publier.
 # Montre l'aperçu (version, commit, taille, signature) et ne crée le brouillon qu'après un « oui ».
 set -euo pipefail
@@ -34,15 +35,84 @@ statut_essais() {
   echo "Essais à la main : $texte."
 }
 
+# Texte de la Release, lu par qui vient installer Scriibe sans connaître GitHub : installation d'abord, détails techniques à la fin.
+# Étapes et libellés repris de docs/INSTALLATION_*.md (et .en.md) : les changer ici quand un guide change.
 notes_version() {
-  local commit="$1" essais
+  local commit="$1" essais fichiers guides
   essais="$(statut_essais)" || return 1
-  echo "Scriibe $version (commit $commit). Mac à puce Apple (macOS 14 ou plus récent) : Scriibe-macos.dmg, installation pas à pas dans docs/INSTALLATION_MACOS.md. Windows : Scriibe-windows-setup.exe et Linux : installer-scriibe-linux.sh (guides docs/INSTALLATION_WINDOWS.md et docs/INSTALLATION_LINUX.md). Mise à jour : depuis la fenêtre de Scriibe, onglet « Mise à jour » ; chaque fichier est vérifié par le manifeste signé scriibe-manifest.json."
-  echo
-  echo "$essais"
-  # Notes détaillées (nouveautés, limites) : SCRIIBE_NOTES_FILE=chemin.md, ajoutées après l'en-tête.
-  if [ -n "${SCRIIBE_NOTES_FILE:-}" ]; then echo; cat "$SCRIIBE_NOTES_FILE"; fi
+  fichiers="https://github.com/$depot/releases/download/v$version"
+  guides="https://github.com/scarou/Scriibe/blob/main/docs"
+  cat <<NOTES
+## Installer Scriibe
+
+Télécharge **le seul fichier de ton ordinateur**, avec le lien ci-dessous. Les autres fichiers de la liste « Assets », en bas, servent à Scriibe : ne les télécharge pas.
+
+### 🍎 Mac (puce Apple M1 ou plus récente, macOS 14 ou plus récent)
+
+**[⬇️ Scriibe-macos.dmg]($fichiers/Scriibe-macos.dmg)**
+
+1. Ouvre le fichier, puis glisse **Scriibe** sur **Applications**.
+2. Dans **Applications**, ouvre Scriibe. macOS le bloque la première fois, c'est normal : clique sur **Terminé**.
+3. **Réglages Système → Confidentialité et sécurité**, rubrique **Sécurité** : **Ouvrir quand même**, puis **Ouvrir**.
+4. Dans Scriibe, clique sur **Tout installer**, puis donne les trois autorisations demandées.
+
+📖 [Guide complet pas à pas pour Mac]($guides/INSTALLATION_MACOS.md)
+
+### 🪟 Windows (10 ou 11, 64 bits)
+
+**[⬇️ Scriibe-windows-setup.exe]($fichiers/Scriibe-windows-setup.exe)**
+
+1. Double-clique sur le fichier.
+2. Si une fenêtre bleue **« Windows a protégé votre ordinateur »** apparaît, c'est normal : **Informations complémentaires**, puis **Exécuter quand même**.
+3. Clique sur **Suivant** quand l'installateur le propose, laisse cochée **Lancer Scriibe**, puis **Terminer**.
+4. Dans Scriibe, clique sur **Tout installer**.
+
+📖 [Guide complet pas à pas pour Windows]($guides/INSTALLATION_WINDOWS.md)
+
+### 🐧 Linux (PC 64 bits, Ubuntu 25.04 ou plus récent avec GNOME ; expérimental)
+
+**[⬇️ installer-scriibe-linux.sh]($fichiers/installer-scriibe-linux.sh)**
+
+1. Ouvre un terminal (**Ctrl+Alt+T**).
+2. Copie cette commande, colle-la avec **Ctrl+Maj+V**, puis Entrée (dossier \`Downloads\` au lieu de \`Téléchargements\` sur certains PC) :
+   \`\`\`bash
+   bash ~/Téléchargements/installer-scriibe-linux.sh
+   \`\`\`
+3. Réponds **o** (oui). S'il affiche une commande \`sudo apt install …\`, lance-la, puis relance celle de l'étape 2.
+4. Dans Scriibe, clique sur **Tout installer**.
+
+📖 [Guide complet pas à pas pour Linux]($guides/INSTALLATION_LINUX.md) · autre bureau ou session X11 : [guide pour connaisseurs]($guides/INSTALLATION_LINUX_EXPERT.md)
+
+<details>
+<summary>🇬🇧 How to install (English)</summary>
+
+Download **only the file for your computer** (links above). The other files under “Assets” are used by Scriibe itself.
+
+**Mac** (Apple chip, macOS 14 or later): open \`Scriibe-macos.dmg\` and drag **Scriibe** onto **Applications**. Open it: macOS blocks it the first time, which is normal. Click **Done**, then **System Settings → Privacy & Security → Open Anyway**, then **Open**. In Scriibe, click **Install everything** and grant the three permissions. [Full guide]($guides/INSTALLATION_MACOS.en.md)
+
+**Windows** (10 or 11, 64-bit): double-click \`Scriibe-windows-setup.exe\`. If a blue “Windows protected your PC” window appears (normal): **More info**, then **Run anyway**. Click **Next**, keep **Run Scriibe** checked, **Finish**. In Scriibe, click **Install everything**. [Full guide]($guides/INSTALLATION_WINDOWS.en.md)
+
+**Linux** (64-bit, Ubuntu 25.04 or later with GNOME, experimental): open a terminal (Ctrl+Alt+T), run \`bash ~/Downloads/installer-scriibe-linux.sh\`, answer **o** (yes). If it shows a \`sudo apt install …\` command, run it, then run the script again. In Scriibe, click **Install everything**. [Full guide]($guides/INSTALLATION_LINUX.en.md)
+
+</details>
+
+## Déjà installé ?
+
+Dans Scriibe : **Données et système → Version de Scriibe** → **Chercher une nouvelle version** → **Installer et redémarrer**. Réglages, historique et dictionnaire sont conservés.
+NOTES
+  # Nouveautés et limites : SCRIIBE_NOTES_FILE=chemin.md (sans titre de premier ou second niveau).
+  if [ -n "${SCRIIBE_NOTES_FILE:-}" ]; then printf '\n## Nouveautés\n\n'; cat "$SCRIIBE_NOTES_FILE" || return 1; fi
+  cat <<NOTES
+
+## Détails techniques
+
+Scriibe $version (commit $commit). Chaque fichier d'une mise à jour est vérifié par le manifeste signé \`scriibe-manifest.json\`.
+
+$essais
+NOTES
 }
+
+depot="${SCRIIBE_DEPOT:-scarou/Scriibe}"
 
 # À blanc : affiche les notes que le brouillon recevrait, sans rien vérifier, compiler ni publier.
 if [ "${2:-}" = "--notes-seules" ]; then
@@ -50,7 +120,6 @@ if [ "${2:-}" = "--notes-seules" ]; then
   exit $?
 fi
 statut_essais >/dev/null || exit 1
-depot="${SCRIIBE_DEPOT:-scarou/Scriibe}"
 case "$depot" in
   scarou/Scriibe) remote=origin ;;
   scarou/scriibe-essai) remote=essai ;;
