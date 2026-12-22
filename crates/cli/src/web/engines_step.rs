@@ -4,7 +4,7 @@
 
 use crate::app::App;
 use crate::web::{downloads, update};
-use scriibe_core::settings::{AppSettings, CleanupEngine, TranscriptionEngine};
+use scriibe_core::settings::{AppSettings, CleanupEngine};
 use scriibe_engines::engine_update::{self, Io, Prepared};
 use scriibe_engines::fs::{FileSystem, RealFs, CURRENT_ENGINES_FILE};
 use scriibe_engines::http::UreqHttp;
@@ -41,8 +41,9 @@ pub fn in_service(settings: &AppSettings) -> Vec<&'static str> {
 /// `in_service` avec le test « un programme du système passe avant » donné (essais).
 pub fn in_service_with(settings: &AppSettings, system_wins: &dyn Fn(&str) -> bool) -> Vec<&'static str> {
     let mut ids = Vec::new();
-    if settings.transcription_engine == TranscriptionEngine::Whisper && !system_wins("whisper") {
-        ids.push("whisper");
+    let transcription = settings.transcription_engine;
+    if transcription.caps().local && !system_wins(transcription.id()) {
+        ids.push(transcription.id());
     }
     if settings.cleanup_enabled && settings.cleanup_engine == CleanupEngine::LlamaCpp && !system_wins("llama") {
         ids.push("llama");
@@ -602,6 +603,7 @@ pub fn notices(watches: &[Arc<Watch>]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use scriibe_core::settings::TranscriptionEngine;
     use scriibe_engines::managed::{EngineFile, Lifecycle};
 
     fn engine(variants: &[&str]) -> ManagedEngine {

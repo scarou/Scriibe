@@ -202,5 +202,24 @@ fn warm_up_and_release_go_through_the_trait() {
     let before = world.requests().len();
     deepgram.warm_up(&s).unwrap();
     assert!(!deepgram.release_if_idle());
-    assert_eq!(world.requests().len(), before, "Deepgram n'envoie rien au préchauffage");
+    let sent = world.requests();
+    assert_eq!(sent.len(), before + 1, "une requête HEAD vers Deepgram, rien d'autre");
+    assert_eq!(sent[before].method, scriibe_engines::http::Method::Head);
+    assert_eq!(sent[before].url, "https://api.deepgram.com/v1/listen");
+}
+
+/// Hors ligne strict (D4) : `Transcriber::warm_up` ne prépare aucune connexion vers Deepgram ; Whisper, local, est préparé.
+#[test]
+fn strict_offline_prepares_nothing_towards_deepgram_but_still_warms_whisper() {
+    let world = FakeWorld::new();
+    whisper_answers(&world, "");
+    let t = transcriber(&world, Some("secret"));
+    let strict = AppSettings { strict_offline: true, ..settings(TranscriptionEngine::Deepgram) };
+    t.warm_up(&strict).unwrap();
+    assert!(world.requests().is_empty(), "rien envoyé vers Deepgram");
+    assert_eq!(t.transcribe(b"x", &strict, &[]).unwrap_err().message, scriibe_core::offline::DEEPGRAM);
+
+    let local = AppSettings { strict_offline: true, ..settings(TranscriptionEngine::Whisper) };
+    t.warm_up(&local).unwrap();
+    assert_eq!(world.spawns().len(), 1, "Whisper est préparé même hors ligne strict");
 }

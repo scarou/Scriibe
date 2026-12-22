@@ -187,10 +187,7 @@ pub fn build(config: Arc<FileConfig>, log: Arc<FileLog>, platform: Platform, cho
 pub fn describe_engines(settings: &AppSettings) -> String {
     format!(
         "transcription : {}, mise au propre : {}, touche : {:?}",
-        match settings.transcription_engine {
-            scriibe_core::settings::TranscriptionEngine::Deepgram => "Deepgram (cloud)",
-            scriibe_core::settings::TranscriptionEngine::Whisper => "Whisper (sur cet ordinateur)",
-        },
+        settings.transcription_engine.label(),
         settings.cleanup_engine.label(),
         settings.hotkey
     )

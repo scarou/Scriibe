@@ -49,7 +49,7 @@ use scriibe_core::bench_archive::{self, BenchRun, BenchSetup};
 use scriibe_core::dictionary::{dedup_corrections, word_key, Correction, UserDictionary};
 use scriibe_core::history::Cleanup;
 use scriibe_core::microphone::MicLevel;
-use scriibe_core::settings::{is_device_name, owner_of, AppSettings, CleanupEngine, Owner, TranscriptionEngine};
+use scriibe_core::settings::{is_device_name, owner_of, AppSettings, CleanupEngine, Owner};
 use scriibe_engines::fs::RealFs;
 use scriibe_engines::llama::{self, LlamaLauncher};
 use scriibe_engines::managed;
@@ -1397,7 +1397,7 @@ fn status(ctx: &Context) -> Value {
         "paths": {"data": folder.display().to_string(), "settings": app.config.settings_path().display().to_string(), "models": models.display().to_string(),
                   "log": app.log.path().display().to_string(), "engines": scriibe_engines::engines_folder().map(|p| p.display().to_string())},
         "transcription": format!("{:?}", settings.transcription_engine),
-        "transcription_engine": match settings.transcription_engine { TranscriptionEngine::Whisper => "whisper", TranscriptionEngine::Deepgram => "deepgram" },
+        "transcription_engine": settings.transcription_engine.id(),
         "cleanup": match settings.cleanup_engine {
             CleanupEngine::None => "none",
             CleanupEngine::LlamaCpp => "llamaCpp",

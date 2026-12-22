@@ -5,10 +5,9 @@ use scriibe_core::dictionary;
 use scriibe_core::history::{Cleanup, Dictation, DictationTiming};
 use scriibe_core::hotkey::{HotkeyEvent, HotkeyMonitor, Key};
 use scriibe_core::microphone::MicLevel;
-use scriibe_core::settings::{AppSettings, TranscriptionEngine};
+use scriibe_core::settings::AppSettings;
 use scriibe_core::text::{join_spelled_code, known_hallucination, word_count};
 use scriibe_core::translation::TranslationLanguage;
-use scriibe_engines::http::{HttpRequest, Method};
 use scriibe_engines::runtime::{Clock, Log};
 use scriibe_engines::services::{Cleaner, Transcriber};
 use scriibe_platform::apps::{AppInfo, ForegroundApp};
@@ -799,20 +798,8 @@ impl Controller {
         deps.executor.spawn(
             "prechauffage-transcription",
             Box::new(move || {
-                if for_transcription.transcription_engine == TranscriptionEngine::Whisper {
-                    let model =
-                        transcriber.whisper.resolved(&for_transcription.whisper_model_path, &(transcriber.detected_whisper_models)());
-                    let idle = for_transcription.whisper_idle_minutes;
-                    transcriber.whisper.set_idle_limit((idle > 0).then(|| Duration::from_secs(idle as u64 * 60)));
-                    if let Err(e) = transcriber.whisper.warm_up(&model, for_transcription.language) {
-                        log.write(&format!("préchauffage: Whisper pas prêt ({e})"));
-                    }
-                } else if scriibe_core::offline::transcription_refusal(&for_transcription).is_some() {
-                    // Hors ligne strict : pas de connexion préparée vers Deepgram (D4).
-                } else {
-                    let mut request = HttpRequest::get("https://api.deepgram.com/v1/listen", Duration::from_secs(5));
-                    request.method = Method::Head;
-                    let _ = transcriber.http.send(request);
+                if let Err(e) = transcriber.warm_up(&for_transcription) {
+                    log.write(&format!("préchauffage: {} pas prêt ({e})", for_transcription.transcription_engine.display_name()));
                 }
             }),
         );
@@ -1594,7 +1581,7 @@ impl Controller {
         };
         let transcription = elapsed_since(job.released_at);
 
-        let hallucination = (settings.transcription_engine == TranscriptionEngine::Whisper).then(|| known_hallucination(&raw)).flatten();
+        let hallucination = settings.transcription_engine.caps().hallucination_guard.then(|| known_hallucination(&raw)).flatten();
         if raw.is_empty() || hallucination.is_some() {
             // Le journal ne contient jamais le texte dicté : seulement le motif reconnu (une phrase type de Whisper).
             let why = match &hallucination {
@@ -1885,10 +1872,7 @@ fn log_line(
     total: &str,
     weak: bool,
 ) -> String {
-    let engine = match settings.transcription_engine {
-        TranscriptionEngine::Deepgram => "deepgram",
-        TranscriptionEngine::Whisper => "whisper",
-    };
+    let engine = settings.transcription_engine.id();
     let mode = if settings.rewriting_on() {
         let base = match settings.active_custom_mode() {
             Some(_) => "personnel".to_string(),

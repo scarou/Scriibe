@@ -21,35 +21,7 @@ pub fn files_lock() -> MutexGuard<'static, ()> {
     FILES.lock().unwrap_or_else(|p| p.into_inner())
 }
 
-/// Comment un moteur vit : de là dépend son essai avant bascule (tâche 15).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Lifecycle {
-    /// Serveur HTTP lancé à la demande et gardé (`whisper-server`, `llama-server`) : essai par `--help`, `/health` ou `/`, requête courte.
-    Server,
-    /// Programme lancé à chaque dictée (`parakeet-cli`) : code 0 et texte non vide sur le WAV embarqué en moins de N s.
-    PerCall,
-    /// Programme compagnon persistant : réponse JSON valide au WAV embarqué en moins de N s.
-    Helper,
-}
-
-impl Lifecycle {
-    pub fn parse(text: &str) -> Option<Lifecycle> {
-        match text {
-            "Server" => Some(Lifecycle::Server),
-            "PerCall" => Some(Lifecycle::PerCall),
-            "Helper" => Some(Lifecycle::Helper),
-            _ => None,
-        }
-    }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Lifecycle::Server => "Server",
-            Lifecycle::PerCall => "PerCall",
-            Lifecycle::Helper => "Helper",
-        }
-    }
-}
+pub use scriibe_core::speech::Lifecycle;
 
 /// Les moteurs que cette version sait lancer, avec leur cycle de vie. Un moteur du manifeste absent d'ici, ou annoncé avec un autre cycle
 /// de vie, est ignoré.

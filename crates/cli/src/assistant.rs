@@ -85,7 +85,7 @@ const CHAINS: [Chain; 5] = [
 impl Chain {
     /// La chaîne envoie-t-elle quelque chose hors de l'ordinateur (Deepgram, OpenRouter) ?
     pub fn online(&self) -> bool {
-        self.transcription == TranscriptionEngine::Deepgram || self.cleanup == CleanupEngine::OpenRouter
+        !self.transcription.caps().local || self.cleanup == CleanupEngine::OpenRouter
     }
 }
 
@@ -94,7 +94,7 @@ impl Chain {
 pub fn offline_refusal(chain: &Chain, settings: &AppSettings) -> Option<&'static str> {
     if !settings.strict_offline {
         None
-    } else if chain.transcription == TranscriptionEngine::Deepgram {
+    } else if !chain.transcription.caps().local {
         Some(offline::DEEPGRAM)
     } else if chain.cleanup == CleanupEngine::OpenRouter {
         Some(offline::OPENROUTER)
@@ -247,17 +247,18 @@ pub fn unfinished(settings: &AppSettings, have: Installed) -> Option<&'static st
     if let Some(refusal) = offline::transcription_refusal(settings) {
         return Some(refusal);
     }
-    match settings.transcription_engine {
-        TranscriptionEngine::Deepgram if have.deepgram_key => None,
-        TranscriptionEngine::Deepgram => Some(
-            "Il manque la clé du moteur en ligne (Deepgram) : enregistre-la dans Profil, ou choisis une chaîne Whisper sur cet ordinateur.",
-        ),
-        TranscriptionEngine::Whisper => match (have.whisper_binary, have.whisper_model) {
-            (true, true) => None,
-            (false, true) => Some("Il manque le moteur de transcription (whisper-server) : installe-le dans {page:engines}."),
-            (true, false) => Some("Il manque un modèle de transcription : installe-en un dans {page:engines}."),
-            (false, false) => Some("Il manque le moteur et un modèle de transcription : installe-les dans {page:engines}."),
-        },
+    if !settings.transcription_engine.caps().local {
+        return if have.deepgram_key {
+            None
+        } else {
+            Some("Il manque la clé du moteur en ligne (Deepgram) : enregistre-la dans Profil, ou choisis une chaîne Whisper sur cet ordinateur.")
+        };
+    }
+    match (have.whisper_binary, have.whisper_model) {
+        (true, true) => None,
+        (false, true) => Some("Il manque le moteur de transcription (whisper-server) : installe-le dans {page:engines}."),
+        (true, false) => Some("Il manque un modèle de transcription : installe-en un dans {page:engines}."),
+        (false, false) => Some("Il manque le moteur et un modèle de transcription : installe-les dans {page:engines}."),
     }
 }
 

@@ -133,6 +133,14 @@ impl Transcriber {
         }
     }
 
+    /// Prépare le moteur choisi avant la dictée. Hors ligne strict : rien n'est préparé vers un moteur qui sort de l'ordinateur (D4).
+    pub fn warm_up(&self, settings: &AppSettings) -> Result<(), ServiceError> {
+        if scriibe_core::offline::transcription_refusal(settings).is_some() {
+            return Ok(());
+        }
+        self.engine(settings.transcription_engine).warm_up(settings)
+    }
+
     pub fn transcribe(&self, wav: &[u8], settings: &AppSettings, vocabulary: &[String]) -> Result<String, ServiceError> {
         // Hors ligne strict : refusé avant de lire la clé et avant toute requête, sans repli sur Whisper (D4).
         if let Some(message) = scriibe_core::offline::transcription_refusal(settings) {

@@ -5,63 +5,12 @@
 //! Un moteur ne lit que **ses** réglages (`whisper_model_path`, `transcription_model`…) dans `SpeechRequest::settings`.
 
 use crate::file_name;
-use crate::http::{Http, ServiceError};
-use crate::managed::Lifecycle;
+use crate::http::{Http, HttpRequest, Method, ServiceError};
 use crate::runtime::{KeyKind, Secrets};
 use crate::services::deepgram;
 use crate::whisper::{wav_seconds, Whisper};
 use scriibe_core::settings::{AppSettings, DictationLanguage, TranscriptionEngine};
-
-/// Comment un moteur reçoit la liste « Mes mots ».
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Vocabulary {
-    /// Champ `prompt` (Whisper) : le texte « déjà dit » que le décodeur continue.
-    Prompt,
-    /// Termes clés de la requête (Deepgram).
-    Keyterms,
-    /// Contexte de reconnaissance fourni au moteur (Apple).
-    Contextual,
-    /// Le moteur ignore la liste.
-    None,
-}
-
-/// Ce qu'un moteur sait faire de la langue de dictée.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Languages {
-    /// « Plusieurs langues » possible (le moteur devine) ou langue imposée.
-    AutoOrFixed,
-    /// Une langue précise est obligatoire (« Plusieurs langues » n'est pas offert).
-    FixedOnly,
-}
-
-/// Le format du modèle que le moteur charge.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ModelFormat {
-    /// `ggml-*.bin` (whisper.cpp).
-    Ggml,
-    /// GGUF.
-    Gguf,
-    /// Pas de fichier modèle choisi par l'utilisateur (service en ligne, moteur du système).
-    None,
-}
-
-/// Les capacités d'un moteur de transcription.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SpeechCaps {
-    pub vocabulary: Vocabulary,
-    /// Le moteur invente des phrases sur le silence et sur les prises courtes : le filtre de phrases connues et la reprise des boucles
-    /// lui sont propres (Whisper).
-    pub hallucination_guard: bool,
-    pub languages: Languages,
-    /// Le texte rendu est assez ponctué pour que « Sauter si déjà propre » s'y fie (sinon la mise au propre le fait). Comportement de
-    /// Scribe : vrai pour Whisper seulement, Deepgram compris faux alors qu'il ponctue (`punctuate=true`) ; la tâche 2 y branche
-    /// `AppSettings::skip_applies`, sans changer ce comportement.
-    pub punctuation: bool,
-    /// Vrai : la voix ne quitte pas l'ordinateur.
-    pub local: bool,
-    pub model: ModelFormat,
-    pub lifecycle: Lifecycle,
-}
+pub use scriibe_core::speech::{Languages, ModelFormat, SpeechCaps, Vocabulary, DEEPGRAM_CAPS, WHISPER_CAPS};
 
 /// Une demande de transcription : l'enregistrement et ce qui l'accompagne, partout identique d'un moteur à l'autre.
 pub struct SpeechRequest<'a> {
@@ -106,33 +55,10 @@ pub trait SpeechEngine {
     }
 }
 
-/// Les capacités d'un moteur, sans l'instancier (ce que lisent le hors ligne strict, la carte et le pipeline).
+/// Les capacités d'un moteur, sans l'instancier (voir `TranscriptionEngine::caps`).
 pub fn caps_of(engine: TranscriptionEngine) -> SpeechCaps {
-    match engine {
-        TranscriptionEngine::Whisper => WHISPER_CAPS,
-        TranscriptionEngine::Deepgram => DEEPGRAM_CAPS,
-    }
+    engine.caps()
 }
-
-const WHISPER_CAPS: SpeechCaps = SpeechCaps {
-    vocabulary: Vocabulary::Prompt,
-    hallucination_guard: true,
-    languages: Languages::AutoOrFixed,
-    punctuation: true,
-    local: true,
-    model: ModelFormat::Ggml,
-    lifecycle: Lifecycle::Server,
-};
-
-const DEEPGRAM_CAPS: SpeechCaps = SpeechCaps {
-    vocabulary: Vocabulary::Keyterms,
-    hallucination_guard: false,
-    languages: Languages::AutoOrFixed,
-    punctuation: false,
-    local: false,
-    model: ModelFormat::None,
-    lifecycle: Lifecycle::Server,
-};
 
 /// whisper.cpp vu comme un moteur : le serveur de `Whisper` et la liste des modèles repérés (pour le choix par défaut).
 pub struct WhisperSpeech<'a> {
@@ -163,6 +89,8 @@ impl SpeechEngine for WhisperSpeech<'_> {
     }
 
     fn warm_up(&self, settings: &AppSettings) -> Result<(), ServiceError> {
+        let idle = settings.whisper_idle_minutes;
+        self.whisper.set_idle_limit((idle > 0).then(|| std::time::Duration::from_secs(idle as u64 * 60)));
         self.whisper.warm_up(&self.model(settings), settings.language)
     }
 
@@ -191,5 +119,13 @@ impl SpeechEngine for DeepgramSpeech<'_> {
         let model = &request.settings.transcription_model;
         let text = deepgram::transcribe(self.http, request.wav, &key, model, request.language, request.vocabulary)?;
         Ok(SpeechResult { text, engine: self.id(), model: model.clone() })
+    }
+
+    /// Prépare la connexion (une requête `HEAD`) ; un échec n'est pas une erreur.
+    fn warm_up(&self, _settings: &AppSettings) -> Result<(), ServiceError> {
+        let mut request = HttpRequest::get("https://api.deepgram.com/v1/listen", std::time::Duration::from_secs(5));
+        request.method = Method::Head;
+        let _ = self.http.send(request);
+        Ok(())
     }
 }

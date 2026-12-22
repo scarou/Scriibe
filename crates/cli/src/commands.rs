@@ -2,7 +2,7 @@ use crate::app::{self, build, describe_engines, models_folder, Choices};
 use crate::overlay::{OverlayIndicator, OverlayModel};
 use crate::web::{SwitchHistory, SwitchPaster, TeeIndicator, TestSinks};
 use scriibe_core::microphone::MicLevel;
-use scriibe_core::settings::{CleanupEngine, TranscriptionEngine};
+use scriibe_core::settings::CleanupEngine;
 use scriibe_engines::fs::RealFs;
 use scriibe_engines::llama;
 use scriibe_engines::runtime::{KeyKind, Log};
@@ -803,7 +803,7 @@ pub fn check() -> Result<(), String> {
     );
     let llama_launcher = llama::LlamaLauncher::searched(Arc::new(RealFs), llama::PORT, None, path_var.as_deref(), system_first);
 
-    let wants_whisper = settings.transcription_engine == TranscriptionEngine::Whisper;
+    let wants_whisper = settings.transcription_engine.caps().local;
     let whisper_binary = whisper_launcher.binary();
     println!(
         "{} whisper-server : {}",

@@ -117,7 +117,32 @@ pub enum TranscriptionEngine {
 
 impl TranscriptionEngine {
     pub fn is_local(self) -> bool {
-        self == Self::Whisper
+        self.caps().local
+    }
+
+    /// L'identifiant du moteur : la valeur du réglage `transcriptionEngine`, le nom du moteur géré et le mot du journal.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Deepgram => "deepgram",
+            Self::Whisper => "whisper",
+        }
+    }
+
+    /// Le nom du moteur dans les messages.
+    pub fn display_name(self) -> &'static str {
+        match self {
+            Self::Deepgram => "Deepgram",
+            Self::Whisper => "Whisper",
+        }
+    }
+
+    /// Le nom du moteur avec où il tourne (`verifier`, `lancer`).
+    pub fn label(self) -> &'static str {
+        if self.caps().local {
+            "Whisper (sur cet ordinateur)"
+        } else {
+            "Deepgram (cloud)"
+        }
     }
 }
 
@@ -1083,11 +1108,11 @@ impl AppSettings {
 
     /// L'option « Sauter si déjà propre » a un effet avec ces réglages : modèle appelé, mode Simple ou Amusant, Whisper.
     pub fn skip_applies(&self) -> bool {
-        self.uses_cleanup_model() && self.active_profile().is_plain_simple() && self.transcription_engine == TranscriptionEngine::Whisper
+        self.uses_cleanup_model() && self.active_profile().is_plain_simple() && self.transcription_engine.caps().punctuation
     }
 
     pub fn everything_local(&self) -> bool {
-        self.transcription_engine == TranscriptionEngine::Whisper && (!self.uses_cleanup_model() || self.cleanup_engine.is_local())
+        self.transcription_engine.caps().local && (!self.uses_cleanup_model() || self.cleanup_engine.is_local())
     }
 
     // MARK: Modes (extension de `Modes.swift`)
