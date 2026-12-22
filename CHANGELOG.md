@@ -2,6 +2,13 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## 0.31.1 — 2026-12-22 · Correctifs : moteur refusé, Linux, Historique
+
+- **Ce que tu vois** : (1) un moteur refusé se réinstalle en un clic (« Réinstaller ») ; (2) sous Linux, le mode actif peut s'afficher à côté de l'icône ; (3) une infobulle trop longue finit par « … » ; (4) la page Historique n'est relue que si elle a changé, et une ligne supprimée ne réapparaît plus.
+- **Technique** : le dossier des moteurs suit `SCRIIBE_DATA` ; texte des notes de Release en anglais et en français (`tools/publier_macos.sh`).
+- **Correction** : « Lister les cartes » et la copie du rapport n'exécutent plus un moteur refusé.
+- **Essais** : PC Linux (22/12). Ni Mac ni PC Windows.
+
 ## 0.31.0 — 2026-12-22 · Finitions d'interface et du premier contact
 
 - **Ce que tu vois** : (1) le mode actif à côté de l'icône dans la barre des menus du Mac (Apparence, case décochée par défaut) et dans l'infobulle sous Windows ; (2) la page Historique se met à jour toute seule, sans changer de page ; (3) la capsule d'erreur n'a plus de saut à l'apparition, et ses titres ne répètent plus le détail.
