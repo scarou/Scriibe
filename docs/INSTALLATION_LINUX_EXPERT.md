@@ -93,7 +93,7 @@ cd ui && npm ci && npm run build && cd ..
 cargo build --release
 ```
 
-L'exécutable est `target/release/scriibe`. Construire `ui/dist` **avant** `cargo build` : sinon l'interface est remplacée par un message « Interface absente ». Pour un essai sans toucher à vos données : `SCRIIBE_DATA=/tmp/scriibe target/release/scriibe lancer --sans-navigateur`.
+L'exécutable est `target/release/scriibe`. Construire `ui/dist` **avant** `cargo build` : sinon l'interface est remplacée par un message « Interface absente ». Pour un essai sans toucher à vos données : `SCRIIBE_DATA=/tmp/scriibe target/release/scriibe lancer --sans-navigateur`. Les moteurs suivent `SCRIIBE_DATA` (`/tmp/scriibe/engines`) : l'essai démarre sans aucun moteur, à installer dedans (bouton de la page) ou à copier, jamais à relier aux vrais.
 
 ## Pour le créateur : publier une version
 

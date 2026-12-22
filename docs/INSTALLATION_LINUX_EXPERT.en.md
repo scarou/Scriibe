@@ -93,7 +93,7 @@ cd ui && npm ci && npm run build && cd ..
 cargo build --release
 ```
 
-The executable is `target/release/scriibe`. Build `ui/dist` **before** `cargo build`: otherwise the interface is replaced by an “Interface absente” message. For a trial without touching your data: `SCRIIBE_DATA=/tmp/scriibe target/release/scriibe lancer --sans-navigateur`.
+The executable is `target/release/scriibe`. Build `ui/dist` **before** `cargo build`: otherwise the interface is replaced by an “Interface absente” message. For a trial without touching your data: `SCRIIBE_DATA=/tmp/scriibe target/release/scriibe lancer --sans-navigateur`. The engines follow `SCRIIBE_DATA` (`/tmp/scriibe/engines`): the trial starts with no engine at all, so install them inside it (button on the page) or copy them there, never link to the real ones.
 
 ## For the maintainer: publishing a release
 

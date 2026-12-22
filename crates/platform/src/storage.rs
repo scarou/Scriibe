@@ -29,7 +29,7 @@ pub fn is_frozen() -> bool {
 }
 
 /// `%APPDATA%\Scriibe` (Windows), `~/Library/Application Support/Scriibe` (macOS), `~/.local/share/scriibe` (Linux).
-/// `SCRIIBE_DATA` remplace tout (essais).
+/// `SCRIIBE_DATA`, défini et non vide, remplace tout (essais), moteurs compris (`scriibe_engines::engines_folder`).
 /// Le dossier des modèles de Scriibe (`models/` du dossier de données) : le seul où il écrit (téléchargements). Point d'entrée unique :
 /// la désinstallation, les téléchargements et la détection des modèles passent tous par lui.
 pub fn models_folder(data: &Path) -> PathBuf {
@@ -37,7 +37,7 @@ pub fn models_folder(data: &Path) -> PathBuf {
 }
 
 pub fn data_folder() -> PathBuf {
-    if let Some(custom) = std::env::var_os("SCRIIBE_DATA") {
+    if let Some(custom) = std::env::var_os("SCRIIBE_DATA").filter(|v| !v.is_empty()) {
         return PathBuf::from(custom);
     }
     let home = || std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();

@@ -46,7 +46,7 @@ pub struct Env {
     pub tmp: PathBuf,
     /// Le programme à supprimer (`Scriibe.app`, `scriibe.exe`, `scriibe`) : l'exécutable de Scriibe, pas la copie de l'assistant.
     pub exe: PathBuf,
-    /// `SCRIIBE_DATA` est défini (essais) : cette variable déplace les données mais pas les moteurs ni les clés.
+    /// `SCRIIBE_DATA` est défini (essais) : cette variable déplace les données et les moteurs, mais pas les clés.
     pub scriibe_data_set: bool,
     pub keep_models: bool,
 }
@@ -361,7 +361,7 @@ pub fn external_paths(settings: &scriibe_core::settings::AppSettings) -> Vec<Str
 pub fn build_plan(env: &Env, external_models: &[String], startup_present: bool) -> Plan {
     let mut plan = Plan { startup: startup_present, ..Plan::default() };
     if env.scriibe_data_set {
-        plan.blocked = Some("La variable SCRIIBE_DATA est définie (essais) : elle déplace les données mais pas les moteurs ni les clés, la désinstallation est désactivée.".into());
+        plan.blocked = Some("La variable SCRIIBE_DATA est définie (essais) : elle déplace les données et les moteurs mais pas les clés, la désinstallation est désactivée.".into());
         return plan;
     }
     const DATA_NAMES: [&str; 2] = ["Scriibe", "scriibe"];
