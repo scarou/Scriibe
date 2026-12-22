@@ -133,12 +133,17 @@
     await load();
   }
 
-  onMount(async () => {
-    await settings.load();
-    keepText = settings.value?.keepDictationText ?? true;
-    keepCommandText = settings.value?.keepCommandText ?? false;
-    keepDays = (settings.value?.historyKeepDays as number | null | undefined) ?? null;
-    await load();
+  onMount(() => {
+    void (async () => {
+      await settings.load();
+      keepText = settings.value?.keepDictationText ?? true;
+      keepCommandText = settings.value?.keepCommandText ?? false;
+      keepDays = (settings.value?.historyKeepDays as number | null | undefined) ?? null;
+      await load();
+    })();
+    // La page reste ouverte pendant qu'on dicte : la liste se relit d'elle-même (un échec est dit par le bandeau « ne répond plus »).
+    const timer = setInterval(() => void load().catch(() => {}), 3000);
+    return () => clearInterval(timer);
   });
 </script>
 
