@@ -2,6 +2,13 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## 0.31.0 — 2026-12-22 · Finitions d'interface et du premier contact
+
+- **Ce que tu vois** : (1) le mode actif à côté de l'icône dans la barre des menus du Mac (Apparence, case décochée par défaut) et dans l'infobulle sous Windows ; (2) la page Historique se met à jour toute seule, sans changer de page ; (3) la capsule d'erreur n'a plus de saut à l'apparition, et ses titres ne répètent plus le détail.
+- **Accueil** : sur Mac, la coche « Micro » s'allume sans relancer Scriibe ; encart « Pour aller plus loin » après « Terminer » ; un moteur non vérifié est compté « à installer ».
+- **Essais** (21 et 22/12) : Mac et PC Windows ; sous Linux, GNOME n'affiche pas d'infobulle. Écran double non essayé.
+- **Aide** (fr, en, es) et guides d'installation mis à jour.
+
 ## 0.30.0 — 2026-12-21 · Premier contact : accueil et installateurs
 
 - **Ce que tu vois** : `Scriibe-macos.dmg`, à ouvrir puis glisser Scriibe sur Applications ; bouton « Télécharger pour Mac » dans le README (actif à la publication). L'image n'est pas signée : l'avertissement de macOS est expliqué dans l'Aide et le guide.
