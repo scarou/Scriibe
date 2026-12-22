@@ -215,6 +215,9 @@ impl Watch {
         if self.binary.origin() != Some(Origin::Managed) {
             return;
         }
+        // Comme toute opération sur les versions : sans ce verrou, une désinstallation de la version précédente pouvait passer entre
+        // l'essai et l'écriture de `actuels.json`/`etat.json` (moteur en service sur un dossier supprimé, état périmé réécrit).
+        let _operation = crate::engine_update::operation_lock();
         let Some(current) = self.current() else { return };
         let mut state = read_state(&self.engines, self.id);
         let decision = decide(&mut state, report);

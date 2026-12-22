@@ -242,3 +242,32 @@ fn after_the_previous_is_deleted_a_failing_engine_in_service_gets_a_clear_messag
     assert!(!lines.iter().any(|l| l.contains("retour à")));
     let _ = std::fs::remove_dir_all(&engines);
 }
+
+#[test]
+fn an_uninstall_cannot_slip_in_while_the_automatic_return_tries_the_previous_version() {
+    // Relecture A2 : le retour automatique essaie la précédente puis écrit `actuels.json` et `etat.json` ; une désinstallation
+    // de cette même version entre l'essai et l'écriture laissait le moteur en service sur un dossier supprimé.
+    let _s = serial();
+    let engines = setup("course-retour");
+    let log = Arc::new(MemoryLog::default());
+    let binary = Binary::new(Some((engines.join("llama/b3-cpu/llama-server"), Origin::Managed)));
+    let refused = Arc::new(Mutex::new(None));
+    let seen = refused.clone();
+    let folders = engines.clone();
+    let trial: rollback::TrialFn = Box::new(move |_: &Path| {
+        *seen.lock().unwrap() = Some(uninstall(&folders, "b2").map(|_| ()));
+        Ok(())
+    });
+    let watch = Watch::new(engines.clone(), "llama", "llama.cpp", "llama-server", "0.28.0", binary, trial, log as Arc<dyn Log>);
+    watch.report(StartReport::EngineFailed);
+    watch.report(StartReport::EngineFailed);
+    let outcome = refused.lock().unwrap().take().expect("l'essai a eu lieu");
+    assert!(outcome.is_err(), "la désinstallation est refusée pendant le retour automatique");
+    assert!(folder(&engines, "b2").exists(), "la version précédente est intacte");
+    assert_eq!(
+        managed::current_folder(std::fs::read_to_string(engines.join("actuels.json")).ok().as_deref(), "llama").as_deref(),
+        Some("b2-cpu"),
+        "le retour a bien eu lieu"
+    );
+    let _ = std::fs::remove_dir_all(&engines);
+}
