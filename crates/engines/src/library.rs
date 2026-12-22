@@ -194,11 +194,21 @@ pub fn is_split_gguf(name: &str) -> bool {
 }
 
 /// Un modèle de langue de mise au propre (`.gguf`), hors fichiers d'accompagnement : assistant MTP (`mtp-`), vision (`mmproj-`),
-/// « embedding ». Même règle pour le dossier de Scriibe, le dossier choisi et la carte « Modèles installés ».
+/// « embedding », et modèles de **transcription** au format GGUF (`SPEECH_GGUF`) : un GGUF de Parakeet ne serait sinon pris que pour
+/// un modèle de mise au propre, choisi d'office. Même règle pour le dossier de Scriibe, le dossier choisi et la carte « Modèles installés ».
 pub fn is_cleanup_gguf(name: &str) -> bool {
     let name = name.to_lowercase();
-    name.ends_with(".gguf") && !name.starts_with("mmproj-") && !name.starts_with("mtp-") && !name.contains("embed")
+    name.ends_with(".gguf")
+        && !name.starts_with("mmproj-")
+        && !name.starts_with("mtp-")
+        && !name.contains("embed")
+        && !SPEECH_GGUF.iter().any(|n| name.contains(n))
 }
+
+/// Noms (en minuscules) des modèles de transcription distribués en GGUF : par liste de noms, comme `whisper::is_whisper_model`, plutôt
+/// que par la lecture de `general.architecture` (un fichier à ouvrir à chaque scan). `lfm3` seul n'y est pas : c'est aussi une famille de
+/// modèles de langue, que la mise au propre peut utiliser ; seule sa variante audio est exclue.
+pub const SPEECH_GGUF: [&str; 7] = ["parakeet", "canary", "conformer", "qwen3-asr", "lfm2-audio", "lfm3-audio", "whisper"];
 
 enum Seen {
     Whisper,

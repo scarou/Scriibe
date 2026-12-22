@@ -153,7 +153,7 @@ fn deepgram_without_a_key_fails_with_the_usual_message_before_any_request() {
 fn capabilities_describe_what_the_hard_coded_checks_say_today() {
     let whisper = caps_of(TranscriptionEngine::Whisper);
     assert_eq!(whisper.vocabulary, Vocabulary::Prompt);
-    assert!(whisper.hallucination_guard, "filtre de phrases connues et reprise des boucles : propres à Whisper");
+    assert!(whisper.hallucination_guard, "reprise des boucles et des suites de chiffres : propre à Whisper");
     assert!(whisper.local, "`everything_local`, `offline.rs`");
     assert!(whisper.punctuation, "`skip_applies` : Whisper seulement");
     assert_eq!((whisper.model, whisper.lifecycle, whisper.languages), (ModelFormat::Ggml, Lifecycle::Server, Languages::AutoOrFixed));

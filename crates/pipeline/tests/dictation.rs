@@ -791,6 +791,18 @@ fn whisper_is_started_at_the_press_and_reused_for_the_transcription() {
     assert_eq!(r.paster.pasted()[0].0, "Bonjour tout le monde, on commence. ");
 }
 
+/// D5 (`docs/ECARTS.md`) : le filtre des phrases connues vaut pour tous les moteurs, Deepgram compris.
+#[test]
+fn a_known_invented_phrase_is_dropped_whatever_the_engine() {
+    let settings = AppSettings { transcription_engine: TranscriptionEngine::Deepgram, ..local_settings() };
+    let r = rig_with(settings, "Thank you for watching", "x", true);
+    r.dictate();
+    assert_eq!(r.indicator.last(), Some(message("Rien entendu")));
+    assert!(r.paster.pasted().is_empty() && r.dictations().is_empty());
+    let log = r.world.log.lines().join("\n");
+    assert!(log.contains("phrase inventée par Deepgram"), "{log}");
+}
+
 #[test]
 fn a_phrase_invented_by_whisper_is_dropped() {
     let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..local_settings() };

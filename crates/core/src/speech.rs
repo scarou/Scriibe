@@ -70,8 +70,8 @@ pub enum ModelFormat {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpeechCaps {
     pub vocabulary: Vocabulary,
-    /// Le moteur invente des phrases sur le silence et sur les prises courtes : le filtre de phrases connues et la reprise des boucles
-    /// lui sont propres (Whisper).
+    /// Le moteur boucle ou n'invente que des chiffres sur une prise courte : la reprise en plein contexte lui est propre (Whisper). Le
+    /// filtre de phrases connues, lui, vaut pour **tous** les moteurs (D5, `docs/ECARTS.md`) et ne passe plus par cette capacité.
     pub hallucination_guard: bool,
     pub languages: Languages,
     /// Le texte rendu est assez ponctué pour que « Sauter si déjà propre » s'y fie (sinon la mise au propre le fait). Comportement de
@@ -139,5 +139,18 @@ mod tests {
         assert_eq!((TranscriptionEngine::Deepgram.id(), TranscriptionEngine::Deepgram.display_name()), ("deepgram", "Deepgram"));
         assert_eq!(TranscriptionEngine::Whisper.label(), "Whisper (sur cet ordinateur)");
         assert_eq!(TranscriptionEngine::Deepgram.label(), "Deepgram (cloud)");
+    }
+
+    /// Lecture tolérante de `transcriptionEngine` (`docs/ECARTS.md`) : absente → défaut de Scribe ; inconnue → Whisper, jamais Deepgram.
+    #[test]
+    fn transcription_engine_is_read_tolerantly() {
+        let read = |json: &str| AppSettings::from_json(json).unwrap().transcription_engine;
+        assert_eq!(read("{}"), TranscriptionEngine::Deepgram, "clé absente : le défaut de Scribe");
+        assert_eq!(read(r#"{"transcriptionEngine": null}"#), TranscriptionEngine::Deepgram);
+        assert_eq!(read(r#"{"transcriptionEngine": "whisper"}"#), TranscriptionEngine::Whisper);
+        assert_eq!(read(r#"{"transcriptionEngine": "deepgram"}"#), TranscriptionEngine::Deepgram);
+        for unknown in [r#""appleSpeech""#, r#""parakeet""#, "42", "[]"] {
+            assert_eq!(read(&format!(r#"{{"transcriptionEngine": {unknown}}}"#)), TranscriptionEngine::Whisper, "{unknown}");
+        }
     }
 }

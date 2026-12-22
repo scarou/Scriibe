@@ -882,6 +882,17 @@ fn get<T: DeserializeOwned>(o: &Map<String, Value>, key: &str) -> Option<T> {
     o.get(key).and_then(|v| serde_json::from_value(v.clone()).ok())
 }
 
+/// Lecture de `transcriptionEngine` : clé absente (ou `null`) → le défaut de Scribe ; valeur présente mais inconnue (réglage d'une version
+/// plus récente, après un retour en arrière) → Whisper, qui ne sort pas de l'ordinateur (jamais Deepgram par défaut : la voix partirait
+/// vers le cloud si une clé est rangée). La valeur d'origine reste dans le fichier tant que la personne ne change pas le moteur : le
+/// réglage lu vaut ce que la page a reçu, donc `overlay_object` ne la réécrit pas.
+fn read_transcription_engine(o: &Map<String, Value>, default: TranscriptionEngine) -> TranscriptionEngine {
+    match o.get("transcriptionEngine") {
+        None | Some(Value::Null) => default,
+        Some(v) => serde_json::from_value(v.clone()).unwrap_or(TranscriptionEngine::Whisper),
+    }
+}
+
 impl AppSettings {
     /// Lit des réglages écrits en JSON. Échoue seulement si le texte n'est pas un objet JSON.
     pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
@@ -911,7 +922,7 @@ impl AppSettings {
                 schema_version: get(o, "schemaVersion").unwrap_or(d.schema_version),
                 hotkey: get(o, "hotkey").unwrap_or(d.hotkey),
                 language: get(o, "language").unwrap_or(d.language),
-                transcription_engine: get(o, "transcriptionEngine").unwrap_or(d.transcription_engine),
+                transcription_engine: read_transcription_engine(o, d.transcription_engine),
                 transcription_model: get(o, "transcriptionModel").unwrap_or(d.transcription_model),
                 whisper_model_path: get(o, "whisperModelPath").unwrap_or(d.whisper_model_path),
                 start_sound_name: get(o, "startSoundName").unwrap_or(if legacy_start == Some(false) {

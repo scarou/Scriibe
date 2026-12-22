@@ -1581,11 +1581,11 @@ impl Controller {
         };
         let transcription = elapsed_since(job.released_at);
 
-        let hallucination = settings.transcription_engine.caps().hallucination_guard.then(|| known_hallucination(&raw)).flatten();
+        let hallucination = known_hallucination(&raw);
         if raw.is_empty() || hallucination.is_some() {
             // Le journal ne contient jamais le texte dicté : seulement le motif reconnu (une phrase type de Whisper).
             let why = match &hallucination {
-                Some(pattern) => format!("phrase inventée par Whisper : « {pattern} »"),
+                Some(pattern) => format!("phrase inventée par {} : « {pattern} »", settings.transcription_engine.display_name()),
                 None => "transcription vide".to_string(),
             };
             deps.log.write(&format!("dictée: rien d'exploitable ({why}) — niveau {:.3} — micro : {}", job.level, job.input));
