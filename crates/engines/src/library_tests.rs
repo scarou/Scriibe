@@ -508,3 +508,34 @@ fn the_lm_studio_folder_is_read_from_its_settings_then_guessed_and_only_proposed
     // Pas de LM Studio : rien n'est proposé.
     assert_eq!(lm_studio_folder(&home, true, nothing, dirs(vec![])), None);
 }
+
+/// D7 : un GGUF de transcription (Parakeet, Canary, Qwen3-ASR…) n'est ni listé ni choisi d'office comme modèle de mise au propre.
+#[test]
+fn a_transcription_gguf_is_neither_listed_nor_automatic() {
+    let folder = lms().join("nvidia").join("voix");
+    let reader = FakeReader::default()
+        .with(lms(), vec![dir("nvidia", &lms().join("nvidia"))])
+        .with(lms().join("nvidia"), vec![dir("voix", &folder)])
+        .with(
+            folder,
+            vec![
+                file("parakeet-tdt-0.6b-v3-Q8_0.gguf", 700_000_000),
+                file("Canary-1B-Q4_K_M.gguf", 600_000_000),
+                file("qwen3-asr-0.6b-f16.gguf", 1_200_000_000),
+                file("gemma-4-E2B-it-Q4_0.gguf", 3_000_000_000),
+            ],
+        );
+    let (lib, _) = library(reader, &s(lms()));
+    let listed = lib.llama_models();
+    assert!(
+        listed.iter().all(|p| !p.to_lowercase().contains("parakeet") && !p.to_lowercase().contains("canary") && !p.contains("asr")),
+        "{listed:?}"
+    );
+    assert!(listed.iter().any(|p| p.contains("gemma-4-E2B")), "un vrai modèle de langue reste listé : {listed:?}");
+    let first = listed.first().unwrap();
+    assert!(!first.to_lowercase().contains("parakeet"), "le choix automatique ne tombe pas sur un modèle de transcription");
+    for name in ["parakeet-tdt-0.6b-v3-Q8_0.gguf", "Canary-1B-Q4_K_M.gguf", "qwen3-asr-0.6b-f16.gguf", "LFM3-Audio-1.5B-Q8_0.gguf"] {
+        assert!(!is_cleanup_gguf(name), "{name}");
+    }
+    assert!(is_cleanup_gguf("LFM3-2.6B-Q4_K_M.gguf"), "lfm3 seul est un modèle de langue");
+}

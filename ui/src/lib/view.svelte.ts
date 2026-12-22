@@ -1,5 +1,6 @@
 import { SvelteSet } from 'svelte/reactivity';
 import { settings } from './settings.svelte';
+import { transcriptionReady } from './speech';
 import { status } from './status.svelte';
 import {
   advancedEngineShown, cardOnlyRevealed, cardShown, defaultFold, isAdvancedPage, lockFor, revealKey, NO_USE,
@@ -93,7 +94,7 @@ class ViewStore {
       models: s.whisper.models.length + llamaModels,
       localCleanupUsable: v.cleanupEngine !== 'none' && (v.cleanupEngine !== 'llamaCpp' || llamaModels > 0),
       rewriteAvailable: s.rewrite?.available ?? true,
-      transcriptionUsable: v.transcriptionEngine === 'deepgram' ? !!s.keys.deepgram : !!s.whisper.binary && s.whisper.models.length > 0,
+      transcriptionUsable: transcriptionReady(s, v.transcriptionEngine),
     };
   }
 

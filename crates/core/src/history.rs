@@ -83,6 +83,10 @@ pub struct Dictation {
     /// Le modèle qui a servi à la mise au propre ou à la traduction (absent : aucun appel, ou ancienne dictée ; Scriibe seulement).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Le moteur de transcription qui a servi (`whisper`, `deepgram` : la valeur du réglage `transcriptionEngine`). Absent : ancienne dictée,
+    /// ou commande vocale ; l'entrée se lit et s'affiche alors comme avant (Scriibe seulement).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transcriber: Option<String>,
     /// Présent : l'entrée est une commande vocale, pas un texte dicté (décision du 14/12/2026). Elle ne compte dans aucune statistique.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub command: Option<VoiceCommand>,
@@ -123,6 +127,7 @@ impl Dictation {
             timing: None,
             mode: None,
             model: None,
+            transcriber: None,
             command: None,
         }
     }
@@ -161,6 +166,7 @@ impl Dictation {
             timing: o.get("timing").and_then(|v| serde_json::from_value(v.clone()).ok()),
             mode: s("mode"),
             model: s("model"),
+            transcriber: s("transcriber"),
             command: o.get("command").and_then(|v| serde_json::from_value(v.clone()).ok()),
         })
     }

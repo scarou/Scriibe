@@ -1132,6 +1132,28 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// `transcriptionEngine` inconnu (`docs/ECARTS.md`) : lu comme Whisper, valeur d'origine gardée dans le fichier tant que la personne ne
+    /// change pas le moteur ; changé, il est écrit.
+    #[test]
+    fn an_unknown_transcription_engine_reads_as_whisper_and_stays_in_the_file_until_changed() {
+        let dir = temp("unknown-engine");
+        std::fs::write(dir.join("settings.json"), r#"{"transcriptionEngine": "appleSpeech", "language": "en"}"#).unwrap();
+        let config = FileConfig::new(dir.clone());
+        let mut settings = config.settings();
+        assert_eq!(settings.transcription_engine, TranscriptionEngine::Whisper);
+        settings.language = scriibe_core::settings::DictationLanguage::FR;
+        config.save_settings(&settings).unwrap();
+        let written = std::fs::read_to_string(config.settings_path()).unwrap();
+        assert!(written.contains(r#""transcriptionEngine": "appleSpeech""#), "valeur d'origine gardée : {written}");
+        assert!(written.contains(r#""language": "fr""#), "le reste est écrit : {written}");
+
+        settings.transcription_engine = TranscriptionEngine::Deepgram;
+        config.save_settings(&settings).unwrap();
+        let written = std::fs::read_to_string(config.settings_path()).unwrap();
+        assert!(written.contains(r#""transcriptionEngine": "deepgram""#), "{written}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn a_settings_file_from_a_newer_version_is_read_but_never_rewritten() {
         let dir = temp("refused-newer");

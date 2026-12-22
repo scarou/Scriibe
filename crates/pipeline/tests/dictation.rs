@@ -791,6 +791,18 @@ fn whisper_is_started_at_the_press_and_reused_for_the_transcription() {
     assert_eq!(r.paster.pasted()[0].0, "Bonjour tout le monde, on commence. ");
 }
 
+/// D5 (`docs/ECARTS.md`) : le filtre des phrases connues vaut pour tous les moteurs, Deepgram compris.
+#[test]
+fn a_known_invented_phrase_is_dropped_whatever_the_engine() {
+    let settings = AppSettings { transcription_engine: TranscriptionEngine::Deepgram, ..local_settings() };
+    let r = rig_with(settings, "Thank you for watching", "x", true);
+    r.dictate();
+    assert_eq!(r.indicator.last(), Some(message("Rien entendu")));
+    assert!(r.paster.pasted().is_empty() && r.dictations().is_empty());
+    let log = r.world.log.lines().join("\n");
+    assert!(log.contains("phrase inventée par Deepgram"), "{log}");
+}
+
 #[test]
 fn a_phrase_invented_by_whisper_is_dropped() {
     let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..local_settings() };
@@ -3555,4 +3567,63 @@ fn voice_commands_4_05_a_plain_dictation_leaves_no_command_entry() {
     assert_eq!(r.dictations().len(), 1);
     assert!(r.command_entries().is_empty());
     assert!(r.dictations()[0].command.is_none());
+}
+
+// MARK: Changement de moteur de transcription (C10, tâche 6)
+
+fn whisper_rig(inline: bool) -> Rig {
+    let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..local_settings() };
+    let r = rig_with(settings, "bonjour tout le monde", "Bonjour tout le monde.", inline);
+    r.world.route_fixed("/inference", 200, r#"{"text": " bonjour tout le monde"}"#);
+    r
+}
+
+/// Une dictée garde le moteur qui l'a transcrite (champ facultatif `transcriber` de l'historique).
+#[test]
+fn a_dictation_records_the_engine_that_transcribed_it() {
+    let r = whisper_rig(true);
+    r.dictate();
+    assert_eq!(r.history.items()[0].transcriber.as_deref(), Some("whisper"));
+}
+
+/// Changer de moteur au repos arrête l'ancien moteur local tout de suite.
+#[test]
+fn switching_engine_at_rest_stops_the_old_local_engine() {
+    let r = whisper_rig(true);
+    r.dictate();
+    assert_eq!(r.world.live_processes(), 1, "whisper-server reste lancé après la dictée");
+    r.config.change(|s| s.transcription_engine = TranscriptionEngine::Deepgram);
+    r.controller.release_unused_engines();
+    assert_eq!(r.world.live_processes(), 0, "l'ancien moteur local est arrêté");
+}
+
+/// Sans changement de moteur, rien n'est arrêté.
+#[test]
+fn releasing_unused_engines_keeps_the_chosen_one() {
+    let r = whisper_rig(true);
+    r.dictate();
+    r.controller.release_unused_engines();
+    assert_eq!(r.world.live_processes(), 1);
+}
+
+/// Changer de moteur pendant une dictée : rien n'est arrêté, la dictée finit avec l'ancien moteur, qui s'arrête à la fin.
+#[test]
+fn switching_engine_during_a_dictation_waits_for_it_to_finish() {
+    let r = whisper_rig(false);
+    r.dictate();
+    r.executor.run_all("");
+    assert_eq!(r.world.live_processes(), 1);
+    assert_eq!(r.paster.pasted().len(), 1);
+
+    r.dictate();
+    assert!(r.controller.is_busy());
+    r.config.change(|s| s.transcription_engine = TranscriptionEngine::Deepgram);
+    r.controller.release_unused_engines();
+    assert_eq!(r.world.live_processes(), 1, "pendant la dictée, l'ancien moteur n'est pas arrêté");
+
+    r.executor.run_all("");
+    assert_eq!(r.paster.pasted().len(), 2, "la dictée a fini avec l'ancien moteur");
+    let engines: Vec<_> = r.history.items().iter().map(|d| d.transcriber.clone()).collect();
+    assert_eq!(engines, vec![Some("whisper".to_string()); 2], "les deux dictées portent l'ancien moteur");
+    assert_eq!(r.world.live_processes(), 0, "arrêté à la fin de la dictée");
 }

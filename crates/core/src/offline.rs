@@ -11,7 +11,7 @@
 //! qu'un oubli à un endroit ne laisse pas partir une requête.
 
 use crate::rewrite::is_loopback_address;
-use crate::settings::{AppSettings, CleanupEngine, TranscriptionEngine};
+use crate::settings::{AppSettings, CleanupEngine};
 
 /// Deepgram choisi pour la transcription, ou « Tester la clé » Deepgram (D4, D5).
 pub const DEEPGRAM: &str =
@@ -87,7 +87,7 @@ pub fn network_refusal(what: Outgoing) -> Option<&'static str> {
 
 /// La transcription demandée par ces réglages sort-elle de l'ordinateur ? `Some(message)` : refusée, rien n'est envoyé.
 pub fn transcription_refusal(settings: &AppSettings) -> Option<&'static str> {
-    (settings.strict_offline && settings.transcription_engine == TranscriptionEngine::Deepgram).then_some(DEEPGRAM)
+    (settings.strict_offline && !settings.transcription_engine.caps().local).then_some(DEEPGRAM)
 }
 
 /// Le moteur de mise au propre choisi sort-il de l'ordinateur ? Indépendant du mode : c'est l'adresse du moteur qui compte (le mode
@@ -132,6 +132,7 @@ pub fn dictation_refusal(settings: &AppSettings, translating: bool) -> Option<&'
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::TranscriptionEngine;
 
     fn strict() -> AppSettings {
         // Le moteur de transcription par défaut est Deepgram (comme Scribe) : ces tests partent de Whisper, sur cet ordinateur.

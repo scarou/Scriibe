@@ -9,7 +9,7 @@
   import { settings } from '../lib/settings.svelte';
   import { status } from '../lib/status.svelte';
   import {
-    canReturnToDefault, installId, marks, percentOf, progressOf, releaseLine, rowActions, seconds, stateLabel,
+    canReturnToDefault, engineBusyMessage, installId, marks, percentOf, progressOf, releaseLine, rowActions, seconds, stateLabel, uninstallMessage, uninstallState,
     type Seen, type VersionRow,
   } from '../lib/engineVersions';
 
@@ -85,7 +85,7 @@
     }
   }
 
-  const tryFirst = () => t('Scriibe essaie d’abord cette version avec tes modèles ; si elle ne les lit pas, rien ne change. Le changement joue à la prochaine dictée.');
+  const tryFirst = () => [t('Scriibe essaie d’abord cette version avec tes modèles ; si elle ne les lit pas, rien ne change. Le changement joue à la prochaine dictée.'), engineBusyMessage('trial', t)].join(' ');
   const install = (row: VersionRow) => fetchVersion(installId(row, true), t('Installer'));
   const putInService = (row: VersionRow) => fetchVersion(installId(row, false), t('Mettre en service'), tryFirst(), row.label);
   const reinstall = (row: VersionRow) => fetchVersion(installId(row, false), t('Réinstaller'));
@@ -106,6 +106,22 @@
       else await notice(out.error ? t(out.error) : t('retour impossible'));
     } finally {
       going = null;
+      await status.refresh();
+      await load();
+    }
+  }
+  /** « Désinstaller » : le serveur dit d'abord ce qu'il supprimerait (ou pourquoi il refuse), puis confirmation, puis suppression définitive. */
+  async function uninstall(id: EngineId, engineLabel: string, row: VersionRow) {
+    busy = row.version;
+    try {
+      const preview = await api<{ ok: boolean; error?: string; size?: number; previous?: boolean }>('engines/uninstall', { id, version: row.version });
+      if (!preview.ok) return void (await notice(t(preview.error ?? 'désinstallation impossible')));
+      if (!(await confirmBox(uninstallMessage(engineLabel, row.label, mo(preview.size ?? 0), !!preview.previous, t), { confirm: t('Désinstaller'), danger: true }))) return;
+      const out = await api<{ ok: boolean; error?: string; leftover?: boolean }>('engines/uninstall', { id, version: row.version, confirmed: true });
+      if (!out.ok) await notice(t(out.error ?? 'désinstallation impossible'));
+      else if (out.leftover) await notice(t('{version} est désinstallée ; des fichiers tenus ouverts seront retirés au prochain nettoyage.', { version: row.label }));
+    } finally {
+      busy = null;
       await status.refresh();
       await load();
     }
@@ -254,6 +270,7 @@
         </div>
       {/each}
     {/if}
+    <p class="warn" data-testid="test-warning">{engineBusyMessage('test', t)}</p>
     <div class="actions">
       <button class="primary" onclick={run} disabled={!!running || recording !== null}>{running ? (running.step === 'a' ? t('Test en cours : la version en service…') : t('Test en cours : la version testée…')) : t('Lancer le test')}</button>
       {#if panel.id === 'whisper'}<button onclick={clearTakes} disabled={!!running}>{t('Effacer les prises')}</button>{/if}
@@ -304,6 +321,11 @@
                     {#if actions.reinstall}<button onclick={() => reinstall(row)} disabled={busy !== null || strictOffline}>{t('Réinstaller')}</button>{/if}
                     {#if actions.test}<button onclick={() => openTest(e.id, row)}>{t('Tester')}</button>{/if}
                     {#if actions.putInService}<button onclick={() => putInService(row)} disabled={busy !== null}>{t('Mettre en service')}</button>{/if}
+                    {#if uninstallState(row) === 'allowed'}<button onclick={() => uninstall(e.id, e.label, row)} disabled={busy !== null || going !== null}>{t('Désinstaller')}</button>{/if}
+                    {#if uninstallState(row) === 'set-aside'}
+                      <button disabled title={t('Mise de côté par la mise à jour de Scriibe : gardée pour son « Revenir ».')}>{t('Désinstaller')}</button>
+                      <span class="muted">{t('Mise de côté par la mise à jour de Scriibe : gardée pour son « Revenir ».')}</span>
+                    {/if}
                     {#if p?.state === 'failed' && row.state !== 'in-service'}<div class="bad">{t('Échec : {error}', { error: p.error ?? '' })}</div>{/if}
                   {/if}
                 </div></td>

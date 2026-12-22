@@ -91,6 +91,9 @@ export interface Status {
   paths: { data: string; settings: string; models: string; log: string; engines: string | null };
   transcription: string;
   transcription_engine: 'whisper' | 'deepgram';
+  /** Les moteurs de transcription connus : utilisable ou non (`reason` : une phrase en français, à traduire, avec ses jetons de page), modèles
+   *  trouvés, moteur choisi. Absent d'un serveur plus ancien. Jamais de clé. */
+  speech_engines?: SpeechEngineStatus[];
   cleanup: 'none' | 'llamaCpp' | 'openRouter' | 'lmStudio' | 'ollama' | 'unsloth';
   cleanup_model: string;
   /** Les sons proposés pour le début et la fin de la dictée. */
@@ -113,6 +116,18 @@ export interface Status {
   keys: { deepgram: boolean; openrouter: boolean; unsloth: boolean };
   microphones: string[];
   microphone_list: { uid: string; label: string }[];
+}
+
+/** Un moteur de transcription dans `api/status`. */
+export interface SpeechEngineStatus {
+  id: 'whisper' | 'deepgram';
+  available: boolean;
+  /** Pourquoi il n'est pas utilisable (phrase française, traduite à l'affichage) ; `null` quand il l'est. */
+  reason: string | null;
+  /** Vrai : la voix reste sur cet ordinateur ; faux : elle part chez un service en ligne. */
+  local: boolean;
+  models: string[];
+  chosen: boolean;
 }
 
 /** La version précédente gardée d'un moteur géré, que « Revenir à la version précédente » peut rétablir. */
@@ -253,6 +268,8 @@ export interface Take {
 export interface BenchSetup {
   version: string;
   transcription: string;
+  /** Le moteur de transcription (`whisper`, `deepgram`) ; absent d'un ancien passage. */
+  transcriber?: string;
   cleanup: string;
   mode: string;
   modeDetail: string;
@@ -400,6 +417,8 @@ export interface HistoryItem {
   mode?: string | null;
   /** Le modèle qui a servi à la mise au propre ou à la traduction (absent : aucun appel, ou ancienne dictée). */
   model?: string | null;
+  /** Le moteur de transcription qui a servi (`whisper`, `deepgram`) ; absent : ancienne dictée (affichée comme avant). */
+  transcriber?: string | null;
   /** Présent : l'entrée est une commande vocale (identifiant, réussie ou non) ; `text` et `raw` sont alors la phrase entendue. */
   command?: { id: string; ok: boolean } | null;
 }

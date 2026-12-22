@@ -35,6 +35,7 @@ pub mod settings;
 pub mod shortcut;
 pub mod snippet;
 pub mod spacing;
+pub mod speech;
 pub mod spoken_signs;
 pub mod text;
 pub mod translation;

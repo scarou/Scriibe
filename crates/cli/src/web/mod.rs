@@ -395,7 +395,8 @@ fn handle(ctx: &Context, mut request: Request) {
         // L'état de la dictée seul, léger : la ligne d'état de la barre latérale le relit chaque seconde.
         (Method::Get, "api/activity") => ok(
             request,
-            json!({"recording": ctx.app.controller.is_recording(), "busy": ctx.app.controller.is_busy(), "keys_error": lock(&ctx.keys_error).clone(), "prefill": ctx.app.prefill.has_pending(), "nav": ctx.app.prefill.has_nav()}),
+            json!({"recording": ctx.app.controller.is_recording(), "busy": ctx.app.controller.is_busy(), "keys_error": lock(&ctx.keys_error).clone(), "prefill": ctx.app.prefill.has_pending(), "nav": ctx.app.prefill.has_nav(),
+                   "engine_busy": engines_step::engine_busy(ctx.engine_test.is_running())}),
         ),
         // La pastille d'un message qui cite une carte a été cliquée : la fenêtre principale s'ouvre sur cette carte (la page prend la demande).
         (Method::Post, "api/overlay/open") => {
@@ -952,6 +953,19 @@ fn handle(ctx: &Context, mut request: Request) {
                 Err(e) => fail(request, 409, &e),
             }
         }
+        // « Désinstaller » une version : sans `confirmed`, l'aperçu (place libérée, précédente ou non, refus) ; avec, la suppression définitive.
+        (Method::Post, "api/engines/uninstall") => {
+            let (id, version) = (input["id"].as_str().unwrap_or(""), input["version"].as_str().unwrap_or(""));
+            let result = if input["confirmed"].as_bool() == Some(true) {
+                engines_step::uninstall(&ctx.app, &ctx.engine_test, id, version)
+            } else {
+                engines_step::uninstall_preview(id, version)
+            };
+            match result {
+                Ok(done) => ok(request, done),
+                Err(e) => fail(request, 409, &e),
+            }
+        }
         // « Tester » une version (résultats en mémoire, rien n'est basculé) et la veille (lecture seule, refusée hors ligne strict).
         (Method::Post, "api/engines/test/state") => ok(request, ctx.engine_test.state(&ctx.app.config.settings())),
         (Method::Post, "api/engines/test/start") => {
@@ -1364,6 +1378,16 @@ fn status(ctx: &Context) -> Value {
     let cleanup_card = cleanup_card(&settings, &llama_models, &|p| std::fs::metadata(p).map_or(0, |m| m.len()));
     let advanced_engines: Vec<&str> = CleanupEngine::ALL.into_iter().filter(|e| e.is_advanced()).map(|e| e.id()).collect();
     let key = |kind| app.platform.secrets.get(kind).is_some();
+    let speech_engines = speech_engines_view(
+        &settings,
+        &whisper_models,
+        assistant::Installed {
+            whisper_binary: whisper_binary.is_some(),
+            whisper_model: (!settings.whisper_model_path.is_empty() && std::path::Path::new(&settings.whisper_model_path).exists())
+                || !whisper_models.is_empty(),
+            deepgram_key: key(KeyKind::Deepgram),
+        },
+    );
     let profiles = app.config.cached_profiles();
     let profile_name = app.config.active_profile_name().unwrap_or_default();
     json!({
@@ -1397,7 +1421,10 @@ fn status(ctx: &Context) -> Value {
         "paths": {"data": folder.display().to_string(), "settings": app.config.settings_path().display().to_string(), "models": models.display().to_string(),
                   "log": app.log.path().display().to_string(), "engines": scriibe_engines::engines_folder().map(|p| p.display().to_string())},
         "transcription": format!("{:?}", settings.transcription_engine),
-        "transcription_engine": match settings.transcription_engine { TranscriptionEngine::Whisper => "whisper", TranscriptionEngine::Deepgram => "deepgram" },
+        "transcription_engine": settings.transcription_engine.id(),
+        // Les moteurs de transcription connus (C10, A2) : `reason` dit en une phrase pourquoi l'un n'est pas utilisable (texte français, traduit
+        // par la page) ; jamais la clé. Le champ texte `transcription` reste pour les pages et rapports qui le lisent.
+        "speech_engines": speech_engines,
         "cleanup": match settings.cleanup_engine {
             CleanupEngine::None => "none",
             CleanupEngine::LlamaCpp => "llamaCpp",
@@ -1431,6 +1458,24 @@ fn status(ctx: &Context) -> Value {
         "microphones": app.platform.recorder.microphones().iter().map(|m| m.label()).collect::<Vec<_>>(),
         "microphone_list": app.platform.recorder.microphones().iter().map(|m| json!({"uid": m.uid, "label": m.label()})).collect::<Vec<_>>(),
     })
+}
+
+/// La liste `speech_engines` de `api/status` : pour chaque moteur de transcription, s'il est utilisable (`available`), sinon pourquoi
+/// (`reason`), ses modèles (`models`) et si c'est celui qui est choisi (`chosen`).
+fn speech_engines_view(settings: &AppSettings, whisper_models: &[String], have: assistant::Installed) -> Vec<Value> {
+    TranscriptionEngine::ALL
+        .into_iter()
+        .map(|engine| {
+            let reason = assistant::engine_unavailable(settings, engine, have);
+            let models: Vec<String> = match engine.caps().model {
+                scriibe_core::speech::ModelFormat::Ggml => whisper_models.to_vec(),
+                _ if settings.transcription_model.is_empty() => Vec::new(),
+                _ => vec![settings.transcription_model.clone()],
+            };
+            json!({"id": engine.id(), "available": reason.is_none(), "reason": reason, "local": engine.caps().local, "models": models,
+                   "chosen": engine == settings.transcription_engine})
+        })
+        .collect()
 }
 
 /// Le nom de la salutation du Tableau de bord. Avec un seul utilisateur, rien ne change : le prénom choisi, sinon celui du compte de
@@ -1530,6 +1575,10 @@ fn patch_settings(ctx: &Context, changes: &Value) -> Result<Value, Failure> {
         ctx.app.llama.set_idle_limit(crate::app::idle_limit(after.llama_idle_minutes));
     }
     ctx.app.config.save_settings(&after).map_err(|e| Failure::Failed(e.to_string()))?;
+    if after.transcription_engine != before.transcription_engine {
+        // L'ancien moteur local est arrêté, sauf pendant une dictée : elle finit avec lui, puis le contrôleur l'arrête.
+        ctx.app.controller.release_unused_engines();
+    }
     if changes.get("extraModelsFolder").is_some() {
         // Le dossier choisi (ou rechoisi après y avoir ajouté un modèle) est relu tout de suite, sans attendre la fin du cache.
         ctx.app.library.refresh();
@@ -2352,6 +2401,43 @@ fn validate_command_phrase(settings: &scriibe_core::settings::AppSettings, input
 
 #[cfg(test)]
 mod tests {
+    /// `api/status` liste les moteurs de transcription : disponibilité, raison (jamais une clé), modèles, moteur choisi.
+    #[test]
+    fn status_lists_the_speech_engines_with_their_availability_and_reason() {
+        let have = |whisper_binary, whisper_model, deepgram_key| assistant::Installed { whisper_binary, whisper_model, deepgram_key };
+        let models = vec!["ggml-base.bin".to_string()];
+        let settings = AppSettings { transcription_engine: TranscriptionEngine::Whisper, ..AppSettings::default() };
+        let list = speech_engines_view(&settings, &models, have(true, true, false));
+        assert_eq!(list.iter().map(|e| e["id"].as_str().unwrap()).collect::<Vec<_>>(), ["whisper", "deepgram"]);
+        assert_eq!(list[0]["available"], true);
+        assert_eq!(list[0]["reason"], Value::Null);
+        assert_eq!(list[0]["chosen"], true);
+        assert_eq!(
+            (list[0]["local"].as_bool(), list[1]["local"].as_bool()),
+            (Some(true), Some(false)),
+            "la voix part chez Deepgram seulement"
+        );
+        assert_eq!(list[0]["models"], json!(["ggml-base.bin"]));
+        assert_eq!(list[1]["available"], false, "Deepgram sans clé");
+        assert_eq!(list[1]["chosen"], false);
+        assert!(list[1]["reason"].as_str().unwrap().contains("clé"));
+        assert_eq!(list[1]["models"], json!(["nova-3"]));
+        // Une clé enregistrée rend Deepgram disponible ; la réponse ne dit rien de la clé.
+        let with_key = speech_engines_view(&settings, &models, have(true, true, true));
+        assert_eq!(with_key[1]["available"], true);
+        assert!(!with_key.iter().any(|e| e.to_string().to_lowercase().contains("secret")));
+        // Whisper sans programme ni modèle : la raison nomme ce qui manque, avec le jeton de page.
+        let nothing = speech_engines_view(&settings, &[], have(false, false, false));
+        assert_eq!(nothing[0]["available"], false);
+        assert!(nothing[0]["reason"].as_str().unwrap().contains("{page:engines}"));
+        // Hors ligne strict : Deepgram refusé même avec sa clé.
+        let strict = AppSettings { strict_offline: true, ..settings };
+        let refused = speech_engines_view(&strict, &models, have(true, true, true));
+        assert_eq!(refused[1]["available"], false);
+        assert_eq!(refused[1]["reason"], json!(scriibe_core::offline::DEEPGRAM));
+        assert_eq!(refused[0]["available"], true);
+    }
+
     #[test]
     fn a_managed_engine_without_its_mark_is_never_run_to_list_the_cards() {
         use scriibe_engines::managed::{Binary, Origin};

@@ -4,7 +4,7 @@ use scriibe_core::bench_archive::{self, BenchRun, BenchSetup, ComparisonRow};
 use scriibe_core::cleaner;
 use scriibe_core::dictionary::{self, UserDictionary};
 use scriibe_core::history::Cleanup;
-use scriibe_core::settings::{AppSettings, TranscriptionEngine};
+use scriibe_core::settings::AppSettings;
 use scriibe_core::typography::apply_for as typography_for;
 use serde_json::{json, Value};
 
@@ -27,16 +27,16 @@ fn fingerprint(text: &str) -> String {
 /// Les réglages d'un passage, écrits comme on les lit. `whisper_model` et `llama_model` : le modèle réellement utilisé (le choix, ou
 /// à défaut le premier trouvé) ; `microphone` : le nom du micro choisi.
 pub fn setup_for(settings: &AppSettings, version: &str, whisper_model: &str, llama_model: &str, microphone: &str) -> BenchSetup {
-    let transcription = match settings.transcription_engine {
-        TranscriptionEngine::Whisper => {
-            let model = stem(whisper_model);
-            if model.is_empty() {
-                "Whisper".to_string()
-            } else {
-                format!("Whisper · {model}")
-            }
+    let engine = settings.transcription_engine;
+    let transcription = if engine.caps().local {
+        let model = stem(whisper_model);
+        if model.is_empty() {
+            engine.display_name().to_string()
+        } else {
+            format!("{} · {model}", engine.display_name())
         }
-        TranscriptionEngine::Deepgram => format!("Deepgram · {}", settings.transcription_model),
+    } else {
+        format!("{} · {}", engine.display_name(), settings.transcription_model)
     };
     let model = match settings.cleanup_engine {
         scriibe_core::settings::CleanupEngine::LlamaCpp => {
@@ -47,6 +47,7 @@ pub fn setup_for(settings: &AppSettings, version: &str, whisper_model: &str, lla
     BenchSetup {
         version: version.to_string(),
         transcription,
+        transcriber: engine.id().to_string(),
         cleanup: if settings.uses_cleanup_model() {
             format!("{} · {model}", settings.cleanup_engine.name())
         } else {
@@ -174,6 +175,9 @@ mod tests {
         };
         let setup = setup_for(&settings, "0.1.0 (abc1234)", "C:\\m\\ggml-base.bin", "C:\\m\\qwen2.5-1.5b-instruct-q4_k_m.gguf", "");
         assert_eq!(setup.transcription, "Whisper · ggml-base");
+        assert_eq!(setup.transcriber, "whisper");
+        let online = AppSettings { transcription_engine: TranscriptionEngine::Deepgram, ..settings.clone() };
+        assert_eq!(setup_for(&online, "v", "", "", "").transcriber, "deepgram");
         assert_eq!(setup.cleanup, "llama.cpp · qwen2.5-1.5b-instruct-q4_k_m.gguf");
         assert_eq!(setup.mode, "Simple");
         assert_eq!(setup.microphone, "Micro du système");

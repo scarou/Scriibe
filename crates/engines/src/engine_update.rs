@@ -22,6 +22,16 @@ pub fn operation_lock() -> MutexGuard<'static, ()> {
     OPERATION.lock().unwrap_or_else(|p| p.into_inner())
 }
 
+/// `operation_lock` sans attendre : `None` si une autre opération (installation, essai, mise à jour) tient le verrou. Pour ce qui doit
+/// refuser tout de suite plutôt que d'attendre un téléchargement de plusieurs minutes (désinstaller).
+pub fn try_operation_lock() -> Option<MutexGuard<'static, ()>> {
+    match OPERATION.try_lock() {
+        Ok(guard) => Some(guard),
+        Err(std::sync::TryLockError::Poisoned(p)) => Some(p.into_inner()),
+        Err(std::sync::TryLockError::WouldBlock) => None,
+    }
+}
+
 /// Un moteur prêt : essayé dans son dossier versionné, pas encore en service.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Prepared {
@@ -1007,6 +1017,11 @@ fn is_trial_folder(name: &str) -> bool {
     name.strip_prefix(".essai-").is_some_and(is_engine_folder)
 }
 
+/// Un dossier de version en cours de suppression (`.supprime-b12859-vulkan`, voir `uninstall_version`) dont il reste des restes.
+fn is_trash_folder(name: &str) -> bool {
+    name.strip_prefix(TRASH_PREFIX).is_some_and(is_engine_folder)
+}
+
 /// Nettoyage après une bascule réussie (D5, au premier démarrage de la nouvelle version) : dans chaque `engines/<id>/` **des moteurs
 /// connus**, supprime les dossiers versionnés de Scriibe qui ne sont pas à garder (`kept_folders`) et ses dossiers d'essai restés
 /// (`.essai-<dossier versionné>`). Ne touche ni aux fichiers (moteur rangé avant les moteurs gérés), ni à un dossier dont le nom n'est pas
@@ -1027,7 +1042,7 @@ pub fn clean(engines: &Path, log: &dyn Log) -> Vec<PathBuf> {
                 continue;
             }
             let name = entry.file_name().to_string_lossy().into_owned();
-            if (is_trial_folder(&name) || is_engine_folder(&name)) && !kept.contains(&name) {
+            if (is_trial_folder(&name) || is_trash_folder(&name) || is_engine_folder(&name)) && !kept.contains(&name) {
                 match std::fs::remove_dir_all(&path) {
                     Ok(()) => removed.push(path),
                     Err(e) => log.write(&format!("nettoyage: {} non supprimé ({e})", path.display())),
@@ -1040,4 +1055,140 @@ pub fn clean(engines: &Path, log: &dyn Log) -> Vec<PathBuf> {
         log.write(&format!("nettoyage: anciennes versions des moteurs supprimées ({})", names.join(", ")));
     }
     removed
+}
+
+// --- Désinstaller une version (C10, tâche 8) ---
+
+/// Les messages de la désinstallation, **avec leurs valeurs** : la page les reconnaît par ces modèles (`langues/en/interface.json`, même texte).
+pub const UNINSTALL_IN_SERVICE: &str = "{engine} {version} est en service : elle ne peut pas être désinstallée";
+pub const UNINSTALL_SET_ASIDE: &str =
+    "{engine} {version} est celle que la mise à jour de Scriibe a mise de côté : elle ne peut pas être désinstallée";
+pub const UNINSTALL_UNKNOWN: &str = "{engine} : ce n'est pas une version installée par Scriibe : rien n'est supprimé";
+pub const UNINSTALL_LINK: &str = "{engine} {version} : c'est un lien symbolique, pas un dossier de Scriibe : rien n'est supprimé";
+pub const UNINSTALL_NO_SERVICE: &str = "{engine} : aucun moteur géré en service : rien n'est supprimé";
+pub const UNINSTALL_BUSY: &str = "Une installation ou un essai de moteur est en cours : réessaie quand il est fini";
+pub const UNINSTALL_FAILED: &str = "{engine} {version} n'a pas pu être supprimée ({why}) : elle reste installée";
+
+/// Préfixe du dossier où une version passe le temps de sa suppression (le renommage est atomique : la version n'est jamais « à moitié »
+/// supprimée sous son nom).
+const TRASH_PREFIX: &str = ".supprime-";
+
+/// Ce que la désinstallation d'une version supprimerait.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UninstallPlan {
+    pub folder: String,
+    pub version: String,
+    /// Place libérée, en octets.
+    pub size: u64,
+    /// C'est la version précédente : « Revenir » et le retour automatique n'existeront plus.
+    pub is_previous: bool,
+}
+
+/// Ce qu'une désinstallation a fait.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Uninstalled {
+    pub plan: UninstallPlan,
+    /// Des fichiers n'ont pas pu être supprimés (tenus ouverts) : la version n'est plus installée, le nettoyage retirera les restes.
+    pub leftover: bool,
+}
+
+/// Ce qu'il faut à la désinstallation du monde extérieur.
+pub struct UninstallIo<'a> {
+    /// `Err` : une dictée ou un test est en cours, rien n'est supprimé.
+    pub idle: &'a dyn Fn() -> Result<(), String>,
+    pub log: &'a dyn Log,
+}
+
+/// Le dossier de moteur de la version de Scriibe mise de côté par une mise à jour (`avant-mise-a-jour.json`) : protégé (« Revenir »).
+pub fn set_aside_folder(engines: &Path, id: &str) -> Option<String> {
+    read_before(engines).and_then(|(_, before)| managed::current_folder(before.0.as_deref(), id))
+}
+
+fn dir_size(path: &Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(path) else { return 0 };
+    entries
+        .flatten()
+        .map(|e| match e.file_type() {
+            Ok(t) if t.is_dir() => dir_size(&e.path()),
+            Ok(t) if t.is_file() => e.metadata().map(|m| m.len()).unwrap_or(0),
+            _ => 0,
+        })
+        .sum()
+}
+
+fn fill(template: &str, engine: &str, version: &str) -> String {
+    template.replace("{engine}", engine).replace("{version}", version)
+}
+
+/// Les refus de la désinstallation, sans rien toucher : la version en service, celle mise de côté, un dossier que Scriibe ne reconnaît pas
+/// (`is_engine_folder`), un lien symbolique, un dossier absent. Sert aussi à la page (place libérée, avertissement de la précédente).
+pub fn uninstall_plan(engines: &Path, id: &str, label: &str, folder: &str) -> Result<UninstallPlan, String> {
+    let version = managed::describe_folder(folder).0;
+    if !managed::KNOWN_ENGINES.iter().any(|(k, _)| *k == id) || folder.contains(['/', '\\', ':']) || !is_engine_folder(folder) {
+        return Err(fill(UNINSTALL_UNKNOWN, label, &version));
+    }
+    let current =
+        managed::current_folder(current_text(engines).as_deref(), id).ok_or_else(|| fill(UNINSTALL_NO_SERVICE, label, &version))?;
+    if current == folder {
+        return Err(fill(UNINSTALL_IN_SERVICE, label, &version));
+    }
+    if set_aside_folder(engines, id).as_deref() == Some(folder) {
+        return Err(fill(UNINSTALL_SET_ASIDE, label, &version));
+    }
+    let path = engines.join(id).join(folder);
+    match std::fs::symlink_metadata(&path) {
+        Ok(m) if m.file_type().is_symlink() => return Err(fill(UNINSTALL_LINK, label, &version)),
+        Ok(m) if m.is_dir() => {}
+        _ => return Err(fill(UNINSTALL_UNKNOWN, label, &version)),
+    }
+    let is_previous = rollback::read_state(engines, id).previous.as_deref() == Some(folder);
+    Ok(UninstallPlan { folder: folder.to_string(), version, size: dir_size(&path), is_previous })
+}
+
+/// Supprime **définitivement** une version installée (ni corbeille ni archive). Refuse sans rien changer (voir `uninstall_plan`) ; refuse
+/// aussi si une autre opération sur les moteurs tient le verrou (installation, essai, mise à jour) ou si une dictée ou un test est en cours.
+/// Le dossier est d'abord **renommé** (`.supprime-…`) : si le renommage échoue (fichier tenu ouvert sous Windows) rien n'a changé ; réussi,
+/// `etat.json` (`previous`, `installee`) est mis à jour, puis le dossier renommé est supprimé. Des restes impossibles à supprimer ne
+/// laissent jamais une version présentée comme installée : le nettoyage les retirera.
+pub fn uninstall_version(engines: &Path, id: &str, label: &str, folder: &str, io: &UninstallIo) -> Result<Uninstalled, String> {
+    let Some(_operation) = try_operation_lock() else { return Err(UNINSTALL_BUSY.to_string()) };
+    (io.idle)()?;
+    let version = managed::describe_folder(folder).0;
+    let failed = |why: String| UNINSTALL_FAILED.replace("{engine}", label).replace("{version}", &version).replace("{why}", &why);
+    let (plan, trash) = {
+        let _files = managed::files_lock();
+        let plan = uninstall_plan(engines, id, label, folder)?;
+        let from = engines.join(id).join(folder);
+        let trash = engines.join(id).join(format!("{TRASH_PREFIX}{folder}"));
+        let _ = std::fs::remove_dir_all(&trash);
+        managed::rename_dir_retried(&from, &trash).map_err(|e| {
+            io.log.write(&format!("moteurs: désinstallation de {id} {folder} impossible : {e}"));
+            failed(e.to_string())
+        })?;
+        let mut state = rollback::read_state(engines, id);
+        let before = state.clone();
+        if state.previous.as_deref() == Some(folder) {
+            state.previous = None;
+        }
+        if state.installed.as_deref() == Some(folder) {
+            state.installed = None;
+        }
+        if state != before {
+            if let Err(e) = rollback::write_state_locked(engines, id, &state) {
+                let _ = managed::rename_dir_retried(&trash, &from);
+                io.log.write(&format!("moteurs: désinstallation de {id} {folder} annulée (état non écrit : {e})"));
+                return Err(failed(format!("état non écrit : {e}")));
+            }
+        }
+        (plan, trash)
+    };
+    let leftover = match std::fs::remove_dir_all(&trash) {
+        Ok(()) => false,
+        Err(e) => {
+            io.log.write(&format!("moteurs: {id} {folder} désinstallée, restes non supprimés ({e}) : le nettoyage les retirera"));
+            true
+        }
+    };
+    io.log.write(&format!("moteurs: {id} {folder} désinstallée ({} Mo libérés)", plan.size / 1_048_576));
+    Ok(Uninstalled { plan, leftover })
 }

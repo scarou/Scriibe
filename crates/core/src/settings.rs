@@ -116,8 +116,36 @@ pub enum TranscriptionEngine {
 }
 
 impl TranscriptionEngine {
+    /// Les moteurs de transcription connus, dans l'ordre où la page les liste.
+    pub const ALL: [TranscriptionEngine; 2] = [Self::Whisper, Self::Deepgram];
+
     pub fn is_local(self) -> bool {
-        self == Self::Whisper
+        self.caps().local
+    }
+
+    /// L'identifiant du moteur : la valeur du réglage `transcriptionEngine`, le nom du moteur géré et le mot du journal.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Deepgram => "deepgram",
+            Self::Whisper => "whisper",
+        }
+    }
+
+    /// Le nom du moteur dans les messages.
+    pub fn display_name(self) -> &'static str {
+        match self {
+            Self::Deepgram => "Deepgram",
+            Self::Whisper => "Whisper",
+        }
+    }
+
+    /// Le nom du moteur avec où il tourne (`verifier`, `lancer`).
+    pub fn label(self) -> &'static str {
+        if self.caps().local {
+            "Whisper (sur cet ordinateur)"
+        } else {
+            "Deepgram (cloud)"
+        }
     }
 }
 
@@ -857,6 +885,17 @@ fn get<T: DeserializeOwned>(o: &Map<String, Value>, key: &str) -> Option<T> {
     o.get(key).and_then(|v| serde_json::from_value(v.clone()).ok())
 }
 
+/// Lecture de `transcriptionEngine` : clé absente (ou `null`) → le défaut de Scribe ; valeur présente mais inconnue (réglage d'une version
+/// plus récente, après un retour en arrière) → Whisper, qui ne sort pas de l'ordinateur (jamais Deepgram par défaut : la voix partirait
+/// vers le cloud si une clé est rangée). La valeur d'origine reste dans le fichier tant que la personne ne change pas le moteur : le
+/// réglage lu vaut ce que la page a reçu, donc `overlay_object` ne la réécrit pas.
+fn read_transcription_engine(o: &Map<String, Value>, default: TranscriptionEngine) -> TranscriptionEngine {
+    match o.get("transcriptionEngine") {
+        None | Some(Value::Null) => default,
+        Some(v) => serde_json::from_value(v.clone()).unwrap_or(TranscriptionEngine::Whisper),
+    }
+}
+
 impl AppSettings {
     /// Lit des réglages écrits en JSON. Échoue seulement si le texte n'est pas un objet JSON.
     pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
@@ -886,7 +925,7 @@ impl AppSettings {
                 schema_version: get(o, "schemaVersion").unwrap_or(d.schema_version),
                 hotkey: get(o, "hotkey").unwrap_or(d.hotkey),
                 language: get(o, "language").unwrap_or(d.language),
-                transcription_engine: get(o, "transcriptionEngine").unwrap_or(d.transcription_engine),
+                transcription_engine: read_transcription_engine(o, d.transcription_engine),
                 transcription_model: get(o, "transcriptionModel").unwrap_or(d.transcription_model),
                 whisper_model_path: get(o, "whisperModelPath").unwrap_or(d.whisper_model_path),
                 start_sound_name: get(o, "startSoundName").unwrap_or(if legacy_start == Some(false) {
@@ -1083,11 +1122,11 @@ impl AppSettings {
 
     /// L'option « Sauter si déjà propre » a un effet avec ces réglages : modèle appelé, mode Simple ou Amusant, Whisper.
     pub fn skip_applies(&self) -> bool {
-        self.uses_cleanup_model() && self.active_profile().is_plain_simple() && self.transcription_engine == TranscriptionEngine::Whisper
+        self.uses_cleanup_model() && self.active_profile().is_plain_simple() && self.transcription_engine.caps().punctuation
     }
 
     pub fn everything_local(&self) -> bool {
-        self.transcription_engine == TranscriptionEngine::Whisper && (!self.uses_cleanup_model() || self.cleanup_engine.is_local())
+        self.transcription_engine.caps().local && (!self.uses_cleanup_model() || self.cleanup_engine.is_local())
     }
 
     // MARK: Modes (extension de `Modes.swift`)

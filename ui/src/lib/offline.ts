@@ -26,8 +26,8 @@ export function isLocalAddress(url: string): boolean {
 }
 
 export interface OfflineView {
-  /** Les choix en ligne (Deepgram, OpenRouter) sont grisés. */
-  disableDeepgram: boolean;
+  /** Les choix en ligne (moteur de transcription en ligne, OpenRouter) sont grisés. */
+  disableOnlineTranscription: boolean;
   disableOpenRouter: boolean;
   /** Le moteur déjà choisi sera refusé à la prochaine dictée (à signaler). */
   transcriptionRefused: boolean;
@@ -37,11 +37,11 @@ export interface OfflineView {
 }
 
 /** Ce que la page montre selon l'option, le moteur de transcription, celui de mise au propre et l'adresse du serveur local choisi. */
-export function offlineView(strict: boolean, transcription: string, cleanup: string, localAddress: string | null): OfflineView {
+export function offlineView(strict: boolean, transcriptionLocal: boolean, cleanup: string, localAddress: string | null): OfflineView {
   return {
-    disableDeepgram: strict,
+    disableOnlineTranscription: strict,
     disableOpenRouter: strict,
-    transcriptionRefused: strict && transcription === 'deepgram',
+    transcriptionRefused: strict && !transcriptionLocal,
     cleanupRefused: strict && cleanup === 'openRouter',
     remoteAddress: strict && localAddress !== null && !isLocalAddress(localAddress),
   };

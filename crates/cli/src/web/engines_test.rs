@@ -219,6 +219,11 @@ impl EngineTest {
         }
     }
 
+    /// Un test de version tourne-t-il ? (désinstaller refuse alors : le test se sert d'un dossier de version.)
+    pub fn is_running(&self) -> bool {
+        lock(&self.running).is_some()
+    }
+
     /// L'état que la page relit tant qu'un test tourne : où on en est, les résultats gardés, les prises faites et les phrases à lire.
     pub fn state(&self, settings: &AppSettings) -> Value {
         let running = lock(&self.running).clone();

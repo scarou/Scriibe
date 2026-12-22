@@ -2,6 +2,13 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## 0.32.0 — 2026-12-22 · Choisir le moteur de transcription
+
+- **Ce que tu vois** : (1) un champ « Transcription » dans « Moteurs et modèles » : Whisper (sur cet ordinateur) ou Deepgram (cloud), avec la raison quand un moteur est indisponible ; (2) « Désinstaller » une version de moteur ; (3) un bandeau « Ne dicte pas » pendant un test ou un essai de version ; (4) l'Historique et le banc notent le moteur de transcription.
+- **Technique** : les moteurs de transcription partagent une même interface (`scriibe_engines::speech`) ; le filtre des phrases inventées vaut pour tous.
+- **Correction** : une valeur de moteur inconnue (retour à une version plus ancienne) revient à Whisper, en local.
+- **Essais** : moteur essayé sur Mac, Windows et Linux (22/12), avant réunion avec les correctifs de la 0.31.1.
+
 ## 0.31.1 — 2026-12-22 · Correctifs : moteur refusé, Linux, Historique
 
 - **Ce que tu vois** : (1) un moteur refusé se réinstalle en un clic (« Réinstaller ») ; (2) sous Linux, le mode actif peut s'afficher à côté de l'icône ; (3) une infobulle trop longue finit par « … » ; (4) la page Historique n'est relue que si elle a changé, et une ligne supprimée ne réapparaît plus.

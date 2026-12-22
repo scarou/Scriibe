@@ -5,6 +5,7 @@ use crate::http::{send, Http, HttpRequest, ServiceError};
 use crate::llama::{self, LlamaLauncher};
 use crate::runtime::{KeyKind, Log, Secrets};
 use crate::server::{EngineServer, Launcher};
+use crate::speech::{DeepgramSpeech, SpeechEngine, SpeechRequest, WhisperSpeech};
 use crate::whisper::Whisper;
 use scriibe_core::cleaner::{self, Message};
 use scriibe_core::lang::LanguageGuesser;
@@ -122,21 +123,39 @@ pub struct Transcriber {
 }
 
 impl Transcriber {
+    /// Le moteur choisi, vu par l'interface commune (`SpeechEngine`).
+    fn engine(&self, choice: TranscriptionEngine) -> Box<dyn SpeechEngine + '_> {
+        match choice {
+            TranscriptionEngine::Deepgram => Box::new(DeepgramSpeech { http: self.http.as_ref(), secrets: self.secrets.as_ref() }),
+            TranscriptionEngine::Whisper => {
+                Box::new(WhisperSpeech { whisper: self.whisper.as_ref(), detected_models: self.detected_whisper_models.as_ref() })
+            }
+        }
+    }
+
+    /// Prépare le moteur choisi avant la dictée. Hors ligne strict : rien n'est préparé vers un moteur qui sort de l'ordinateur (D4).
+    pub fn warm_up(&self, settings: &AppSettings) -> Result<(), ServiceError> {
+        if scriibe_core::offline::transcription_refusal(settings).is_some() {
+            return Ok(());
+        }
+        self.engine(settings.transcription_engine).warm_up(settings)
+    }
+
+    /// Arrête tout moteur qui n'est pas le moteur choisi (changement de moteur : l'ancien moteur local ne reste pas en mémoire). L'appelant
+    /// ne l'appelle jamais pendant une dictée.
+    pub fn stop_unused(&self, chosen: TranscriptionEngine) {
+        for engine in TranscriptionEngine::ALL.into_iter().filter(|e| *e != chosen) {
+            self.engine(engine).stop();
+        }
+    }
+
     pub fn transcribe(&self, wav: &[u8], settings: &AppSettings, vocabulary: &[String]) -> Result<String, ServiceError> {
         // Hors ligne strict : refusé avant de lire la clé et avant toute requête, sans repli sur Whisper (D4).
         if let Some(message) = scriibe_core::offline::transcription_refusal(settings) {
             return Err(ServiceError::new(message));
         }
-        match settings.transcription_engine {
-            TranscriptionEngine::Deepgram => {
-                let key = self.secrets.get(KeyKind::Deepgram).ok_or_else(|| ServiceError::new("Clé Deepgram manquante — voir Profil"))?;
-                deepgram::transcribe(self.http.as_ref(), wav, &key, &settings.transcription_model, settings.language, vocabulary)
-            }
-            TranscriptionEngine::Whisper => {
-                let model = self.whisper.resolved(&settings.whisper_model_path, &(self.detected_whisper_models)());
-                self.whisper.transcribe(wav, &model, settings.language, vocabulary, settings.whisper_idle_minutes)
-            }
-        }
+        let request = SpeechRequest { wav, language: settings.language, vocabulary, settings };
+        self.engine(settings.transcription_engine).transcribe(&request).map(|result| result.text)
     }
 }
 

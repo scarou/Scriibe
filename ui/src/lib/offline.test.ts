@@ -26,9 +26,9 @@ describe('hors ligne strict : adresses (même lecture que le Rust, D6)', () => {
 
 describe('hors ligne strict : ce que la page grise ou signale', () => {
   it('option décochée : rien n’est grisé ni signalé', () => {
-    const v = offlineView(false, 'deepgram', 'openRouter', 'http://exemple.org');
+    const v = offlineView(false, false, 'openRouter', 'http://exemple.org');
     expect(v).toEqual({
-      disableDeepgram: false,
+      disableOnlineTranscription: false,
       disableOpenRouter: false,
       transcriptionRefused: false,
       cleanupRefused: false,
@@ -37,24 +37,24 @@ describe('hors ligne strict : ce que la page grise ou signale', () => {
   });
 
   it('option cochée : Deepgram et OpenRouter grisés ; le moteur déjà choisi est signalé', () => {
-    const local = offlineView(true, 'whisper', 'lmStudio', 'http://localhost:1234');
+    const local = offlineView(true, true, 'lmStudio', 'http://localhost:1234');
     expect(local).toEqual({
-      disableDeepgram: true,
+      disableOnlineTranscription: true,
       disableOpenRouter: true,
       transcriptionRefused: false,
       cleanupRefused: false,
       remoteAddress: false,
     });
-    const online = offlineView(true, 'deepgram', 'openRouter', null);
+    const online = offlineView(true, false, 'openRouter', null);
     expect(online.transcriptionRefused).toBe(true);
     expect(online.cleanupRefused).toBe(true);
     expect(online.remoteAddress).toBe(false);
   });
 
   it('option cochée : LM Studio ou Ollama à une adresse non locale est signalé', () => {
-    expect(offlineView(true, 'whisper', 'ollama', 'http://192.168.1.20:11434').remoteAddress).toBe(true);
-    expect(offlineView(true, 'whisper', 'ollama', 'http://127.0.0.1:11434').remoteAddress).toBe(false);
-    expect(offlineView(true, 'whisper', 'llamaCpp', null).remoteAddress).toBe(false);
+    expect(offlineView(true, true, 'ollama', 'http://192.168.1.20:11434').remoteAddress).toBe(true);
+    expect(offlineView(true, true, 'ollama', 'http://127.0.0.1:11434').remoteAddress).toBe(false);
+    expect(offlineView(true, true, 'llamaCpp', null).remoteAddress).toBe(false);
   });
 });
 

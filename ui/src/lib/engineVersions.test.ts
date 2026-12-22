@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import app from '../App.svelte?raw';
+import card from '../components/EngineVersions.svelte?raw';
 import {
-  canReturnToDefault, installId, marks, percentOf, progressOf, releaseLine, rowActions, seconds, stateLabel, type VersionRow,
+  canReturnToDefault, engineBusyMessage, installId, marks, percentOf, progressOf, releaseLine, rowActions, seconds, stateLabel, uninstallMessage, uninstallState, type VersionRow,
 } from './engineVersions';
 
 const t = (text: string, vars?: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k) => String(vars?.[k] ?? ''));
@@ -69,5 +71,48 @@ describe('versions des moteurs : mesures et veille', () => {
     expect(releaseLine('latest', seen, when, t)).toBe('b13267 (2026-12-12) · 403 builds depuis b12864');
     expect(releaseLine('stable', { stable: { ...seen.stable, build: null }, latest: null }, when, t)).toContain('= ?');
     expect(releaseLine('latest', undefined, when, t)).toBe('—');
+  });
+});
+
+describe('versions des moteurs : alerte « Ne dicte pas »', () => {
+  it('l’alerte suit l’état du serveur : un test, un essai de version, ou rien', () => {
+    expect(engineBusyMessage('test', t)).toBe('Ne dicte pas pendant le test, cela l’interrompt.');
+    expect(engineBusyMessage('trial', t)).toBe('Ne dicte pas pendant l’essai de la version, cela le perturbe.');
+    expect(engineBusyMessage(null, t)).toBeNull();
+    expect(engineBusyMessage(undefined, t)).toBeNull();
+  });
+
+  it('l’alerte est dans la page (tous les onglets), annoncée avant le test, sans bloquer la dictée ni l’enregistrement', () => {
+    expect(app).toContain("engineBusyMessage(status.activity?.engine_busy, t)");
+    expect(app.indexOf('data-testid="engine-busy"')).toBeGreaterThan(0);
+    expect(app.indexOf('data-testid="engine-busy"')).toBeLessThan(app.indexOf('{#each status.value?.config_problems'));
+    expect(card).toContain('data-testid="test-warning"');
+    // Le bouton « Enregistrer » ne dépend pas de l'alerte : seul un test en cours (running) le grise, comme avant.
+    expect(card).toContain("disabled={recording !== null || !!running}>{test?.recorded[i]");
+  });
+});
+
+describe('versions des moteurs : désinstaller', () => {
+  it('le bouton n’existe que pour une version installée ou précédente, grisé si la mise à jour de Scriibe l’a mise de côté', () => {
+    expect(uninstallState(row({ state: 'installed' }))).toBe('allowed');
+    expect(uninstallState(row({ state: 'previous' }))).toBe('allowed');
+    expect(uninstallState(row({ state: 'installed', setAside: true }))).toBe('set-aside');
+    expect(uninstallState(row({ state: 'previous', setAside: true }))).toBe('set-aside');
+    expect(uninstallState(row({ state: 'in-service' }))).toBe('none');
+    expect(uninstallState(row({ state: 'damaged' }))).toBe('none');
+    expect(uninstallState(row({ state: 'to-download' }))).toBe('none');
+  });
+
+  it('la confirmation dit la version, la place libérée et « suppression définitive »', () => {
+    const text = uninstallMessage('llama.cpp', 'b12977', '38 Mo', false, t);
+    expect(text).toContain('Désinstaller llama.cpp b12977 ?');
+    expect(text).toContain('Place libérée : 38 Mo');
+    expect(text).toContain('Suppression définitive');
+    expect(text).not.toContain('Revenir');
+  });
+
+  it('pour la version précédente, la confirmation ajoute la fin de « Revenir » et du retour automatique', () => {
+    const text = uninstallMessage('llama.cpp', 'b12977', '38 Mo', true, t);
+    expect(text).toContain('« Revenir » et le retour automatique en cas de panne ne seront plus possibles');
   });
 });
