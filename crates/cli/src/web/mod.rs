@@ -2207,12 +2207,22 @@ fn engine_hints(path: &std::path::Path) -> Value {
     })
 }
 
+/// Le programme à lancer hors du serveur, avec le même contrôle qu'avant un démarrage : un moteur géré refusé n'est jamais exécuté.
+fn checked_binary(launcher: &LlamaLauncher) -> Result<std::path::PathBuf, String> {
+    use scriibe_engines::server::Launcher as _;
+    let binary = launcher.binary().ok_or_else(|| "llama-server introuvable".to_string())?;
+    launcher.verify_binary(&binary)?;
+    Ok(binary)
+}
+
 /// Ce que `llama-server --list-devices` dit des cartes graphiques qu'il sait utiliser (quelques lignes, 20 s au plus).
 fn llama_devices(ctx: &Context) -> Vec<String> {
     let path_var = std::env::var_os("PATH");
     let system_first = ctx.app.config.settings().use_system_engines;
-    let Some(binary) = LlamaLauncher::searched(Arc::new(RealFs), llama::PORT, None, path_var.as_deref(), system_first).binary() else {
-        return vec!["llama-server introuvable".into()];
+    let launcher = LlamaLauncher::searched(Arc::new(RealFs), llama::PORT, None, path_var.as_deref(), system_first);
+    let binary = match checked_binary(&launcher) {
+        Ok(binary) => binary,
+        Err(message) => return vec![message],
     };
     let mut command = std::process::Command::new(&binary);
     command
@@ -2342,6 +2352,22 @@ fn validate_command_phrase(settings: &scriibe_core::settings::AppSettings, input
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_managed_engine_without_its_mark_is_never_run_to_list_the_cards() {
+        use scriibe_engines::managed::{Binary, Origin};
+        let folder = std::env::temp_dir().join(format!("scriibe-devices-{}", std::process::id())).join("b12864-cpu");
+        std::fs::create_dir_all(&folder).unwrap();
+        let program = folder.join("llama-server");
+        std::fs::write(&program, "contenu").unwrap();
+        let binary = Binary::new(Some((program.clone(), Origin::Managed)));
+        let launcher = LlamaLauncher::with_binary(Arc::new(RealFs), llama::PORT, None, binary);
+        let message = checked_binary(&launcher).unwrap_err();
+        assert!(message.contains("b12864"), "{message}");
+        let system = Binary::new(Some((program.clone(), Origin::System)));
+        assert_eq!(checked_binary(&LlamaLauncher::with_binary(Arc::new(RealFs), llama::PORT, None, system)), Ok(program));
+        let _ = std::fs::remove_dir_all(folder.parent().unwrap());
+    }
+
     use super::*;
     use scriibe_engines::engine_update::FirstStart;
     use scriibe_engines::runtime::MemoryLog;
