@@ -403,7 +403,8 @@ fn every_file_of_a_managed_folder_is_checked_before_launch_and_an_old_mark_is_up
     let folder = engines.join("llama/b1-cpu");
     assert_eq!(engine_update::verify_folder(&folder, "llama-server", "llama.cpp"), Ok(()));
     // Bibliothèque modifiée, supprimée, exécutable ajouté : le lancement est refusé, avec le message à traduire.
-    let expected = "llama.cpp b1 a été modifié depuis son installation : réinstalle-le (Installation → Versions)";
+    let expected = "llama.cpp b1 a été modifié depuis son installation : réinstalle-le ({carte:install-etat-de-linstallation})";
+    assert!(expected.contains(engine_update::MODIFIED_MARKER) && engine_update::MODIFIED.contains(engine_update::MODIFIED_MARKER));
     std::fs::write(folder.join("libggml.so"), b"autre").unwrap();
     assert_eq!(engine_update::verify_folder(&folder, "llama-server", "llama.cpp").unwrap_err(), expected);
     std::fs::write(folder.join("libggml.so"), b"bibliotheque").unwrap();

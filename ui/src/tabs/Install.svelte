@@ -86,9 +86,33 @@
     await status.refresh();
   }
 
+  /** Les moteurs en service refusés au lancement : « Réinstaller » est ici, visible aussi en Essentiel. */
+  interface Refused {
+    damaged: { label: string; version: string }[];
+    running: boolean;
+    error: string | null;
+    offline: boolean;
+  }
+  let refused = $state<Refused | null>(null);
+
+  async function loadRefused() {
+    refused = await api<Refused>('engines/damaged');
+  }
+
+  async function reinstall() {
+    const out = await api('engines/reinstall', {});
+    if (!out.ok) await notice(t(out.error));
+    await loadRefused();
+  }
+
   onMount(() => {
     void load();
-    const timer = setInterval(() => void load(), 1500);
+    void loadRefused();
+    const timer = setInterval(() => {
+      void load();
+      // Les sommes ne sont relues qu'à la fin d'une réparation.
+      if (refused?.running) void loadRefused().then(() => status.refresh());
+    }, 1500);
     return () => clearInterval(timer);
   });
 
@@ -146,6 +170,19 @@
       {/each}
     </tbody>
   </table>
+  {#if refused?.running}
+    <p class="muted">{t('Réinstallation du moteur en cours…')}</p>
+  {:else if refused?.damaged.length}
+    {#each refused.damaged as d (d.label)}
+      <p class="bad">{t('{engine} {version} a été modifié depuis son installation : Scriibe ne le lance pas.', { engine: d.label, version: d.version })}</p>
+    {/each}
+    {#if refused.offline}
+      <p class="muted">{t('Hors ligne strict : décoche-le pour réinstaller.')}</p>
+    {:else}
+      <p><button onclick={() => void reinstall()}>{t('Réinstaller')}</button></p>
+    {/if}
+  {/if}
+  {#if refused?.error}<p class="bad">{t('Réinstallation du moteur impossible — {e}', { e: t(refused.error) })}</p>{/if}
   {#each s?.engine_notices ?? [] as notice (notice)}<p class="bad">{t(notice)}</p>{/each}
 </Card>
 

@@ -1186,7 +1186,7 @@
   "{engine} : aucune version précédente gardée": "{engine}: no se conserva ninguna versión anterior",
   "{engine} {previous} ne passe pas l'essai ({why}) : pas de retour, {current} reste en service": "{engine} {previous} no supera la prueba ({why}): no se vuelve atrás, {current} sigue en servicio",
   "{engine} a changé pendant l'essai : pas de retour": "{engine} ha cambiado durante la prueba: no se vuelve atrás",
-  "{engine} {version} a été modifié depuis son installation : réinstalle-le (Installation → Versions)": "{engine} {version} se ha modificado desde su instalación: reinstálalo (Instalación → Versiones)",
+  "{engine} {version} a été modifié depuis son installation : réinstalle-le ({carte:install-etat-de-linstallation})": "{engine} {version} se ha modificado desde su instalación: reinstálalo ({carte:install-etat-de-linstallation})",
   "Place insuffisante : {need} Mo nécessaires, {free} Mo libres": "Espacio insuficiente: se necesitan {need} MB, hay {free} MB libres",
   "fichier plus gros qu'annoncé (plus de {n} Mo) : téléchargement arrêté": "archivo más grande de lo anunciado (más de {n} MB): descarga detenida",
   "{engine} s'est arrêté au démarrage alors que le modèle est lisible : c'est le moteur qui ne démarre pas (voir {file})": "{engine} se ha detenido al arrancar aunque el modelo es legible: es el motor el que no arranca (consulta {file})",
@@ -1834,5 +1834,12 @@
   "macOS ne prend en compte cette autorisation qu’au démarrage de Scriibe : relance-le.": "macOS solo tiene en cuenta este permiso al iniciar Scriibe: reinícialo.",
   "Relancer Scriibe": "Reiniciar Scriibe",
   "autorisation inconnue": "permiso desconocido",
-  "le réglage n'a pas pu s'ouvrir": "no se pudo abrir el ajuste"
+  "le réglage n'a pas pu s'ouvrir": "no se pudo abrir el ajuste",
+  "Réinstallation du moteur en cours…": "Reinstalando el motor…",
+  "Moteur réinstallé : tu peux redicter.": "Motor reinstalado: ya puedes volver a dictar.",
+  "Réinstallation du moteur impossible — {e}": "No se ha podido reinstalar el motor: {e}",
+  "Hors ligne strict : décoche-le pour réinstaller.": "Sin conexión estricto: desmárcalo para reinstalar.",
+  "{engine} {version} a été modifié depuis son installation : Scriibe ne le lance pas.": "{engine} {version} se ha modificado desde su instalación: Scriibe no lo ejecuta.",
+  "{label} : ce programme n'est pas proposé sur ce système": "{label}: este programa no se ofrece en este sistema",
+  "{carte:install-etat-de-linstallation}": "{carte:install-etat-de-linstallation}"
 }

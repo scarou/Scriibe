@@ -16,6 +16,7 @@ use scriibe_engines::server::Runtime;
 use scriibe_engines::trial::{self, TrialError, RESERVE_LLAMA_PORT, RESERVE_WHISPER_PORT};
 use scriibe_engines::upstream;
 use scriibe_engines::whisper::{self, WhisperLauncher};
+use scriibe_platform::indicator::{Failure, FailureKind, IndicatorState};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -371,15 +372,7 @@ pub fn versions_view(id: &str) -> serde_json::Value {
     let variant = variant_in_service(&engines, id);
     let choice = engine_update::read_choice(&engines, id);
     let rows = engine_update::version_states(&engines, id, &variant, program_name(id), &upstream::listed(&engines, id));
-    // Le bouton du programme de cette variante sur ce système (`llama-server-mac`…) : c'est son identifiant que les actions envoient.
-    let program = super::catalog::ITEMS
-        .iter()
-        .find(|i| {
-            i.kind == "program"
-                && i.engine == Some((if id == "whisper" { "whisper" } else { "llama" }, variant.as_str()))
-                && super::downloads::offered(i.id)
-        })
-        .map(|i| i.id);
+    let program = program_item(id, &variant);
     serde_json::Value::Array(
         rows.into_iter()
             .map(|(l, state)| {
@@ -395,6 +388,139 @@ pub fn versions_view(id: &str) -> serde_json::Value {
 pub fn variant_in_service(engines: &Path, id: &str) -> String {
     let current = managed::current_folder(std::fs::read_to_string(engines.join(CURRENT_ENGINES_FILE)).ok().as_deref(), id);
     current.as_deref().and_then(|f| managed::describe_folder(f).1).unwrap_or_else(default_variant)
+}
+
+/// Le bouton du programme de cette variante sur ce système (`llama-server-mac`…) : c'est son identifiant que les actions envoient.
+fn program_item(id: &str, variant: &str) -> Option<&'static str> {
+    let engine = if id == "whisper" { "whisper" } else { "llama" };
+    super::catalog::ITEMS
+        .iter()
+        .find(|i| i.kind == "program" && i.engine == Some((engine, variant)) && super::downloads::offered(i.id))
+        .map(|i| i.id)
+}
+
+/// Un moteur géré en service que le lancement refuse (modifié, ou sans marque) : ce que « Réinstaller » remettra.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Damaged {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub version: String,
+    /// L'identifiant du bouton de téléchargement de sa variante ; `None` si ce système ne le propose pas.
+    pub program: Option<&'static str>,
+}
+
+/// Les moteurs en service refusés au lancement. Lit tous leurs fichiers (sommes) : à la demande, jamais en boucle.
+pub fn damaged(engines: &Path) -> Vec<Damaged> {
+    let text = std::fs::read_to_string(engines.join(CURRENT_ENGINES_FILE)).ok();
+    [("whisper", "whisper.cpp"), ("llama", "llama.cpp")]
+        .into_iter()
+        .filter_map(|(id, label)| {
+            let folder = managed::current_folder(text.as_deref(), id)?;
+            let path = engines.join(id).join(&folder);
+            // Un dossier disparu n'est pas « modifié » : le programme est alors « à installer ».
+            if !path.is_dir() || engine_update::verify_folder(&path, program_name(id), label).is_ok() {
+                return None;
+            }
+            let (version, variant) = managed::describe_folder(&folder);
+            let program = program_item(id, &variant.unwrap_or_else(default_variant));
+            Some(Damaged { id, label, version, program })
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct RepairState {
+    pub running: bool,
+    pub error: Option<String>,
+}
+
+static REPAIR: std::sync::Mutex<RepairState> = std::sync::Mutex::new(RepairState { running: false, error: None });
+
+pub fn repair_state() -> RepairState {
+    REPAIR.lock().unwrap_or_else(|p| p.into_inner()).clone()
+}
+
+fn set_repair(running: bool, error: Option<String>) {
+    *REPAIR.lock().unwrap_or_else(|p| p.into_inner()) = RepairState { running, error };
+}
+
+/// Ce qui refuse « Réinstaller » avant toute requête : « Hors ligne strict » (aucun programme ne se télécharge, même sur clic) ou une
+/// réparation déjà en cours.
+pub fn repair_refusal(strict: bool, running: bool) -> Option<&'static str> {
+    if strict {
+        Some(scriibe_core::offline::ENGINE_DOWNLOAD)
+    } else if running {
+        Some("déjà en cours")
+    } else {
+        None
+    }
+}
+
+/// « Réinstaller » (un clic, pastille ou « État de l'installation ») : chaque moteur refusé est retéléchargé, vérifié contre le manifeste
+/// signé et remis en service (`engine_update::repair_in_service`), en arrière-plan. La version en service si le manifeste la garde, sinon
+/// celle par défaut. La pastille dit la fin, sauf pendant une dictée.
+pub fn repair(
+    app: Arc<App>,
+    downloads_list: Arc<downloads::Downloads>,
+    installer: downloads::EngineInstaller,
+    overlay: Arc<crate::overlay::OverlayModel>,
+) -> Result<(), &'static str> {
+    {
+        let mut state = REPAIR.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(refusal) = repair_refusal(app.config.settings().strict_offline, state.running) {
+            return Err(refusal);
+        }
+        *state = RepairState { running: true, error: None };
+    }
+    overlay.flash(IndicatorState::Message("Réinstallation du moteur en cours…".into()), 6.0);
+    std::thread::spawn(move || {
+        let error = run_repair(&app, &downloads_list, installer).err();
+        if let Some(e) = &error {
+            app.log.write(&format!("moteurs: réinstallation impossible : {e}"));
+        }
+        set_repair(false, error.clone());
+        if app.controller.is_recording() || app.controller.is_busy() {
+            return;
+        }
+        match error {
+            None => overlay.flash(IndicatorState::Message("Moteur réinstallé : tu peux redicter.".into()), 6.0),
+            Some(e) => overlay.fail(Failure::new(FailureKind::Dictation, format!("Réinstallation du moteur impossible — {e}"))),
+        }
+    });
+    Ok(())
+}
+
+fn run_repair(app: &App, list: &Arc<downloads::Downloads>, installer: downloads::EngineInstaller) -> Result<(), String> {
+    let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
+    let data = app.config.folder().to_path_buf();
+    let mut items = Vec::new();
+    for engine in damaged(&engines) {
+        let program = engine.program.ok_or_else(|| format!("{} : ce programme n'est pas proposé sur ce système", engine.label))?;
+        let same = format!("{program}@{}", engine.version);
+        let (id, resolved) = match downloads::resolve(&same, &data) {
+            Ok(resolved) => (same, resolved),
+            // Une version que le manifeste ne garde plus : celle par défaut la remplace (essayée avant la bascule).
+            Err(_) => (program.to_string(), downloads::resolve(program, &data)?),
+        };
+        items.push((id, resolved));
+    }
+    let ids: Vec<String> = items.iter().map(|(id, _)| id.clone()).collect();
+    if ids.is_empty() {
+        return Ok(());
+    }
+    list.start_sequence(items, app.log.clone() as Arc<dyn Log>, installer)?;
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let progress = list.progress();
+        let pending = |id: &String| matches!(progress.get(id), Some(downloads::Progress::Running { .. } | downloads::Progress::Queued));
+        if !ids.iter().any(pending) {
+            let failed = ids.iter().find_map(|id| match progress.get(id) {
+                Some(downloads::Progress::Failed(e)) => Some(e.clone()),
+                _ => None,
+            });
+            return failed.map_or(Ok(()), Err);
+        }
+    }
 }
 
 /// La variante à montrer quand aucun moteur géré n'est en service : celle du processeur (Metal sur Mac).
@@ -570,5 +696,34 @@ mod tests {
         assert!(!vulkan_proposed(true, Some("vulkan"), true), "déjà Vulkan");
         assert!(!vulkan_proposed(true, None, true), "pas de moteur géré en service");
         assert!(!vulkan_proposed(false, Some("cpu"), true), "pas de variante Vulkan pour ce système");
+    }
+
+    #[test]
+    fn a_versioned_folder_without_mark_is_reported_with_its_repair_button() {
+        let engines = std::env::temp_dir().join(format!("scriibe-abimes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&engines);
+        let variant = default_variant();
+        for id in ["whisper", "llama"] {
+            let folder = engines.join(id).join(format!("b1-{variant}"));
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join(program_name(id)), "programme").unwrap();
+        }
+        let current = serde_json::json!({"whisper": format!("b1-{variant}"), "llama": format!("b1-{variant}")});
+        std::fs::write(engines.join(CURRENT_ENGINES_FILE), current.to_string()).unwrap();
+        // Les deux refusés à la fois, chacun avec son bouton et sa version.
+        let found = damaged(&engines);
+        assert_eq!(found.iter().map(|d| (d.id, d.version.as_str())).collect::<Vec<_>>(), [("whisper", "b1"), ("llama", "b1")]);
+        assert!(found.iter().all(|d| d.program.is_some()), "{found:?}");
+        // Rien en service : rien à réparer.
+        std::fs::remove_file(engines.join(CURRENT_ENGINES_FILE)).unwrap();
+        assert!(damaged(&engines).is_empty());
+        let _ = std::fs::remove_dir_all(&engines);
+    }
+
+    #[test]
+    fn strict_offline_refuses_the_repair_before_any_download() {
+        assert_eq!(repair_refusal(true, false), Some(scriibe_core::offline::ENGINE_DOWNLOAD));
+        assert_eq!(repair_refusal(false, true), Some("déjà en cours"));
+        assert_eq!(repair_refusal(false, false), None);
     }
 }

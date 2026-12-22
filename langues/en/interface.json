@@ -1186,7 +1186,7 @@
   "{engine} : aucune version précédente gardée": "{engine}: no previous version kept",
   "{engine} {previous} ne passe pas l'essai ({why}) : pas de retour, {current} reste en service": "{engine} {previous} does not pass the trial ({why}): not going back, {current} stays in service",
   "{engine} a changé pendant l'essai : pas de retour": "{engine} changed during the trial: not going back",
-  "{engine} {version} a été modifié depuis son installation : réinstalle-le (Installation → Versions)": "{engine} {version} has been modified since it was installed: reinstall it (Installation → Versions)",
+  "{engine} {version} a été modifié depuis son installation : réinstalle-le ({carte:install-etat-de-linstallation})": "{engine} {version} has been modified since it was installed: reinstall it ({carte:install-etat-de-linstallation})",
   "Place insuffisante : {need} Mo nécessaires, {free} Mo libres": "Not enough space: {need} MB needed, {free} MB free",
   "fichier plus gros qu'annoncé (plus de {n} Mo) : téléchargement arrêté": "file bigger than announced (more than {n} MB): download stopped",
   "{engine} s'est arrêté au démarrage alors que le modèle est lisible : c'est le moteur qui ne démarre pas (voir {file})": "{engine} stopped at startup although the model is readable: the engine itself does not start (see {file})",
@@ -1822,5 +1822,12 @@
   "macOS ne prend en compte cette autorisation qu’au démarrage de Scriibe : relance-le.": "macOS only takes this permission into account when Scriibe starts: relaunch it.",
   "Relancer Scriibe": "Relaunch Scriibe",
   "autorisation inconnue": "unknown permission",
-  "le réglage n'a pas pu s'ouvrir": "the setting could not be opened"
+  "le réglage n'a pas pu s'ouvrir": "the setting could not be opened",
+  "Réinstallation du moteur en cours…": "Reinstalling the engine…",
+  "Moteur réinstallé : tu peux redicter.": "Engine reinstalled: you can dictate again.",
+  "Réinstallation du moteur impossible — {e}": "Could not reinstall the engine — {e}",
+  "Hors ligne strict : décoche-le pour réinstaller.": "Strict offline: untick it to reinstall.",
+  "{engine} {version} a été modifié depuis son installation : Scriibe ne le lance pas.": "{engine} {version} has been modified since it was installed: Scriibe does not run it.",
+  "{label} : ce programme n'est pas proposé sur ce système": "{label}: this program is not offered on this system",
+  "{carte:install-etat-de-linstallation}": "{carte:install-etat-de-linstallation}"
 }

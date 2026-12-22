@@ -931,6 +931,15 @@ fn handle(ctx: &Context, mut request: Request) {
             let id = input["id"].as_str().unwrap_or("");
             ok(request, engines_step::versions_view(id))
         }
+        // Les moteurs en service refusés au lancement, et « Réinstaller » (un clic : pastille d'erreur et « État de l'installation »).
+        (Method::Get, "api/engines/damaged") => ok(request, damaged_view(ctx)),
+        (Method::Post, "api/engines/reinstall") => {
+            let app = ctx.app.clone();
+            match engines_step::repair(app, ctx.downloads.clone(), ctx.engine_installer.clone(), ctx.overlay.clone()) {
+                Ok(()) => ok(request, json!({"ok": true})),
+                Err(message) => fail(request, 409, message),
+            }
+        }
         (Method::Post, "api/engines/back") => {
             let id = input["id"].as_str().unwrap_or("");
             match engines_step::go_back(&ctx.app, id) {
@@ -1578,6 +1587,11 @@ fn overlay_view(ctx: &Context) -> Value {
     let settings = ctx.app.config.settings();
     let mut view = ctx.overlay.snapshot().json();
     view["os"] = json!(std::env::consts::OS);
+    // Un moteur refusé : la pastille propose « Réinstaller » (ou dit pourquoi elle ne le peut pas).
+    let shown = view["error"]["message"].as_str().or_else(|| view["message"].as_str()).unwrap_or("");
+    if shown.contains(scriibe_engines::engine_update::MODIFIED_MARKER) {
+        view["repair"] = json!({"offline": settings.strict_offline});
+    }
     view["appearance"] = json!({
         "enabled": settings.overlay_enabled,
         "style": settings.capture_style,
@@ -1588,6 +1602,19 @@ fn overlay_view(ctx: &Context) -> Value {
         "opacity": settings.capture_opacity,
     });
     view
+}
+
+/// La carte « État de l'installation » : les moteurs refusés (sommes lues hors réparation seulement) et la réparation en cours ou ratée.
+fn damaged_view(ctx: &Context) -> Value {
+    let repair = engines_step::repair_state();
+    let engines = scriibe_engines::engines_folder().filter(|_| !repair.running);
+    let damaged: Vec<Value> = engines
+        .map(|e| engines_step::damaged(&e))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|d| json!({"label": d.label, "version": d.version}))
+        .collect();
+    json!({"damaged": damaged, "running": repair.running, "error": repair.error, "offline": ctx.app.config.settings().strict_offline})
 }
 
 /// L'assistant de premier lancement : la machine mesurée (une fois), les chaînes proposées et celle qui est conseillée.

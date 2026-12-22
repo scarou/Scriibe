@@ -5,7 +5,7 @@
 use scriibe_core::menus;
 use scriibe_core::microphone::MicLevel;
 use scriibe_core::settings::CapturePosition;
-use scriibe_platform::indicator::{Failure, Indicator, IndicatorState};
+use scriibe_platform::indicator::{Failure, FailureKind, Indicator, IndicatorState};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -196,6 +196,12 @@ impl OverlayModel {
     /// Affiche `state` pendant `seconds`. Un message qui cite une carte garde la dernière mesure de sa capsule quand il en remplace un autre
     /// (la page ne renvoie sa taille que si elle change : sans cela la fenêtre resterait grande et insensible à la souris).
     pub fn flash(&self, state: IndicatorState, seconds: f64) {
+        // Un moteur refusé reste à l'écran, avec son bouton « Réinstaller » : un message de quelques secondes le perdrait.
+        if let IndicatorState::Message(text) = &state {
+            if text.contains(scriibe_engines::engine_update::MODIFIED_MARKER) {
+                return self.fail(Failure::new(FailureKind::Dictation, text.clone()));
+            }
+        }
         let kept = {
             let inner = self.lock();
             if cites(&inner.state) {
@@ -368,7 +374,6 @@ impl Indicator for LoggedIndicator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use scriibe_platform::indicator::FailureKind;
     use scriibe_platform::testing::FakeIndicator;
 
     #[test]
@@ -613,5 +618,15 @@ mod tests {
         model.show(IndicatorState::Working);
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(model.snapshot().state, IndicatorState::Working, "l'aperçu n'écrase pas l'état d'une vraie dictée");
+    }
+
+    #[test]
+    fn a_refused_engine_message_stays_on_screen() {
+        let model = OverlayModel::default();
+        let text = "Collé sans mise au propre (llama.cpp b1 a été modifié depuis son installation : réinstalle-le)";
+        model.flash(IndicatorState::Message(text.into()), 0.0);
+        let snapshot = model.snapshot_at(Instant::now() + Duration::from_secs(60));
+        assert_eq!(snapshot.failure, Some(Failure::new(FailureKind::Dictation, text)));
+        assert!(snapshot.visible());
     }
 }

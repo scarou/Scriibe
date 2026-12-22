@@ -14,6 +14,8 @@
     error?: { kind: 'not_recognised' | 'not_done' | 'dictation'; message: string } | null;
     /** « windows », « macos » ou « linux » : la couleur de la marque (absent dans les illustrations de l'Aide). */
     os?: string;
+    /** Le message dit qu'un moteur est refusé : bouton « Réinstaller », ou `offline` (hors ligne strict) qui l'interdit. */
+    repair?: { offline: boolean } | null;
     appearance: {
       enabled: boolean;
       style: CaptureStyle;
@@ -56,7 +58,9 @@
   let headline = $derived(
     selfTitled && err ? t(err.message) : err?.kind === 'not_recognised' ? t('Commande non reconnue') : err?.kind === 'not_done' ? t('Commande non faite') : '',
   );
-  let detail = $derived(err && !selfTitled ? stripTitle(t(err.message), headline) : '');
+  // À côté du bouton « Réinstaller », le chemin du menu cité par le message est de trop (et la capsule dépasserait sa fenêtre) : la capsule
+  // reste cliquable et ouvre la même carte.
+  let detail = $derived(err && !selfTitled ? stripTitle(t(err.message), headline).replace(v.repair ? ` (${t('{carte:install-etat-de-linstallation}')})` : '', '') : '');
   let showDetail = $derived(detail !== '' && detail !== headline);
   // Un message qui cite une page ou une carte (jeton) : un clic sur la pastille ouvre la fenêtre de Scriibe à cet endroit.
   let target = $derived(inline ? null : firstTarget(err ? err.message : v.state === 'message' ? (v.message ?? '') : ''));
@@ -101,6 +105,11 @@
     }
   }
 
+  function reinstall(e: Event) {
+    e.stopPropagation();
+    void api('engines/reinstall', {}).catch(() => {});
+  }
+
   function dismiss() {
     void api('overlay/dismiss', {}).catch(() => {});
   }
@@ -121,6 +130,8 @@
           <span class="body">
             {#if headline}<span class="text">{headline}</span>{/if}
             {#if showDetail}<span class="detail" class:soft={!!headline}>{detail}</span>{/if}
+            {#if v.repair?.offline}<span class="detail soft">{t('Hors ligne strict : décoche-le pour réinstaller.')}</span>
+            {:else if v.repair}<button class="repair" type="button" onclick={reinstall} onkeydown={(e) => e.stopPropagation()}>{t('Réinstaller')}</button>{/if}
           </span>
           <button class="close" type="button" aria-label={t('Fermer')} onclick={(e) => { e.stopPropagation(); dismiss(); }}>✕</button>
         </div>
@@ -184,6 +195,8 @@
   .text.soft { opacity: 0.85; }
   .failure .body { display: flex; flex-direction: column; gap: 3px; }
   .failure .detail.soft { font-weight: 500; opacity: 0.9; }
+  .repair { align-self: flex-start; margin-top: 2px; padding: 5px 12px; border: 0; border-radius: 999px; background: #fff; color: #222; font: inherit; font-size: 12px; cursor: pointer; }
+  .repair:hover, .repair:focus-visible { background: #eee; outline: none; }
   .close { flex: none; width: 24px; height: 24px; margin: -4px -8px -4px 2px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
   .close:hover, .close:focus-visible { background: rgba(255, 255, 255, 0.25); outline: none; }
   .icon { font-weight: 800; }

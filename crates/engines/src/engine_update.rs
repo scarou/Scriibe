@@ -179,10 +179,15 @@ fn is_intact(folder: &Path, program: &str) -> bool {
 
 /// Le message d'un moteur modifié depuis son installation, **avec ses valeurs** : la page le reconnaît par ce modèle
 /// (`langues/en/interface.json`, même texte).
-pub const MODIFIED: &str = "{engine} {version} a été modifié depuis son installation : réinstalle-le (Installation → Versions)";
+pub const MODIFIED: &str =
+    "{engine} {version} a été modifié depuis son installation : réinstalle-le ({carte:install-etat-de-linstallation})";
 
-/// Contrôle avant le lancement d'un moteur **géré** (au démarrage du serveur, pas à chaque dictée). Un dossier sans marque n'est pas jugé
-/// (moteur d'avant les marques) ; une ancienne marque est acceptée si le programme est conforme, puis réécrite au nouveau format ; une
+/// Le morceau fixe de `MODIFIED` : un message qui le contient (seul ou dans « Collé sans mise au propre (…) ») propose « Réinstaller ».
+pub const MODIFIED_MARKER: &str = "a été modifié depuis son installation";
+
+/// Contrôle avant le lancement d'un moteur **géré** (au démarrage du serveur, pas à chaque dictée). Un dossier **versionné** sans marque
+/// (supprimée, illisible, ou installé par la 0.16.0, d'avant les marques) est **refusé** ; « Réinstaller » le répare. Seul l'ancien
+/// rangement (`engines/<id>/`) n'est pas jugé ; une ancienne marque est acceptée si le programme est conforme, puis réécrite au nouveau format ; une
 /// marque au nouveau format exige tous les fichiers intacts et aucun exécutable ajouté. `Err` : le message à montrer.
 pub fn verify_folder(folder: &Path, program: &str, label: &str) -> Result<(), String> {
     let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
