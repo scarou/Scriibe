@@ -1367,6 +1367,7 @@
   "Plus précis, plus lent.": "More accurate, slower.",
   "Modèle Whisper « large-v3-turbo » (quantifié) — recommandé": "Whisper “large-v3-turbo” model (quantized) — recommended",
   "Le plus précis ; pour une machine puissante (carte graphique, 12 Go de mémoire ou plus). Plus lourd et plus lent sur le processeur seul.": "The most accurate; for a powerful machine (graphics card, 12 GB of memory or more). Heavier and slower on the processor alone.",
+  "Il manque la clé de ce moteur en ligne : enregistre-la dans Profil.": "This online engine’s key is missing: save it in Profile.",
   "Il manque la clé du moteur en ligne (Deepgram) : enregistre-la dans Profil, ou choisis une chaîne Whisper sur cet ordinateur.": "The online engine’s key (Deepgram) is missing: save it in Profile, or pick a Whisper chain on this computer.",
   "Il manque le moteur de transcription (whisper-server) : installe-le dans {page:engines}.": "The transcription engine (whisper-server) is missing: install it in {page:engines}.",
   "Il manque un modèle de transcription : installe-en un dans {page:engines}.": "A transcription model is missing: install one in {page:engines}.",

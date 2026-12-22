@@ -262,6 +262,25 @@ pub fn unfinished(settings: &AppSettings, have: Installed) -> Option<&'static st
     }
 }
 
+/// Pourquoi ce moteur de transcription n'est pas utilisable maintenant (une phrase simple, traduite par la page), ou `None` : prêt. Se lit
+/// sur les capacités : un moteur hors de l'ordinateur est refusé en hors ligne strict, sinon il lui faut sa clé ; un moteur local, son
+/// programme et un modèle. Ne contient jamais la clé, ni une partie de la clé.
+pub fn engine_unavailable(settings: &AppSettings, engine: TranscriptionEngine, have: Installed) -> Option<&'static str> {
+    let caps = engine.caps();
+    if settings.strict_offline && !caps.local {
+        return Some(offline::DEEPGRAM);
+    }
+    if !caps.local {
+        return (!have.deepgram_key).then_some("Il manque la clé de ce moteur en ligne : enregistre-la dans Profil.");
+    }
+    match (have.whisper_binary, have.whisper_model) {
+        (true, true) => None,
+        (false, true) => Some("Il manque le moteur de transcription (whisper-server) : installe-le dans {page:engines}."),
+        (true, false) => Some("Il manque un modèle de transcription : installe-en un dans {page:engines}."),
+        (false, false) => Some("Il manque le moteur et un modèle de transcription : installe-les dans {page:engines}."),
+    }
+}
+
 /// Les programmes des chaînes sont nommés comme sous Windows ; chaque système a les siens au catalogue (`downloads::offered`). Pas de
 /// llama.cpp Vulkan hors de Windows : la version processeur sous Linux, Metal sur Mac (programmes du Mac au catalogue depuis le lot 3,
 /// plus de Homebrew).

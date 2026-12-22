@@ -2,11 +2,13 @@ import type { Status } from './api';
 import { type BenchResult, normalizedText } from './benchflow';
 import { base, fmt } from './format';
 import { setupSummary } from './setup';
+import { speechEnginesLine } from './speech';
 
 /** Le rapport que l'auteur copie et colle dans la conversation : état, résultats du banc, journal. */
 export function buildReport(s: Status, results: BenchResult[], devices: string[], log: string[]): string {
   let r = `Rapport Scriibe — version ${s.version}\n`;
   r += `Touche : ${s.dictation_label ?? s.hotkey}${(s.translate_label ?? 'Maj') ? ` (traduction : ${s.translate_label ?? 'Maj'})` : ''} ; transcription : ${s.transcription} ; mise au propre : ${s.cleanup_label}\n`;
+  r += speechEnginesLine(s);
   r += `whisper-server : ${s.whisper.binary ? 'oui' : 'non'} ; modèles Whisper : ${s.whisper.models.map(base).join(', ') || 'aucun'}\n`;
   r += `llama-server : ${s.llama.binary ? 'oui' : 'non'} ; modèles GGUF : ${s.llama.models.map(base).join(', ') || 'aucun'}\n`;
   r += `Micros : ${s.microphones.join(' | ') || 'aucun'}${s.keys_error ? '\nTouche globale : ' + s.keys_error : ''}\n`;

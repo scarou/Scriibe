@@ -49,6 +49,11 @@ export const needLabels: Record<string, string> = {
   'gemma-4-e4b': tx('Modèle de mise au propre « Gemma 4 E4B » (français-anglais) — recommandé'),
 };
 
+/** Les modèles d'un moteur de transcription d'après `speech_engines` ; sans liste (serveur plus ancien), ceux de Whisper de l'ancien champ. */
+function speechModels(s: Status, id: 'whisper' | 'deepgram'): string[] {
+  return s.speech_engines?.find((e) => e.id === id)?.models ?? (id === 'whisper' ? s.whisper.models : []);
+}
+
 const has = (paths: string[], part: string) => paths.some((p) => p.toLowerCase().includes(part));
 
 /** Est-ce que cet élément est déjà installé ? (Pour llama-server Vulkan, la présence du programme suffit : la version se choisit à la page Installation.) */
@@ -59,11 +64,11 @@ export function isInstalled(id: string, s: Status): boolean {
     case 'whisper-server-linux':
       return !!s.whisper.binary;
     case 'whisper-base':
-      return has(s.whisper.models, 'ggml-base');
+      return has(speechModels(s, 'whisper'), 'ggml-base');
     case 'whisper-small':
-      return has(s.whisper.models, 'ggml-small');
+      return has(speechModels(s, 'whisper'), 'ggml-small');
     case 'whisper-turbo':
-      return has(s.whisper.models, 'large-v3-turbo');
+      return has(speechModels(s, 'whisper'), 'large-v3-turbo');
     case 'llama-server':
     case 'llama-server-mac':
     case 'llama-server-linux':

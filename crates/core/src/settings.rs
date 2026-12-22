@@ -116,6 +116,9 @@ pub enum TranscriptionEngine {
 }
 
 impl TranscriptionEngine {
+    /// Les moteurs de transcription connus, dans l'ordre où la page les liste.
+    pub const ALL: [TranscriptionEngine; 2] = [Self::Whisper, Self::Deepgram];
+
     pub fn is_local(self) -> bool {
         self.caps().local
     }
