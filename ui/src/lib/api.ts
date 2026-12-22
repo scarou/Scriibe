@@ -124,6 +124,8 @@ export interface SpeechEngineStatus {
   available: boolean;
   /** Pourquoi il n'est pas utilisable (phrase française, traduite à l'affichage) ; `null` quand il l'est. */
   reason: string | null;
+  /** Vrai : la voix reste sur cet ordinateur ; faux : elle part chez un service en ligne. */
+  local: boolean;
   models: string[];
   chosen: boolean;
 }

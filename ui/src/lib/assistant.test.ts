@@ -38,8 +38,8 @@ describe('moteurs de transcription (speech_engines)', () => {
   const engines = (over: Partial<Status> = {}) =>
     status({
       speech_engines: [
-        { id: 'whisper', available: true, reason: null, models: ['C:\\m\\ggml-small.bin'], chosen: true },
-        { id: 'deepgram', available: false, reason: 'Il manque la clé de ce moteur en ligne : enregistre-la dans Profil.', models: ['nova-3'], chosen: false },
+        { id: 'whisper', available: true, reason: null, local: true, models: ['C:\\m\\ggml-small.bin'], chosen: true },
+        { id: 'deepgram', available: false, reason: 'Il manque la clé de ce moteur en ligne : enregistre-la dans Profil.', local: false, models: ['nova-3'], chosen: false },
       ],
       ...over,
     });
@@ -50,7 +50,7 @@ describe('moteurs de transcription (speech_engines)', () => {
   });
   it('transcriptionReady suit le moteur choisi, avec l’ancienne règle sans liste', () => {
     expect(transcriptionReady(engines(), 'whisper')).toBe(true);
-    const deepgramChosen = engines({ speech_engines: [{ id: 'deepgram', available: false, reason: 'x', models: [], chosen: true }] });
+    const deepgramChosen = engines({ speech_engines: [{ id: 'deepgram', available: false, reason: 'x', local: false, models: [], chosen: true }] });
     expect(transcriptionReady(deepgramChosen, 'deepgram')).toBe(false);
     expect(transcriptionReady(status(), 'whisper')).toBe(true);
     expect(transcriptionReady(status(), 'deepgram')).toBe(false);
@@ -59,7 +59,7 @@ describe('moteurs de transcription (speech_engines)', () => {
     const line = speechEnginesLine(engines());
     expect(line).toBe('Moteurs de transcription : whisper (choisi) : prêt ; deepgram : indisponible, Il manque la clé de ce moteur en ligne : enregistre-la dans Profil.\n');
     expect(speechEnginesLine(status())).toBe('');
-    const page = speechEnginesLine(engines({ speech_engines: [{ id: 'whisper', available: false, reason: 'Installe-le dans {page:engines}.', models: [], chosen: true }] }));
+    const page = speechEnginesLine(engines({ speech_engines: [{ id: 'whisper', available: false, reason: 'Installe-le dans {page:engines}.', local: true, models: [], chosen: true }] }));
     expect(page).not.toContain('{page:');
   });
 });

@@ -17,6 +17,7 @@
   import { engineGroups, isLocalAddress, offlineView } from '../lib/offline';
   import UnslothCatalog from '../components/UnslothCatalog.svelte';
   import { settings } from '../lib/settings.svelte';
+  import { speechEngineList, speechEngineName, transcriptionLocal } from '../lib/speech';
   import { status } from '../lib/status.svelte';
   import { view } from '../lib/view.svelte';
 
@@ -79,11 +80,18 @@
           : null,
   );
   let localModel = $derived(localEngine && v ? String(v[localEngine.model] ?? '') : '');
+  /** Les moteurs de transcription (liste de `api/status`) et si le choisi garde la voix sur cet ordinateur. */
+  let engines = $derived(s && v ? speechEngineList(s, v.transcriptionEngine) : []);
+  let transcriptionIsLocal = $derived(transcriptionLocal(engines, v?.transcriptionEngine ?? ''));
+  /** Un moteur indisponible, grisé s'il n'est pas déjà celui qui est choisi (le choisi reste sélectionné, avec sa raison dessous). */
+  let engineReasons = $derived(
+    engines.filter((e) => !e.available && e.reason && !(e.id === v?.transcriptionEngine && offline.transcriptionRefused)),
+  );
   /** « Hors ligne strict » : ce qui est grisé ou signalé. */
   let offline = $derived(
     offlineView(
       !!v?.strictOffline,
-      v?.transcriptionEngine ?? '',
+      transcriptionIsLocal,
       v?.cleanupEngine ?? '',
       localEngine && v ? String(v[localEngine.url] ?? '') : null,
     ),
@@ -195,7 +203,7 @@
   {#if section === 'engines'}
   <Card id="moteurs" title={t('Transcription et mise au propre')} help="privacy" intro={t('Où passent ta voix et ton texte : « Local » veut dire sur cet ordinateur, sans Internet ; « Cloud », chez un service en ligne. Le local reste la priorité ; le cloud sert de dépannage quand l’ordinateur est trop lent.')}>
     <p class="summary"><b>{t('Ce qui tourne quand tu dictes :')}</b>
-      {t('transcription')} {v.transcriptionEngine === 'whisper' ? t('Local') : t('Cloud')}
+      {t('transcription')} {speechEngineName(v.transcriptionEngine)} ({transcriptionIsLocal ? t('Local') : t('Cloud')})
       · {t('mise au propre')} {v.cleanupEngine === 'none' ? t('aucune') : v.cleanupEngine === 'openRouter' ? t('Cloud') : t('Local')}</p>
     <div class="setting stack">
       <label><input type="checkbox" checked={!!v.strictOffline} onchange={(e) => settings.change({ strictOffline: e.currentTarget.checked })} />
@@ -212,8 +220,11 @@
     <div class="row">
       <label>{t('Transcription :')}
         <select value={v.transcriptionEngine} onchange={(e) => settings.change({ transcriptionEngine: e.currentTarget.value as never })}>
-          <option value="whisper">{t('Whisper (sur cet ordinateur)')}</option>
-          <option value="deepgram" disabled={offline.disableDeepgram}>{offline.disableDeepgram ? t('{label} — refusé en hors ligne strict', { label: t('Deepgram (cloud)') }) : t('Deepgram (cloud)')}</option>
+          {#each engines as e (e.id)}
+            {@const name = e.id === 'whisper' ? t('Whisper (sur cet ordinateur)') : e.id === 'deepgram' ? t('Deepgram (cloud)') : speechEngineName(e.id)}
+            {@const blocked = !e.available && e.id !== v.transcriptionEngine}
+            <option value={e.id} disabled={blocked || (!e.local && offline.disableOnlineTranscription && e.id !== v.transcriptionEngine)}>{blocked ? t('{label} — indisponible', { label: name }) : name}</option>
+          {/each}
         </select>
       </label>
       {#if v.transcriptionEngine === 'whisper'}
@@ -234,6 +245,8 @@
         </label>
       {/if}
     </div>
+    {#if !transcriptionIsLocal}<p class="warn" data-testid="online-voice">{t('Ta voix part chez {engine}, un service en ligne.', { engine: speechEngineName(v.transcriptionEngine) })}</p>{/if}
+    {#each engineReasons as e (e.id)}<p class="muted" data-testid="engine-reason">{speechEngineName(e.id)} : {t(e.reason ?? '')}</p>{/each}
     {#if v.transcriptionEngine === 'whisper'}
       {#if engineVersionLine(s.whisper.engine, t)}<p class="muted" data-testid="whisper-version">{engineVersionLine(s.whisper.engine, t)}</p>{/if}
       <div class="row">

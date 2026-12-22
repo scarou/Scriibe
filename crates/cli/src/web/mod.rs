@@ -1458,7 +1458,7 @@ fn speech_engines_view(settings: &AppSettings, whisper_models: &[String], have: 
                 _ if settings.transcription_model.is_empty() => Vec::new(),
                 _ => vec![settings.transcription_model.clone()],
             };
-            json!({"id": engine.id(), "available": reason.is_none(), "reason": reason, "models": models,
+            json!({"id": engine.id(), "available": reason.is_none(), "reason": reason, "local": engine.caps().local, "models": models,
                    "chosen": engine == settings.transcription_engine})
         })
         .collect()
@@ -2398,6 +2398,11 @@ mod tests {
         assert_eq!(list[0]["available"], true);
         assert_eq!(list[0]["reason"], Value::Null);
         assert_eq!(list[0]["chosen"], true);
+        assert_eq!(
+            (list[0]["local"].as_bool(), list[1]["local"].as_bool()),
+            (Some(true), Some(false)),
+            "la voix part chez Deepgram seulement"
+        );
         assert_eq!(list[0]["models"], json!(["ggml-base.bin"]));
         assert_eq!(list[1]["available"], false, "Deepgram sans clé");
         assert_eq!(list[1]["chosen"], false);

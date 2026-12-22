@@ -12,6 +12,7 @@
   import type { HelpId } from '../lib/help';
   import { nav } from '../lib/nav.svelte';
   import { settings } from '../lib/settings.svelte';
+  import { speechEngineList, transcriptionLocal } from '../lib/speech';
   import { status } from '../lib/status.svelte';
 
   /** L'Aide : le texte vient de `langues/<code>/aide.md` (Markdown, voir `lib/aide.ts`) ; cette page le range en rubriques, le cherche et l'adapte au système et aux réglages. */
@@ -70,9 +71,11 @@
     if (keys) flags.push('keys');
     if (v) {
       const local = v.cleanupEngine === 'llamaCpp' || v.cleanupEngine === 'lmStudio' || v.cleanupEngine === 'unsloth' || v.cleanupEngine === 'ollama';
-      flags.push('settings', v.transcriptionEngine === 'whisper' ? 'whisper' : 'deepgram');
+      // Les drapeaux de l'Aide gardent leurs noms (`whisper` : voix sur cet ordinateur, `deepgram` : en ligne) ; ils se lisent sur la liste des moteurs.
+      const voiceStaysHere = transcriptionLocal(s ? speechEngineList(s, v.transcriptionEngine) : [], v.transcriptionEngine);
+      flags.push('settings', voiceStaysHere ? 'whisper' : 'deepgram');
       flags.push(v.cleanupEngine === 'none' ? 'cleanup-none' : local ? 'cleanup-local' : 'cleanup-online');
-      if (v.transcriptionEngine === 'whisper' && local) flags.push('all-local');
+      if (voiceStaysHere && local) flags.push('all-local');
     }
     return JSON.stringify({ flags, values: { dictate, translate, command, keys, language, typingWPM: String(v?.typingWPM ?? 40) } });
   });
