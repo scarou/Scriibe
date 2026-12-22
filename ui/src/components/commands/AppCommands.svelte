@@ -5,7 +5,7 @@
   import { i18n, t } from '../../lib/i18n.svelte';
   import '../commands/commands.css';
   import { onMount } from 'svelte';
-  import { isOff, takenMessage, snippetPhraseMessage, nameOf, labelOf, type AppsView, type Check, type VoiceApp } from './shared';
+  import { isOff, takenMessage, snippetPhraseMessage, namesOf, nameTaker, nameOf, labelOf, type AppsView, type Check, type VoiceApp } from './shared';
   import CommandSwitch from './CommandSwitch.svelte';
 
   let v = $derived(settings.value);
@@ -47,6 +47,8 @@
   /** L'application choisie dans la liste, et ce qu'on dirait pour l'ouvrir (son nom est proposé d'office). */
   const chosen = $derived(installed.find((a) => a.id === appDraft.appId));
   const alreadyListed = $derived(chosen ? voiceApps.find((a) => a.appId === chosen.id) : undefined);
+  /** L'application de la liste qui se dit déjà par le nom proposé : les phrases de la nouvelle seraient toutes écartées. */
+  const takenBy = $derived(chosen && !alreadyListed ? nameTaker(voiceApps, chosen.name) : undefined);
   const previewPhrases = $derived(chosen ? openers.slice(0, 3).map((o) => o + ' ' + chosen.name) : []);
 
   async function addApp() {
@@ -57,6 +59,10 @@
     }
     if (alreadyListed) {
       appError = t('Cette application est déjà dans la liste (« {name} »).', { name: alreadyListed.name });
+      return;
+    }
+    if (takenBy) {
+      appError = t('« {name} » sert déjà à l’application « {app} ».', { name: app.name, app: takenBy.name });
       return;
     }
     // Aucune phrase à écrire : l'application se dit par les mots d'ouverture et son nom ; les phrases libres s'ajoutent ensuite sur sa carte.
@@ -82,9 +88,6 @@
     if (!a.phrases.some((p) => p.toLowerCase() === check.phrase!.toLowerCase())) await updateApp(a.id, { phrases: [...a.phrases, check.phrase!] });
   }
 
-  /** Les noms à dire : ceux de la liste, sinon le nom de l'application. */
-  const namesOf = (a: VoiceApp) => (a.names && a.names.length > 0 ? a.names : [a.name]);
-
   async function addName(a: VoiceApp) {
     const key = a.id + ':name';
     const typed = (drafts[key] ?? '').trim().replace(/\s+/g, ' ');
@@ -92,7 +95,7 @@
     drafts[key] = '';
     const names = namesOf(a);
     // Un nom déjà dit pour une autre application ferait écarter ses phrases : on le refuse en disant à qui il sert.
-    const other = voiceApps.find((x) => x.id !== a.id && namesOf(x).some((n) => n.toLowerCase() === typed.toLowerCase()));
+    const other = nameTaker(voiceApps, typed, a.id);
     if (other) {
       errors[key] = t('« {name} » sert déjà à l’application « {app} ».', { name: typed, app: other.name });
       drafts[key] = typed;
@@ -108,6 +111,8 @@
   const setOpeners = (list: string[] | null) => settings.change({ voiceAppOpeners: list });
 
   async function addOpener() {
+    // Tant que la liste n'est pas lue, ajouter un mot remplacerait les mots proposés par ce seul mot.
+    if (!view) return;
     const typed = (drafts['openers'] ?? '').trim().replace(/\s+/g, ' ');
     if (!typed) return;
     drafts['openers'] = '';
@@ -139,8 +144,8 @@
         {#each openers as o, i (o)}
           <span class="chip">{o}<button class="x" title={t('Retirer')} onclick={() => setOpeners(openers.filter((_, j) => j !== i))}>×</button></span>
         {/each}
-        <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Ajouter un mot d’ouverture')} bind:value={drafts['openers']} onkeydown={(e) => e.key === 'Enter' && addOpener()} />
-        <button onclick={addOpener} disabled={!(drafts['openers'] ?? '').trim()}>{t('Ajouter')}</button>
+        <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Ajouter un mot d’ouverture')} bind:value={drafts['openers']} disabled={!view} onkeydown={(e) => e.key === 'Enter' && addOpener()} />
+        <button onclick={addOpener} disabled={!view || !(drafts['openers'] ?? '').trim()}>{t('Ajouter')}</button>
         {#if customOpeners}<button class="link" onclick={() => setOpeners(null)}>{t('Rétablir les mots proposés')}</button>{/if}
       </div>
     </div>
@@ -186,9 +191,10 @@
           <option value="">{t('Choisir une application…')}</option>
           {#each installed as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
         </select>
-        <button onclick={addApp} disabled={!chosen || !!alreadyListed}>{t('Ajouter l’application')}</button>
+        <button onclick={addApp} disabled={!chosen || !!alreadyListed || !!takenBy}>{t('Ajouter l’application')}</button>
       </div>
       {#if chosen && alreadyListed}<p class="error nomargin">{t('Cette application est déjà dans la liste (« {name} »).', { name: alreadyListed.name })}</p>
+      {:else if chosen && takenBy}<p class="error nomargin">{t('« {name} » sert déjà à l’application « {app} ».', { name: chosen.name, app: takenBy.name })}</p>
       {:else if chosen}<p class="muted nomargin">{t('Nom à dire : « {name} » (modifiable ensuite). Exemples : {examples}', { name: chosen.name, examples: previewPhrases.map((p) => '« ' + p + ' »').join(', ') })}</p>{/if}
       {#if appError}<p class="error nomargin">{appError}</p>{/if}
     </div>

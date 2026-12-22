@@ -480,7 +480,7 @@
         </select>
       </label>
     </div>
-    <p class="muted">{t('Pendant une dictée de commande (« ›_ ») ou une traduction (« A→ »), la pastille prend ces couleurs et montre ce signe.')}</p>
+    <p class="muted">{t('Pendant une dictée de commande (« ›_ ») ou une traduction (« A→ »), la pastille prend ces couleurs et montre ce signe. Une commande dictée avec la touche de traduction garde la couleur de commande et montre « ›_ A→ ».')}</p>
     <div class="row">
       <label>{t('Transparence :')}
         <input type="range" min="0.3" max="1" step="0.05" value={v.captureOpacity} onchange={(e) => settings.change({ captureOpacity: Number(e.currentTarget.value) })} />

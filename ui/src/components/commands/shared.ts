@@ -7,6 +7,13 @@ export type Check = { ok: boolean; phrase?: string; error?: 'too_short' | 'taken
 export type Site = { id: string; name: string; url: string; phrases: string[] };
 export type Snippet = { id: string; name: string; phrases: string[]; text: string };
 export type VoiceApp = { id: string; name: string; appId: string; phrases: string[]; names?: string[] };
+/** Les noms à dire d'une application : ceux de la liste, sinon son nom. */
+export const namesOf = (a: VoiceApp): string[] => (a.names && a.names.length > 0 ? a.names : [a.name]);
+/** L'application (autre que `except`) qui se dit déjà par ce nom, sans tenir compte des majuscules ni des espaces doublés. */
+export function nameTaker(apps: VoiceApp[], name: string, except?: string): VoiceApp | undefined {
+  const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+  return apps.find((a) => a.id !== except && namesOf(a).some((n) => key(n) === key(name)));
+}
 /** Ce que la page « Mes applications » lit de `api/commands` : mots d'ouverture, phrases calculées, doublons écartés. */
 export type AppsView = {
   openers_default: string[];

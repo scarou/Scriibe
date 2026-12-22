@@ -218,7 +218,7 @@
   "Page de soutien": "Support page",
   "Couleur en commande :": "Command colour:",
   "Couleur en traduction :": "Translation colour:",
-  "Pendant une dictée de commande (« ›_ ») ou une traduction (« A→ »), la pastille prend ces couleurs et montre ce signe.": "During a command dictation (“›_”) or a translation (“A→”), the indicator takes these colours and shows this sign.",
+  "Pendant une dictée de commande (« ›_ ») ou une traduction (« A→ »), la pastille prend ces couleurs et montre ce signe. Une commande dictée avec la touche de traduction garde la couleur de commande et montre « ›_ A→ ».": "During a command dictation (“›_”) or a translation (“A→”), the indicator takes these colours and shows this sign. A command dictated with the translation key keeps the command colour and shows “›_ A→”.",
   "Dictée de commande": "Command dictation",
   "Commande avec traduction": "Command with translation",
   "Traduction": "Translation",
