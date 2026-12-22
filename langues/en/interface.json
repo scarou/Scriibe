@@ -1848,5 +1848,7 @@
   "{engine} : aucun moteur géré en service : rien n'est supprimé": "{engine}: no managed engine in service: nothing is deleted",
   "Une installation ou un essai de moteur est en cours : réessaie quand il est fini": "An engine installation or trial is running: try again when it is over",
   "{engine} {version} n'a pas pu être supprimée ({why}) : elle reste installée": "{engine} {version} could not be deleted ({why}): it stays installed",
+  "Ne dicte pas pendant le test, cela l’interrompt.": "Do not dictate during the test, it interrupts it.",
+  "Ne dicte pas pendant l’essai de la version, cela le perturbe.": "Do not dictate during the version trial, it disturbs it.",
   "{carte:install-etat-de-linstallation}": "{carte:install-etat-de-linstallation}"
 }

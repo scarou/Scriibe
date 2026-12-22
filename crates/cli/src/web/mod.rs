@@ -395,7 +395,8 @@ fn handle(ctx: &Context, mut request: Request) {
         // L'état de la dictée seul, léger : la ligne d'état de la barre latérale le relit chaque seconde.
         (Method::Get, "api/activity") => ok(
             request,
-            json!({"recording": ctx.app.controller.is_recording(), "busy": ctx.app.controller.is_busy(), "keys_error": lock(&ctx.keys_error).clone(), "prefill": ctx.app.prefill.has_pending(), "nav": ctx.app.prefill.has_nav()}),
+            json!({"recording": ctx.app.controller.is_recording(), "busy": ctx.app.controller.is_busy(), "keys_error": lock(&ctx.keys_error).clone(), "prefill": ctx.app.prefill.has_pending(), "nav": ctx.app.prefill.has_nav(),
+                   "engine_busy": engines_step::engine_busy(ctx.engine_test.is_running())}),
         ),
         // La pastille d'un message qui cite une carte a été cliquée : la fenêtre principale s'ouvre sur cette carte (la page prend la demande).
         (Method::Post, "api/overlay/open") => {

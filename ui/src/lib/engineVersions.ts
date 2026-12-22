@@ -60,6 +60,13 @@ export function canReturnToDefault(rows: VersionRow[]): boolean {
   return !!inService && !inService.default && rows.some((r) => r.default && !!r.program);
 }
 
+/** L'alerte « Ne dicte pas », sur tous les onglets tant que le serveur dit qu'un test de versions (`test`) ou un essai de version (`trial`) tourne ; `null` : pas d'alerte. */
+export function engineBusyMessage(kind: 'test' | 'trial' | null | undefined, t: Translate): string | null {
+  if (kind === 'test') return t('Ne dicte pas pendant le test, cela l’interrompt.');
+  if (kind === 'trial') return t('Ne dicte pas pendant l’essai de la version, cela le perturbe.');
+  return null;
+}
+
 /** Le bouton « Désinstaller » d'une ligne : seulement pour une version installée ou précédente ; grisé (avec sa raison) si la mise à jour de Scriibe l'a mise de côté. */
 export type UninstallState = 'none' | 'allowed' | 'set-aside';
 

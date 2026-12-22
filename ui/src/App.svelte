@@ -7,6 +7,7 @@
   import { nav } from './lib/nav.svelte';
   import { i18n, keyName, t } from './lib/i18n.svelte';
   import { settings } from './lib/settings.svelte';
+  import { engineBusyMessage } from './lib/engineVersions';
   import { helpTab, tabGroups, type TabId } from './lib/tabs';
   import { activeGroupId, isMenuFolded, menuFoldKey, menuFoldsOf, toggleMenuGroup } from './lib/menuFolds';
   import { saveFold } from './lib/folds';
@@ -146,6 +147,9 @@
       {#if status.failed}
         <div class="card bad">{status.os === 'macos' ? t('Scriibe ne répond plus. Relance-le depuis l’icône de la barre des menus.') : status.value?.os === 'linux' ? t('Scriibe ne répond plus. Relance-le depuis la liste des applications.') : t('Scriibe ne répond plus. Relance-le depuis l’icône de la zone de notification.')}</div>
       {/if}
+      {#if engineBusyMessage(status.activity?.engine_busy, t)}
+        <div class="card engine-busy" role="alert" data-testid="engine-busy"><b class="warn">⚠ {engineBusyMessage(status.activity?.engine_busy, t)}</b></div>
+      {/if}
       {#each status.value?.config_problems ?? [] as problem (problem.file)}
         <div class="card bad">
           {problem.reason === 'newer'
@@ -208,6 +212,7 @@
   main.stopped { padding: 40px; }
   /* L'en-tête de page remonte de 20 px sur le bandeau : sans cette marge il en mordrait 6 (20 − 14 de la carte). */
   main > :global(.card.bad) { margin-bottom: 20px; }
+  main > .engine-busy { margin-bottom: 20px; }
   /* Entre deux bandeaux, l'écart reste celui des cartes (14 px) : seul le dernier compense l'en-tête (enquête M9). */
   main > :global(.card.bad:has(+ .card.bad)) { margin-bottom: 14px; }
   @media (max-width: 640px) {

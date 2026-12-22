@@ -118,6 +118,39 @@ pub(crate) fn configured_model(id: &str, settings: &AppSettings, data: &Path) ->
 }
 
 /// Essai `Server` d'un programme de whisper ou llama, sur le port de réserve, avec le modèle configuré.
+/// Combien d'essais de version tournent (« Mettre en service », « Revenir », retour automatique) : la page affiche l'alerte « Ne dicte pas »
+/// tant que c'est > 0. Un essai charge le modèle sur le port de réserve ; une dictée en même temps charge un second moteur (R14) et
+/// peut le faire échouer (mémoire) ou le ralentir. La dictée n'est pas bloquée.
+static TRIALS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+struct TrialRunning;
+
+impl TrialRunning {
+    fn begin() -> Self {
+        TRIALS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        TrialRunning
+    }
+}
+
+impl Drop for TrialRunning {
+    fn drop(&mut self) {
+        TRIALS.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Ce qui occupe les moteurs et que la dictée ne doit pas gêner, pour l'alerte de la page : `"test"` (comparaison de versions, la dictée
+/// l'interrompt), `"trial"` (essai avant une mise en service, la dictée le perturbe), `None`. L'état vient du serveur : la page recharge
+/// ou change d'onglet sans le perdre, et il disparaît seul à la fin, à l'arrêt ou à l'échec (le garde se libère partout).
+pub fn engine_busy(test_running: bool) -> Option<&'static str> {
+    if test_running {
+        Some("test")
+    } else if TRIALS.load(std::sync::atomic::Ordering::SeqCst) > 0 {
+        Some("trial")
+    } else {
+        None
+    }
+}
+
 pub fn try_program(
     rt: &Runtime,
     id: &str,
@@ -126,6 +159,7 @@ pub fn try_program(
     settings: &AppSettings,
     data: &Path,
 ) -> Result<(), TrialError> {
+    let _running = TrialRunning::begin();
     let model = configured_model(id, settings, data);
     let fs: Arc<dyn FileSystem> = Arc::new(RealFs);
     let binary = Binary::new(Some((program.to_path_buf(), Origin::Managed)));
@@ -647,6 +681,17 @@ mod tests {
     use super::*;
     use scriibe_core::settings::TranscriptionEngine;
     use scriibe_engines::managed::{EngineFile, Lifecycle};
+
+    /// L'alerte « Ne dicte pas » suit le serveur : un test de versions, ou un essai de version en cours (même sur une erreur : le garde se
+    /// libère à la sortie de `try_program`, quelle qu'elle soit).
+    #[test]
+    fn engine_busy_reports_a_test_or_a_running_trial() {
+        assert_eq!(engine_busy(true), Some("test"), "le test prime");
+        let guard = TrialRunning::begin();
+        assert_eq!(engine_busy(false), Some("trial"));
+        assert_eq!(engine_busy(true), Some("test"));
+        drop(guard);
+    }
 
     fn engine(variants: &[&str]) -> ManagedEngine {
         let file = EngineFile { name: "z.zip".into(), size: 1, sha256: [0; 32], root: None, required_options: Vec::new() };

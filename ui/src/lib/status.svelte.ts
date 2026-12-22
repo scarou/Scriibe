@@ -8,7 +8,7 @@ class StatusStore {
   value = $state<Status | null>(null);
   failed = $state(false);
   /** La dictée en cours, relue chaque seconde par la ligne d'état de la barre latérale. */
-  activity = $state<{ recording: boolean; busy: boolean; keys_error: string | null; prefill?: boolean; nav?: boolean } | null>(null);
+  activity = $state<{ recording: boolean; busy: boolean; keys_error: string | null; prefill?: boolean; nav?: boolean; engine_busy?: 'test' | 'trial' | null } | null>(null);
   private fetchingPrefill = false;
   private fetchingNav = false;
 

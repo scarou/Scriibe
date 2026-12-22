@@ -9,7 +9,7 @@
   import { settings } from '../lib/settings.svelte';
   import { status } from '../lib/status.svelte';
   import {
-    canReturnToDefault, installId, marks, percentOf, progressOf, releaseLine, rowActions, seconds, stateLabel, uninstallMessage, uninstallState,
+    canReturnToDefault, engineBusyMessage, installId, marks, percentOf, progressOf, releaseLine, rowActions, seconds, stateLabel, uninstallMessage, uninstallState,
     type Seen, type VersionRow,
   } from '../lib/engineVersions';
 
@@ -85,7 +85,7 @@
     }
   }
 
-  const tryFirst = () => t('Scriibe essaie d’abord cette version avec tes modèles ; si elle ne les lit pas, rien ne change. Le changement joue à la prochaine dictée.');
+  const tryFirst = () => [t('Scriibe essaie d’abord cette version avec tes modèles ; si elle ne les lit pas, rien ne change. Le changement joue à la prochaine dictée.'), engineBusyMessage('trial', t)].join(' ');
   const install = (row: VersionRow) => fetchVersion(installId(row, true), t('Installer'));
   const putInService = (row: VersionRow) => fetchVersion(installId(row, false), t('Mettre en service'), tryFirst(), row.label);
   const reinstall = (row: VersionRow) => fetchVersion(installId(row, false), t('Réinstaller'));
@@ -270,6 +270,7 @@
         </div>
       {/each}
     {/if}
+    <p class="warn" data-testid="test-warning">{engineBusyMessage('test', t)}</p>
     <div class="actions">
       <button class="primary" onclick={run} disabled={!!running || recording !== null}>{running ? (running.step === 'a' ? t('Test en cours : la version en service…') : t('Test en cours : la version testée…')) : t('Lancer le test')}</button>
       {#if panel.id === 'whisper'}<button onclick={clearTakes} disabled={!!running}>{t('Effacer les prises')}</button>{/if}

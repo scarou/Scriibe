@@ -1860,5 +1860,7 @@
   "{engine} : aucun moteur géré en service : rien n'est supprimé": "{engine}: ningún motor gestionado en servicio: no se elimina nada",
   "Une installation ou un essai de moteur est en cours : réessaie quand il est fini": "Hay una instalación o una prueba de motor en curso: vuelve a intentarlo cuando termine",
   "{engine} {version} n'a pas pu être supprimée ({why}) : elle reste installée": "{engine} {version} no se pudo eliminar ({why}): sigue instalada",
+  "Ne dicte pas pendant le test, cela l’interrompt.": "No dictes durante la prueba: la interrumpe.",
+  "Ne dicte pas pendant l’essai de la version, cela le perturbe.": "No dictes durante el ensayo de la versión: lo perturba.",
   "{carte:install-etat-de-linstallation}": "{carte:install-etat-de-linstallation}"
 }
