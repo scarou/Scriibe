@@ -374,15 +374,57 @@ pub fn versions_view(id: &str) -> serde_json::Value {
     let choice = engine_update::read_choice(&engines, id);
     let rows = engine_update::version_states(&engines, id, &variant, program_name(id), &upstream::listed(&engines, id));
     let program = program_item(id, &variant);
+    let set_aside = engine_update::set_aside_folder(&engines, id);
     serde_json::Value::Array(
         rows.into_iter()
             .map(|(l, state)| {
+                // La version mise de côté par une mise à jour de Scriibe : protégée (« Revenir » de Scriibe en a besoin).
+                let kept = set_aside.is_some() && set_aside == managed::folder_name(&l.version, &variant);
                 serde_json::json!({"version": l.version, "label": l.label, "default": l.is_default, "recommended": l.recommended,
                                    "state": state, "unverified": l.unverified, "chosen": choice.as_deref() == Some(l.version.as_str()), "program": program,
-                                   "variant": variant})
+                                   "variant": variant, "setAside": kept})
             })
             .collect(),
     )
+}
+
+/// Le dossier versionné d'une version du catalogue pour la variante en service, et le moteur qui le porte (refus : moteur ou version
+/// illisible).
+fn folder_of(engines: &Path, id: &str, version: &str) -> Result<String, String> {
+    if id != "whisper" && id != "llama" {
+        return Err("moteur inconnu".into());
+    }
+    managed::folder_name(version, &variant_in_service(engines, id)).ok_or_else(|| "version illisible".to_string())
+}
+
+/// Ce que « Désinstaller » supprimerait (place libérée, la précédente ou non), avec les mêmes refus que la suppression : la page les montre
+/// avant la confirmation. Rien n'est touché.
+pub fn uninstall_preview(id: &str, version: &str) -> Result<serde_json::Value, String> {
+    let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
+    let folder = folder_of(&engines, id, version)?;
+    let plan = engine_update::uninstall_plan(&engines, id, label_of(id), &folder)?;
+    Ok(serde_json::json!({"ok": true, "version": plan.version, "size": plan.size, "previous": plan.is_previous}))
+}
+
+/// « Désinstaller » une version, après la confirmation de la page : suppression définitive (`engine_update::uninstall_version`, qui refuse
+/// version en service ou mise de côté, dossier inconnu, lien symbolique, opération en cours). Une dictée ou un test en cours refuse aussi.
+pub fn uninstall(app: &Arc<App>, test: &super::engines_test::EngineTest, id: &str, version: &str) -> Result<serde_json::Value, String> {
+    let engines = scriibe_engines::engines_folder().ok_or("dossier des moteurs introuvable")?;
+    let folder = folder_of(&engines, id, version)?;
+    let log: Arc<dyn Log> = app.log.clone();
+    let idle = || {
+        if app.controller.is_recording() || app.controller.is_busy() {
+            Err("dictée en cours : réessaie quand elle est finie".to_string())
+        } else if test.is_running() {
+            Err("Un test est en cours : réessaie quand il est fini".to_string())
+        } else {
+            Ok(())
+        }
+    };
+    let io = engine_update::UninstallIo { idle: &idle, log: log.as_ref() };
+    let done = engine_update::uninstall_version(&engines, id, label_of(id), &folder, &io)?;
+    Ok(serde_json::json!({"ok": true, "version": done.plan.version, "size": done.plan.size, "previous": done.plan.is_previous,
+                          "leftover": done.leftover}))
 }
 
 /// La variante de la version en service (ou celle du processeur).

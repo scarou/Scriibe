@@ -952,6 +952,19 @@ fn handle(ctx: &Context, mut request: Request) {
                 Err(e) => fail(request, 409, &e),
             }
         }
+        // « Désinstaller » une version : sans `confirmed`, l'aperçu (place libérée, précédente ou non, refus) ; avec, la suppression définitive.
+        (Method::Post, "api/engines/uninstall") => {
+            let (id, version) = (input["id"].as_str().unwrap_or(""), input["version"].as_str().unwrap_or(""));
+            let result = if input["confirmed"].as_bool() == Some(true) {
+                engines_step::uninstall(&ctx.app, &ctx.engine_test, id, version)
+            } else {
+                engines_step::uninstall_preview(id, version)
+            };
+            match result {
+                Ok(done) => ok(request, done),
+                Err(e) => fail(request, 409, &e),
+            }
+        }
         // « Tester » une version (résultats en mémoire, rien n'est basculé) et la veille (lecture seule, refusée hors ligne strict).
         (Method::Post, "api/engines/test/state") => ok(request, ctx.engine_test.state(&ctx.app.config.settings())),
         (Method::Post, "api/engines/test/start") => {

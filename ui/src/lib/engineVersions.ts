@@ -14,6 +14,8 @@ export interface VersionRow {
   /** Le bouton de programme dont l'identifiant porte l'installation (`llama-server-mac`) ; vide si ce système n'en a pas. */
   program: string | null;
   variant: string;
+  /** La version de Scriibe mise de côté par une mise à jour la garde : elle ne se désinstalle pas. */
+  setAside?: boolean;
 }
 
 /** Ce que la page peut faire d'une version : installer (à côté), mettre en service, tester ; la version en service n'a que son état. */
@@ -56,6 +58,24 @@ export function marks(row: VersionRow, t: Translate): string[] {
 export function canReturnToDefault(rows: VersionRow[]): boolean {
   const inService = rows.find((r) => r.state === 'in-service');
   return !!inService && !inService.default && rows.some((r) => r.default && !!r.program);
+}
+
+/** Le bouton « Désinstaller » d'une ligne : seulement pour une version installée ou précédente ; grisé (avec sa raison) si la mise à jour de Scriibe l'a mise de côté. */
+export type UninstallState = 'none' | 'allowed' | 'set-aside';
+
+export function uninstallState(row: VersionRow): UninstallState {
+  if (row.state !== 'installed' && row.state !== 'previous') return 'none';
+  return row.setAside ? 'set-aside' : 'allowed';
+}
+
+/** La confirmation : version, place libérée et « suppression définitive » ; pour la précédente, ce qui disparaît avec elle. */
+export function uninstallMessage(engine: string, version: string, size: string, previous: boolean, t: Translate): string {
+  const lines = [
+    t('Désinstaller {engine} {version} ?', { engine, version }),
+    t('Place libérée : {size}. Suppression définitive : ni corbeille ni archive, il faudra la retélécharger pour la retrouver.', { size }),
+  ];
+  if (previous) lines.push(t('C’est la version précédente : « Revenir » et le retour automatique en cas de panne ne seront plus possibles.'));
+  return lines.join('\n');
 }
 
 /** L'identifiant que l'installation envoie à `downloads/start` : `programme@version` (mise en service) ou `…#a-cote` (installée à côté). */
