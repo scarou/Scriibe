@@ -15,6 +15,7 @@ pub mod rollback;
 pub mod runtime;
 pub mod server;
 pub mod services;
+pub mod speech;
 pub mod testing;
 pub mod trial;
 pub mod upstream;
