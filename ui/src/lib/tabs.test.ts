@@ -9,6 +9,7 @@ import settingsTab from '../tabs/Settings.svelte?raw';
 import keyPicker from '../components/KeyPicker.svelte?raw';
 import activation from '../components/commands/ActivationCommands.svelte?raw';
 import rewrite from '../components/commands/RewriteCommands.svelte?raw';
+import appCommands from '../components/commands/AppCommands.svelte?raw';
 import profilePage from '../tabs/Profile.svelte?raw';
 import stylePage from '../tabs/StylePage.svelte?raw';
 import modesTab from '../tabs/Modes.svelte?raw';
@@ -73,8 +74,20 @@ describe('page Commandes vocales (tâche 2)', () => {
     expect(keyPicker).toMatch(/kinds\.includes\('command'\)/);
   });
 
-  it('la page dit que les commandes ne marchent pas encore partout', () => {
-    expect(activation).toMatch(/ne marchent pas encore partout/);
+  it('la page ne dit plus que les commandes ne marchent pas encore partout (la sélection est lue sur les trois systèmes)', () => {
+    expect(activation).not.toMatch(/ne marchent pas encore/);
+    expect(activation).not.toMatch(/que sur Mac/);
+  });
+});
+
+describe('carte « Mes applications »', () => {
+  it('le nom est proposé d’office, un doublon dit ce qui est déjà pris, la phrase libre reste sur la carte de l’application', () => {
+    expect(appCommands).toContain('Rétablir les mots proposés');
+    expect(appCommands).toContain('Nom à dire : ');
+    expect(appCommands).toContain('Cette application est déjà dans la liste');
+    expect(appCommands).toContain('sert déjà à l’application');
+    expect(appCommands).toContain("t('Phrases')");
+    expect(appCommands).not.toContain('Phrase à dire (facultatif');
   });
 });
 

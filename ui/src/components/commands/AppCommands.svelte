@@ -18,6 +18,7 @@
   let appDraft = $state({ appId: '', phrase: '' });
   let appError = $state('');
   let view = $state<AppsView | null>(null);
+  const openers = $derived(view?.openers ?? []);
   const nextAppId = () => 'appli.' + (Math.max(0, ...voiceApps.map((a) => Number(a.id.split('.')[1]) || 0)) + 1);
 
   async function loadInstalled() {
@@ -43,25 +44,24 @@
     void loadView();
   });
 
+  /** L'application choisie dans la liste, et ce qu'on dirait pour l'ouvrir (son nom est proposé d'office). */
+  const chosen = $derived(installed.find((a) => a.id === appDraft.appId));
+  const alreadyListed = $derived(chosen ? voiceApps.find((a) => a.appId === chosen.id) : undefined);
+  const previewPhrases = $derived(chosen ? openers.slice(0, 3).map((o) => o + ' ' + chosen.name) : []);
+
   async function addApp() {
-    const app = installed.find((a) => a.id === appDraft.appId);
-    const phrase = appDraft.phrase.trim();
+    const app = chosen;
     if (!app) {
       appError = t('Choisis une application installée.');
       return;
     }
-    // La phrase écrite est facultative : l'application se dit aussi par les mots d'ouverture et son nom.
-    let phrases: string[] = [];
-    if (phrase) {
-      const check = await api<Check>('commands/validate-phrase', { id: 'appli.nouveau', lang: i18n.lang, phrase });
-      if (!check.ok) {
-        appError = check.error === 'taken' ? takenMessage(check.other) : snippetPhraseMessage();
-        return;
-      }
-      phrases = [check.phrase!];
+    if (alreadyListed) {
+      appError = t('Cette application est déjà dans la liste (« {name} »).', { name: alreadyListed.name });
+      return;
     }
+    // Aucune phrase à écrire : l'application se dit par les mots d'ouverture et son nom ; les phrases libres s'ajoutent ensuite sur sa carte.
     appError = '';
-    await settings.change({ voiceApps: [...voiceApps, { id: nextAppId(), name: app.name, appId: app.id, phrases }] });
+    await settings.change({ voiceApps: [...voiceApps, { id: nextAppId(), name: app.name, appId: app.id, phrases: [] }] });
     appDraft = { appId: '', phrase: '' };
   }
 
@@ -91,12 +91,19 @@
     if (!typed) return;
     drafts[key] = '';
     const names = namesOf(a);
+    // Un nom déjà dit pour une autre application ferait écarter ses phrases : on le refuse en disant à qui il sert.
+    const other = voiceApps.find((x) => x.id !== a.id && namesOf(x).some((n) => n.toLowerCase() === typed.toLowerCase()));
+    if (other) {
+      errors[key] = t('« {name} » sert déjà à l’application « {app} ».', { name: typed, app: other.name });
+      drafts[key] = typed;
+      return;
+    }
+    errors[key] = '';
     if (!names.some((n) => n.toLowerCase() === typed.toLowerCase())) await updateApp(a.id, { names: [...names, typed] });
   }
 
   const removeName = (a: VoiceApp, i: number) => updateApp(a.id, { names: namesOf(a).filter((_, j) => j !== i) });
 
-  const openers = $derived(view?.openers ?? []);
   const customOpeners = $derived(v?.voiceAppOpeners != null);
   const setOpeners = (list: string[] | null) => settings.change({ voiceAppOpeners: list });
 
@@ -134,7 +141,7 @@
         {/each}
         <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Ajouter un mot d’ouverture')} bind:value={drafts['openers']} onkeydown={(e) => e.key === 'Enter' && addOpener()} />
         <button onclick={addOpener} disabled={!(drafts['openers'] ?? '').trim()}>{t('Ajouter')}</button>
-        {#if customOpeners}<button class="link" onclick={() => setOpeners(null)}>{t('Rétablir les mots par défaut')}</button>{/if}
+        {#if customOpeners}<button class="link" onclick={() => setOpeners(null)}>{t('Rétablir les mots proposés')}</button>{/if}
       </div>
     </div>
     {#each voiceApps as a (a.id)}
@@ -154,8 +161,9 @@
             <button onclick={() => addName(a)} disabled={!(drafts[a.id + ':name'] ?? '').trim()}>{t('Ajouter')}</button>
           </div>
         </div>
-        {#if view?.calculated[a.id]}<p class="muted nomargin">{t('Phrases calculées : {count}', { count: view.calculated[a.id].length })}{examples(a.id)}</p>{/if}
-        {#each (view?.conflicts ?? []).filter((c) => c.app === a.id).slice(0, 3) as c (c.phrase)}<p class="error nomargin">{conflictMessage(c)}</p>{/each}
+        {#if view?.calculated[a.id]}<p class="muted nomargin">{t('Phrases obtenues : {count}', { count: view.calculated[a.id].length })}{examples(a.id)}</p>{/if}
+        {#if errors[a.id + ':name']}<p class="error nomargin">{errors[a.id + ':name']}</p>{/if}
+        {#each (view?.conflicts ?? []).filter((c) => c.app === a.id).slice(0, 5) as c (c.phrase)}<p class="error nomargin">{conflictMessage(c)}</p>{/each}
         <div class="langrow">
           <span class="lang muted">{t('Phrases')}</span>
           <div class="chips">
@@ -178,9 +186,10 @@
           <option value="">{t('Choisir une application…')}</option>
           {#each installed as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
         </select>
-        <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Phrase à dire (facultatif, ex. : ouvre le navigateur)')} bind:value={appDraft.phrase} />
-        <button onclick={addApp}>{t('Ajouter l’application')}</button>
+        <button onclick={addApp} disabled={!chosen || !!alreadyListed}>{t('Ajouter l’application')}</button>
       </div>
+      {#if chosen && alreadyListed}<p class="error nomargin">{t('Cette application est déjà dans la liste (« {name} »).', { name: alreadyListed.name })}</p>
+      {:else if chosen}<p class="muted nomargin">{t('Nom à dire : « {name} » (modifiable ensuite). Exemples : {examples}', { name: chosen.name, examples: previewPhrases.map((p) => '« ' + p + ' »').join(', ') })}</p>{/if}
       {#if appError}<p class="error nomargin">{appError}</p>{/if}
     </div>
 
