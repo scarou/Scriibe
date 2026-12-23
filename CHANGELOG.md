@@ -2,6 +2,13 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## 0.33.0 — 2026-12-23 · Commandes vocales : recherche traduite, mots d'ouverture, micro
+
+- **Ce que tu vois** : (1) la recherche web peut être traduite en tenant le raccourci de traduction avec la commande ; (2) les applications ajoutées reçoivent un nom proposé, et les mots d'ouverture (« ouvre », « lance ») valent pour toutes ; (3) un micro qui ne s'ouvre pas à temps est signalé, avec la cause probable ; (4) les notes de version sont en anglais, avec le français à déplier.
+- **Technique** : une session par ouverture du micro (`platform::mic_open`) ; texte des Releases en deux langues (`tools/publier_macos.sh`).
+- **Correction** : sous GNOME, un second raccourci tenu ajoute sa touche ; une ouverture tardive du micro n'écrase plus la dictée suivante.
+- **Essais** : commandes vocales essayées sur Mac, Windows et Linux (22/12), avant réunion avec la 0.32.0.
+
 ## 0.32.0 — 2026-12-22 · Choisir le moteur de transcription
 
 - **Ce que tu vois** : (1) un champ « Transcription » dans « Moteurs et modèles » : Whisper (sur cet ordinateur) ou Deepgram (cloud), avec la raison quand un moteur est indisponible ; (2) « Désinstaller » une version de moteur ; (3) un bandeau « Ne dicte pas » pendant un test ou un essai de version ; (4) l'Historique et le banc notent le moteur de transcription.
