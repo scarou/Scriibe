@@ -48,7 +48,7 @@ Les moteurs locaux (Whisper, llama.cpp) sont installés ou téléchargés depuis
 
 - **Local d'abord** : transcription par `whisper-server` (whisper.cpp) et mise au propre par `llama-server`, LM Studio ou Ollama ; le cloud (Deepgram, OpenRouter) reste un choix, jamais une obligation.
 - **Le comportement est mesuré** : la logique de texte est vérifiée par des cas de référence (`fixtures/`) tirés de Scribe.
-- **Ouvert** : licence MIT, développement en français, interface, Aide et procédures d'installation en français et en anglais ([README en anglais](README.en.md)).
+- **Ouvert** : licence MIT, développement en français, interface et Aide en français, anglais et espagnol, procédures d'installation en français et en anglais ([README en anglais](README.en.md)).
 
 ## Pour les développeurs
 
