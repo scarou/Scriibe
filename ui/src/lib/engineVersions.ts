@@ -95,6 +95,14 @@ export function progressOf(versions: Record<string, DownloadProgress> | undefine
   return versions?.[installId(row, true)] ?? versions?.[installId(row, false)];
 }
 
+/** Une version amont (non vérifiée) n'a sa ligne que si elle est sur l'ordinateur, en cours de téléchargement ou en échec : sinon c'est la
+ *  trace d'une ancienne demande d'installation. Les versions du catalogue restent toujours proposées. */
+export function rowShown(versions: Record<string, DownloadProgress> | undefined, row: VersionRow): boolean {
+  if (!row.unverified || row.state !== 'to-download') return true;
+  const state = progressOf(versions, row)?.state;
+  return state === 'running' || state === 'failed';
+}
+
 /** Durée en secondes avec un chiffre après la virgule (« 1,2 s » : la virgule vient du formateur de la page). */
 export function seconds(millis: number | null | undefined, fmt: (n: number) => string): string {
   return millis === null || millis === undefined ? '—' : `${fmt(Math.round(millis / 100) / 10)} s`;

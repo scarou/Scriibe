@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import app from '../App.svelte?raw';
 import card from '../components/EngineVersions.svelte?raw';
 import {
-  canReturnToDefault, engineBusyMessage, installId, marks, percentOf, progressOf, releaseLine, rowActions, seconds, stateLabel, uninstallMessage, uninstallState, type VersionRow,
+  canReturnToDefault, engineBusyMessage, installId, marks, percentOf, progressOf, releaseLine, rowActions, rowShown, seconds, stateLabel, uninstallMessage, uninstallState, type VersionRow,
 } from './engineVersions';
 
 const t = (text: string, vars?: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k) => String(vars?.[k] ?? ''));
@@ -114,5 +114,29 @@ describe('versions des moteurs : désinstaller', () => {
   it('pour la version précédente, la confirmation ajoute la fin de « Revenir » et du retour automatique', () => {
     const text = uninstallMessage('llama.cpp', 'b12977', '38 Mo', true, t);
     expect(text).toContain('« Revenir » et le retour automatique en cas de panne ne seront plus possibles');
+  });
+});
+
+describe('versions des moteurs : lignes montrées', () => {
+  const upstream = row({ version: 'b13673', label: 'b13673', unverified: true });
+
+  it('une version non vérifiée absente de l’ordinateur n’a pas de ligne ; une version du catalogue garde la sienne', () => {
+    expect(rowShown({}, upstream)).toBe(false);
+    expect(rowShown(undefined, upstream)).toBe(false);
+    expect(rowShown({}, row({ state: 'to-download' }))).toBe(true);
+  });
+
+  it('une version non vérifiée présente sur l’ordinateur garde sa ligne', () => {
+    for (const state of ['in-service', 'damaged', 'previous', 'installed'] as const) expect(rowShown({}, { ...upstream, state })).toBe(true);
+  });
+
+  it('pendant le téléchargement ou après un échec, la ligne se montre (avancement, erreur, nouvel essai)', () => {
+    expect(rowShown({ [installId(upstream, true)]: { state: 'running' } }, upstream)).toBe(true);
+    expect(rowShown({ [installId(upstream, false)]: { state: 'failed' } }, upstream)).toBe(true);
+    expect(rowShown({ [installId(upstream, true)]: { state: 'done' } }, upstream)).toBe(false);
+  });
+
+  it('la carte applique ce filtre', () => {
+    expect(card).toContain('rowShown(progress, r)');
   });
 });

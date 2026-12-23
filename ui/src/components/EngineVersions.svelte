@@ -9,7 +9,7 @@
   import { settings } from '../lib/settings.svelte';
   import { status } from '../lib/status.svelte';
   import {
-    canReturnToDefault, engineBusyMessage, installId, marks, percentOf, progressOf, releaseLine, rowActions, seconds, stateLabel, uninstallMessage, uninstallState,
+    canReturnToDefault, engineBusyMessage, installId, marks, percentOf, progressOf, releaseLine, rowActions, rowShown, seconds, stateLabel, uninstallMessage, uninstallState,
     type Seen, type VersionRow,
   } from '../lib/engineVersions';
 
@@ -306,7 +306,7 @@
         <table>
           <thead><tr><th>{t('Version')}</th><th>{t('Repères')}</th><th>{t('État')}</th><th></th></tr></thead>
           <tbody>
-            {#each rows[e.id] as row (row.version)}
+            {#each rows[e.id].filter((r) => rowShown(progress, r)) as row (row.version)}
               {@const actions = rowActions(row)}
               {@const p = progressOf(progress, row)}
               <tr>
