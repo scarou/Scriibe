@@ -203,6 +203,18 @@ describe('Aide en Markdown : les Aides livrées', () => {
     }
   });
 
+  it('la recherche traduite dit où partent les mots, la langue de Wikipédia, la pastille « A→ » et l’absence de moteur (C13, tâche 6)', () => {
+    const wanted: Record<string, RegExp[]> = {
+      fr: [/envoyés au moteur de mise au propre que tu as choisi, même s’il est en ligne/, /Wikipédia s’ouvre dans la langue de la traduction \(anglais ou espagnol ; anglais aussi pour l’allemand, l’italien et le portugais\)/, /la pastille garde « A→ »/, /Sans moteur de mise au propre, .* rien ne s’ouvre/],
+      en: [/sent to the cleanup engine you chose, even if it is online/, /Wikipedia opens in the translation language \(English or Spanish; English also for German, Italian and Portuguese\)/, /the indicator keeps “A→”/, /With no cleanup engine, .* nothing opens/],
+      es: [/Se envían al motor de limpieza que has elegido, aunque sea en línea/, /Wikipedia se abre en el idioma de la traducción \(inglés o español; inglés también para alemán, italiano y portugués\)/, /el indicador mantiene «A→»/, /Sin motor de limpieza, .* no se abre nada/],
+    };
+    for (const code of codes) {
+      const text = blocksFor(code, 'mac').commands.map((b) => (b.t === 'p' || b.t === 'ul' ? JSON.stringify(b) : '')).join('\n');
+      for (const re of wanted[code] ?? []) expect(text, `${code} ${re}`).toMatch(re);
+    }
+  });
+
   it('l’Aide française est au tutoiement', () => {
     const vous = /\b(vous|votre|vos|vôtres?)\b/i;
     const lines = packs.fr.split('\n').filter((l) => vous.test(l.replace(/rendez-vous/gi, '')));
