@@ -1,6 +1,8 @@
 //! Export d'un mode personnel (chantier 5) : la page demande, le serveur construit le fichier (liste blanche de `scriibe_core::export`)
-//! et l'utilisateur choisit où l'enregistrer (boîte « Enregistrer sous » sous Windows et macOS ; sous Linux, aucune boîte n'existe encore :
-//! le fichier va dans le dossier Documents, ou à défaut le dossier personnel, sous un nom qui ne s'écrase pas).
+//! et l'utilisateur choisit où l'enregistrer : boîte « Enregistrer sous » du système (Windows, macOS ; sous Linux, le portail FileChooser,
+//! qui demande lui-même confirmation avant d'écraser). **Sans portail seulement** (pas de D-Bus, pas d'implémentation installée), le
+//! fichier va dans le dossier Documents, ou à défaut le dossier personnel, sous un nom qui ne s'écrase pas, et la page affiche le vrai
+//! chemin. Le texte de la page (`ui/src/lib/exportwhere.ts`) dit les deux cas, car il ne sait pas à l'avance si le portail répond.
 
 use scriibe_core::export;
 use scriibe_core::settings::AppSettings;
@@ -35,7 +37,7 @@ pub(crate) fn write_without_overwriting(dir: &Path, name: &str, text: &str) -> s
     unreachable!("une suite infinie de numéros finit par un nom libre")
 }
 
-/// Le dossier d'enregistrement quand aucune boîte n'existe : Documents, ou le dossier personnel.
+/// Le dossier d'enregistrement quand aucune boîte ne s'ouvre (Linux sans portail) : Documents, ou le dossier personnel.
 #[cfg_attr(any(windows, target_os = "macos"), allow(dead_code))]
 pub(crate) fn fallback_folder() -> Option<PathBuf> {
     let home = PathBuf::from(std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?);
@@ -48,8 +50,19 @@ pub(crate) fn fallback_folder() -> Option<PathBuf> {
 pub(crate) enum Target {
     /// Un fichier choisi dans la boîte du système (qui a déjà demandé confirmation avant d'écraser).
     File(PathBuf),
-    /// Aucune boîte (Linux) : ce dossier, sans rien écraser.
+    /// Aucune boîte (Linux sans portail) : ce dossier, sans rien écraser.
     Folder(PathBuf),
+}
+
+/// Linux : ce que le portail a répondu. Un chemin choisi (la boîte s'est ouverte) ou une annulation sont rendus tels quels ; **seule** une
+/// erreur du portail (absent ou muet) renvoie au dossier de repli.
+#[allow(dead_code)]
+fn target_after_portal(portal: Result<Option<String>, String>, fallback: Option<PathBuf>) -> Result<Option<Target>, String> {
+    match portal {
+        Ok(Some(path)) => Ok(Some(Target::File(PathBuf::from(path)))),
+        Ok(None) => Ok(None),
+        Err(_) => Ok(Some(Target::Folder(fallback.ok_or("aucun dossier d’enregistrement trouvé")?))),
+    }
 }
 
 /// L'endroit choisi par l'utilisateur pour `name` : `None` s'il annule.
@@ -73,11 +86,7 @@ pub(crate) fn choose_target_of(title: &str, name: &str, filter: (&str, &str)) ->
     #[cfg(target_os = "linux")]
     {
         let filter = [filter];
-        match scriibe_platform::linux::file_dialog::pick_save(title, name, &filter) {
-            Ok(Some(path)) => Ok(Some(Target::File(PathBuf::from(path)))),
-            Ok(None) => Ok(None),
-            Err(_) => Ok(Some(Target::Folder(fallback_folder().ok_or("aucun dossier d’enregistrement trouvé")?))),
-        }
+        target_after_portal(scriibe_platform::linux::file_dialog::pick_save(title, name, &filter), fallback_folder())
     }
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
@@ -124,6 +133,25 @@ mod tests {
         assert_eq!(value["content"]["customModes"][0]["examples"].as_array().unwrap().len(), 1);
         let (_, without) = prepare(&settings_with(&mode), &mode.id, false, 1_700_000_000).unwrap();
         assert!(serde_json::from_str::<Value>(&without).unwrap()["content"]["customModes"][0]["examples"].as_array().unwrap().is_empty());
+    }
+
+    /// Sous Linux : la boîte du portail quand elle répond, le dossier de repli seulement sans portail.
+    #[test]
+    fn linux_uses_the_portal_box_and_falls_back_to_a_folder_only_without_portal() {
+        let docs = Some(Path::new("home").join("Documents"));
+        match target_after_portal(Ok(Some("/x/m.scriibe.json".into())), docs.clone()) {
+            Ok(Some(Target::File(p))) => assert_eq!(p, PathBuf::from("/x/m.scriibe.json")),
+            _ => panic!("la boîte choisie doit donner un fichier"),
+        }
+        assert!(
+            matches!(target_after_portal(Ok(None), docs.clone()), Ok(None)),
+            "annuler n'enregistre rien et ne bascule pas sur le repli"
+        );
+        match target_after_portal(Err("pas de portail".into()), docs.clone()) {
+            Ok(Some(Target::Folder(d))) => assert_eq!(Some(d), docs),
+            _ => panic!("sans portail, le dossier de repli"),
+        }
+        assert!(target_after_portal(Err("pas de portail".into()), None).is_err(), "sans portail ni dossier, une erreur dite");
     }
 
     #[test]

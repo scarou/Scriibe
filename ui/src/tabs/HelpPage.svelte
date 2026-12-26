@@ -66,6 +66,8 @@
     let language = t(chosen);
     // Les noms de langue s'écrivent sans majuscule en français et en espagnol (« en anglais »), avec en anglais.
     if (i18n.lang !== 'en') language = language.charAt(0).toLowerCase() + language.slice(1);
+    // Sous GNOME (Wayland), les touches sont des raccourcis réglés dans GNOME : l'Aide ne nomme alors aucune touche à tenir.
+    if (linux && s?.gnome_shortcut) flags.push('gnome');
     if (translate) flags.push('translate');
     if (command) flags.push('command');
     if (keys) flags.push('keys');

@@ -72,7 +72,7 @@ pub(crate) fn prepare(config: &FileConfig, id: &str, take: Categories, now_secs:
 }
 
 /// `POST api/profile/export` : `{"id", "identity"?, "preferences"?, …}` (cases ; le nom et le prénom sont décochés par défaut). Ouvre la boîte
-/// « Enregistrer sous » du système (sous Linux : le dossier Documents, sans jamais écraser un fichier).
+/// « Enregistrer sous » du système (sous Linux : le portail du bureau ; sans portail, le dossier Documents, sans jamais écraser un fichier).
 pub(crate) fn export(config: &FileConfig, input: &Value) -> Value {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
     let take = Categories::from_value(input, Categories::export_default());

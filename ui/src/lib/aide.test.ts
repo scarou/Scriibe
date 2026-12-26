@@ -11,7 +11,7 @@ const docs: Record<string, HelpDoc> = Object.fromEntries(Object.entries(packs).m
 const SYSTEMS = ['mac', 'linux', 'windows'] as const;
 const ctx = (flags: string[], values: Record<string, string> = {}): HelpContext => ({ flags: new Set(flags), values });
 /** Tous les conditions et variables que `HelpPage.svelte` sait fournir. */
-const FLAGS = new Set(['mac', 'linux', 'windows', 'translate', 'command', 'keys', 'settings', 'whisper', 'deepgram', 'cleanup-none', 'cleanup-local', 'cleanup-online', 'all-local']);
+const FLAGS = new Set(['mac', 'linux', 'windows', 'translate', 'command', 'keys', 'settings', 'whisper', 'deepgram', 'cleanup-none', 'cleanup-local', 'cleanup-online', 'all-local', 'gnome']);
 const VALUES = new Set(['dictate', 'translate', 'command', 'keys', 'language', 'typingWPM']);
 
 /** Les blocs de chaque rubrique d'une Aide, pour un système donné (réglages tous connus, traduction réglée). */
@@ -179,6 +179,27 @@ describe('Aide en Markdown : les Aides livrées', () => {
       expect(withKey, code).toContain('KEY');
       expect(without, code).not.toContain('KEY');
       expect(without, code).not.toMatch(/\{\{|\}\}|\s{3,}/);
+    }
+  });
+
+  it('sous GNOME (Wayland), l’Aide renvoie aux raccourcis réglés dans GNOME et ne nomme aucune touche à tenir ; hors GNOME, rien ne change', () => {
+    const values = { dictate: 'Ctrl + ←', translate: 'Ctrl + →', command: 'Ctrl + ↓', keys: 'KEYLIST', language: 'LANG', typingWPM: '40' };
+    const flags = ['translate', 'command', 'keys', 'settings'];
+    for (const code of codes) {
+      const all = (system: string[]) => docs[code].sections.map((s) => resolve(s.source, ctx([...system, ...flags], values))).join('\n');
+      const gnome = all(['linux', 'gnome']);
+      const plainLinux = all(['linux']);
+      expect(gnome, code).toMatch(/GNOME \(Wayland\)/);
+      expect(gnome, code).toContain('Ctrl + →');
+      // Les touches par défaut et la liste de « Changer… » n'existent pas sous GNOME.
+      expect(gnome, code).not.toContain('KEYLIST');
+      expect(gnome, code).not.toMatch(/Ctrl gauche \+ F9|left Ctrl \+ F9|Ctrl izquierdo \+ F9|Ctrl droit|right Ctrl|Ctrl derecho/);
+      expect(gnome, code).not.toMatch(/Hands-free”|«\s?Mains libres\s?»|«Manos libres»/);
+      // Hors GNOME (X11, Windows, Mac) : les touches et la liste, pas de phrase propre à GNOME Wayland.
+      expect(plainLinux, code).toContain('KEYLIST');
+      expect(plainLinux, code).toMatch(/Ctrl gauche \+ F9|left Ctrl \+ F9|Ctrl izquierdo \+ F9/);
+      expect(plainLinux, code).not.toMatch(/GNOME \(Wayland\)|GNOME Wayland/);
+      for (const system of ['mac', 'windows']) expect(all([system]), code).not.toMatch(/GNOME \(Wayland\)|GNOME Wayland/);
     }
   });
 

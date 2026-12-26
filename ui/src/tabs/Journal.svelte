@@ -7,6 +7,7 @@
   import { buildReport } from '../lib/report';
   import { status } from '../lib/status.svelte';
   import { keyName, t, tx } from '../lib/i18n.svelte';
+  import { liveHint } from '../lib/livehint';
 
   /** `live` : le journal en direct ; `report` : le rapport à coller (la page Mesures les sépare par d'autres cartes). */
   let { part }: { part: 'live' | 'report' } = $props();
@@ -50,11 +51,7 @@
 <Card help="problems" id="journal-dictee-avec-la-touche-dans-une-vraie-app" title={t('Dictée avec la touche, dans une vraie appli')}>
   {@const app = t(status.os === 'macos' ? tx('TextEdit') : status.os === 'linux' ? tx('un éditeur de texte') : tx('le Bloc-notes'))}
   {@const key = keyName(status.value?.dictation_label ?? '')}
-  {#if status.value?.translate_label}
-    <p>{t('Ouvre {app}, maintiens {key}, parle, relâche. {translate} en plus : traduction. Toute autre touche pendant l’appui : annulation.', { app, key, translate: keyName(status.value.translate_label) })}</p>
-  {:else}
-    <p>{t('Ouvre {app}, maintiens {key}, parle, relâche. Toute autre touche pendant l’appui : annulation.', { app, key })}</p>
-  {/if}
+  <p>{liveHint(app, key, keyName(status.value?.translate_label ?? ''), Boolean(status.value?.gnome_shortcut))}</p>
   <div class="muted">{t('Journal en direct (une ligne par étape, jamais le texte dicté) :')}</div>
   <pre bind:this={logBox}>{lines.join('\n') || t('(vide)')}</pre>
 </Card>

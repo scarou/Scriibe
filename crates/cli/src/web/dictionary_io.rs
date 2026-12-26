@@ -1,6 +1,6 @@
 //! Export et import du dictionnaire (chantier 4, étape 2), même démarche que pour les modes (`export.rs`, `import.rs`) : la page demande,
-//! le serveur construit ou lit le fichier, l'utilisateur choisit l'emplacement (boîte du système ; chemin tapé ou dossier Documents sous
-//! Linux). L'import lit le fichier **par son chemin** (jamais envoyé par la page), le contrôle, garde le résultat en attente et montre un
+//! le serveur construit ou lit le fichier, l'utilisateur choisit l'emplacement (boîte du système, y compris le portail sous Linux ; sans
+//! portail, chemin tapé ou dossier Documents). L'import lit le fichier **par son chemin** (jamais envoyé par la page), le contrôle, garde le résultat en attente et montre un
 //! aperçu ; rien n'est écrit dans le dictionnaire avant l'accord, et la fusion ne fait qu'ajouter (`scriibe_core::import_dictionary`).
 
 use super::export::{choose_target, choose_target_of, write_without_overwriting, Target};
