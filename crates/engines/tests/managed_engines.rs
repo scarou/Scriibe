@@ -450,14 +450,14 @@ fn no_return_when_the_model_is_missing_the_port_is_taken_or_the_previous_version
     assert!(s.world.log.lines().iter().any(|l| l.contains("démarrage raté (modèle absent)")));
     let _ = std::fs::remove_dir_all(&s.engines);
 
-    // Port pris par un autre programme.
+    // Port tenu par un autre programme (jamais libéré).
     let s = setup("port", true, &[MODEL]);
     s.world.occupy_port(llama::PORT);
     for _ in 0..3 {
         assert!(s.server.ensure_running(MODEL).is_err());
     }
     assert_eq!((current(&s).as_deref(), returns(&s)), (Some("b2-cpu"), 0));
-    assert!(s.world.log.lines().iter().any(|l| l.contains("port pris")));
+    assert!(s.world.log.lines().iter().any(|l| l.contains("port occupé au moment du démarrage")));
     let _ = std::fs::remove_dir_all(&s.engines);
 
     // La version précédente ne passe pas l'essai.
@@ -478,6 +478,50 @@ fn a_successful_start_reports_started() {
     server.set_start_hook(Arc::new(move |r| sink.lock().unwrap().push(r)));
     server.ensure_running(MODEL).unwrap();
     assert_eq!(*seen.lock().unwrap(), [StartReport::Started]);
+}
+
+/// Un démarrage raté est classé d'après le port, jamais d'après un coupable supposé : écouté par un autre programme, libre, ou en cours
+/// de libération (serveur précédent pas encore tout à fait arrêté), le contrôle ne distingue pas les deux premiers cas d'occupation.
+/// Seul un port libre met l'échec sur le compte du moteur ; un port occupé, même un instant, ne le compte jamais.
+#[test]
+fn a_failed_start_is_classified_by_the_port_and_a_busy_port_is_never_the_engines_fault() {
+    let started = |world: &Arc<FakeWorld>| {
+        let server = llama::new_server(llama_launcher(llama::PORT, "/e/l", &[MODEL]), world.runtime());
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = seen.clone();
+        server.set_start_hook(Arc::new(move |r| sink.lock().unwrap().push(r)));
+        (server, seen)
+    };
+    let mut state = rollback::EngineState { previous: Some("b1-cpu".into()), ..Default::default() };
+
+    // Port écouté par un autre programme : le serveur s'arrête aussitôt, port occupé, pas la faute du moteur.
+    let world = FakeWorld::new();
+    world.occupy_port(llama::PORT);
+    let (server, seen) = started(&world);
+    assert!(server.ensure_running(MODEL).is_err());
+    assert_eq!(*seen.lock().unwrap(), [StartReport::PortTaken]);
+
+    // Port libre, serveur qui s'arrête quand même : l'échec est celui du moteur.
+    let world = FakeWorld::new();
+    world.set_script(|_| Script { exit_with: Some(1), ..Script::default() });
+    let (server, seen) = started(&world);
+    assert!(server.ensure_running(MODEL).is_err());
+    assert_eq!(*seen.lock().unwrap(), [StartReport::EngineFailed]);
+
+    // Port en cours de libération : le premier essai tombe pendant l'arrêt du précédent (occupé, rien n'est compté), le suivant,
+    // une fois le port libre, démarre.
+    let world = FakeWorld::new();
+    world.occupy_port_for(llama::PORT, Duration::from_secs(5));
+    let (server, seen) = started(&world);
+    assert!(server.ensure_running(MODEL).is_err());
+    assert_eq!(*seen.lock().unwrap(), [StartReport::PortTaken]);
+    let decision = rollback::decide(&mut state, StartReport::PortTaken);
+    assert_eq!(decision, rollback::Decision::RealCause("port occupé au moment du démarrage"));
+    assert_eq!(state.failures, 0, "un port occupé ne compte pas");
+    assert!(!format!("{decision:?}").contains("autre programme"), "aucun coupable nommé");
+    world.runtime().clock.sleep(Duration::from_secs(10));
+    server.ensure_running(MODEL).unwrap();
+    assert_eq!(*seen.lock().unwrap(), [StartReport::PortTaken, StartReport::Started]);
 }
 
 /// Retour de Scriibe à une version plus ancienne (« revenir à », lot 2) : l'étape des moteurs reprend son dossier gardé sans le

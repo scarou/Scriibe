@@ -110,7 +110,9 @@ pub trait Spawner: Send + Sync {
     /// Lance le programme une fois, écrit `input` sur son entrée standard (puis la ferme), lit ses sorties ; au-delà de `timeout`, il est
     /// arrêté (`timed_out`). Sert à l'essai d'un moteur avant bascule (`--help`, programme `PerCall` ou `Helper`).
     fn run(&self, program: &Path, args: &[String], input: &[u8], timeout: Duration) -> io::Result<RunOutput>;
-    /// Ce port local est-il libre ? (Un démarrage raté sur un port pris n'est pas la faute du moteur.)
+    /// Ce port local est-il libre ? (Un démarrage raté sur un port occupé n'est pas la faute du moteur.) Un essai de liaison, à un instant :
+    /// il ne dit pas qui tient le port (un autre programme ou un serveur en cours d'arrêt). Un port en `TIME-WAIT` ne le met pas en défaut
+    /// sous Unix (la bibliothèque standard pose `SO_REUSEADDR`), seule une socket qui écoute encore.
     fn port_free(&self, port: u16) -> bool;
     /// Arrête tout processus dont la ligne de commande contient tous ces morceaux : un serveur resté d'un arrêt brutal de l'appli
     /// garderait son modèle en mémoire et son port.

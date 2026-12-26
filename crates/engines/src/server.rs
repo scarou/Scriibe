@@ -167,7 +167,8 @@ pub enum StartReport {
     MissingProgram,
     /// Le modèle choisi n'existe pas : la vraie cause, pas le moteur.
     MissingModel,
-    /// Un autre programme tient le port.
+    /// Le port est occupé au moment du bilan : un autre programme qui l'écoute, ou un serveur (le précédent, un orphelin) pas encore
+    /// tout à fait arrêté. Le contrôle du port ne les distingue pas (voir `Spawner::port_free`) : le journal ne nomme aucun coupable.
     PortTaken,
     /// Le programme et le modèle sont là, le port est libre, et le serveur n'a pas atteint « prêt » : l'échec est propre au moteur.
     EngineFailed,

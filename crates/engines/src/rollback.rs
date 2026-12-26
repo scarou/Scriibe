@@ -141,7 +141,7 @@ pub fn decide(state: &mut EngineState, report: StartReport) -> Decision {
         }
         StartReport::MissingProgram => Decision::RealCause("programme absent"),
         StartReport::MissingModel => Decision::RealCause("modèle absent"),
-        StartReport::PortTaken => Decision::RealCause("port pris par un autre programme"),
+        StartReport::PortTaken => Decision::RealCause("port occupé au moment du démarrage"),
         StartReport::EngineFailed => {
             state.failures += 1;
             if state.failures >= FAILURES_BEFORE_RETURN && state.previous.is_some() && state.rolled_back.is_none() {
@@ -302,7 +302,7 @@ mod tests {
         decide(&mut state, StartReport::Started);
         assert_eq!(decide(&mut state, StartReport::EngineFailed), Decision::Counted(1), "un succès entre deux : pas « de suite »");
         assert_eq!(decide(&mut state, StartReport::MissingModel), Decision::RealCause("modèle absent"));
-        assert_eq!(decide(&mut state, StartReport::PortTaken), Decision::RealCause("port pris par un autre programme"));
+        assert_eq!(decide(&mut state, StartReport::PortTaken), Decision::RealCause("port occupé au moment du démarrage"));
         assert_eq!(state.failures, 1, "ni le modèle absent ni le port pris ne comptent");
         let mut alone = EngineState::default();
         decide(&mut alone, StartReport::EngineFailed);

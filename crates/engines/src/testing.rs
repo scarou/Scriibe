@@ -41,6 +41,13 @@ struct Proc {
 type Handler = Box<dyn Fn(&HttpRequest) -> Result<HttpResponse, NetworkError> + Send>;
 type ScriptFn = Box<dyn Fn(&[String]) -> Script + Send>;
 /// Ce que répond un programme lancé une fois (`Spawner::run`) : sa sortie et le temps qu'il met.
+impl World {
+    /// Ce port est-il encore tenu par un serveur qui s'arrête ?
+    fn releasing(&self, port: u16) -> bool {
+        self.releasing_ports.iter().any(|&(p, until)| p == port && self.time < until)
+    }
+}
+
 type RunFn = Box<dyn Fn(&Path, &[String], &[u8]) -> (RunOutput, Duration) + Send>;
 
 struct World {
@@ -54,6 +61,8 @@ struct World {
     runner: RunFn,
     runs: Vec<SpawnRecord>,
     busy_ports: Vec<u16>,
+    /// Ports en cours de libération : tenus jusqu'à cet instant du monde simulé, libres ensuite.
+    releasing_ports: Vec<(u16, Duration)>,
 }
 
 pub struct FakeWorld {
@@ -75,6 +84,7 @@ impl FakeWorld {
                 runner: Box::new(|_, _, _| (RunOutput { code: Some(0), output: Vec::new(), timed_out: false }, Duration::from_millis(100))),
                 runs: Vec::new(),
                 busy_ports: Vec::new(),
+                releasing_ports: Vec::new(),
             }),
             log: Arc::new(MemoryLog::default()),
         })
@@ -102,6 +112,13 @@ impl FakeWorld {
     /// Un autre programme tient ce port.
     pub fn occupy_port(&self, port: u16) {
         self.lock().busy_ports.push(port);
+    }
+
+    /// Un port en cours de libération (serveur précédent encore en train de s'arrêter) : tenu pendant `lasting`, puis libre.
+    pub fn occupy_port_for(&self, port: u16, lasting: Duration) {
+        let mut w = self.lock();
+        let until = w.time + lasting;
+        w.releasing_ports.push((port, until));
     }
 
     /// Répond aux requêtes dont l'adresse contient `url_part`.
@@ -213,7 +230,7 @@ impl Spawner for Arc<FakeWorld> {
         let mut w = self.lock();
         let mut script = (w.script)(args);
         // Un serveur lancé sur un port qu'un autre programme tient s'arrête tout de suite.
-        if port_of(args).is_some_and(|port| w.busy_ports.contains(&port)) {
+        if port_of(args).is_some_and(|port| w.busy_ports.contains(&port) || w.releasing(port)) {
             script.exit_with = Some(1);
         }
         let started = w.time;
@@ -238,6 +255,7 @@ impl Spawner for Arc<FakeWorld> {
     fn port_free(&self, port: u16) -> bool {
         let w = self.lock();
         !w.busy_ports.contains(&port)
+            && !w.releasing(port)
             && !w.procs.iter().any(|p| !p.killed && p.script.exit_with.is_none() && port_of(&p.args) == Some(port))
     }
 
