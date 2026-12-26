@@ -5,7 +5,7 @@
   import { i18n, t } from '../../lib/i18n.svelte';
   import '../commands/commands.css';
   import { onMount } from 'svelte';
-  import { isOff, takenMessage, snippetPhraseMessage, namesOf, nameTaker, nameOf, labelOf, type AppsView, type Check, type VoiceApp } from './shared';
+  import { addRefusal, APP_LIMITS, isOff, takenMessage, snippetPhraseMessage, namesOf, nameTaker, nameOf, labelOf, type AppsView, type Check, type VoiceApp } from './shared';
   import CommandSwitch from './CommandSwitch.svelte';
 
   let v = $derived(settings.value);
@@ -101,8 +101,15 @@
       drafts[key] = typed;
       return;
     }
+    // Doublon, trop long ou trop de noms : un message, jamais un refus silencieux.
+    const refusal = addRefusal('name', typed, names);
+    if (refusal) {
+      errors[key] = t(refusal, { word: typed, max: APP_LIMITS.name, count: APP_LIMITS.names });
+      drafts[key] = typed;
+      return;
+    }
     errors[key] = '';
-    if (!names.some((n) => n.toLowerCase() === typed.toLowerCase())) await updateApp(a.id, { names: [...names, typed] });
+    await updateApp(a.id, { names: [...names, typed] });
   }
 
   const removeName = (a: VoiceApp, i: number) => updateApp(a.id, { names: namesOf(a).filter((_, j) => j !== i) });
@@ -115,14 +122,30 @@
     if (!view) return;
     const typed = (drafts['openers'] ?? '').trim().replace(/\s+/g, ' ');
     if (!typed) return;
+    const refusal = addRefusal('opener', typed, openers);
+    if (refusal) {
+      openerError = t(refusal, { word: typed, max: APP_LIMITS.opener, count: APP_LIMITS.openers });
+      return;
+    }
+    openerError = '';
     drafts['openers'] = '';
-    if (!openers.some((o) => o.toLowerCase() === typed.toLowerCase())) await setOpeners([...openers, typed]);
+    await setOpeners([...openers, typed]);
   }
+
+  let openerError = $state('');
 
   /** Pourquoi une phrase calculée est écartée : ce qui la détient déjà. */
   function conflictMessage(c: { phrase: string; taken_by: string; taken_name: string | null }) {
     if (c.taken_by === 'signe') return t('Phrase écartée : « {phrase} » est un signe dicté.', { phrase: c.phrase });
     return t('Phrase écartée : « {phrase} » sert déjà à « {name} ».', { phrase: c.phrase, name: nameOf(c.taken_by) ?? t(labelOf(c.taken_by)) });
+  }
+
+  /** Une phrase calculée gardée mais qui commence comme une commande à complément : dite avec un reste, elle l'emporte sur cette commande. */
+  function shadowMessage(c: { phrase: string; command: string }) {
+    return t('Attention : « {phrase} » commence comme la commande « {name} » ; dite avec un complément, c’est cette application qui s’ouvre.', {
+      phrase: c.phrase,
+      name: nameOf(c.command) ?? t(labelOf(c.command))
+    });
   }
 
   /** Quelques phrases calculées en exemple, pour que la personne voie ce qu'elle peut dire. */
@@ -144,10 +167,11 @@
         {#each openers as o, i (o)}
           <span class="chip">{o}<button class="x" title={t('Retirer')} onclick={() => setOpeners(openers.filter((_, j) => j !== i))}>×</button></span>
         {/each}
-        <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Ajouter un mot d’ouverture')} bind:value={drafts['openers']} disabled={!view} onkeydown={(e) => e.key === 'Enter' && addOpener()} />
+        <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Ajouter un mot d’ouverture')} bind:value={drafts['openers']} disabled={!view} maxlength={APP_LIMITS.opener} oninput={() => (openerError = '')} onkeydown={(e) => e.key === 'Enter' && addOpener()} />
         <button onclick={addOpener} disabled={!view || !(drafts['openers'] ?? '').trim()}>{t('Ajouter')}</button>
         {#if customOpeners}<button class="link" onclick={() => setOpeners(null)}>{t('Rétablir les mots proposés')}</button>{/if}
       </div>
+      {#if openerError}<p class="error nomargin">{openerError}</p>{/if}
     </div>
     {#each voiceApps as a (a.id)}
       <div class="command" class:off={isOff(a.id)}>
@@ -162,13 +186,14 @@
             {#each namesOf(a) as name, i (name)}
               <span class="chip">{name}<button class="x" title={namesOf(a).length < 2 ? t('Un nom au moins') : t('Retirer')} disabled={namesOf(a).length < 2} onclick={() => removeName(a, i)}>×</button></span>
             {/each}
-            <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Ajouter un nom (ex. : le traitement de texte)')} bind:value={drafts[a.id + ':name']} onkeydown={(e) => e.key === 'Enter' && addName(a)} />
+            <input type="text" class="phrase" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder={t('Ajouter un nom (ex. : le traitement de texte)')} bind:value={drafts[a.id + ':name']} maxlength={APP_LIMITS.name} onkeydown={(e) => e.key === 'Enter' && addName(a)} />
             <button onclick={() => addName(a)} disabled={!(drafts[a.id + ':name'] ?? '').trim()}>{t('Ajouter')}</button>
           </div>
         </div>
         {#if view?.calculated[a.id]}<p class="muted nomargin">{t('Phrases obtenues : {count}', { count: view.calculated[a.id].length })}{examples(a.id)}</p>{/if}
         {#if errors[a.id + ':name']}<p class="error nomargin">{errors[a.id + ':name']}</p>{/if}
-        {#each (view?.conflicts ?? []).filter((c) => c.app === a.id).slice(0, 5) as c (c.phrase)}<p class="error nomargin">{conflictMessage(c)}</p>{/each}
+        {#each (view?.conflicts ?? []).filter((c) => c.app === a.id).slice(0, 5) as c, i (c.phrase + ':' + i)}<p class="error nomargin">{conflictMessage(c)}</p>{/each}
+        {#each (view?.shadowing ?? []).filter((c) => c.app === a.id).slice(0, 5) as c, i (c.phrase + ':' + i)}<p class="error nomargin">{shadowMessage(c)}</p>{/each}
         <div class="langrow">
           <span class="lang muted">{t('Phrases')}</span>
           <div class="chips">

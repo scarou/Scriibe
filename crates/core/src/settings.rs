@@ -1019,10 +1019,11 @@ impl AppSettings {
                 voice_apps: o.get("voiceApps").and_then(Value::as_array).map_or(d.voice_apps, |list| {
                     crate::voice_app::VoiceApp::cleaned(list.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect())
                 }),
-                voice_app_openers: o
-                    .get("voiceAppOpeners")
-                    .and_then(Value::as_array)
-                    .map(|list| crate::voice_app::clean_openers(list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())),
+                // Une liste vidée exprès reste vide ; une liste dont aucun mot n'est valable reprend les mots proposés (`None`).
+                voice_app_openers: o.get("voiceAppOpeners").and_then(Value::as_array).and_then(|list| {
+                    let cleaned = crate::voice_app::clean_openers(list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect());
+                    (!cleaned.0.is_empty() || list.is_empty()).then_some(cleaned)
+                }),
                 history_keep_days: get::<i64>(o, "historyKeepDays").map(retention::clamped),
                 llama_device: get::<String>(o, "llamaDevice").filter(|d| is_device_name(d)).unwrap_or(d.llama_device),
                 llama_idle_minutes: get::<i64>(o, "llamaIdleMinutes").map_or(d.llama_idle_minutes, |m| m.clamp(0, 24 * 60)),

@@ -20,7 +20,22 @@ export type AppsView = {
   openers: string[];
   calculated: Record<string, string[]>;
   conflicts: { app: string; phrase: string; taken_by: string; taken_name: string | null }[];
+  /** Phrases calculées gardées qui prolongent le début d'une commande à complément (elles la masquent). */
+  shadowing?: { app: string; phrase: string; command: string }[];
 };
+
+/** Limites de la carte « Mes applications » (les mêmes que `voice_app.rs`) : dites à l'écran au lieu d'être appliquées en silence. */
+export const APP_LIMITS = { names: 10, name: 100, openers: 30, opener: 40 } as const;
+
+/** Pourquoi un mot d'ouverture ou un nom n'est pas ajouté, ou `null` s'il peut l'être (`list` : ce qui existe déjà). */
+export function addRefusal(kind: 'opener' | 'name', typed: string, list: string[]): string | null {
+  const max = kind === 'opener' ? APP_LIMITS.opener : APP_LIMITS.name;
+  const count = kind === 'opener' ? APP_LIMITS.openers : APP_LIMITS.names;
+  if ([...typed].length > max) return kind === 'opener' ? tx('Un mot d’ouverture a {max} signes au plus.') : tx('Un nom a {max} signes au plus.');
+  if (list.some((x) => x.toLowerCase() === typed.toLowerCase())) return kind === 'opener' ? tx('« {word} » est déjà dans la liste.') : tx('« {word} » est déjà dit pour cette application.');
+  if (list.length >= count) return kind === 'opener' ? tx('{count} mots d’ouverture au plus : retire-en un pour en ajouter.') : tx('{count} noms au plus par application : retire-en un pour en ajouter.');
+  return null;
+}
 export type Custom = { id: string; name: string; phrases: string[]; shortcut: string; needsSelection: boolean };
 
 /** Les commandes, par groupe, avec leur libellé (traduit à l'affichage). */

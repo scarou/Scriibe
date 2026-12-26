@@ -118,7 +118,8 @@ pub fn names_of(app: &VoiceApp) -> Vec<&str> {
 
 /// Une phrase calculée écartée parce qu'elle appartient déjà à autre chose : l'application, la phrase (affichée à la personne seulement),
 /// et ce qui la détient (identifiant d'une commande ou d'une application ; `signe` pour un signe dicté, avec sa formule dans `taken_name`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// `Debug` masque la phrase et la formule (comme le reste du module).
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct Conflict {
     pub app: String,
     pub phrase: String,
@@ -126,11 +127,51 @@ pub struct Conflict {
     pub taken_name: Option<String>,
 }
 
-/// Les phrases calculées de chaque application (dans l'ordre de `settings.voice_apps`) et les doublons écartés.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+impl std::fmt::Debug for Conflict {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Conflict")
+            .field("app", &self.app)
+            .field("phrase", &"<phrase>")
+            .field("taken_by", &self.taken_by)
+            .field("taken_name", &self.taken_name.as_ref().map(|_| "<formule>"))
+            .finish()
+    }
+}
+
+/// Une phrase calculée **gardée**, mais qui commence comme une commande à complément (« nouveau mail » + objet, « recherche Google » + mots) :
+/// dite avec un reste, la plus longue phrase l'emporte, donc celle de l'application masque la commande pour ces phrases-là. La règle de
+/// reconnaissance ne change pas : la carte le signale seulement. `command` est l'identifiant de la commande masquée.
+#[derive(Clone, PartialEq, Eq, Serialize)]
+pub struct Shadowing {
+    pub app: String,
+    pub phrase: String,
+    pub command: String,
+}
+
+impl std::fmt::Debug for Shadowing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Shadowing").field("app", &self.app).field("phrase", &"<phrase>").field("command", &self.command).finish()
+    }
+}
+
+/// Les phrases calculées de chaque application (dans l'ordre de `settings.voice_apps`), les doublons écartés et les phrases qui masquent
+/// le début d'une commande à complément. `Debug` ne montre que les nombres.
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Calculated {
     pub phrases: Vec<Vec<String>>,
     pub conflicts: Vec<Conflict>,
+    pub shadowing: Vec<Shadowing>,
+}
+
+impl std::fmt::Debug for Calculated {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Calculated")
+            .field("apps", &self.phrases.len())
+            .field("phrases", &self.phrases.iter().map(Vec::len).sum::<usize>())
+            .field("conflicts", &self.conflicts.len())
+            .field("shadowing", &self.shadowing.len())
+            .finish()
+    }
 }
 
 /// Calcule les phrases : mots d'ouverture × noms, pour chaque application. Une phrase déjà prise est écartée et signalée : par une commande
@@ -140,10 +181,16 @@ pub fn calculated(settings: &AppSettings) -> Calculated {
     use crate::commands::{effective_phrases, other_defs, Lang};
     let leads = openers(settings);
     let mut taken: std::collections::BTreeMap<String, (String, Option<String>)> = std::collections::BTreeMap::new();
+    // Les phrases (normalisées) des commandes à complément, avec leur identifiant : une phrase calculée qui en prolonge une les masque.
+    let mut with_rest: Vec<(String, String)> = Vec::new();
     for def in other_defs(settings) {
         for lang in Lang::all() {
             for p in effective_phrases(&def, &settings.voice_commands, lang) {
-                taken.entry(normalize(&p)).or_insert((def.id.clone(), None));
+                let n = normalize(&p);
+                if def.argument != Argument::None && !n.is_empty() {
+                    with_rest.push((n.clone(), def.id.clone()));
+                }
+                taken.entry(n).or_insert((def.id.clone(), None));
             }
         }
     }
@@ -171,6 +218,11 @@ pub fn calculated(settings: &AppSettings) -> Calculated {
                         out.conflicts.push(Conflict { app: app.id.clone(), phrase, taken_by: by.clone(), taken_name: named.clone() })
                     }
                     None => {
+                        if let Some((_, id)) =
+                            with_rest.iter().find(|(p, _)| n.strip_prefix(p.as_str()).is_some_and(|r| r.starts_with(' ')))
+                        {
+                            out.shadowing.push(Shadowing { app: app.id.clone(), phrase: phrase.clone(), command: id.clone() });
+                        }
                         taken.insert(n, (app.id.clone(), None));
                         mine.push(phrase);
                     }
@@ -564,5 +616,60 @@ mod tests {
         let restored = crate::backup::restored_settings(&backup, Some(&current), false);
         assert_eq!(restored["voiceApps"], serde_json::json!([]));
         assert_eq!(restored["language"], "fr");
+    }
+
+    /// C13 tâche 4 (M9) : une liste d'ouverture dont aucun mot n'est valable reprend les mots proposés ; une liste vidée exprès reste vide.
+    #[test]
+    fn commands_551_an_all_invalid_openers_list_falls_back_but_an_emptied_one_stays_empty() {
+        let read = |list: serde_json::Value| AppSettings::from_value(&serde_json::json!({"voiceAppOpeners": list})).unwrap();
+        assert_eq!(read(serde_json::json!([])).voice_app_openers, Some(Openers(vec![])), "vidée exprès : reste vide");
+        assert!(openers(&read(serde_json::json!([]))).is_empty());
+        let too_long = "x".repeat(MAX_OPENER + 1);
+        for invalid in [serde_json::json!(["", "   "]), serde_json::json!([too_long]), serde_json::json!([1, 2])] {
+            let settings = read(invalid);
+            assert_eq!(settings.voice_app_openers, None);
+            assert_eq!(openers(&settings), default_openers());
+        }
+        assert_eq!(read(serde_json::json!(["", "ouvre"])).voice_app_openers, Some(Openers(vec!["ouvre".into()])));
+    }
+
+    /// C13 tâche 4 (M7) : une phrase calculée qui commence comme une commande à complément est signalée ; la reconnaissance ne change pas.
+    #[test]
+    fn commands_552_a_computed_phrase_that_starts_like_a_command_with_a_rest_is_flagged() {
+        let mut settings = with(vec![app("appli.1", "mail réunion", "x.y", &[])]);
+        settings.voice_app_openers = Some(Openers(vec!["nouveau".into(), "ouvre".into()]));
+        let computed = calculated(&settings);
+        assert_eq!(computed.phrases[0], vec!["nouveau mail réunion".to_string(), "ouvre mail réunion".to_string()]);
+        assert_eq!(computed.shadowing.len(), 1);
+        assert_eq!(
+            (computed.shadowing[0].phrase.as_str(), computed.shadowing[0].command.as_str()),
+            ("nouveau mail réunion", "mail.nouveau")
+        );
+        // La règle ne change pas : la phrase de l'application, plus longue, l'emporte.
+        let found = recognize_for("nouveau mail réunion", &settings, Context::UnderKey).unwrap();
+        assert_eq!(found.id, "appli.1");
+        // Les mots d'ouverture par défaut ne signalent rien.
+        let plain = with(vec![app("appli.1", "Safari", "x.y", &[])]);
+        assert!(calculated(&plain).shadowing.is_empty());
+    }
+
+    /// C13 tâche 4 (M10) : `Debug` de `Conflict`, `Shadowing` et `Calculated` ne montre ni phrase ni formule.
+    #[test]
+    fn commands_553_debug_of_the_conflicts_hides_the_phrases() {
+        let conflict = Conflict {
+            app: "appli.1".into(),
+            phrase: "ouvre secretmot".into(),
+            taken_by: "signe".into(),
+            taken_name: Some("formulesecrete".into()),
+        };
+        let shadow = Shadowing { app: "appli.1".into(), phrase: "nouveau mail secretmot".into(), command: "mail.nouveau".into() };
+        let calc = Calculated {
+            phrases: vec![vec!["ouvre secretmot".into()]],
+            conflicts: vec![conflict.clone()],
+            shadowing: vec![shadow.clone()],
+        };
+        let shown = format!("{conflict:?} {shadow:?} {calc:?}");
+        assert!(!shown.contains("secretmot") && !shown.contains("formulesecrete"), "{shown}");
+        assert!(shown.contains("appli.1") && shown.contains("mail.nouveau"));
     }
 }

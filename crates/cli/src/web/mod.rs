@@ -2372,6 +2372,7 @@ fn commands_view(settings: &scriibe_core::settings::AppSettings) -> Value {
         "openers": scriibe_core::voice_app::openers(settings),
         "calculated": calculated,
         "conflicts": computed.conflicts,
+        "shadowing": computed.shadowing,
     });
     json!({"enabled": settings.voice_commands_enabled, "disabled": settings.disabled_commands, "commands": commands, "apps": apps})
 }
