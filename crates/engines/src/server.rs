@@ -52,6 +52,36 @@ pub fn models_folder_needles(process_name: &str, model: &str) -> Option<Vec<Stri
     Some(vec![process_name.to_string(), folder.to_string()])
 }
 
+/// Les aiguilles du balayage des orphelins avant un lancement. Les ports sont les mêmes pour toutes les instances : sans plus, une
+/// instance d'essai (`SCRIIBE_DATA`) fermerait les moteurs de l'installation habituelle. Isolée, elle n'ajoute donc que le chemin de
+/// **son** programme (dans `SCRIIBE_DATA/engines`) : seuls les serveurs lancés par elle sont visés. Sans `SCRIIBE_DATA`, rien ne change.
+pub fn orphan_needles_for(base: &[String], binary: &Path, isolated: bool) -> Vec<String> {
+    let mut needles = base.to_vec();
+    if isolated && !needles.is_empty() {
+        needles.push(binary.to_string_lossy().into_owned());
+    }
+    needles
+}
+
+#[cfg(test)]
+mod orphan_needles_tests {
+    use super::*;
+
+    #[test]
+    fn an_isolated_instance_only_sweeps_servers_started_from_its_own_program() {
+        let base = vec!["llama-server".to_string(), "--port 8179 ".to_string()];
+        let binary = Path::new("data").join("engines").join("llama-server");
+        assert_eq!(orphan_needles_for(&base, &binary, false), base, "sans SCRIIBE_DATA, rien ne change");
+        let isolated = orphan_needles_for(&base, &binary, true);
+        assert_eq!(isolated[..2], base[..]);
+        assert_eq!(isolated[2], binary.to_string_lossy());
+        // `command_matches` exige toutes les aiguilles : le serveur de l'installation habituelle (un autre chemin) n'est pas visé.
+        assert!(!crate::runtime::command_matches("/usr/local/engines/llama-server -m x --port 8179 ", &isolated));
+        assert!(crate::runtime::command_matches(&format!("{} -m x --port 8179 ", binary.display()), &isolated));
+        assert!(orphan_needles_for(&[], &binary, true).is_empty(), "une liste vide ne balaie jamais");
+    }
+}
+
 /// Le lancement de ce modèle ferme-t-il les serveurs lancés avec un modèle du même dossier ? Seulement pour un modèle du dossier de
 /// Scriibe, jamais pour un dossier choisi (LM Studio) : ses serveurs peuvent être ceux d'un autre programme.
 pub fn sweeps(cfg: &ServerConfig, model: &str) -> bool {
@@ -410,7 +440,8 @@ impl<L: Launcher> EngineServer<L> {
             self.log(&message);
             return Err(StartError::Failed(ServiceError::new(message)));
         }
-        self.rt.spawner.kill_matching(&cfg.orphan_needles);
+        let isolated = std::env::var_os("SCRIIBE_DATA").is_some_and(|v| !v.is_empty());
+        self.rt.spawner.kill_matching(&orphan_needles_for(&cfg.orphan_needles, &binary, isolated));
         if sweeps(&cfg, model) {
             if let Some(needles) = models_folder_needles(cfg.process_name, model) {
                 self.rt.spawner.kill_matching(&needles);
