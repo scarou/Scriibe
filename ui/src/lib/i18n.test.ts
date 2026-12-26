@@ -98,6 +98,34 @@ describe('langue de l’interface', () => {
     expect(translate('llama.cpp n\'a pas pu démarrer (modèle illisible ? voir essai-llama.log)', 'en')).toBe('llama.cpp could not start (unreadable model? see essai-llama.log)');
   });
 
+  // C13 tâche 3 : la raison d'un échec (texte français du moteur) se traduit avec le message qui la porte, en anglais comme en espagnol.
+  it('traduit la raison d’un échec dans « traduction impossible » et « Reformulation impossible » (anglais, espagnol, français inchangé)', () => {
+    const es = Object.entries(packFiles).find(([file]) => file.includes('/es/'))![1];
+    setPack('es', es);
+    try {
+      const search = (reason: string) => `Recherche non ouverte : traduction impossible — ${reason}`;
+      const rewrite = (reason: string) => `Reformulation impossible — ${reason}`;
+      expect(translate(search('LM Studio ne répond pas — lance-le sur cet ordinateur'), 'en')).toBe('Search not opened: translation not possible — LM Studio is not answering — start it on this computer');
+      expect(translate(search('LM Studio ne répond pas — lance-le sur cet ordinateur'), 'es')).toBe('Búsqueda no abierta: traducción imposible — LM Studio no responde — ejecútalo en este ordenador');
+      expect(translate(rewrite('OpenRouter : erreur 500'), 'en')).toBe('Rewrite not possible — OpenRouter: error 500');
+      expect(translate(rewrite('OpenRouter : erreur 500'), 'es')).toBe('Reformulación imposible — OpenRouter: error 500');
+      expect(translate(rewrite('Clé OpenRouter manquante'), 'es')).toBe('Reformulación imposible — Falta la clave de OpenRouter');
+      // Une raison qui porte un jeton de menu : le chemin se construit dans la langue affichée.
+      expect(translate(search('Aucun moteur de mise au propre : choisis-en un dans {page:engines}'), 'en')).toContain('No cleanup engine: choose one in Configure');
+      // Une raison inconnue reste telle quelle ; le français n'est jamais touché.
+      expect(translate(search('raison inconnue'), 'en')).toBe('Search not opened: translation not possible — raison inconnue');
+      expect(translate(search('OpenRouter : erreur 500'), 'fr')).toBe(search('OpenRouter : erreur 500'));
+      // Le message du moteur absent dit où le choisir, dans chaque langue.
+      const missing = 'Recherche non ouverte : traduire demande un moteur de mise au propre, à choisir dans {page:engines}';
+      expect(translate(missing, 'en')).toMatch(/^Search not opened: translating needs a cleanup engine, to be chosen in .+/);
+      expect(translate(missing, 'es')).toMatch(/^Búsqueda no abierta: traducir requiere un motor de corrección, que se elige en .+/);
+      expect(translate(missing, 'en')).not.toContain('{');
+    } finally {
+      clearPacks();
+      setPack('en', en);
+    }
+  });
+
   it('garde dans chaque traduction les mêmes valeurs insérées que le texte français', () => {
     for (const [french, english] of Object.entries(en)) {
       expect(english.trim(), french).not.toBe('');

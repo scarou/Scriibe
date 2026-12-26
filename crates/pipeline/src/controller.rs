@@ -126,6 +126,9 @@ struct State {
     busy: bool,
     /// Maj tenue pendant cette dictée : le texte est collé traduit dans la langue des réglages.
     translating: bool,
+    /// La touche de traduction a été tenue pendant cette dictée, même sans moteur de mise au propre (alors `translating` reste faux :
+    /// pas d'indicateur ni de préchauffage). Ne sert qu'à une recherche vocale, qui refuse de s'ouvrir non traduite.
+    translation_asked: bool,
     /// La touche de commande est tenue pendant cette dictée : la transcription est une commande, jamais du texte à coller.
     commanding: bool,
     target: AppInfo,
@@ -266,6 +269,7 @@ impl Controller {
             pressed_at: Duration::ZERO,
             busy: false,
             translating: false,
+            translation_asked: false,
             commanding: false,
             target: AppInfo::unknown(),
             started_at: Duration::ZERO,
@@ -747,6 +751,7 @@ impl Controller {
             state.recording = true;
             state.locked = false;
             state.translating = false;
+            state.translation_asked = false;
             state.commanding = false;
             state.translation_warm_up_due = None;
             state.mic_warned = false;
@@ -827,8 +832,13 @@ impl Controller {
     fn request_translation(&self) {
         let deps = &self.inner.deps;
         let settings = deps.config.settings();
-        // Sans moteur de mise au propre, Maj ne traduit pas : la dictée reste en français.
+        // Sans moteur de mise au propre, Maj ne traduit pas : la dictée reste non traduite. Une recherche vocale, elle, ne s'ouvre pas
+        // (`run_translated_search`) : la demande est donc retenue.
         if !settings.has_cleanup_engine() {
+            let mut state = lock(&self.inner.state);
+            if state.recording {
+                state.translation_asked = true;
+            }
             return;
         }
         {
@@ -838,6 +848,7 @@ impl Controller {
                 return;
             }
             state.translating = true;
+            state.translation_asked = true;
             state.translation_warm_up_due = Some(deps.clock.now() + TRANSLATION_WARM_UP_DELAY);
         }
         deps.indicator.set_translation(Some(settings.translation_language.name().to_string()));
@@ -925,7 +936,7 @@ impl Controller {
 
     fn release(&self) {
         let deps = &self.inner.deps;
-        let (translating, commanding, target, input) = {
+        let (translating, translation_asked, commanding, target, input) = {
             let mut state = lock(&self.inner.state);
             if !state.recording {
                 return;
@@ -933,7 +944,7 @@ impl Controller {
             state.recording = false;
             state.locked = false;
             state.translation_warm_up_due = None;
-            (state.translating, state.commanding, state.target.clone(), state.input_description.clone())
+            (state.translating, state.translation_asked, state.commanding, state.target.clone(), state.input_description.clone())
         };
         let released_at = deps.clock.now();
         let recording = deps.recorder.stop();
@@ -967,7 +978,7 @@ impl Controller {
                     target,
                     input,
                 };
-                let intent = if commanding && translating {
+                let intent = if commanding && (translating || translation_asked) {
                     Intent::CommandTranslated(settings.translation_language)
                 } else if commanding {
                     Intent::Command
@@ -1120,6 +1131,19 @@ impl Controller {
             language.name(),
             query.chars().count()
         ));
+        // Sans moteur de mise au propre, rien ne peut traduire : la recherche ne s'ouvre pas non traduite (décision du 22/12), le message
+        // dit où en choisir un. Rien n'est envoyé nulle part.
+        if !settings.has_cleanup_engine() {
+            deps.log
+                .write(&format!("commande: {} — traduction impossible (aucun moteur de mise au propre) — rien n'est ouvert", command.id));
+            self.fail_command(
+                FailureKind::NotDone,
+                "Recherche non ouverte : traduire demande un moteur de mise au propre, à choisir dans {page:engines}",
+            );
+            let heard = if settings.keep_command_text { raw } else { "" };
+            deps.history.record(Dictation::voice_command((deps.wall_clock)(), &deps.apps.current().name, heard, &command.id, false));
+            return;
+        }
         let started = deps.clock.now();
         let words = deps.config.dictionary().words;
         let result = deps.cleaner.translate(&query, language, settings, &words);

@@ -2420,6 +2420,41 @@ fn a_failed_or_rejected_translation_opens_nothing_and_says_so() {
     assert_eq!(r.command_entries()[0].command.as_ref().map(|c| c.ok), Some(false));
 }
 
+/// Aucun moteur de mise au propre (décision du 22/12) : la recherche dite avec la touche de traduction ne s'ouvre pas non traduite ;
+/// un message dit qu'il faut un moteur, avec le jeton du menu ; rien n'est envoyé ; l'historique note un échec ; le journal n'a pas les
+/// mots. Quel que soit l'ordre des touches.
+#[test]
+fn a_translated_search_without_a_cleanup_engine_opens_nothing_and_says_where_to_choose_one() {
+    for order in ALL_ORDERS {
+        let settings = AppSettings { cleanup_engine: CleanupEngine::None, ..command_settings() };
+        let r = translating_search_rig("Nouvelle recherche Google recette de pain", "ne doit pas servir", settings);
+        let held = press_in_order(&r, order);
+        release_dictation(&r, held);
+        assert!(r.paster.opened().is_empty() && r.paster.pasted().is_empty(), "{order:?}");
+        let wanted = message("Recherche non ouverte : traduire demande un moteur de mise au propre, à choisir dans {page:engines}");
+        assert!(r.indicator.states().contains(&wanted), "{order:?} {:?}", r.indicator.states());
+        assert!(r.cleanup_requests().is_empty(), "aucun moteur n'est appelé");
+        assert_eq!(r.command_entries()[0].command.as_ref().map(|c| (c.id.as_str(), c.ok)), Some(("recherche.1", false)));
+        let log = r.world.log.lines().join("\n");
+        assert!(!log.contains("recette") && !log.contains("pain") && log.contains("aucun moteur de mise au propre"), "{log}");
+        assert!(!r.controller.is_busy());
+    }
+}
+
+/// Sans moteur, une recherche sans la touche de traduction et les autres commandes (sous les trois touches) ne changent pas.
+#[test]
+fn without_a_cleanup_engine_a_plain_search_and_other_commands_are_unchanged() {
+    let none = AppSettings { cleanup_engine: CleanupEngine::None, ..command_settings() };
+    let r = translating_search_rig("Nouvelle recherche Google recette de pain", "x", none.clone());
+    r.dictate_under_key();
+    assert_eq!(r.paster.opened(), vec!["https://www.google.com/search?q=recette%20de%20pain".to_string()]);
+    let r = rig_with(none, "Mets en gras", "x", true);
+    r.paster.set_selected(FakeSelected::Text("cri be".into()));
+    let held = press_in_order(&r, ['d', 't', 'c']);
+    release_dictation(&r, held);
+    assert_eq!(r.paster.shortcuts().len(), 1);
+}
+
 /// Hors ligne strict : un moteur de mise au propre en ligne refuse la traduction des mots cherchés comme celle d'une dictée (rien ne part,
 /// rien ne s'ouvre, le message dit pourquoi), mais une autre commande reste possible.
 #[test]

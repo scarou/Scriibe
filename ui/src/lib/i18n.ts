@@ -78,7 +78,7 @@ function templateOf(key: string): { pattern: RegExp; names: string[] } {
 }
 
 /** Un message du programme qui contient une valeur (« Aucun son capté — vérifie le micro (Realtek) ») : traduit d'après son modèle. */
-function fromTemplate(text: string, lang: Lang): string | null {
+function fromTemplate(text: string, lang: Lang, depth = 0): string | null {
   let templates = templatesByLang.get(lang);
   if (!templates) {
     // Les modèles de la langue d'abord, puis ceux de l'anglais (repli).
@@ -92,8 +92,10 @@ function fromTemplate(text: string, lang: Lang): string | null {
   }
   for (const { pattern, names, translation } of templates) {
     const found = pattern.exec(text);
-    // Les valeurs connues (un nom de langue, un mode…) se traduisent aussi.
-    if (found) return fill(translation, Object.fromEntries(names.map((name, i) => [name, lookup(found[i + 1], lang) ?? found[i + 1]])));
+    // Les valeurs connues (un nom de langue, un mode, la raison d'un échec…) se traduisent aussi : texte exact, sinon modèle à valeurs
+    // (« Unsloth Desktop : erreur 500 »), un seul niveau de profondeur.
+    const value = (raw: string) => lookup(raw, lang) ?? (depth < 1 ? fromTemplate(raw, lang, depth + 1) : null) ?? raw;
+    if (found) return fill(translation, Object.fromEntries(names.map((name, i) => [name, value(found[i + 1])])));
   }
   return null;
 }
