@@ -223,7 +223,10 @@ pub fn run() -> Result<(), String> {
     // (relecture du lot 1, I1).
     let _ = scriibe_platform::pending_update::mark_alive(&folder, crate::web::app_version(), std::process::id());
     // Windows, installée par l'installateur : « Applications installées » affiche la version d'après une mise à jour.
-    scriibe_platform::installed::refresh_version(crate::web::app_version());
+    // Instance d'essai isolée (SCRIIBE_DATA) : le registre appartient à l'installation habituelle.
+    if !scriibe_platform::storage::is_isolated() {
+        scriibe_platform::installed::refresh_version(crate::web::app_version());
+    }
     #[cfg(feature = "depot-essai")]
     broken_on_purpose();
     let (config, log) = setup_locked()?;

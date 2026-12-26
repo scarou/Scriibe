@@ -102,6 +102,8 @@ fn start_portal_thread() -> Result<Portal, String> {
 
 /// Écrit `~/.local/share/applications/fr.scriibe.Scriibe.desktop` s'il manque : le bureau rattache l'identifiant de l'appli à ce fichier
 /// (nom affiché dans ses fenêtres d'autorisation). Il sert aussi de lanceur dans la liste des applications.
+/// L'icône est donnée par son chemin complet (par son nom, la liste de GNOME ne la trouvait pas) ; GNOME relie la fenêtre (classe X11
+/// « Scriibe », par XWayland) à ce fichier par `StartupWMClass`, et en prend `Icon`. Instance isolée : voir `ensure_desktop_files`.
 fn ensure_desktop_file() {
     let Some(base) = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
@@ -109,29 +111,8 @@ fn ensure_desktop_file() {
     else {
         return;
     };
-    // L'icône du dock et de la liste des applis, par son chemin complet (par son nom, la liste de GNOME ne la trouvait pas). GNOME relie la fenêtre (classe X11 « Scriibe », par XWayland) à ce fichier par `StartupWMClass`, et en prend `Icon`.
-    let icon = base.join("icons/hicolor/scalable/apps").join(format!("{APP_ID}.svg"));
-    if std::fs::read(&icon).ok().as_deref() != Some(ICON_SVG) {
-        if let Some(dir) = icon.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        let _ = std::fs::write(&icon, ICON_SVG);
-    }
-    let path = base.join("applications").join(format!("{APP_ID}.desktop"));
     let Ok(exe) = std::env::current_exe() else { return };
-    let content = format!(
-        "[Desktop Entry]\nType=Application\nName=Scriibe\nComment=Dictée vocale\nExec=\"{}\" lancer\nIcon={}\nStartupWMClass=Scriibe\nTerminal=false\nCategories=Utility;Accessibility;\n",
-        exe.display(),
-        icon.display()
-    );
-    // Réécrit seulement s'il manque ou a changé (programme déplacé, ancienne version sans icône).
-    if std::fs::read_to_string(&path).is_ok_and(|old| old == content) {
-        return;
-    }
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(&path, content);
+    crate::portal_files::ensure_desktop_files(&base, APP_ID, &exe, ICON_SVG, crate::storage::is_isolated());
 }
 
 /// L'icône de Scriibe pour Linux (violette, `logo/`).

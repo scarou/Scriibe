@@ -36,6 +36,17 @@ pub fn models_folder(data: &Path) -> PathBuf {
     data.join("models")
 }
 
+/// Vrai si cette valeur de `SCRIIBE_DATA` (absente, vide ou définie) rend l'instance isolée : définie et non vide.
+pub fn is_isolated_value(value: Option<&std::ffi::OsStr>) -> bool {
+    value.is_some_and(|v| !v.is_empty())
+}
+
+/// Instance d'essai isolée (`SCRIIBE_DATA` défini et non vide) : elle ne modifie rien de ce qui appartient à l'installation habituelle
+/// (lanceur et icône du bureau, entrée de démarrage à l'ouverture de session, numéro de version du registre), seulement son dossier de données.
+pub fn is_isolated() -> bool {
+    is_isolated_value(std::env::var_os("SCRIIBE_DATA").as_deref())
+}
+
 pub fn data_folder() -> PathBuf {
     if let Some(custom) = std::env::var_os("SCRIIBE_DATA").filter(|v| !v.is_empty()) {
         return PathBuf::from(custom);

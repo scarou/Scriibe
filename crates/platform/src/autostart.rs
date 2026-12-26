@@ -273,13 +273,22 @@ pub fn set(enabled: bool) -> Result<(), String> {
 
 /// À chaque lancement : si l'entrée existe et vise un autre programme que celui qui tourne (Scriibe déplacée), la réécrire.
 /// Rend vrai si elle a été réécrite. Ne crée jamais une entrée absente et ne touche pas à une désactivation du système.
+/// Instance isolée (`SCRIIBE_DATA`) : ne touche à rien, l'entrée appartient à l'installation habituelle.
 pub fn refresh() -> bool {
     let Ok(program) = target_program() else { return false };
-    let Some(visee) = system_target() else { return false };
+    refresh_with(crate::storage::is_isolated(), &program, system_target(), system_rewrite)
+}
+
+/// Cœur de `refresh`, sans système : `visee` est ce que l'entrée vise aujourd'hui, `rewrite` la réécrit.
+fn refresh_with(isolated: bool, program: &Path, visee: Option<String>, rewrite: impl FnOnce(&Path) -> Result<(), String>) -> bool {
+    if isolated {
+        return false;
+    }
+    let Some(visee) = visee else { return false };
     if visee == program.to_string_lossy() {
         return false;
     }
-    system_rewrite(&program).is_ok()
+    rewrite(program).is_ok()
 }
 
 #[cfg(target_os = "macos")]
@@ -675,5 +684,26 @@ mod tests {
         assert!(read_linux_entry(&f).1);
         write_linux_entry(&f, Path::new("/opt/scriibe")).unwrap();
         assert!(!read_linux_entry(&f).1);
+    }
+
+    /// `SCRIIBE_DATA` absente, vide ou définie : seule une valeur définie et non vide isole l'instance (aucune écriture système ici).
+    #[test]
+    fn instance_isolee_ne_redirige_pas_le_demarrage() {
+        use std::cell::Cell;
+        use std::ffi::OsStr;
+        let programme = Path::new("/opt/essai/scriibe");
+        let autre = Some("/opt/installe/scriibe".to_string());
+        let cas: [(Option<&OsStr>, bool); 3] = [(None, true), (Some(OsStr::new("")), true), (Some(OsStr::new("/tmp/essai")), false)];
+        for (variable, reecrit) in cas {
+            let appels = Cell::new(0);
+            let fait = refresh_with(crate::storage::is_isolated_value(variable), programme, autre.clone(), |_| {
+                appels.set(appels.get() + 1);
+                Ok(())
+            });
+            assert_eq!((fait, appels.get()), (reecrit, usize::from(reecrit)), "variable {variable:?}");
+        }
+        // Sans entrée, ou déjà sur le bon programme : rien à faire, isolée ou non.
+        assert!(!refresh_with(false, programme, None, |_| panic!("pas d'entrée")));
+        assert!(!refresh_with(false, programme, Some("/opt/essai/scriibe".into()), |_| panic!("déjà à jour")));
     }
 }
