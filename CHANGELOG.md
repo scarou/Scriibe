@@ -2,7 +2,14 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
-## Non publié — 2026-12-28 · Windows : composant Visual C++ absent ou trop ancien
+## 0.33.1 — 2026-12-31 · Correctifs : Visual C++ sous Windows, recherche traduite, versions des moteurs
+
+- **Ce que tu vois** : (1) sous Windows, un composant Visual C++ absent ou trop ancien est nommé (détail ci-dessous) ; (2) sans moteur de mise au propre, la recherche traduite n'ouvre rien et le dit, avec la raison dans la langue de l'interface ; (3) « Mes applications » signale les doublons, les limites et les collisions avec une commande à complément ; (4) « Versions des moteurs » ne liste plus les versions non vérifiées absentes de l'ordinateur ; (5) l'Aide explique la recherche traduite (moteur qui reçoit les mots, pastille « A→ », Wikipédia ouverte) et, sous GNOME, renvoie aux raccourcis de GNOME ; (6) sous Linux, le texte de l'export annonce la boîte du bureau puis le repli.
+- **Technique** : une instance d'essai (`SCRIIBE_DATA`) ne réécrit plus le lanceur, le démarrage ni le registre de l'installation, et ne balaie que ses propres serveurs ; un port occupé au démarrage n'est plus attribué à un autre programme dans le journal.
+- **Essais** : correctifs essayés sur Mac et PC Linux (31/12) ; **pas d'essai sous Windows**.
+
+### Windows : composant Visual C++ absent ou trop ancien (28/12)
+
 
 - **Ce que tu vois** : sous Windows, quand le composant Visual C++ de Microsoft manque ou est trop ancien pour les moteurs, Scriibe le dit (pastille, Accueil, « État de l'installation ») et donne le lien de Microsoft, au lieu de « c'est le moteur qui ne démarre pas ». Le rapport donne la version trouvée.
 - **Technique** : `engines::cpp_runtime` (règle), `platform::cpp_runtime` (lecture de la version) ; un tel échec ne compte plus contre le moteur (pas de retour à une version précédente). Aucune DLL n'est livrée.
