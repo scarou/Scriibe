@@ -25,6 +25,8 @@ Scriibe calls two external programs over HTTP, like Scribe: `whisper-server` (tr
 - `whisper-server`: whisper.cpp with its DLLs;
 - `llama-server (CPU)` or `llama-server (Vulkan graphics card)`. The Vulkan version replaces the CPU version: cleanup runs on the graphics card (compare with the CPU timings; to go back, download the CPU version again). The **Dashboard** wizard measures the machine and suggests the matching chain with measured timings.
 
+Both programs take `msvcp140.dll` (Microsoft Visual C++) from Windows: version **14.40 or later** is needed, otherwise they crash at startup (code -1073741819). Scriibe reports it but does not ship it: `https://aka.ms/vc14/vc_redist.x64.exe`. Do not copy the DLL into an engine's folder: Scriibe would refuse that engine as modified.
+
 Models are downloaded from the **Recommended models** and **Add a model from Hugging Face** cards, or dropped by hand into Scriibe's models folder. GGUF files are for cleanup, `ggml-….bin` files for Whisper (**Engines and models → Choose a file…** to point at a file elsewhere). Cleanup can also go through LM Studio or Ollama (list of the server's models, adjustable address).
 
 ## Online engines (fallback)

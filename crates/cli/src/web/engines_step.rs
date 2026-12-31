@@ -104,6 +104,7 @@ pub(crate) fn runtime(log: Arc<dyn Log>) -> Runtime {
         spawner: Arc::new(RealSpawner),
         clock: Arc::new(SystemClock::default()),
         log,
+        cpp: Arc::new(scriibe_platform::cpp_runtime::SystemCppRuntime),
     }
 }
 

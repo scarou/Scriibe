@@ -105,6 +105,8 @@ export interface Status {
   pause_media: boolean;
   /** Retours automatiques d'un moteur géré faits depuis le lancement (« llama.cpp b8123 n'a pas démarré, retour à b8001 »). */
   engine_notices?: string[];
+  /** Windows : le composant Visual C++ (`version` nulle : absent) et ce qu'il faut installer s'il ne convient pas. `null` ailleurs. */
+  cpp_runtime?: { version: string | null; problem: string | null; url: string } | null;
   /** La carte « État de l'installation » : le moteur de mise au propre en service et son modèle (taille et « et N autres » pour llama.cpp). */
   cleanup_card?: { engine: string; id: string; model: string; size: number | null; others: number };
   /** Les moteurs de mise au propre « avancés » (autre appli à installer : LM Studio, Unsloth Desktop, Ollama), source unique côté Rust. */
@@ -486,7 +488,7 @@ export type HubAnswer =
   | { mode: 'files'; repo: string; kind: 'llama' | 'whisper'; files: { name: string; size: number; note: string | null; downloadable: boolean; id: string }[] }
   | { mode: 'search'; repos: { repo: string; downloads: number; likes: number }[] };
 
-/** Un lien de la page vers GitHub : la fenêtre de Scriibe n'ouvre pas `target="_blank"`, c'est le navigateur du système qui l'ouvre, au clic. */
+/** Un lien de la page vers GitHub (ou le composant Visual C++ chez Microsoft) : la fenêtre de Scriibe n'ouvre pas `target="_blank"`, c'est le navigateur du système qui l'ouvre, au clic. */
 export function openLink(event: Event, url: string): void {
   event.preventDefault();
   void api('open-link', { url });

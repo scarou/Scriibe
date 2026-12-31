@@ -673,6 +673,10 @@ Para devolver memoria, Whisper se detiene tras 10 minutos sin dictado y el model
 
 Motores y modelos (tarjetas de instalación): whisper-server, un modelo Whisper (ggml-base.bin para empezar), y para una corrección local llama-server y un modelo GGUF. Cada descarga muestra su tamaño y su origen antes de pedir tu permiso; una conexión cortada se reanuda donde se había detenido. Lo más sencillo: el botón «Instalar todo» de Inicio, que pone todo lo que falta tras un solo acuerdo («Volver a abrir el asistente de primer inicio», en Primeros pasos, lo reabre).
 
+#### Un mensaje habla de Visual C++.
+
+En Windows, los motores usan un componente gratuito de Microsoft, Visual C++, que puede faltar o ser demasiado antiguo: el dictado falla entonces al arrancar el motor. Motores y modelos → «Estado de la instalación» lo indica y da el enlace de Microsoft: descarga el archivo, ábrelo (Windows pide permisos de administrador), reinicia el PC y vuelve a abrir Scriibe.
+
 #### Con llama.cpp, la corrección no arranca.
 
 Hacen falta llama-server y un archivo de modelo .gguf (Motores y modelos, tarjetas de instalación, que dicen lo que falta). Si el registro del motor habla de memoria, prueba «Solo procesador» en Motores y modelos → Tarjeta gráfica: en una tarjeta de 2 GB, el modelo no siempre cabe.

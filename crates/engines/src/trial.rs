@@ -93,6 +93,10 @@ pub fn check_help(rt: &Runtime, program: &Path, required: &[String]) -> Result<(
     if run.timed_out {
         return Err(fail(Step::Help, "--help ne répond pas"));
     }
+    // Une DLL absente arrête le programme avant qu'il n'écrive quoi que ce soit : sans cela, on lirait « options absentes ».
+    if let Some(message) = run.code.and_then(|code| rt.cpp.installed().explains(code)) {
+        return Err(fail(Step::Help, message));
+    }
     let text = String::from_utf8_lossy(&run.output);
     let missing: Vec<&str> = required.iter().map(String::as_str).filter(|o| !text.contains(o)).collect();
     if !missing.is_empty() {

@@ -4,6 +4,7 @@
 //! Les appels bloquent (attente du chargement du modèle, jusqu'à 30 s pour Whisper et 2 min pour llama.cpp) : ils se font sur un fil de
 //! travail, jamais sur celui de l'interface.
 
+use crate::cpp_runtime::CppRuntimeProbe;
 use crate::file_name;
 use crate::http::{Http, HttpRequest, ServiceError};
 use crate::runtime::{Child, Clock, Log, LogTarget, Spawner};
@@ -155,6 +156,8 @@ pub struct Runtime {
     pub spawner: Arc<dyn Spawner>,
     pub clock: Arc<dyn Clock>,
     pub log: Arc<dyn Log>,
+    /// Le composant Visual C++ de Windows : il explique certains démarrages ratés.
+    pub cpp: Arc<dyn CppRuntimeProbe>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,6 +165,8 @@ enum StartError {
     /// Un autre démarrage (autre modèle) a pris la place de celui-ci.
     Cancelled,
     Failed(ServiceError),
+    /// Il manque au système une version assez récente du composant Visual C++ : ni le moteur ni le modèle ne sont en cause.
+    CppRuntime(ServiceError),
 }
 
 struct Running {
@@ -200,6 +205,8 @@ pub enum StartReport {
     /// Le port est occupé au moment du bilan : un autre programme qui l'écoute, ou un serveur (le précédent, un orphelin) pas encore
     /// tout à fait arrêté. Le contrôle du port ne les distingue pas (voir `Spawner::port_free`) : le journal ne nomme aucun coupable.
     PortTaken,
+    /// Le composant Visual C++ de Windows manque ou est trop ancien : la version précédente du moteur planterait aussi.
+    CppRuntime,
     /// Le programme et le modèle sont là, le port est libre, et le serveur n'a pas atteint « prêt » : l'échec est propre au moteur.
     EngineFailed,
 }
@@ -243,6 +250,7 @@ impl<L: Launcher> EngineServer<L> {
         match outcome {
             Ok(()) => Some(StartReport::Started),
             Err(StartError::Cancelled) => None,
+            Err(StartError::CppRuntime(_)) => Some(StartReport::CppRuntime),
             Err(StartError::Failed(_)) if self.launcher.binary().is_none() => Some(StartReport::MissingProgram),
             Err(StartError::Failed(_)) if model.is_empty() || !self.launcher.model_exists(model) => Some(StartReport::MissingModel),
             Err(StartError::Failed(_)) if !self.rt.spawner.port_free(self.launcher.config().port) => Some(StartReport::PortTaken),
@@ -349,7 +357,7 @@ impl<L: Launcher> EngineServer<L> {
                     }
                     match st.last_outcome.clone() {
                         Some((outcome_id, Ok(()))) if outcome_id == id => return Ok(false),
-                        Some((outcome_id, Err(StartError::Failed(e)))) if outcome_id == id => return Err(e),
+                        Some((outcome_id, Err(StartError::Failed(e) | StartError::CppRuntime(e)))) if outcome_id == id => return Err(e),
                         _ => continue,
                     }
                 }
@@ -403,7 +411,7 @@ impl<L: Launcher> EngineServer<L> {
             }
             return match outcome {
                 Ok(()) => Ok(true),
-                Err(StartError::Failed(e)) => {
+                Err(StartError::Failed(e) | StartError::CppRuntime(e)) => {
                     self.log(&format!("démarrage raté : {e}"));
                     self.keep_output();
                     Err(e)
@@ -511,6 +519,10 @@ impl<L: Launcher> EngineServer<L> {
         }
         if let Some(code) = exit_code {
             self.log(&format!("le serveur s'est arrêté (code {code})"));
+            // Aucun autre essai (sans assistant, sur le processeur) n'y changerait rien.
+            if let Some(message) = self.rt.cpp.installed().explains(code) {
+                return Err(StartError::CppRuntime(ServiceError::new(message)));
+            }
             // Une mise à jour peut refuser les options de l'assistant : on retente une fois sans lui, et si cela démarre on s'en
             // souvient pour ce modèle (sinon chaque rechargement paierait un échec de plus).
             if used_assistant {

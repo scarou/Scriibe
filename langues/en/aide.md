@@ -673,6 +673,10 @@ To give memory back, Whisper stops after 10 minutes without dictation and llama.
 
 Engines and models (installation cards): whisper-server, a Whisper model (ggml-base.bin to begin with), and for local cleanup llama-server and a GGUF model. Each download shows its size and source before asking for your consent; an interrupted connection resumes where it stopped. The simplest: the “Install everything” button on Home, which puts everything missing in place after a single agreement (“Run the first-launch assistant again”, in Getting started, reopens it).
 
+#### A message mentions Visual C++.
+
+On Windows, the engines use a free Microsoft component, Visual C++, which may be missing or too old: dictation then fails when the engine starts. Engines and models → “Installation status” reports it and gives Microsoft’s link: download the file, open it (Windows asks for administrator rights), restart the PC, then start Scriibe again.
+
 #### With llama.cpp, cleanup does not start.
 
 It needs llama-server and a .gguf model file (Engines and models, installation cards, which tell you what is missing). If the engine log mentions memory, try “CPU only” in Engines and models → Graphics card: on a 2 GB card, the model does not always fit.
