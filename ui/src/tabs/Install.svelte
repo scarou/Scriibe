@@ -1,6 +1,7 @@
 <script lang="ts">
   import { nav } from '../lib/nav.svelte';
   import Card from '../components/Card.svelte';
+  import CppRuntimeAlert from '../components/CppRuntimeAlert.svelte';
   import { confirmBox, notice } from '../lib/dialog.svelte';
   import HelpButton from '../components/HelpButton.svelte';
   import { onMount } from 'svelte';
@@ -170,6 +171,7 @@
       {/each}
     </tbody>
   </table>
+  <CppRuntimeAlert />
   {#if refused?.running}
     <p class="muted">{t('Réinstallation du moteur en cours…')}</p>
   {:else if refused?.damaged.length}

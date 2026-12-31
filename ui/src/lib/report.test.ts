@@ -18,6 +18,13 @@ describe('rapport', () => {
     expect(r).toContain('appareil choisi « automatique »');
     expect(r.endsWith('une ligne\ndeux lignes\n')).toBe(true);
   });
+  it('dit la version de Visual C++ sous Windows, et si elle est trop ancienne', () => {
+    const line = (cpp_runtime: Status['cpp_runtime']) => buildReport({ ...status, cpp_runtime }, [], [], []).split('\n').find((l) => l.startsWith('Visual C++'));
+    expect(line({ version: '14.28', problem: 'trop ancien', url: '' })).toBe('Visual C++ : 14.28 (trop ancien pour les moteurs)');
+    expect(line({ version: '14.51', problem: null, url: '' })).toBe('Visual C++ : 14.51');
+    expect(line({ version: null, problem: 'absent', url: '' })).toBe('Visual C++ : absent');
+    expect(line(null)).toBeUndefined();
+  });
   it('donne le détail d’une phrase du banc', () => {
     const result = {
       index: 2, category: 'Chiffres', text: 'Il est 19h.', translated: false,

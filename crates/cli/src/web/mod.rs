@@ -50,6 +50,7 @@ use scriibe_core::dictionary::{dedup_corrections, word_key, Correction, UserDict
 use scriibe_core::history::Cleanup;
 use scriibe_core::microphone::MicLevel;
 use scriibe_core::settings::{is_device_name, owner_of, AppSettings, CleanupEngine, Owner, TranscriptionEngine};
+use scriibe_engines::cpp_runtime::{CppRuntime, CppRuntimeProbe};
 use scriibe_engines::fs::RealFs;
 use scriibe_engines::llama::{self, LlamaLauncher};
 use scriibe_engines::managed;
@@ -1011,10 +1012,10 @@ fn handle(ctx: &Context, mut request: Request) {
         }
         (Method::Post, "api/engines/watch") => ok(request, ctx.engine_test.watch(ctx, input["refresh"].as_bool().unwrap_or(false))),
         // Un lien de la page (Voir sur GitHub) : la fenêtre de Scriibe n'ouvre pas `target="_blank"` ; le navigateur du système l'ouvre, sur un
-        // clic seulement, et seulement pour une adresse https de github.com.
+        // clic seulement, et seulement pour une adresse https de github.com, ou celle du composant Visual C++ chez Microsoft.
         (Method::Post, "api/open-link") => {
             let url = input["url"].as_str().unwrap_or_default();
-            if !url.starts_with("https://github.com/") {
+            if !url.starts_with("https://github.com/") && url != scriibe_engines::cpp_runtime::DOWNLOAD_URL {
                 return fail(request, 400, "adresse refusée");
             }
             match scriibe_platform::open::open_address(url) {
@@ -1446,6 +1447,7 @@ fn status(ctx: &Context) -> Value {
         "cleanup_card": cleanup_card,
         "advanced_engines": advanced_engines,
         "engine_notices": engines_step::notices(&ctx.engine_watches),
+        "cpp_runtime": cpp_runtime_view(scriibe_platform::cpp_runtime::SystemCppRuntime.installed()),
         "llama": {"binary": llama_binary.map(|p| p.display().to_string()), "vulkan_proposed": engines_step::vulkan_proposed(cfg!(windows), llama_engine["variant"].as_str(), engines_step::capable_gpu()), "engine": llama_engine, "previous": llama_previous, "models": llama_models, "choices": llama_choices, "chosen": settings.llama_cpp_model},
         // Reformulation de la sélection : la case « Autoriser l'envoi de la sélection à ce moteur » n'apparaît que pour un moteur hors de
         // cet ordinateur ; `given` dit si l'accord rangé vaut pour le moteur, le modèle et l'adresse choisis.
@@ -1458,6 +1460,17 @@ fn status(ctx: &Context) -> Value {
         "microphones": app.platform.recorder.microphones().iter().map(|m| m.label()).collect::<Vec<_>>(),
         "microphone_list": app.platform.recorder.microphones().iter().map(|m| json!({"uid": m.uid, "label": m.label()})).collect::<Vec<_>>(),
     })
+}
+
+/// Le composant Visual C++ de Windows pour la page et le rapport : sa version (`null` : une DLL manque), et ce qu'il faut installer s'il ne
+/// convient pas aux moteurs (texte français, traduit par la page). `null` : rien à en dire (Mac, Linux).
+fn cpp_runtime_view(runtime: CppRuntime) -> Value {
+    let version = match runtime {
+        CppRuntime::Unknown => return Value::Null,
+        CppRuntime::Missing => None,
+        CppRuntime::Found(major, minor) => Some(format!("{major}.{minor}")),
+    };
+    json!({"version": version, "problem": runtime.problem(), "url": scriibe_engines::cpp_runtime::DOWNLOAD_URL})
 }
 
 /// La liste `speech_engines` de `api/status` : pour chaque moteur de transcription, s'il est utilisable (`available`), sinon pourquoi

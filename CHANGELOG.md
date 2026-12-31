@@ -2,6 +2,13 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## Non publié — 2026-12-28 · Windows : composant Visual C++ absent ou trop ancien
+
+- **Ce que tu vois** : sous Windows, quand le composant Visual C++ de Microsoft manque ou est trop ancien pour les moteurs, Scriibe le dit (pastille, Accueil, « État de l'installation ») et donne le lien de Microsoft, au lieu de « c'est le moteur qui ne démarre pas ». Le rapport donne la version trouvée.
+- **Technique** : `engines::cpp_runtime` (règle), `platform::cpp_runtime` (lecture de la version) ; un tel échec ne compte plus contre le moteur (pas de retour à une version précédente). Aucune DLL n'est livrée.
+- **Aide** (fr, en, es) et guides Windows mis à jour.
+- **Essais** : panne constatée en 0.33.0 sur un PC Windows (Visual C++ 14.29), réglée par la mise à jour du composant (28 et 29/12). Le nouveau message a été essayé avec le vrai moteur et une DLL 14.28 ; pas encore vu sur un PC touché, ni essayé sur Mac et Linux.
+
 ## 0.33.0 — 2026-12-23 · Commandes vocales : recherche traduite, mots d'ouverture, micro
 
 - **Ce que tu vois** : (1) la recherche web peut être traduite en tenant le raccourci de traduction avec la commande ; (2) les applications ajoutées reçoivent un nom proposé, et les mots d'ouverture (« ouvre », « lance ») valent pour toutes ; (3) un micro qui ne s'ouvre pas à temps est signalé, avec la cause probable ; (4) les notes de version sont en anglais, avec le français à déplier.

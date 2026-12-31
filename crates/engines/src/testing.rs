@@ -1,6 +1,7 @@
 //! Un monde simulé pour les tests : horloge, réseau et processus faux, dans un seul objet. Le temps ne passe que quand on dort :
 //! un test qui attend 30 s de chargement dure quelques microsecondes.
 
+use crate::cpp_runtime::{CppRuntime, CppRuntimeProbe};
 use crate::http::{Http, HttpRequest, HttpResponse, NetworkError};
 use crate::runtime::{Child, Clock, LogTarget, MemoryLog, RunOutput, Spawner};
 use crate::server::Runtime;
@@ -54,6 +55,7 @@ struct World {
     runner: RunFn,
     runs: Vec<SpawnRecord>,
     busy_ports: Vec<u16>,
+    cpp: CppRuntime,
 }
 
 pub struct FakeWorld {
@@ -75,6 +77,7 @@ impl FakeWorld {
                 runner: Box::new(|_, _, _| (RunOutput { code: Some(0), output: Vec::new(), timed_out: false }, Duration::from_millis(100))),
                 runs: Vec::new(),
                 busy_ports: Vec::new(),
+                cpp: CppRuntime::Unknown,
             }),
             log: Arc::new(MemoryLog::default()),
         })
@@ -97,6 +100,11 @@ impl FakeWorld {
     /// Les programmes lancés une fois, dans l'ordre.
     pub fn runs(&self) -> Vec<SpawnRecord> {
         self.lock().runs.clone()
+    }
+
+    /// Le composant Visual C++ que Windows aurait (par défaut, rien à en dire).
+    pub fn set_cpp_runtime(&self, cpp: CppRuntime) {
+        self.lock().cpp = cpp;
     }
 
     /// Un autre programme tient ce port.
@@ -138,7 +146,13 @@ impl FakeWorld {
     }
 
     pub fn runtime(self: &Arc<Self>) -> Runtime {
-        Runtime { http: self.clone(), spawner: Arc::new(self.clone()), clock: self.clone(), log: self.log.clone() }
+        Runtime { http: self.clone(), spawner: Arc::new(self.clone()), clock: self.clone(), log: self.log.clone(), cpp: self.clone() }
+    }
+}
+
+impl CppRuntimeProbe for FakeWorld {
+    fn installed(&self) -> CppRuntime {
+        self.lock().cpp
     }
 }
 

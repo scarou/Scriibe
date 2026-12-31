@@ -77,6 +77,7 @@ La première fois, Scriibe s'ouvre sur l'**Accueil**. Les programmes qui font le
 | L'installateur dit que Scriibe est déjà installé dans `C:\scriibe` | Vous l'aviez installé à la main : mettez-le à jour depuis Scriibe (**Données et système → Version de Scriibe**) plutôt que de le réinstaller. |
 | Un téléchargement échoue | Cliquez sur **Réessayer** : un échec passager de GitHub ou d'Hugging Face arrive, et ce qui est déjà reçu est conservé. |
 | Rien ne se passe quand vous maintenez la touche | Dictez dans une autre fenêtre que celle de Scriibe (le Bloc-notes). Vérifiez que Scriibe tourne (icône près de l'horloge) et que le micro est autorisé (étape 5). |
+| Un message parle de **Visual C++** | Il manque à Windows un composant gratuit de Microsoft, ou il est trop ancien. Téléchargez-le chez Microsoft (`https://aka.ms/vc14/vc_redist.x64.exe`, 19 Mo), ouvrez-le (les droits d'administrateur sont demandés, pour cette étape seulement), redémarrez le PC, puis relancez Scriibe. |
 | « Le micro ne s'est pas ouvert à temps » | Votre antivirus attend peut-être votre accord : cherchez sa fenêtre, autorisez Scriibe, puis réessayez. |
 | La pastille s'affiche, mais le texte n'apparaît pas | Cliquez dans la page où écrire avant de maintenir la touche. |
 | La pastille reste bloquée en attente alors que vous avez relâché la touche | Appuyez de nouveau sur la touche, puis relâchez-la : la pastille se débloque. |

@@ -25,6 +25,8 @@ Scriibe appelle deux programmes externes en HTTP, comme Scribe : `whisper-server
 - `whisper-server` : whisper.cpp avec ses DLL ;
 - `llama-server (processeur)` ou `llama-server (carte graphique Vulkan)`. La version Vulkan remplace la version processeur : la mise au propre tourne sur la carte graphique (à comparer aux temps du processeur ; pour revenir en arrière, retélécharger la version processeur). L'assistant du **Tableau de bord** mesure la machine et propose la chaîne adaptée avec des temps mesurés.
 
+Les deux programmes prennent `msvcp140.dll` (Microsoft Visual C++) dans Windows : il faut la version **14.40 ou plus récente**, sinon ils plantent au démarrage (code -1073741819). Scriibe le signale mais ne la livre pas : `https://aka.ms/vc14/vc_redist.x64.exe`. Ne pas copier la DLL dans le dossier d'un moteur : Scriibe refuserait ce moteur, modifié.
+
 Les modèles se téléchargent depuis les cartes **Modèles recommandés** et **Ajouter un modèle depuis Hugging Face**, ou se déposent à la main dans le dossier des modèles de Scriibe. Les fichiers au format GGUF servent à la mise au propre, ceux au format `ggml-….bin` à Whisper (**Moteurs et modèles → Choisir un fichier…** pour pointer un fichier ailleurs). La mise au propre peut aussi passer par LM Studio ou Ollama (liste des modèles du serveur, adresse réglable).
 
 ## Moteurs en ligne (dépannage)

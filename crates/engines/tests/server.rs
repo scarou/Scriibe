@@ -465,3 +465,40 @@ fn real_spawner_runs_and_reports_a_process() {
     assert!(!child.is_running());
     assert_eq!(child.exit_code(), Some(0));
 }
+
+/// Rapport du 28/12 (0.33.0, Windows) : `msvcp140.dll` trop ancienne, le serveur s'arrête avec -1073741819 et la page accusait le moteur.
+#[test]
+fn an_old_visual_cpp_component_is_named_instead_of_the_engine_and_nothing_else_is_tried() {
+    use scriibe_engines::cpp_runtime::{CppRuntime, DOWNLOAD_URL};
+    use scriibe_engines::server::StartReport;
+    let world = FakeWorld::new();
+    world.set_script(|_| Script { exit_with: Some(-1_073_741_819), ..Script::default() });
+    world.set_cpp_runtime(CppRuntime::Found(14, 28));
+    let server = whisper(&world, files(&["/m/ggml-a.bin"]));
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = seen.clone();
+    server.set_start_hook(Arc::new(move |r| sink.lock().unwrap().push(r)));
+    let message = server.ensure_running("/m/ggml-a.bin").unwrap_err().message;
+    assert!(message.contains("Visual C++") && message.contains("(14.28)") && message.contains(DOWNLOAD_URL), "{message}");
+    assert_eq!(*seen.lock().unwrap(), [StartReport::CppRuntime], "pas une faute du moteur : aucun retour à une autre version");
+    assert_eq!(world.spawns().len(), 1);
+    // La mise au propre, avec la carte graphique automatique : pas de second essai sur le processeur.
+    let launcher = LlamaLauncher::new(files(&["/m/ggml-a.bin"]), 8179, None, Some(&path_var()));
+    let message = llama::new_server(launcher, world.runtime()).ensure_running("/m/ggml-a.bin").unwrap_err().message;
+    assert!(message.contains("Visual C++"), "{message}");
+    assert_eq!(world.spawns().len(), 2);
+    // Composant à jour : le même arrêt garde le message d'avant.
+    world.set_cpp_runtime(CppRuntime::Found(14, 51));
+    assert!(server.ensure_running("/m/ggml-a.bin").unwrap_err().message.contains("c'est le moteur qui ne démarre pas"));
+}
+
+#[test]
+fn a_trial_names_the_missing_visual_cpp_component_instead_of_missing_options() {
+    use scriibe_engines::cpp_runtime::CppRuntime;
+    use scriibe_engines::runtime::RunOutput;
+    let world = FakeWorld::new();
+    world.set_runner(|_, _, _| (RunOutput { code: Some(0xC000_0135_u32 as i32), ..RunOutput::default() }, Duration::from_millis(10)));
+    world.set_cpp_runtime(CppRuntime::Missing);
+    let error = scriibe_engines::trial::check_help(&world.runtime(), Path::new("/e/whisper-server"), &["--port".to_string()]).unwrap_err();
+    assert!(error.reason.contains("Visual C++"), "{}", error.reason);
+}

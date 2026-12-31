@@ -21,6 +21,7 @@
 
 ## Comportement de Scriibe
 
+- **`whisper-server` s'arrête avec le code -1073741819 sous Windows** (28/12/2026, 0.33.0) : `msvcp140.dll` de Windows antérieure à 14.40. Trompeur : `--help` répond, le modèle se charge et le port s'ouvre ; le plantage vient à la première requête. Pour le reproduire : une copie du moteur avec une ancienne `msvcp140.dll` à côté du programme, puis une requête sur `/`. Le journal « Application » de Windows nomme la DLL fautive. Reconnu par `cpp_runtime::explains`.
 - Windows coupe l'infobulle de l'icône à 64 signes (constaté le 21/12/2026), bien que l'API en accepte 127 : garder 63 signes au plus (`TOOLTIP_MAX`).
 - **Le crochet clavier de Windows ne reçoit rien quand la fenêtre de Scriibe a le focus** (S06, cause inconnue). Depuis S08 la page relaie ses touches (`api/keys/page`, `Controller::handle_page_key`, ignorées tant que le crochet parle) ; la capture des touches (Réglages) passe par la page (`api/keys/capture/key`). Corollaire : **la pastille ne doit jamais s'activer** (`show()` l'activait quand Scriibe était au premier plan, la fenêtre perdait le focus et la touche tenue était relâchée aussitôt) ; elle s'affiche par `show_without_activating` (`SW_SHOWNA`).
 - Le crochet clavier remonte toutes les touches (`KeyEvent::Changed`) ; la machine à états est dans `scriibe_core::hotkey`.

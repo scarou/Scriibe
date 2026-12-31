@@ -673,6 +673,10 @@ Pour rendre de la mémoire, Whisper s’arrête après 10 minutes sans dictée e
 
 Moteurs et modèles (cartes d’installation) : whisper-server, un modèle Whisper (ggml-base.bin pour commencer), et pour une mise au propre locale llama-server et un modèle GGUF. Chaque téléchargement montre sa taille et sa source avant de demander ton accord ; une connexion coupée reprend là où elle s’était arrêtée. Le plus simple : le bouton « Tout installer » de l’Accueil, qui pose tout ce qui manque après un seul accord (« Relancer l’assistant de premier lancement », dans Premiers pas, le rouvre).
 
+#### Un message parle de Visual C++.
+
+Sous Windows, les moteurs utilisent un composant gratuit de Microsoft, Visual C++, qui peut manquer ou être trop ancien : la dictée échoue alors au démarrage du moteur. Moteurs et modèles → « État de l’installation » le signale et donne le lien de Microsoft : télécharge le fichier, ouvre-le (Windows demande les droits d’administrateur), redémarre le PC, puis relance Scriibe.
+
 #### Avec llama.cpp, la mise au propre ne démarre pas.
 
 Il faut llama-server et un fichier modèle .gguf (Moteurs et modèles, cartes d’installation, qui disent ce qui manque). Si le journal du moteur parle de mémoire, essaie « Processeur seulement » dans Moteurs et modèles → Carte graphique : sur une carte de 2 Go, le modèle ne tient pas toujours.

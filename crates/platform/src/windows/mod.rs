@@ -3,6 +3,7 @@
 //! vérifié à la compilation, puis essayé à la main sur un vrai PC (voir `CHANGELOG.md`).
 
 mod audio_sessions;
+pub(crate) mod cpp_runtime;
 mod credentials;
 pub mod file_dialog;
 mod foreground;
