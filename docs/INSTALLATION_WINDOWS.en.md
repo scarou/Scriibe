@@ -77,6 +77,7 @@ The first time, Scriibe opens on **Home**. The programs that do the work (one tr
 | The installer says Scriibe is already installed in `C:\scriibe` | You installed it by hand: update it from Scriibe (**Data and system → Scriibe version**) rather than reinstalling. |
 | A download fails | Click **Try again**: a passing failure of GitHub or Hugging Face happens, and what is already received is kept. |
 | Nothing happens when you hold the key | Dictate in a window other than Scriibe’s (Notepad). Check that Scriibe is running (icon near the clock) and that the microphone is allowed (step 5). |
+| A message mentions **Visual C++** | Windows lacks a free Microsoft component, or has too old a version. Download it from Microsoft (`https://aka.ms/vc14/vc_redist.x64.exe`, 19 MB), open it (administrator rights are required, for this step only), restart the PC, then start Scriibe again. |
 | “The microphone did not open in time” | Your antivirus may be waiting for your approval: look for its window, allow Scriibe, then try again. |
 | The pill shows, but the text does not appear | Click in the page where you want to write before holding the key. |
 | The pill stays stuck waiting although you released the key | Press the key again, then release it: the pill unlocks. |

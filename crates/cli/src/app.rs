@@ -11,6 +11,7 @@ use scriibe_engines::server::{EngineServer, Runtime};
 use scriibe_engines::services::{Cleaner, Transcriber};
 use scriibe_engines::whisper::{self, Whisper, WhisperLauncher};
 use scriibe_pipeline::{Controller, Deps, ThreadExecutor};
+use scriibe_platform::cpp_runtime::SystemCppRuntime;
 use scriibe_platform::indicator::Indicator;
 use scriibe_platform::paste::Paster;
 use scriibe_platform::storage::{data_folder, ConfigSource, FileConfig, FileHistory, FileLog, HistorySink};
@@ -88,7 +89,8 @@ pub fn build(config: Arc<FileConfig>, log: Arc<FileLog>, platform: Platform, cho
         Arc::new(scriibe_engines::http::LoggedHttp::new(Arc::new(UreqHttp::default()), log_dyn.clone())),
         Arc::new(move || strict_config.settings().strict_offline),
     ));
-    let runtime = Runtime { http, spawner: Arc::new(RealSpawner), clock: clock.clone(), log: log_dyn.clone() };
+    let runtime =
+        Runtime { http, spawner: Arc::new(RealSpawner), clock: clock.clone(), log: log_dyn.clone(), cpp: Arc::new(SystemCppRuntime) };
     let path_var = std::env::var_os("PATH");
     let startup = config.settings();
     // Réglage avancé « moteurs du système » : lu au lancement seulement (un moteur ne change jamais au milieu d'une session).

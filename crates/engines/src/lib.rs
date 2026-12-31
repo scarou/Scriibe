@@ -5,6 +5,7 @@
 //! viennent ensuite.
 
 pub mod compare;
+pub mod cpp_runtime;
 pub mod engine_update;
 pub mod fs;
 pub mod http;

@@ -14,6 +14,7 @@
     type InstallState, type Plan,
   } from '../lib/firstLaunch';
   import Card from './Card.svelte';
+  import CppRuntimeAlert from './CppRuntimeAlert.svelte';
   import Permissions from './Permissions.svelte';
 
   let { onother, onclose }: { onother: () => void; onclose: () => void } = $props();
@@ -180,6 +181,7 @@
       <button class="link" onclick={onother}>{t('Choisir autrement')}</button>
     </p>
   {:else if step === 'installing'}
+    <CppRuntimeAlert />
     <p class="muted">{t('Tu peux continuer pendant ce temps.')}</p>
     {#if plan}
       <div class="line total"><b>{t('Total')}</b><span>{totalPercent(plan, install)} %</span></div>
@@ -202,6 +204,7 @@
       <button class="primary" onclick={() => void startTrial()} disabled={phase !== 'done'}>{t('Passer à l’essai')}</button>
     </div>
   {:else}
+    <CppRuntimeAlert />
     <p>{t('Clique ici, maintiens {key}, dis « Bonjour, je teste Scriibe. », relâche.', { key })}</p>
     <textarea class="trial" rows="3" value={received?.text ?? ''} placeholder={t('Ton texte dicté apparaîtra ici.')} aria-label={t('Zone d’essai de la dictée')}></textarea>
     {#if received}
