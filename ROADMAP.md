@@ -125,6 +125,10 @@ Objectif : dicter sous Windows, de bout en bout (touche → micro → transcript
 
 ## Plus tard, sans date
 
+- **Mode confidentiel strict : implémentation** (à découper avec /superviser ; carnet du 23/12).
+- **Profil protégé par mot de passe**, avec chiffrement de ses données (carnet du 23/12) : écarté pour le moment.
+- **Avis publics sur Scriibe**, 2 ou 3 hors de GitHub (carnet du 22/12) : attendus avant la candidature SignPath.
+- **Signature de l'exécutable Windows** (carnet du 22/12) : SignPath d'abord, Certum seulement si refus.
 - Mode par application, transcription en continu pour l'indicateur « défilant » (idées du carnet de Scribe, à reprendre une fois la parité atteinte).
 - **Espacement, reprises après relecture** (`docs/ESPACEMENT.md`, « Relecture et points à reprendre ») : test de l'effacement après un collage manqué ; texte vide qui ne doit pas effacer la mémoire ; décision à prendre sur le guillemet ou la parenthèse fermante après le point.
 - ✔ *(corrigé sur Mac le 10/11, S20 : le texte est tapé dans Chrome et ses dérivés, 10 sur 10 ; Windows mesuré le 10/11 sans correction : 11 dictées sur 11 collées dans Google, YouTube et Gmail (`ggml-small`) ; Linux mesuré le 10/11 sans correction : 11 collages pour 11 dictées dans Google, YouTube et Gmail (`ggml-small`, Chrome 157) ; reste Safari et Firefox)* **Chrome : dictées perdues** (vu le 05/11 pendant l'essai de l'espacement, Mac, page Google : une dictée sur trois n'apparaît pas alors que le journal ne montre aucune erreur) ; piste : irrégularité du ⌘V dans Chrome déjà connue (`docs/ECARTS.md`, 04/11). À traiter dans une autre session ; voir `docs/ESPACEMENT.md`, Essai réel. Si le collage n'a pas abouti, la mémoire du dernier collage (`last_paste`) devrait l'ignorer, ce que Scriibe ne sait pas détecter aujourd'hui.
