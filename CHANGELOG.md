@@ -2,6 +2,13 @@
 
 Une section par session de travail, la plus récente en haut. Versions publiées : voir les Releases de `scarou/Scriibe`.
 
+## 0.34.0 — 2027-01-02 · PC sans carte graphique : meilleur modèle conseillé, écho de « Mes mots » retiré
+
+- **Ce que tu vois** : (1) sur un PC sans carte graphique, le premier lancement conseille Whisper « small » quantifié (264 Mo) sans mise au propre : deux fois moins de mots faux que « base », pour un délai un peu plus long ; un modèle déjà installé est gardé ; (2) un texte fait seulement de mots de « Mes mots » (au moins deux, séparés par des virgules), recopie de la liste par Whisper, n'est plus collé ; un mot seul est gardé ; (3) un « ... » rendu sur un silence n'est plus collé ; (4) Aide et guides : délais mesurés sans carte graphique.
+- **Technique** : modèle `ggml-small-q8_0.bin` épinglé (taille et empreinte), chaînes et délais de l'assistant ; filtre des phrases inventées étendu au texte sans lettre ni chiffre ; outil `tools/mesure_echo.py`.
+- **Limites** : une dictée qui ne dit que des mots de la liste, rendue avec une virgule, disparaît ; un signe dicté seul et rendu en signe (« € », « ? », émoji, points de suspension) n'est pas collé non plus.
+- **Essais** : Mac, Windows et Linux (02/01/2027).
+
 ## 0.33.1 — 2026-12-31 · Correctifs : Visual C++ sous Windows, recherche traduite, versions des moteurs
 
 - **Ce que tu vois** : (1) sous Windows, un composant Visual C++ absent ou trop ancien est nommé (détail ci-dessous) ; (2) sans moteur de mise au propre, la recherche traduite n'ouvre rien et le dit, avec la raison dans la langue de l'interface ; (3) « Mes applications » signale les doublons, les limites et les collisions avec une commande à complément ; (4) « Versions des moteurs » ne liste plus les versions non vérifiées absentes de l'ordinateur ; (5) l'Aide explique la recherche traduite (moteur qui reçoit les mots, pastille « A→ », Wikipédia ouverte) et, sous GNOME, renvoie aux raccourcis de GNOME ; (6) sous Linux, le texte de l'export annonce la boîte du bureau puis le repli.
