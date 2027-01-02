@@ -76,7 +76,7 @@ This path is written for someone who has never installed this kind of program: n
 **Step 4 — Install everything.** The first time, Scriibe opens on Home. The engines (the programs that do the work) and the models (the big files that learned to hear and to write) are not there yet: Scriibe puts them in place for you, after your agreement.
 
 1. Read the list: for each item, its name, its size and its source. Check the interface language and the dictation language.
-2. Click “Install everything” (the total size is in the button, once the list is shown; it depends on the chain chosen for your computer: about 150 MB without a graphics card, 3.8 GB on a Mac): this is your agreement for the whole list. For another setup, the “Choose differently” link opens the assistant’s chains.
+2. Click “Install everything” (the total size is in the button, once the list is shown; it depends on the chain chosen for your computer: about 270 MB without a graphics card, 3.8 GB on a Mac): this is your agreement for the whole list. For another setup, the “Choose differently” link opens the assistant’s chains.
 3. The bars move, one per item. You can go on with the next step in the meantime. If an item fails, the line says why: click “Try again”.
 
 **It worked when** every bar is full and every line shows “✔ installed”.
@@ -278,7 +278,7 @@ These words only count at the start of a line, that is at the start of the dicta
 
 ### Words to write exactly
 
-Names, brands, jargon (“Claude Code”, a client’s name): added here, they are given as **hints** to the transcription and to the model, and so are better recognised. For a certain spelling, also add an automatic correction: a hint helps, it guarantees nothing.
+Names, brands, jargon (“Claude Code”, a client’s name): added here, they are given as **hints** to the transcription and to the model, and so are better recognised. For a certain spelling, also add an automatic correction: a hint helps, it guarantees nothing. Whisper sometimes copies the list itself into a short or breath-only take: a text made **only** of words from your list (at least two different ones, in any order) is taken for that echo and is not pasted; a single word from your list is always kept.
 
 ### Automatic corrections
 
@@ -351,7 +351,7 @@ Each step has two parts. The **program** (*whisper-server*, *llama-server*) is t
 Choosing a model means choosing a compromise between four things:
 
 - **Quality.** A big model hears better (Whisper “small” more than “base”) or writes better (a 3-billion-parameter model more than a 0.5-billion one). A small model makes more mistakes: a misheard word, a badly rephrased sentence, a false start (“no, sorry”) left uncorrected.
-- **Speed.** A big model does more calculations, so it takes longer. On a laptop without a real graphics card, Whisper “small” takes several times longer than “base”, and a 3-billion-parameter writing model takes about ten seconds per sentence. An online service answers in about two seconds, because it runs on powerful machines.
+- **Speed.** A big model does more calculations, so it takes longer. On a 4-core laptop without a real graphics card, quantized Whisper “small” takes about 9 s to transcribe a 10 to 25 s dictation (measured), against about 3 s for “base”; a dictation of 10 s or less is faster (about 3 s measured with non-quantized “small”, not yet measured with the quantized version). A 3-billion-parameter writing model adds about ten seconds per sentence. An online service answers in about two seconds, because it runs on powerful machines.
 - **Space and memory.** A model takes from a few hundred MB to several GB on disk, and as much in memory while it works. A 2 GB graphics card cannot hold a 2 GB model: Scriibe then switches to the processor by itself.
 - **Privacy and cost.** Locally, your voice and text stay on the computer, and it is free. Online (Deepgram, OpenRouter), it is fast, but your voice or your text goes to the service, and you need a key (often paid).
 
@@ -671,7 +671,7 @@ To give memory back, Whisper stops after 10 minutes without dictation and llama.
 
 #### A program or a model is missing.
 
-Engines and models (installation cards): whisper-server, a Whisper model (ggml-base.bin to begin with), and for local cleanup llama-server and a GGUF model. Each download shows its size and source before asking for your consent; an interrupted connection resumes where it stopped. The simplest: the “Install everything” button on Home, which puts everything missing in place after a single agreement (“Run the first-launch assistant again”, in Getting started, reopens it).
+Engines and models (installation cards): whisper-server, a Whisper model (to begin with, ggml-small-q8_0.bin on a PC without a graphics card, ggml-base.bin lighter and faster but with more mistakes; a model already installed is kept, nothing is replaced), and for local cleanup llama-server and a GGUF model. Each download shows its size and source before asking for your consent; an interrupted connection resumes where it stopped. The simplest: the “Install everything” button on Home, which puts everything missing in place after a single agreement (“Run the first-launch assistant again”, in Getting started, reopens it).
 
 #### A message mentions Visual C++.
 

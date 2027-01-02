@@ -76,7 +76,7 @@ Este recorrido está escrito para alguien que nunca ha instalado este tipo de pr
 **Paso 4 — Instalarlo todo.** La primera vez, Scriibe se abre en Inicio. Los motores (los programas que hacen el trabajo) y los modelos (los archivos grandes que aprendieron a oír y a escribir) aún no están: Scriibe los pone por ti, con tu acuerdo.
 
 1. Lee la lista: para cada elemento, su nombre, su tamaño y su origen. Comprueba el idioma de la interfaz y el idioma de dictado.
-2. Haz clic en «Instalar todo» (el tamaño total está en el botón, una vez mostrada la lista; depende de la cadena elegida para tu ordenador: unos 150 MB sin tarjeta gráfica, 3,8 GB en un Mac): es tu acuerdo para toda la lista. Para otra configuración, el enlace «Elegir otra opción» abre las cadenas del asistente.
+2. Haz clic en «Instalar todo» (el tamaño total está en el botón, una vez mostrada la lista; depende de la cadena elegida para tu ordenador: unos 270 MB sin tarjeta gráfica, 3,8 GB en un Mac): es tu acuerdo para toda la lista. Para otra configuración, el enlace «Elegir otra opción» abre las cadenas del asistente.
 3. Las barras avanzan, una por elemento. Puedes seguir con el paso siguiente mientras tanto. Si un elemento falla, la línea dice por qué: haz clic en «Reintentar».
 
 **Lo has logrado cuando** todas las barras están llenas y cada línea muestra «✔ instalado».
@@ -278,7 +278,7 @@ Scriibe pega :: **La compra\n- leche\n- pan**
 
 ### Mis palabras
 
-Nombres, marcas, jerga («Claude Code», el nombre de un cliente): añadidos aquí, se dan como **pistas** a la transcripción y al modelo, y así se reconocen mejor. Para una escritura segura, añade también una corrección automática: una pista ayuda, no garantiza nada.
+Nombres, marcas, jerga («Claude Code», el nombre de un cliente): añadidos aquí, se dan como **pistas** a la transcripción y al modelo, y así se reconocen mejor. Para una escritura segura, añade también una corrección automática: una pista ayuda, no garantiza nada. Whisper a veces copia la propia lista en una toma corta o hecha de soplido: un texto hecho **solo** de palabras de tu lista (al menos dos distintas, en cualquier orden) se toma por ese eco y no se pega; una palabra suelta de tu lista siempre se conserva.
 
 ### Correcciones automáticas
 
@@ -351,7 +351,7 @@ Cada etapa tiene dos piezas. El **programa** (*whisper-server*, *llama-server*) 
 Elegir un modelo es elegir un compromiso entre cuatro cosas:
 
 - **La calidad.** Un modelo grande oye mejor (Whisper «small» más que «base») o redacta mejor (un modelo de 3 000 millones de parámetros más que uno de 0,5 mil millones). Un modelo pequeño se equivoca más: una palabra mal oída, una frase mal reformulada, una rectificación «non pardon» sin corregir.
-- **La velocidad.** Un modelo grande hace más cálculos, así que tarda más. En un portátil sin una tarjeta gráfica de verdad, Whisper «small» tarda varias veces más que «base», y un modelo de redacción de 3 000 millones de parámetros tarda una decena de segundos por frase. Un servicio en línea responde en unos dos segundos, porque funciona en máquinas potentes.
+- **La velocidad.** Un modelo grande hace más cálculos, así que tarda más. En un portátil de 4 núcleos sin una tarjeta gráfica de verdad, Whisper «small» cuantizado tarda unos 9 s en transcribir un dictado de 10 a 25 s (medido), frente a unos 3 s de «base»; un dictado de 10 s o menos va más rápido (unos 3 s medidos con «small» sin cuantizar, aún no medidos con la versión cuantizada). Un modelo de redacción de 3 000 millones de parámetros añade una decena de segundos por frase. Un servicio en línea responde en unos dos segundos, porque funciona en máquinas potentes.
 - **El espacio y la memoria.** Un modelo ocupa de unos cientos de MB a varios GB en el disco, y otro tanto en memoria cuando trabaja. Una tarjeta gráfica de 2 GB no aguanta un modelo de 2 GB: Scriibe pasa entonces solo al procesador.
 - **La privacidad y el coste.** En local, tu voz y tu texto se quedan en el ordenador, y es gratis. En línea (Deepgram, OpenRouter) es rápido, pero tu voz o tu texto salen hacia el servicio, y hace falta una clave (a menudo de pago).
 
@@ -671,7 +671,7 @@ Para devolver memoria, Whisper se detiene tras 10 minutos sin dictado y el model
 
 #### Falta un programa o un modelo.
 
-Motores y modelos (tarjetas de instalación): whisper-server, un modelo Whisper (ggml-base.bin para empezar), y para una corrección local llama-server y un modelo GGUF. Cada descarga muestra su tamaño y su origen antes de pedir tu permiso; una conexión cortada se reanuda donde se había detenido. Lo más sencillo: el botón «Instalar todo» de Inicio, que pone todo lo que falta tras un solo acuerdo («Volver a abrir el asistente de primer inicio», en Primeros pasos, lo reabre).
+Motores y modelos (tarjetas de instalación): whisper-server, un modelo Whisper (para empezar, ggml-small-q8_0.bin en un PC sin tarjeta gráfica, ggml-base.bin más ligero y rápido pero con más errores; un modelo ya instalado se conserva, no se reemplaza nada), y para una corrección local llama-server y un modelo GGUF. Cada descarga muestra su tamaño y su origen antes de pedir tu permiso; una conexión cortada se reanuda donde se había detenido. Lo más sencillo: el botón «Instalar todo» de Inicio, que pone todo lo que falta tras un solo acuerdo («Volver a abrir el asistente de primer inicio», en Primeros pasos, lo reabre).
 
 #### Un mensaje habla de Visual C++.
 

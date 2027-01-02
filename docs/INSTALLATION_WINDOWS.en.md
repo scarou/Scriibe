@@ -51,7 +51,7 @@ Closing the Scriibe window does not quit the program: to really quit it, right-c
 The first time, Scriibe opens on **Home**. The programs that do the work (one transcribes your voice, the other cleans up the text) and the “models” (the big files that learned to hear and to write) are not there yet: Scriibe puts them in place for you, **after your agreement**.
 
 1. Read the list: for each item, its name, its size and its source. Check the interface language and the dictation language. Without a graphics card, the list says the clean-up is not installed (transcription alone works); the **Choose differently** link lets you take a small clean-up model.
-2. Click **Install everything** (the total size is in the button, once the list is shown; it depends on the chain Scriibe chooses for your computer: about 150 MB here without a graphics card, 3.8 GB on a Mac): this is your agreement for the whole list. Each file is checked on arrival.
+2. Click **Install everything** (the total size is in the button, once the list is shown; it depends on the chain Scriibe chooses for your computer: about 270 MB here without a graphics card, 3.8 GB on a Mac): this is your agreement for the whole list. Each file is checked on arrival.
 3. The bars move, one per item. **You can go on to step 5 in the meantime.** If an item fails, the line says why: click **Try again**.
 
 **It worked when** every bar is full and every line shows **✔ installed**.
@@ -63,7 +63,7 @@ The first time, Scriibe opens on **Home**. The programs that do the work (one tr
 3. If your antivirus asks for approval for the microphone, allow Scriibe.
 3. When everything is installed, click **Go to the test**. Click in the window’s **text area**.
 4. **Hold the right Ctrl key** (bottom right of the keyboard, to the right of the space bar). A small pill appears: wait until it shows “Listening…”.
-5. Say “Hello, I am testing Scriibe.”, then **release**. After a second or two, the text appears in the area.
+5. Say “Hello, I am testing Scriibe.”, then **release**. After a few seconds, the text appears in the area (on a computer without a graphics card, about 9 seconds for a 10 to 25 second dictation, measured: a short sentence is faster).
 6. Click **Finish**.
 
 **It worked when** the window shows “It worked!”. Windows asks for no other permission. You can now dictate wherever you like: Notepad, Word…
