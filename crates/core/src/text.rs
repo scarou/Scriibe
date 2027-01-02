@@ -62,7 +62,9 @@ fn without_formula<'a>(form: &'a str, formula: &[String]) -> Vec<&'a str> {
 pub fn known_hallucination(text: &str) -> Option<String> {
     let t = hallucination_form(text);
     if t.is_empty() {
-        return None;
+        // Ni lettre ni chiffre (« ... » sur un silence) : Whisper n'a rien entendu, on ne colle pas de ponctuation seule.
+        let mark = text.trim();
+        return (!mark.is_empty()).then(|| mark.to_string());
     }
     let (exact, fragments) = packs::hallucinations();
     if let Some(e) = exact.iter().find(|e| hallucination_form(e) == t) {
@@ -206,4 +208,15 @@ fn overlap_of(a: &HashSet<String>, b: &HashSet<String>) -> Overlap {
     }
     let common = a.intersection(b).count() as f64;
     Overlap { kept: common / a.len() as f64, own: common / b.len() as f64 }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn c15_punctuation_alone_is_not_a_dictation() {
+        assert_eq!(super::known_hallucination(" ... ").as_deref(), Some("..."));
+        assert!(super::known_hallucination("…").is_some());
+        assert!(super::known_hallucination("").is_none());
+        assert!(super::known_hallucination("3.").is_none());
+    }
 }
