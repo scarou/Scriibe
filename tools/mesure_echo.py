@@ -7,10 +7,13 @@ Usage : mesure_echo.py --serveur WHISPER_SERVER --modele GGML --dictionnaire dic
 DOSSIER contient `corpus.md` (textes de vérité) et `audio/wav/<Id>.wav` (16 kHz mono 16 bits).
 La requête, la reprise en plein contexte et le filtre d'écho reprennent `crates/engines/src/whisper.rs`,
 le gain des voix faibles `crates/platform/src/audio.rs` (niveau approché par fenêtres de 10 ms).
+Avec `--port`, le serveur est déjà lancé ailleurs (par exemple sur un autre PC, par un tunnel SSH) et le
+script ne le lance ni ne l'arrête. Avec `--delais`, ne mesure que le temps de réponse des audios de 10 à 25 s
+(médiane des passes), et le temps du seul envoi (requête sur une adresse inconnue) pour le retrancher.
 N'affiche que des chiffres : ni texte transcrit, ni mot du dictionnaire. Rien n'est écrit sur le disque.
 Lance son propre serveur sur un port libre et ne l'arrête que par son processus.
 """
-import argparse, array, difflib, io, json, math, os, random, re, socket, subprocess, sys, time, unicodedata, urllib.request, uuid, wave
+import argparse, array, difflib, io, json, math, os, random, re, socket, statistics, subprocess, sys, time, unicodedata, urllib.request, uuid, wave
 from pathlib import Path
 
 SHORT_SECONDS, SHORT_CTX = 9.0, 512
@@ -138,7 +141,7 @@ def post(port, wav, lang, words, ctx):
     body += f"--{boundary}--\r\n".encode()
     req = urllib.request.Request(f"http://127.0.0.1:{port}/inference", data=bytes(body),
                                  headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=180) as r:
         return clean(json.load(r)["text"])
 
 
@@ -190,10 +193,38 @@ def analyse(text, ref, full):
     return invented, variant, right, bool(found) and not rest
 
 
+def delays(port, audio, lang, lists, passes):
+    chosen = {i: v for i, v in audio.items() if 10 <= v[1] <= 25}
+    sending = []
+    for wav, _, _ in chosen.values():
+        start = time.monotonic()
+        try:
+            urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/envoi-seul", data=wav), timeout=60).close()
+        except OSError:
+            pass
+        sending.append(time.monotonic() - start)
+    print(f"audios de 10 à 25 s : {len(chosen)} ; envoi seul, médiane {statistics.median(sending):.2f} s, maximum {max(sending):.2f} s")
+    first = next(iter(chosen.values()))
+    transcribe(port, first[0], first[1], lang, [])  # chauffe
+    for name, words in lists.items():
+        per_file = {i: [] for i in chosen}
+        for _ in range(passes):
+            for i, (wav, seconds, _) in chosen.items():
+                start = time.monotonic()
+                transcribe(port, wav, seconds, lang, words)
+                per_file[i].append(time.monotonic() - start)
+        medians = {i: statistics.median(v) for i, v in per_file.items()}
+        values = list(medians.values())
+        print(f"liste {name} : médiane {statistics.median(values):.1f} s, minimum {min(values):.1f} s, maximum {max(values):.1f} s")
+        print("  " + ", ".join(f"{i} {audio[i][1]:.1f}→{t:.1f}" for i, t in medians.items()), flush=True)
+
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--serveur", required=True)
-    p.add_argument("--modele", required=True)
+    p.add_argument("--serveur")
+    p.add_argument("--modele")
+    p.add_argument("--port", type=int, help="serveur déjà lancé sur 127.0.0.1:PORT")
+    p.add_argument("--delais", action="store_true")
     p.add_argument("--dictionnaire", required=True)
     p.add_argument("--corpus", required=True, type=Path)
     p.add_argument("--listes", default="0,5,10,20,tout")
@@ -201,6 +232,8 @@ def main():
     p.add_argument("--langue", default="fr")
     p.add_argument("--derivees", action="store_true", help="ajoute les prises coupées et les bruits fabriqués en mémoire")
     a = p.parse_args()
+    if not a.port and not (a.serveur and a.modele):
+        p.error("--serveur et --modele, ou --port")
 
     full = [w for w in json.loads(Path(a.dictionnaire).read_text(encoding="utf-8"))["words"] if w]
     refs = references(a.corpus)
@@ -226,30 +259,36 @@ def main():
         else:
             lists[name] = full[:int(name)]
 
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    threads = min(os.cpu_count() or 4, 8)
-    proc = subprocess.Popen([a.serveur, "-m", a.modele, "--host", "127.0.0.1", "--port", str(port), "-l", "auto", "-t", str(threads)],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    port, proc = a.port, None
+    if not port:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        threads = min(os.cpu_count() or 4, 8)
+        proc = subprocess.Popen([a.serveur, "-m", a.modele, "--host", "127.0.0.1", "--port", str(port), "-l", "auto", "-t", str(threads)],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     results = {}
     try:
         for _ in range(240):
-            assert proc.poll() is None, "le serveur s'est arrêté"
+            assert proc is None or proc.poll() is None, "le serveur s'est arrêté"
             try:
                 socket.create_connection(("127.0.0.1", port), 0.5).close()
                 break
             except OSError:
                 time.sleep(0.5)
-        print(f"serveur pid {proc.pid}, port {port} ; {len(full)} mots ; {len(audio)} audios ; {a.passes} passes", flush=True)
+        print(f"serveur {'pid ' + str(proc.pid) if proc else 'externe'}, port {port} ; {len(full)} mots ; {len(audio)} audios ; {a.passes} passes", flush=True)
+        if a.delais:
+            delays(port, audio, a.langue, lists, a.passes)
+            return
         for name, words in lists.items():
             for n in range(a.passes):
                 for i, (wav, seconds, _) in audio.items():
                     results[name, n, i] = transcribe(port, wav, seconds, a.langue, words)
             print(f"liste {name} faite", flush=True)
     finally:
-        proc.terminate()
-        proc.wait(10)
+        if proc:
+            proc.terminate()
+            proc.wait(10)
 
     muted = sorted(i for i in audio if audio[i][2] < SILENT)
     print(f"\nArrêtés par le seuil « micro muet » avant Whisper : {len(muted)} ({', '.join(muted) or 'aucun'})")
