@@ -278,7 +278,7 @@ Ces mots ne comptent qu’au début d’une ligne, c’est-à-dire au début de 
 
 ### Mes mots
 
-Noms, marques, jargon (« Claude Code », le nom d’un client) : ajoutés ici, ils sont donnés comme **indices** à la transcription et au modèle, et donc mieux reconnus. Pour une écriture certaine, ajoute aussi une correction automatique : un indice aide, il ne garantit rien. Whisper recopie parfois la liste elle-même dans une prise courte ou faite de souffle : un texte fait **seulement** de mots de ta liste (au moins deux différents, dans n’importe quel ordre) est pris pour cet écho et n’est pas collé ; un mot seul de ta liste est toujours gardé.
+Noms, marques, jargon (« Claude Code », le nom d’un client) : ajoutés ici, ils sont donnés comme **indices** à la transcription et au modèle, et donc mieux reconnus. Pour une écriture certaine, ajoute aussi une correction automatique : un indice aide, il ne garantit rien. Whisper recopie parfois la liste elle-même dans une prise courte ou faite de souffle : un texte fait **seulement** de mots de ta liste (au moins deux différents, dans n’importe quel ordre, séparés par des virgules) est pris pour cet écho et n’est pas collé ; un mot seul de ta liste est toujours gardé.
 
 ### Corrections automatiques
 

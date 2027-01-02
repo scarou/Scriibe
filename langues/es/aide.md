@@ -278,7 +278,7 @@ Scriibe pega :: **La compra\n- leche\n- pan**
 
 ### Mis palabras
 
-Nombres, marcas, jerga («Claude Code», el nombre de un cliente): añadidos aquí, se dan como **pistas** a la transcripción y al modelo, y así se reconocen mejor. Para una escritura segura, añade también una corrección automática: una pista ayuda, no garantiza nada. Whisper a veces copia la propia lista en una toma corta o hecha de soplido: un texto hecho **solo** de palabras de tu lista (al menos dos distintas, en cualquier orden) se toma por ese eco y no se pega; una palabra suelta de tu lista siempre se conserva.
+Nombres, marcas, jerga («Claude Code», el nombre de un cliente): añadidos aquí, se dan como **pistas** a la transcripción y al modelo, y así se reconocen mejor. Para una escritura segura, añade también una corrección automática: una pista ayuda, no garantiza nada. Whisper a veces copia la propia lista en una toma corta o hecha de soplido: un texto hecho **solo** de palabras de tu lista (al menos dos distintas, en cualquier orden, separadas por comas) se toma por ese eco y no se pega; una palabra suelta de tu lista siempre se conserva.
 
 ### Correcciones automáticas
 

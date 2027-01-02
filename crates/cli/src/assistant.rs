@@ -180,7 +180,10 @@ const LINUX_GPU_DETAIL: &str = "Whisper « small » + Qwen 2.5 3 B sur le proces
 /// 16 Go, GTX 1650 4 Go), « small » pour la chaîne à carte graphique sur une machine plus juste, « small q8_0 » pour un PC **sans**
 /// vraie carte graphique (C15 : 9,3 s en médiane pour 10 à 25 s sur le portable de test, moitié moins d'erreurs que « base »), « base »
 /// sinon : le Mac et le PC à carte graphique ne changent pas (mesures de S03 pour base).
-pub fn whisper_model_need(machine: &MachineInfo, chain: &Chain) -> &'static str {
+///
+/// `mac` est donné (testable sur n'importe quel système) : sur un Mac, les cartes graphiques ne sont pas détectées, « sans carte
+/// graphique » n'y veut rien dire, quelle que soit la chaîne.
+fn whisper_model_need_on(machine: &MachineInfo, chain: &Chain, mac: bool) -> &'static str {
     if chain.id == "mac-apple" {
         return if machine.ram_gb() >= MAC_BIG_MODELS_MIN_RAM_GB { "whisper-turbo" } else { "whisper-base" };
     }
@@ -188,7 +191,7 @@ pub fn whisper_model_need(machine: &MachineInfo, chain: &Chain) -> &'static str 
         "whisper-turbo"
     } else if chain.id == "gpu" {
         "whisper-small"
-    } else if !machine.has_capable_gpu() {
+    } else if !mac && !machine.has_capable_gpu() {
         "whisper-small-q8"
     } else {
         "whisper-base"
@@ -199,7 +202,11 @@ pub fn whisper_model_need(machine: &MachineInfo, chain: &Chain) -> &'static str 
 /// « base ». Seule la transcription est mesurée avec ce modèle ; le reste est dit « pas encore remesuré ». Des textes entiers (un par
 /// chaîne), pour que chacun ait sa traduction.
 pub fn timing_for(machine: &MachineInfo, chain: &Chain) -> &'static str {
-    if chain.id == "mac-apple" || whisper_model_need(machine, chain) != "whisper-small-q8" {
+    timing_for_on(machine, chain, cfg!(target_os = "macos"))
+}
+
+fn timing_for_on(machine: &MachineInfo, chain: &Chain, mac: bool) -> &'static str {
+    if whisper_model_need_on(machine, chain, mac) != "whisper-small-q8" {
         return chain.timing;
     }
     match chain.cleanup {
@@ -218,12 +225,16 @@ const TURBO_MIN_CORES: usize = 6;
 
 /// Les éléments à installer pour cette chaîne sur cette machine (le modèle Whisper suit le niveau de la machine).
 pub fn needs_for(machine: &MachineInfo, chain: &Chain) -> Vec<&'static str> {
+    needs_for_on(machine, chain, cfg!(target_os = "macos"))
+}
+
+fn needs_for_on(machine: &MachineInfo, chain: &Chain, mac: bool) -> Vec<&'static str> {
     chain
         .needs
         .iter()
         .map(|n| {
             if n.starts_with("whisper-") && !n.starts_with("whisper-server") {
-                whisper_model_need(machine, chain)
+                whisper_model_need_on(machine, chain, mac)
             } else if chain.id == "mac-apple" && *n == "qwen-1.5b" && machine.ram_gb() >= MAC_BIG_MODELS_MIN_RAM_GB {
                 "gemma-4-e4b"
             } else {
@@ -467,8 +478,11 @@ mod tests {
             gpus_known: true,
         };
         for id in ["gpu", "local-raw", "local-small-model", "cloud-cleanup"] {
-            assert!(needs_for(&tester, chain(id).unwrap()).contains(&"whisper-turbo"), "{id}");
-            assert!(!needs_for(&tester, chain(id).unwrap()).iter().any(|n| ["whisper-base", "whisper-small"].contains(n)), "{id}");
+            assert!(needs_for_on(&tester, chain(id).unwrap(), false).contains(&"whisper-turbo"), "{id}");
+            assert!(
+                !needs_for_on(&tester, chain(id).unwrap(), false).iter().any(|n| ["whisper-base", "whisper-small"].contains(n)),
+                "{id}"
+            );
         }
         assert_eq!(recommended_on(&tester, false), "gpu");
         // Une carte annoncée à 4095 Mo (4 Go moins un peu) reste une vraie carte.
@@ -479,26 +493,32 @@ mod tests {
         assert!(slightly_under.has_capable_gpu());
         // Peu de mémoire : on ne promet pas turbo.
         let little_ram = MachineInfo { ram_bytes: 8 * GIB, ..tester.clone() };
-        assert!(needs_for(&little_ram, chain("gpu").unwrap()).contains(&"whisper-small"));
+        assert!(needs_for_on(&little_ram, chain("gpu").unwrap(), false).contains(&"whisper-small"));
         let laptop = machine(vec![gpu("Intel(R) UHD Graphics 620", 1)]);
         // C15 : un PC sans vraie carte graphique reçoit small q8_0 dans les chaînes locales ; la chaîne à carte graphique garde small.
         for id in ["local-raw", "local-small-model", "cloud-cleanup"] {
-            let needs = needs_for(&laptop, chain(id).unwrap());
+            let needs = needs_for_on(&laptop, chain(id).unwrap(), false);
             assert!(needs.contains(&"whisper-small-q8") && !needs.contains(&"whisper-base"), "{id} : {needs:?}");
         }
-        assert!(needs_for(&laptop, chain("gpu").unwrap()).contains(&"whisper-small"));
+        assert!(needs_for_on(&laptop, chain("gpu").unwrap(), false).contains(&"whisper-small"));
         // Un PC avec une vraie carte graphique mais trop juste pour turbo garde base hors de la chaîne à carte graphique.
         let small_gpu_pc = MachineInfo { physical_cores: 4, ram_bytes: 8 * GIB, ..machine(vec![gpu("NVIDIA GeForce GTX 1650", 4)]) };
-        assert!(needs_for(&small_gpu_pc, chain("local-raw").unwrap()).contains(&"whisper-base"));
-        assert!(needs_for(&small_gpu_pc, chain("gpu").unwrap()).contains(&"whisper-small"));
+        assert!(needs_for_on(&small_gpu_pc, chain("local-raw").unwrap(), false).contains(&"whisper-base"));
+        assert!(needs_for_on(&small_gpu_pc, chain("gpu").unwrap(), false).contains(&"whisper-small"));
         // Le Mac ne change pas (8 Go : base ; 16 Go : turbo), même sans carte graphique détectée.
         let mac = |gb: u64| MachineInfo { physical_cores: 8, logical_cores: 8, ram_bytes: gb * GIB, gpus: vec![], gpus_known: false };
-        assert!(needs_for(&mac(8), chain("mac-apple").unwrap()).contains(&"whisper-base"));
+        assert!(needs_for_on(&mac(8), chain("mac-apple").unwrap(), true).contains(&"whisper-base"));
+        // Un Mac à puce Apple garde base dans les trois autres chaînes aussi (relecture C15), et les délais de la chaîne.
+        for id in ["local-raw", "local-small-model", "cloud-cleanup"] {
+            let c = chain(id).unwrap();
+            assert!(needs_for_on(&mac(16), c, true).contains(&"whisper-base"), "{id}");
+            assert_eq!(timing_for_on(&mac(16), c, true), c.timing, "{id}");
+        }
         // Les délais annoncés suivent le modèle : mesurés avec small q8_0 sur le portable, sinon ceux de la chaîne.
-        assert!(timing_for(&laptop, chain("local-raw").unwrap()).contains("9,3 s"));
-        assert!(timing_for(&laptop, chain("local-small-model").unwrap()).contains("pas encore remesurée"));
-        assert_eq!(timing_for(&small_gpu_pc, chain("local-raw").unwrap()), chain("local-raw").unwrap().timing);
-        assert_eq!(timing_for(&mac(8), chain("mac-apple").unwrap()), chain("mac-apple").unwrap().timing);
+        assert!(timing_for_on(&laptop, chain("local-raw").unwrap(), false).contains("9,3 s"));
+        assert!(timing_for_on(&laptop, chain("local-small-model").unwrap(), false).contains("pas encore remesurée"));
+        assert_eq!(timing_for_on(&small_gpu_pc, chain("local-raw").unwrap(), false), chain("local-raw").unwrap().timing);
+        assert_eq!(timing_for_on(&mac(8), chain("mac-apple").unwrap(), true), chain("mac-apple").unwrap().timing);
     }
 
     #[test]

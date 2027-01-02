@@ -278,7 +278,7 @@ These words only count at the start of a line, that is at the start of the dicta
 
 ### Words to write exactly
 
-Names, brands, jargon (“Claude Code”, a client’s name): added here, they are given as **hints** to the transcription and to the model, and so are better recognised. For a certain spelling, also add an automatic correction: a hint helps, it guarantees nothing. Whisper sometimes copies the list itself into a short or breath-only take: a text made **only** of words from your list (at least two different ones, in any order) is taken for that echo and is not pasted; a single word from your list is always kept.
+Names, brands, jargon (“Claude Code”, a client’s name): added here, they are given as **hints** to the transcription and to the model, and so are better recognised. For a certain spelling, also add an automatic correction: a hint helps, it guarantees nothing. Whisper sometimes copies the list itself into a short or breath-only take: a text made **only** of words from your list (at least two different ones, in any order, separated by commas) is taken for that echo and is not pasted; a single word from your list is always kept.
 
 ### Automatic corrections
 

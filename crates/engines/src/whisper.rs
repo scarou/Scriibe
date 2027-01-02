@@ -570,9 +570,10 @@ pub fn strip_prompt_echo(text: &str, vocabulary: &[String]) -> String {
     result
 }
 
-/// Vrai si le texte n'est fait que de mots de la liste (séparés par des virgules, points ou espaces), au moins deux mots
-/// différents, dans n'importe quel ordre : une recopie partielle de l'amorce (mesure C15). Un mot seul est gardé : « Claude »
-/// peut avoir été vraiment dicté.
+/// Vrai si le texte n'est fait que de mots de la liste, au moins deux mots différents, dans n'importe quel ordre, avec au moins
+/// une virgule entre deux d'entre eux : une recopie partielle de l'amorce (mesure C15), qui est jointe par des virgules. Un mot
+/// seul est gardé (« Claude » vraiment dicté), et des mots sans virgule aussi (« Claude Code » avec les entrées « Claude » et
+/// « Code »).
 fn only_dictionary_words(text: &str, words: &[&str]) -> bool {
     let mut entries: Vec<String> = words.iter().map(|w| w.trim().to_lowercase()).filter(|w| !w.is_empty()).collect();
     entries.sort_by_key(|w| std::cmp::Reverse(w.len()));
@@ -580,6 +581,7 @@ fn only_dictionary_words(text: &str, words: &[&str]) -> bool {
     let lower = text.to_lowercase();
     let mut rest = lower.trim_matches(separators);
     let mut seen: Vec<&str> = Vec::new();
+    let mut comma = false;
     while !rest.is_empty() {
         let Some(entry) = entries
             .iter()
@@ -590,9 +592,11 @@ fn only_dictionary_words(text: &str, words: &[&str]) -> bool {
         if !seen.contains(&entry.as_str()) {
             seen.push(entry);
         }
-        rest = rest[entry.len()..].trim_start_matches(separators);
+        let after = &rest[entry.len()..];
+        rest = after.trim_start_matches(separators);
+        comma |= !rest.is_empty() && after[..after.len() - rest.len()].contains(',');
     }
-    seen.len() >= 2
+    comma && seen.len() >= 2
 }
 
 /// Retire les annotations de Whisper ([Musique], [BLANK_AUDIO]…) et les espaces superflus.

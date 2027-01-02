@@ -1141,7 +1141,8 @@ fn a_run_of_dictionary_words_echoed_from_the_prompt_is_removed() {
     assert_eq!(strip("Rien à retirer ici."), "Rien à retirer ici.");
 }
 
-/// C15 : une sortie faite seulement de mots de la liste (au moins deux, dans n'importe quel ordre) est une recopie de l'amorce.
+/// C15 : une sortie faite seulement de mots de la liste (au moins deux, dans n'importe quel ordre, avec une virgule) est une recopie de
+/// l'amorce.
 /// Mots inventés. Un mot seul reste, même dicté vraiment.
 #[test]
 fn c15_a_text_made_only_of_dictionary_words_is_removed_but_a_single_word_stays() {
@@ -1151,8 +1152,10 @@ fn c15_a_text_made_only_of_dictionary_words_is_removed_but_a_single_word_stays()
     assert_eq!(strip("Vexille, Zorbalux."), "");
     // Trois mots non contigus dans la liste, dont un de deux mots et un à point.
     assert_eq!(strip("flimbo tard, Zorbalux, Quintal.md"), "");
-    // Sans virgule, séparés par des espaces.
-    assert_eq!(strip("Mordicus Vexille"), "");
+    // Sans virgule : ce sont des mots vraiment dictés (nom composé, signature), ils restent.
+    assert_eq!(strip("Mordicus Vexille"), "Mordicus Vexille");
+    assert_eq!(strip("Mordicus Vexille."), "Mordicus Vexille.");
+    assert_eq!(strip("Mordicus. Vexille."), "Mordicus. Vexille.");
     // Un mot seul vraiment dicté reste, avec ou sans ponctuation, et répété aussi.
     assert_eq!(strip("Zorbalux"), "Zorbalux");
     assert_eq!(strip("Zorbalux."), "Zorbalux.");
