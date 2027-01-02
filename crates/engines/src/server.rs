@@ -64,25 +64,6 @@ pub fn orphan_needles_for(base: &[String], binary: &Path, isolated: bool) -> Vec
     needles
 }
 
-#[cfg(test)]
-mod orphan_needles_tests {
-    use super::*;
-
-    #[test]
-    fn an_isolated_instance_only_sweeps_servers_started_from_its_own_program() {
-        let base = vec!["llama-server".to_string(), "--port 8179 ".to_string()];
-        let binary = Path::new("data").join("engines").join("llama-server");
-        assert_eq!(orphan_needles_for(&base, &binary, false), base, "sans SCRIIBE_DATA, rien ne change");
-        let isolated = orphan_needles_for(&base, &binary, true);
-        assert_eq!(isolated[..2], base[..]);
-        assert_eq!(isolated[2], binary.to_string_lossy());
-        // `command_matches` exige toutes les aiguilles : le serveur de l'installation habituelle (un autre chemin) n'est pas visé.
-        assert!(!crate::runtime::command_matches("/usr/local/engines/llama-server -m x --port 8179 ", &isolated));
-        assert!(crate::runtime::command_matches(&format!("{} -m x --port 8179 ", binary.display()), &isolated));
-        assert!(orphan_needles_for(&[], &binary, true).is_empty(), "une liste vide ne balaie jamais");
-    }
-}
-
 /// Le lancement de ce modèle ferme-t-il les serveurs lancés avec un modèle du même dossier ? Seulement pour un modèle du dossier de
 /// Scriibe, jamais pour un dossier choisi (LM Studio) : ses serveurs peuvent être ceux d'un autre programme.
 pub fn sweeps(cfg: &ServerConfig, model: &str) -> bool {
@@ -560,5 +541,24 @@ impl<L: Launcher> EngineServer<L> {
                 r.child.kill();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod orphan_needles_tests {
+    use super::*;
+
+    #[test]
+    fn an_isolated_instance_only_sweeps_servers_started_from_its_own_program() {
+        let base = vec!["llama-server".to_string(), "--port 8179 ".to_string()];
+        let binary = Path::new("data").join("engines").join("llama-server");
+        assert_eq!(orphan_needles_for(&base, &binary, false), base, "sans SCRIIBE_DATA, rien ne change");
+        let isolated = orphan_needles_for(&base, &binary, true);
+        assert_eq!(isolated[..2], base[..]);
+        assert_eq!(isolated[2], binary.to_string_lossy());
+        // `command_matches` exige toutes les aiguilles : le serveur de l'installation habituelle (un autre chemin) n'est pas visé.
+        assert!(!crate::runtime::command_matches("/usr/local/engines/llama-server -m x --port 8179 ", &isolated));
+        assert!(crate::runtime::command_matches(&format!("{} -m x --port 8179 ", binary.display()), &isolated));
+        assert!(orphan_needles_for(&[], &binary, true).is_empty(), "une liste vide ne balaie jamais");
     }
 }
