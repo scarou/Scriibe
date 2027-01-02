@@ -38,6 +38,7 @@ export const needLabels: Record<string, string> = {
   'whisper-server-mac': tx('whisper-server (Mac)'),
   'whisper-server-linux': tx('whisper-server (Linux)'),
   'whisper-base': tx('Modèle Whisper « base »'),
+  'whisper-small-q8': tx('Modèle Whisper « small » (quantifié q8_0) — conseillé sans carte graphique'),
   'whisper-small': tx('Modèle Whisper « small »'),
   'whisper-turbo': tx('Modèle Whisper « large-v3-turbo » (quantifié) — recommandé'),
   'llama-server': tx('llama-server (processeur)'),
@@ -65,8 +66,11 @@ export function isInstalled(id: string, s: Status): boolean {
       return !!s.whisper.binary;
     case 'whisper-base':
       return has(speechModels(s, 'whisper'), 'ggml-base');
+    case 'whisper-small-q8':
+      // Le modèle conseillé sans carte graphique : un autre modèle Whisper déjà installé reste celui qu'on utilise, rien n'est proposé en plus.
+      return speechModels(s, 'whisper').length > 0;
     case 'whisper-small':
-      return has(speechModels(s, 'whisper'), 'ggml-small');
+      return has(speechModels(s, 'whisper'), 'ggml-small.bin');
     case 'whisper-turbo':
       return has(speechModels(s, 'whisper'), 'large-v3-turbo');
     case 'llama-server':

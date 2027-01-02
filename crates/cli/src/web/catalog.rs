@@ -49,7 +49,7 @@ pub struct Item {
     pub engine: Option<(&'static str, &'static str)>,
 }
 
-pub const ITEMS: [Item; 14] = [
+pub const ITEMS: [Item; 15] = [
     // --- Programmes du Mac (puce Apple, Metal) ---
     Item {
         id: "whisper-server-mac",
@@ -126,7 +126,22 @@ pub const ITEMS: [Item; 14] = [
         systems: ALL,
         engine: None,
     },
-    Item { id: "whisper-small", label: "Modèle Whisper « small »", detail: "Plus précis, plus lent.", kind: "whisper", systems: ALL, engine: None },
+    Item {
+        id: "whisper-small-q8",
+        label: "Modèle Whisper « small » (quantifié q8_0) — conseillé sans carte graphique",
+        detail: "Moitié moins d'erreurs que « base » sur le processeur seul, pour 264 Mo : environ 9 s de transcription pour une dictée de 10 à 25 s (mesuré sur un portable à 4 cœurs sans carte graphique).",
+        kind: "whisper",
+        systems: ALL,
+        engine: None,
+    },
+    Item {
+        id: "whisper-small",
+        label: "Modèle Whisper « small »",
+        detail: "Plus précis, plus lent.",
+        kind: "whisper",
+        systems: ALL,
+        engine: None,
+    },
     Item {
         id: "whisper-turbo",
         label: "Modèle Whisper « large-v3-turbo » (quantifié) — recommandé",
@@ -185,8 +200,8 @@ impl ModelSource {
     }
 }
 
-/// Les six modèles du catalogue (les mêmes que `ITEMS` de genre « whisper » et « llama »).
-pub const MODEL_SOURCES: [ModelSource; 6] = [
+/// Les sept modèles du catalogue (les mêmes que `ITEMS` de genre « whisper » et « llama »).
+pub const MODEL_SOURCES: [ModelSource; 7] = [
     ModelSource {
         id: "whisper-base",
         repo: "ggerganov/whisper.cpp",
@@ -194,6 +209,14 @@ pub const MODEL_SOURCES: [ModelSource; 6] = [
         revision: Some("5359861c739e955e79d9a303bcbc70fb988958b1"),
         sha256: Some("60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"),
         size: Some(147951465),
+    },
+    ModelSource {
+        id: "whisper-small-q8",
+        repo: "ggerganov/whisper.cpp",
+        file: "ggml-small-q8_0.bin",
+        revision: Some("5359861c739e955e79d9a303bcbc70fb988958b1"),
+        sha256: Some("49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f"),
+        size: Some(264464607),
     },
     ModelSource {
         id: "whisper-small",

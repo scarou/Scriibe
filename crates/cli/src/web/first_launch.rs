@@ -119,7 +119,19 @@ pub fn build(
 /// La liste de cette machine, résolue (API de GitHub et de Hugging Face, ou la table épinglée), pour la chaîne demandée.
 pub fn plan(machine: &MachineInfo, wanted: Option<&str>, data: &Path) -> Result<Plan, String> {
     let chain = chain_for(machine, wanted)?;
-    build(chain, &assistant::catalog_needs(machine, chain), &|id| super::downloads::resolve(id, data), &is_present)
+    build(chain, &assistant::catalog_needs(machine, chain), &|id| super::downloads::resolve(id, data), &is_present_or_other_model)
+}
+
+/// `is_present`, et en plus : le modèle **conseillé** (« small q8_0 », C15) est tenu pour présent quand un autre modèle Whisper est déjà
+/// dans le dossier. Un modèle déjà installé reste celui qu'on utilise : rien n'est téléchargé ni remplacé d'office.
+fn is_present_or_other_model(resolved: &Resolved) -> bool {
+    if is_present(resolved) {
+        return true;
+    }
+    resolved.engine.is_none()
+        && resolved.name == "ggml-small-q8_0.bin"
+        && std::fs::read_dir(&resolved.dest)
+            .is_ok_and(|entries| entries.flatten().any(|e| scriibe_engines::whisper::is_whisper_model(&e.file_name().to_string_lossy())))
 }
 
 /// Pourquoi une demande d'installation est refusée : le code de réponse et la phrase.
@@ -265,6 +277,27 @@ mod tests {
         assert!(program_ready(&dir, "whisper-server"), "programme et marque : installé par Scriibe");
         std::fs::remove_file(dir.join("whisper-server")).unwrap();
         assert!(!program_ready(&dir, "whisper-server"), "marque seule : le programme manque");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// C15 : le modèle conseillé sans carte graphique n'est ni téléchargé ni substitué quand un autre modèle Whisper est déjà là ; sans
+    /// aucun modèle, il est à installer ; les autres modèles gardent la règle du fichier exact.
+    #[test]
+    fn an_installed_whisper_model_stands_in_for_the_recommended_small_q8() {
+        let dir = std::env::temp_dir().join(format!("scriibe-first-launch-q8-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let resolved =
+            |name: &str| Resolved { name: name.into(), size: 1, url: String::new(), dest: dir.clone(), engine: None, sha256: None };
+        let q8 = resolved("ggml-small-q8_0.bin");
+        assert!(!is_present_or_other_model(&q8), "dossier vide : à installer");
+        std::fs::write(dir.join("ggml-base.bin"), b"base").unwrap();
+        assert!(is_present_or_other_model(&q8), "base déjà là : rien n'est téléchargé d'office");
+        assert!(!is_present_or_other_model(&resolved("ggml-small.bin")), "un autre modèle garde la règle du fichier exact");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("ggml-silero-v5.bin"), b"vad").unwrap();
+        assert!(!is_present_or_other_model(&q8), "un modèle de détection de voix ne transcrit pas");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

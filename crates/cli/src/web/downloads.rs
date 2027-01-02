@@ -1054,7 +1054,7 @@ mod tests {
     #[test]
     fn the_recommended_card_offers_tried_models_only_and_the_assistant_keeps_its_own() {
         let card: Vec<&str> = ITEMS.iter().filter(|i| i.kind != "program" && !ASSISTANT_ONLY.contains(&i.id)).map(|i| i.id).collect();
-        assert_eq!(card, ["whisper-base", "whisper-small", "whisper-turbo", "gemma-4-e4b"]);
+        assert_eq!(card, ["whisper-base", "whisper-small-q8", "whisper-small", "whisper-turbo", "gemma-4-e4b"]);
         let cleanup: Vec<&super::super::catalog::Item> = ITEMS.iter().filter(|i| card.contains(&i.id) && i.kind == "llama").collect();
         assert_eq!(cleanup.len(), 1);
         assert!(cleanup[0].label.contains("recommandé") && cleanup[0].detail.contains("LM Studio"));

@@ -27,6 +27,15 @@ describe('assistant de premier lancement', () => {
     expect(isInstalled('llama-server-linux', s)).toBe(false);
     expect(isInstalled('inconnu', s)).toBe(false);
   });
+  it('C15 : un modèle Whisper déjà installé tient lieu du modèle conseillé sans carte graphique', () => {
+    expect(isInstalled('whisper-small-q8', status())).toBe(true);
+    const none = status({ whisper: { binary: 'C:\\w\\whisper-server.exe', models: [], chosen: '' } });
+    expect(isInstalled('whisper-small-q8', none)).toBe(false);
+    const q8 = status({ whisper: { binary: 'C:\\w\\whisper-server.exe', models: ['C:\\m\\ggml-small-q8_0.bin'], chosen: '' } });
+    expect(isInstalled('whisper-small-q8', q8)).toBe(true);
+    expect(isInstalled('whisper-small', q8)).toBe(false);
+    expect(isInstalled('whisper-base', q8)).toBe(false);
+  });
   it('dit ce qui manque, clé comprise', () => {
     expect(missing(cloud, status())).toEqual({ items: ['whisper-small'], key: true });
     const ready = status({ keys: { deepgram: false, openrouter: true, unsloth: false } });
