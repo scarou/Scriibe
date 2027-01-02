@@ -564,7 +564,35 @@ pub fn strip_prompt_echo(text: &str, vocabulary: &[String]) -> String {
             }
         }
     }
+    if only_dictionary_words(&result, &words) {
+        return String::new();
+    }
     result
+}
+
+/// Vrai si le texte n'est fait que de mots de la liste (séparés par des virgules, points ou espaces), au moins deux mots
+/// différents, dans n'importe quel ordre : une recopie partielle de l'amorce (mesure C15). Un mot seul est gardé : « Claude »
+/// peut avoir été vraiment dicté.
+fn only_dictionary_words(text: &str, words: &[&str]) -> bool {
+    let mut entries: Vec<String> = words.iter().map(|w| w.trim().to_lowercase()).filter(|w| !w.is_empty()).collect();
+    entries.sort_by_key(|w| std::cmp::Reverse(w.len()));
+    let separators = |c: char| c.is_whitespace() || matches!(c, ',' | '.' | ';' | '…');
+    let lower = text.to_lowercase();
+    let mut rest = lower.trim_matches(separators);
+    let mut seen: Vec<&str> = Vec::new();
+    while !rest.is_empty() {
+        let Some(entry) = entries
+            .iter()
+            .find(|e| rest.strip_prefix(e.as_str()).is_some_and(|after| after.chars().next().is_none_or(|c| !c.is_alphanumeric())))
+        else {
+            return false;
+        };
+        if !seen.contains(&entry.as_str()) {
+            seen.push(entry);
+        }
+        rest = rest[entry.len()..].trim_start_matches(separators);
+    }
+    seen.len() >= 2
 }
 
 /// Retire les annotations de Whisper ([Musique], [BLANK_AUDIO]…) et les espaces superflus.

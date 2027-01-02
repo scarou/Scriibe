@@ -1134,10 +1134,37 @@ fn a_run_of_dictionary_words_echoed_from_the_prompt_is_removed() {
     );
     assert_eq!(strip("claude code.md, commité, commissaire, timon, vault"), "");
     assert_eq!(strip("Salut. Commité, Commissaire, Timon. Bonne journée."), "Salut. Bonne journée.");
-    // Deux mots de suite, ou hors de l'ordre de l'amorce : une vraie dictée.
+    // Des mots de la liste mêlés à une phrase dite : une vraie dictée.
     assert_eq!(strip("Le commissaire, Timon et le vault"), "Le commissaire, Timon et le vault");
-    assert_eq!(strip("Timon, commité, Vault"), "Timon, commité, Vault");
+    // Hors de l'ordre de l'amorce, mais rien que des mots de la liste : retiré depuis C15 (voir le test c15_…).
+    assert_eq!(strip("Timon, commité, Vault"), "");
     assert_eq!(strip("Rien à retirer ici."), "Rien à retirer ici.");
+}
+
+/// C15 : une sortie faite seulement de mots de la liste (au moins deux, dans n'importe quel ordre) est une recopie de l'amorce.
+/// Mots inventés. Un mot seul reste, même dicté vraiment.
+#[test]
+fn c15_a_text_made_only_of_dictionary_words_is_removed_but_a_single_word_stays() {
+    let words: Vec<String> = ["Zorbalux", "quintal.md", "Flimbo Tard", "Mordicus", "Vexille"].iter().map(|w| w.to_string()).collect();
+    let strip = |text: &str| whisper::strip_prompt_echo(text, &words);
+    // Deux mots, dans l'ordre inverse de la liste, avec ponctuation.
+    assert_eq!(strip("Vexille, Zorbalux."), "");
+    // Trois mots non contigus dans la liste, dont un de deux mots et un à point.
+    assert_eq!(strip("flimbo tard, Zorbalux, Quintal.md"), "");
+    // Sans virgule, séparés par des espaces.
+    assert_eq!(strip("Mordicus Vexille"), "");
+    // Un mot seul vraiment dicté reste, avec ou sans ponctuation, et répété aussi.
+    assert_eq!(strip("Zorbalux"), "Zorbalux");
+    assert_eq!(strip("Zorbalux."), "Zorbalux.");
+    assert_eq!(strip("Zorbalux, Zorbalux"), "Zorbalux, Zorbalux");
+    // Mots de la liste mêlés à une phrase dite, ou à un mot étranger : gardés.
+    assert_eq!(strip("Je pense à Zorbalux, Vexille et à demain"), "Je pense à Zorbalux, Vexille et à demain");
+    assert_eq!(strip("Zorbalux, Vexille, bonjour"), "Zorbalux, Vexille, bonjour");
+    // Un mot de la liste suivi d'autres lettres n'est pas ce mot.
+    assert_eq!(strip("Zorbaluxes, Vexille"), "Zorbaluxes, Vexille");
+    // Liste vide ou texte vide : rien à faire.
+    assert_eq!(whisper::strip_prompt_echo("Zorbalux, Vexille", &[]), "Zorbalux, Vexille");
+    assert_eq!(strip(""), "");
 }
 
 // MARK: Espagnol (propre à Scriibe)
