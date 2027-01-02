@@ -113,7 +113,7 @@ fn llama_request(rt: &Runtime, port: u16, label: &str, prompt: &LlamaPrompt) -> 
     }
     let speed = json["timings"]["predicted_per_second"].as_f64().or_else(|| {
         let tokens = json["usage"]["completion_tokens"].as_f64()?;
-        (took > Duration::ZERO).then(|| tokens / took.as_secs_f64())
+        (took > Duration::ZERO).then_some(tokens / took.as_secs_f64())
     });
     Measure { millis: took.as_millis() as u64, speed, text: scriibe_core::cleaner::strip(content), error: None, memory: None }
 }

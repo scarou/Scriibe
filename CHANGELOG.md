@@ -11,7 +11,7 @@ Une section par session de travail, la plus récente en haut. Versions publiées
 ### Windows : composant Visual C++ absent ou trop ancien (28/12)
 
 
-- **Ce que tu vois** : sous Windows, quand le composant Visual C++ de Microsoft manque ou est trop ancien pour les moteurs, Scriibe le dit (pastille, Accueil, « État de l'installation ») et donne le lien de Microsoft, au lieu de « c'est le moteur qui ne démarre pas ». Le rapport donne la version trouvée.
+- **Ce que tu vois** : sous Windows, quand le composant Visual C++ de Microsoft manque ou est trop ancien pour les moteurs, Scriibe le dit (pastille, assistant de premier lancement, carte « État de l'installation ») et donne le lien de Microsoft, au lieu de « c'est le moteur qui ne démarre pas ». Le rapport donne la version trouvée.
 - **Technique** : `engines::cpp_runtime` (règle), `platform::cpp_runtime` (lecture de la version) ; un tel échec ne compte plus contre le moteur (pas de retour à une version précédente). Aucune DLL n'est livrée.
 - **Aide** (fr, en, es) et guides Windows mis à jour.
 - **Essais** : panne constatée en 0.33.0 sur un PC Windows (Visual C++ 14.29), réglée par la mise à jour du composant (28 et 29/12). Le nouveau message a été essayé avec le vrai moteur et une DLL 14.28 ; pas encore vu sur un PC touché, ni essayé sur Mac et Linux.
